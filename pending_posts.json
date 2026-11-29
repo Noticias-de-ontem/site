@@ -21476,7 +21476,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-29_2-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 7 opções novas construídas à mão no perfil das 59 publicações aprovadas (Portugal, vida quotidiana, 2010-2025); lotes de 5, 9 e 7 rejeitados. Texto integral dos 7 artigos aberto e confirmado no browser. Correções aplicadas: Belmiro como 'senhor Sonae' (não 'Homem Sonae') e sem o voto de pesar, por não constar do artigo DN; CSI só com o lead confirmado (proposta do PSD fora, por não estar legível na captura); eólicas com a atribuição ao Bloco de Esquerda e os 300-400 milhões confirmados no artigo DN; Benfica e apoio judiciário com as capturas verificadas pelo browser.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-11",
         "external_suggestions": [
             {
@@ -21610,8 +21610,8 @@
                 "body_en": "Thousands of young people gathered in Praça Luís de Camões and marched towards the Assembly of the Republic in the global climate strike. It was the fourth time young people had taken to Lisbon's streets, under the slogan 'We will not give up until we win'.",
                 "link": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
                 "article_url": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-29_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/B2Q3c250/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/chZ3khS4/9dba708447efcb1bfbb09ae7c25bed9f",
                 "relevance": {
                     "level": 3,
                     "scores": {
@@ -21853,7 +21853,14 @@
                 "local_image_path": ""
             }
         ],
-        "last_image_refresh_at": "2026-11-09T01:47:46.000426"
+        "last_image_refresh_at": "2026-11-09T01:47:46.000426",
+        "instagram_id": "17971971072218250",
+        "instagram_url": "https://www.instagram.com/p/DgVc7uCjIYQ/",
+        "published_at": "2026-11-29T18:16:37.319577",
+        "instagram_story_id": "18136405693741001",
+        "facebook_id": "1030669413467151_122140694834824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122140694834824703",
+        "facebook_story_id": "1504891681738013"
     },
     {
         "id": "pt_2026-11-30_1",
@@ -52367,7 +52374,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-29_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-11-29_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-11",
         "source_profile": "dn.pt",
         "external_suggestions": [],
@@ -52412,12 +52419,19 @@
                 "article_url": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
                 "source_profile": "dn.pt",
                 "source_platform": "arquivo.pt",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-29_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/5VPKBCM/post-en.jpg",
+                "image_delete_url": "https://ibb.co/f7sD4Z1/07207cf04e106ffebb3905b2ea406ebf",
                 "local_image_path": "site/images/approved/en_2026-11-29_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-11-29_2-fundo.jpg"
             }
-        ]
+        ],
+        "instagram_id": "18138627637708203",
+        "instagram_url": "https://www.instagram.com/p/DgVdANbnNyx/",
+        "published_at": "2026-11-29T18:17:18.604355",
+        "instagram_story_id": "18108450692006467",
+        "facebook_id": "1318455601360516_122114830683541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122114830683541219",
+        "facebook_story_id": "2182244579036000"
     }
 ]
