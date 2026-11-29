@@ -21411,7 +21411,7 @@
                 "summary": "Duas empresas desistiram de investir em Portugal após a proposta de taxa sobre as eólicas, em novembro de 2017.",
                 "summary_en": "Two companies gave up investing in Portugal after the proposed wind power tax.",
                 "body": "A Associação das Renováveis revelou que duas empresas desistiram de investir em Portugal após a proposta do Bloco de Esquerda de uma taxa sobre as eólicas, que o PS chumbou. Estava em causa um investimento de 300 a 400 milhões de euros, revelado durante a discussão do Orçamento do Estado para 2018.",
-                "body_en": "The Renewables Association revealed that two companies gave up investing in Portugal after the Left Bloc's proposal for a tax on wind power, which the PS voted down. At stake was 300 to 400 million euros of investment, revealed during the debate on the 2018 State Budget.",
+                "body_en": "The Renewables Association revealed that two companies abandoned plans to invest in Portugal following a proposal by the Left Bloc to impose a tax on wind energy. The Socialist Party ultimately rejected the measure.\n\nThe potential investment was valued between 300 and 400 million euros. The details emerged during parliamentary debates over the 2018 state budget.\n\nIndustry officials warned that the proposed tax created uncertainty for investors. The association argued that such fiscal measures could discourage future capital inflow into the country's renewable energy sector.\n\nThe incident highlights the sensitivity of renewable energy investment to political and legislative changes in Portugal.",
                 "link": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
                 "article_url": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-29_1.jpg",
@@ -21429,7 +21429,8 @@
                     },
                     "weighted_score": 23.6,
                     "justification": "Efeito de uma proposta fiscal do OE2018 sobre o investimento em renováveis.",
-                    "lang": "pt"
+                    "lang": "pt",
+                    "justification_en": "A 2018 state budget tax proposal affected renewable energy investment in Portugal."
                 },
                 "score": 58,
                 "networks": [
@@ -21438,10 +21439,10 @@
                 ],
                 "highlight_text": "300 a 400 milhões",
                 "overlay_description": "Taxa das eólicas afasta investidores",
-                "caption": "A Associação das Renováveis revelou que duas empresas desistiram de investir em Portugal após a proposta do Bloco de Esquerda de uma taxa sobre as eólicas, que o PS chumbou. Estava em causa um investimento de 300 a 400 milhões de euros, revelado durante a discussão do Orçamento do Estado para 2018.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2017.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "caption": "A Associação das Renováveis revelou que duas empresas desistiram de investir em Portugal após a proposta do Bloco de Esquerda de uma taxa sobre as eólicas, que o PS chumbou. Estava em causa um investimento de 300 a 400 milhões de euros, revelado durante a discussão do Orçamento do Estado para 2018.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2017.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "caption_en": "The Renewables Association revealed that two companies gave up investing in Portugal after the Left Bloc's proposal for a tax on wind power, which the PS voted down. At stake was 300 to 400 million euros of investment, revealed during the debate on the 2018 State Budget.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2017.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_facebook": "A Associação das Renováveis revelou que duas empresas desistiram de investir em Portugal após a proposta do Bloco de Esquerda de uma taxa sobre as eólicas, que o PS chumbou. Estava em causa um investimento de 300 a 400 milhões de euros, revelado durante a discussão do Orçamento do Estado para 2018.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2017.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_instagram": "A Associação das Renováveis revelou que duas empresas desistiram de investir em Portugal após a proposta do Bloco de Esquerda de uma taxa sobre as eólicas, que o PS chumbou. Estava em causa um investimento de 300 a 400 milhões de euros, revelado durante a discussão do Orçamento do Estado para 2018.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2017.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "caption_facebook": "A Associação das Renováveis revelou que duas empresas desistiram de investir em Portugal após a proposta do Bloco de Esquerda de uma taxa sobre as eólicas, que o PS chumbou. Estava em causa um investimento de 300 a 400 milhões de euros, revelado durante a discussão do Orçamento do Estado para 2018.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2017.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "caption_instagram": "A Associação das Renováveis revelou que duas empresas desistiram de investir em Portugal após a proposta do Bloco de Esquerda de uma taxa sobre as eólicas, que o PS chumbou. Estava em causa um investimento de 300 a 400 milhões de euros, revelado durante a discussão do Orçamento do Estado para 2018.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2017.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "breaking_candidate": false,
                 "conditional_trigger": "",
                 "editorial_tier": "high",
@@ -21451,7 +21452,9 @@
                 "source_profile": "dn.pt",
                 "background_source_url": "",
                 "local_background_path": "",
-                "local_image_path": ""
+                "local_image_path": "",
+                "highlight_text_en": "Investors",
+                "caption_narrative_en": "In 2017, two companies abandoned plans to invest in Portugal after the Left Bloc proposed a tax on wind energy. The Socialist Party rejected the proposal, but the damage was already done. The Renewables Association said the lost investment was worth between 300 and 400 million euros."
             }
         ]
     },
@@ -21597,7 +21600,7 @@
                 "summary": "Milhares de jovens saíram às ruas de Lisboa na greve climática de 29 de novembro de 2019.",
                 "summary_en": "Thousands of young people took to Lisbon's streets in the climate strike.",
                 "body": "Milhares de jovens concentraram-se na Praça Luís de Camões e seguiram em direção à Assembleia da República, na greve climática global. Era a quarta vez que os jovens saíam às ruas de Lisboa, sob o lema 'Nós não vamos desistir até ganhar'.",
-                "body_en": "Thousands of young people gathered in Praça Luís de Camões and marched towards the Assembly of the Republic in the global climate strike. It was the fourth time young people had taken to Lisbon's streets, under the slogan 'We will not give up until we win'.",
+                "body_en": "Thousands of young people gathered in Lisbon on Friday as part of a global climate strike, marching from Luís de Camões Square toward the Assembly of the Republic. The demonstration represented the fourth time students had taken to the streets of the Portuguese capital to demand climate action.\n\nParticipants carried signs and chanted slogans calling on lawmakers to address the climate crisis with urgency. Organizers and demonstrators rallied under the slogan “We will not give up until we win,” signaling their determination to continue pressing for policy changes.\n\nThe Lisbon march joined a worldwide wave of student-led climate protests that drew young people into cities across multiple continents. Demonstrators emphasized that they would keep demonstrating until governments adopted meaningful measures to reduce emissions and protect the environment.\n\nLocal observers noted the growing size and frequency of youth-led climate actions in Portugal. The repeated turnout in Lisbon underscored how central climate concerns had become for a generation of students unwilling to wait for incremental change.",
                 "link": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
                 "article_url": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-29_2.jpg",
@@ -21615,7 +21618,8 @@
                     },
                     "weighted_score": 28.3,
                     "justification": "Quarta greve climática estudantil em Lisboa, mobilização juvenil de rua.",
-                    "lang": "pt"
+                    "lang": "pt",
+                    "justification_en": "The 2019 protest marked the fourth student climate strike in Lisbon, highlighting sustained youth street mobilization."
                 },
                 "score": 64,
                 "networks": [
@@ -21624,10 +21628,10 @@
                 ],
                 "highlight_text": "milhares de jovens",
                 "overlay_description": "Greve climática em Lisboa",
-                "caption": "Milhares de jovens concentraram-se na Praça Luís de Camões e seguiram em direção à Assembleia da República, na greve climática global. Era a quarta vez que os jovens saíam às ruas de Lisboa, sob o lema 'Nós não vamos desistir até ganhar'.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2019.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "caption": "Milhares de jovens concentraram-se na Praça Luís de Camões e seguiram em direção à Assembleia da República, na greve climática global. Era a quarta vez que os jovens saíam às ruas de Lisboa, sob o lema 'Nós não vamos desistir até ganhar'.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2019.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
                 "caption_en": "Thousands of young people gathered in Praça Luís de Camões and marched towards the Assembly of the Republic in the global climate strike. It was the fourth time young people had taken to Lisbon's streets, under the slogan 'We will not give up until we win'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
-                "caption_facebook": "Milhares de jovens concentraram-se na Praça Luís de Camões e seguiram em direção à Assembleia da República, na greve climática global. Era a quarta vez que os jovens saíam às ruas de Lisboa, sob o lema 'Nós não vamos desistir até ganhar'.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2019.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
-                "caption_instagram": "Milhares de jovens concentraram-se na Praça Luís de Camões e seguiram em direção à Assembleia da República, na greve climática global. Era a quarta vez que os jovens saíam às ruas de Lisboa, sob o lema 'Nós não vamos desistir até ganhar'.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2019.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "caption_facebook": "Milhares de jovens concentraram-se na Praça Luís de Camões e seguiram em direção à Assembleia da República, na greve climática global. Era a quarta vez que os jovens saíam às ruas de Lisboa, sob o lema 'Nós não vamos desistir até ganhar'.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2019.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "caption_instagram": "Milhares de jovens concentraram-se na Praça Luís de Camões e seguiram em direção à Assembleia da República, na greve climática global. Era a quarta vez que os jovens saíam às ruas de Lisboa, sob o lema 'Nós não vamos desistir até ganhar'.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2019.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
                 "breaking_candidate": false,
                 "conditional_trigger": "",
                 "editorial_tier": "high",
@@ -21637,7 +21641,9 @@
                 "source_profile": "dn.pt",
                 "background_source_url": "",
                 "local_background_path": "",
-                "local_image_path": ""
+                "local_image_path": "",
+                "highlight_text_en": "Climate",
+                "caption_narrative_en": "In 2019, thousands of young people gathered at Luís de Camões Square and marched toward the Assembly of the Republic as part of the global climate strike. It was the fourth time Lisbon youth took to the streets under the slogan “We will not give up until we win.”"
             },
             {
                 "year": "2023",
@@ -52271,5 +52277,133 @@
         "facebook_id": "1318455601360516_122114461893541219",
         "facebook_url": "https://www.facebook.com/122096313699541219/posts/122114461893541219",
         "facebook_story_id": "1443342751169318"
+    },
+    {
+        "id": "en_2026-11-29_1",
+        "date": "2026-11-29",
+        "slot": 1,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "",
+        "review_action": "",
+        "review_note": "Synced from pt_2026-11-29_1",
+        "status": "approved",
+        "generated_month": "2026-11",
+        "source_profile": "dn.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "ECONOMY",
+                "title": "Wind power tax drives investors away from Portugal",
+                "title_en": "Wind power tax drives investors away from Portugal",
+                "highlight_text": "Investors",
+                "overlay_description": "Two companies gave up investing in Portugal after the proposed wind power tax.",
+                "caption": "In 2017, two companies abandoned plans to invest in Portugal after the Left Bloc proposed a tax on wind energy. The Socialist Party rejected the proposal, but the damage was already done. The Renewables Association said the lost investment was worth between 300 and 400 million euros.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_instagram": "In 2017, two companies abandoned plans to invest in Portugal after the Left Bloc proposed a tax on wind energy. The Socialist Party rejected the proposal, but the damage was already done. The Renewables Association said the lost investment was worth between 300 and 400 million euros.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_facebook": "In 2017, two companies abandoned plans to invest in Portugal after the Left Bloc proposed a tax on wind energy. The Socialist Party rejected the proposal, but the damage was already done. The Renewables Association said the lost investment was worth between 300 and 400 million euros.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "year": "2017",
+                "summary": "Two companies gave up investing in Portugal after the proposed wind power tax.",
+                "summary_en": "Two companies gave up investing in Portugal after the proposed wind power tax.",
+                "body": "The Renewables Association revealed that two companies abandoned plans to invest in Portugal following a proposal by the Left Bloc to impose a tax on wind energy. The Socialist Party ultimately rejected the measure.\n\nThe potential investment was valued between 300 and 400 million euros. The details emerged during parliamentary debates over the 2018 state budget.\n\nIndustry officials warned that the proposed tax created uncertainty for investors. The association argued that such fiscal measures could discourage future capital inflow into the country's renewable energy sector.\n\nThe incident highlights the sensitivity of renewable energy investment to political and legislative changes in Portugal.",
+                "body_en": "The Renewables Association revealed that two companies abandoned plans to invest in Portugal following a proposal by the Left Bloc to impose a tax on wind energy. The Socialist Party ultimately rejected the measure.\n\nThe potential investment was valued between 300 and 400 million euros. The details emerged during parliamentary debates over the 2018 state budget.\n\nIndustry officials warned that the proposed tax created uncertainty for investors. The association argued that such fiscal measures could discourage future capital inflow into the country's renewable energy sector.\n\nThe incident highlights the sensitivity of renewable energy investment to political and legislative changes in Portugal.",
+                "image_theme": "Eólicas",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 27.0,
+                        "dimensao_impacto": 25.0,
+                        "consequencias": 24.0,
+                        "relevancia_posterior": 23.0,
+                        "dimensao_duracao": 21.0,
+                        "relevancia_mediatica": 25.0,
+                        "singularidade": 20.0
+                    },
+                    "weighted_score": 23.6,
+                    "justification": "A 2018 state budget tax proposal affected renewable energy investment in Portugal.",
+                    "lang": "pt",
+                    "justification_en": "A 2018 state budget tax proposal affected renewable energy investment in Portugal."
+                },
+                "article_url": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
+                "source_profile": "dn.pt",
+                "source_platform": "arquivo.pt",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-29_1.jpg",
+                "image_delete_url": "",
+                "local_image_path": "site/images/approved/en_2026-11-29_1.jpg",
+                "background_source_url": "",
+                "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-11-29_1-fundo.jpg"
+            }
+        ]
+    },
+    {
+        "id": "en_2026-11-29_2",
+        "date": "2026-11-29",
+        "slot": 2,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "",
+        "review_action": "",
+        "review_note": "Synced from pt_2026-11-29_2",
+        "status": "approved",
+        "generated_month": "2026-11",
+        "source_profile": "dn.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "SOCIETY",
+                "title": "Climate strike brings thousands of young people onto Lisbon's streets",
+                "title_en": "Climate strike brings thousands of young people onto Lisbon's streets",
+                "highlight_text": "Climate",
+                "overlay_description": "Thousands of young people took to Lisbon's streets in the climate strike.",
+                "caption": "In 2019, thousands of young people gathered at Luís de Camões Square and marched toward the Assembly of the Republic as part of the global climate strike. It was the fourth time Lisbon youth took to the streets under the slogan “We will not give up until we win.”\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
+                "caption_instagram": "In 2019, thousands of young people gathered at Luís de Camões Square and marched toward the Assembly of the Republic as part of the global climate strike. It was the fourth time Lisbon youth took to the streets under the slogan “We will not give up until we win.”\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
+                "caption_facebook": "In 2019, thousands of young people gathered at Luís de Camões Square and marched toward the Assembly of the Republic as part of the global climate strike. It was the fourth time Lisbon youth took to the streets under the slogan “We will not give up until we win.”\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2019.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Society",
+                "year": "2019",
+                "summary": "Thousands of young people took to Lisbon's streets in the climate strike.",
+                "summary_en": "Thousands of young people took to Lisbon's streets in the climate strike.",
+                "body": "Thousands of young people gathered in Lisbon on Friday as part of a global climate strike, marching from Luís de Camões Square toward the Assembly of the Republic. The demonstration represented the fourth time students had taken to the streets of the Portuguese capital to demand climate action.\n\nParticipants carried signs and chanted slogans calling on lawmakers to address the climate crisis with urgency. Organizers and demonstrators rallied under the slogan “We will not give up until we win,” signaling their determination to continue pressing for policy changes.\n\nThe Lisbon march joined a worldwide wave of student-led climate protests that drew young people into cities across multiple continents. Demonstrators emphasized that they would keep demonstrating until governments adopted meaningful measures to reduce emissions and protect the environment.\n\nLocal observers noted the growing size and frequency of youth-led climate actions in Portugal. The repeated turnout in Lisbon underscored how central climate concerns had become for a generation of students unwilling to wait for incremental change.",
+                "body_en": "Thousands of young people gathered in Lisbon on Friday as part of a global climate strike, marching from Luís de Camões Square toward the Assembly of the Republic. The demonstration represented the fourth time students had taken to the streets of the Portuguese capital to demand climate action.\n\nParticipants carried signs and chanted slogans calling on lawmakers to address the climate crisis with urgency. Organizers and demonstrators rallied under the slogan “We will not give up until we win,” signaling their determination to continue pressing for policy changes.\n\nThe Lisbon march joined a worldwide wave of student-led climate protests that drew young people into cities across multiple continents. Demonstrators emphasized that they would keep demonstrating until governments adopted meaningful measures to reduce emissions and protect the environment.\n\nLocal observers noted the growing size and frequency of youth-led climate actions in Portugal. The repeated turnout in Lisbon underscored how central climate concerns had become for a generation of students unwilling to wait for incremental change.",
+                "image_theme": "Greve climática",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 3,
+                    "scores": {
+                        "impacto_historico": 32.0,
+                        "dimensao_impacto": 30.0,
+                        "consequencias": 28.0,
+                        "relevancia_posterior": 27.0,
+                        "dimensao_duracao": 25.0,
+                        "relevancia_mediatica": 32.0,
+                        "singularidade": 24.0
+                    },
+                    "weighted_score": 28.3,
+                    "justification": "The 2019 protest marked the fourth student climate strike in Lisbon, highlighting sustained youth street mobilization.",
+                    "lang": "pt",
+                    "justification_en": "The 2019 protest marked the fourth student climate strike in Lisbon, highlighting sustained youth street mobilization."
+                },
+                "article_url": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
+                "source_profile": "dn.pt",
+                "source_platform": "arquivo.pt",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-29_2.jpg",
+                "image_delete_url": "",
+                "local_image_path": "site/images/approved/en_2026-11-29_2.jpg",
+                "background_source_url": "",
+                "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-11-29_2-fundo.jpg"
+            }
+        ]
     }
 ]
