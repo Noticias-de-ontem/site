@@ -21074,13 +21074,13 @@
         "date": "2026-11-29",
         "slot": 1,
         "lang": "pt",
-        "selected_option": 0,
+        "selected_option": 6,
         "layout_override": "",
         "theme_suggestion": "",
-        "manual_background_url": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-29_1-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 7 opções novas construídas à mão no perfil das 59 publicações aprovadas (Portugal, vida quotidiana, 2010-2025); lotes de 5, 9 e 7 rejeitados. Texto integral dos 7 artigos aberto e confirmado no browser. Correções aplicadas: Belmiro como 'senhor Sonae' (não 'Homem Sonae') e sem o voto de pesar, por não constar do artigo DN; CSI só com o lead confirmado (proposta do PSD fora, por não estar legível na captura); eólicas com a atribuição ao Bloco de Esquerda e os 300-400 milhões confirmados no artigo DN; Benfica e apoio judiciário com as capturas verificadas pelo browser.",
-        "status": "pending",
+        "status": "approved",
         "generated_month": "2026-11",
         "external_suggestions": [
             {
@@ -21414,7 +21414,7 @@
                 "body_en": "The Renewables Association revealed that two companies gave up investing in Portugal after the Left Bloc's proposal for a tax on wind power, which the PS voted down. At stake was 300 to 400 million euros of investment, revealed during the debate on the 2018 State Budget.",
                 "link": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
                 "article_url": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
-                "image_url": "",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-29_1.jpg",
                 "image_delete_url": "",
                 "relevance": {
                     "level": 4,
@@ -21460,13 +21460,13 @@
         "date": "2026-11-29",
         "slot": 2,
         "lang": "pt",
-        "selected_option": 0,
+        "selected_option": 2,
         "layout_override": "",
         "theme_suggestion": "",
-        "manual_background_url": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-29_2-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 7 opções novas construídas à mão no perfil das 59 publicações aprovadas (Portugal, vida quotidiana, 2010-2025); lotes de 5, 9 e 7 rejeitados. Texto integral dos 7 artigos aberto e confirmado no browser. Correções aplicadas: Belmiro como 'senhor Sonae' (não 'Homem Sonae') e sem o voto de pesar, por não constar do artigo DN; CSI só com o lead confirmado (proposta do PSD fora, por não estar legível na captura); eólicas com a atribuição ao Bloco de Esquerda e os 300-400 milhões confirmados no artigo DN; Benfica e apoio judiciário com as capturas verificadas pelo browser.",
-        "status": "pending",
+        "status": "approved",
         "generated_month": "2026-11",
         "external_suggestions": [
             {
@@ -21600,7 +21600,7 @@
                 "body_en": "Thousands of young people gathered in Praça Luís de Camões and marched towards the Assembly of the Republic in the global climate strike. It was the fourth time young people had taken to Lisbon's streets, under the slogan 'We will not give up until we win'.",
                 "link": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
                 "article_url": "https://arquivo.pt/wayback/20191129181306/https://dn.pt/vida-e-futuro/greve-climatica-nos-nao-vamos-desistir-ate-ganhar-11564124.html",
-                "image_url": "",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-29_2.jpg",
                 "image_delete_url": "",
                 "relevance": {
                     "level": 3,
