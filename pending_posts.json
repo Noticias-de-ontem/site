@@ -21080,7 +21080,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-29_1-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 7 opções novas construídas à mão no perfil das 59 publicações aprovadas (Portugal, vida quotidiana, 2010-2025); lotes de 5, 9 e 7 rejeitados. Texto integral dos 7 artigos aberto e confirmado no browser. Correções aplicadas: Belmiro como 'senhor Sonae' (não 'Homem Sonae') e sem o voto de pesar, por não constar do artigo DN; CSI só com o lead confirmado (proposta do PSD fora, por não estar legível na captura); eólicas com a atribuição ao Bloco de Esquerda e os 300-400 milhões confirmados no artigo DN; Benfica e apoio judiciário com as capturas verificadas pelo browser.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-11",
         "external_suggestions": [
             {
@@ -21414,8 +21414,8 @@
                 "body_en": "The Renewables Association revealed that two companies gave up investing in Portugal after the Left Bloc's proposal for a tax on wind power, which the PS voted down. At stake was 300 to 400 million euros of investment, revealed during the debate on the 2018 State Budget.",
                 "link": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
                 "article_url": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-29_1.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/JjHw8Qd4/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/fdHzZvS5/99206bb18a83cc4a477fdaec0745d2cd",
                 "relevance": {
                     "level": 4,
                     "scores": {
@@ -21456,7 +21456,14 @@
                 "highlight_text_en": "Investors",
                 "caption_narrative_en": "The Renewables Association revealed that two companies gave up investing in Portugal after the Left Bloc's proposal for a tax on wind power, which the PS voted down. At stake was 300 to 400 million euros of investment, revealed during the debate on the 2018 State Budget."
             }
-        ]
+        ],
+        "instagram_id": "17954281368056580",
+        "instagram_url": "https://www.instagram.com/p/DgVcmiKFk86/",
+        "published_at": "2026-11-29T18:13:45.108309",
+        "instagram_story_id": "17947409409377962",
+        "facebook_id": "1030669413467151_122140694294824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122140694294824703",
+        "facebook_story_id": "1472337471778840"
     },
     {
         "id": "pt_2026-11-29_2",
@@ -52289,7 +52296,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-29_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-11-29_1",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-11",
         "source_profile": "dn.pt",
         "external_suggestions": [],
@@ -52334,13 +52341,20 @@
                 "article_url": "https://arquivo.pt/wayback/20171208005646/https://dn.pt/portugal/interior/taxa-das-eolicas-levou-investidores-a-desistir-de-portugal-8950899.html",
                 "source_profile": "dn.pt",
                 "source_platform": "arquivo.pt",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-29_1.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/XZp4p6wT/post-en.jpg",
+                "image_delete_url": "https://ibb.co/wNCLC8v1/53ea2b6bd1db2198d1d2290a2a76380b",
                 "local_image_path": "site/images/approved/en_2026-11-29_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-11-29_1-fundo.jpg"
             }
-        ]
+        ],
+        "instagram_id": "18015691155002945",
+        "instagram_url": "https://www.instagram.com/p/DgVcrhnlHrq/",
+        "published_at": "2026-11-29T18:14:29.020333",
+        "instagram_story_id": "18118826957111718",
+        "facebook_id": "1318455601360516_122114829393541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122114829393541219",
+        "facebook_story_id": "1176886095289605"
     },
     {
         "id": "en_2026-11-29_2",
