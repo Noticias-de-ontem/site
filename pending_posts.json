@@ -22633,8 +22633,8 @@
                     "facebook",
                     "instagram"
                 ],
-                "image_url": "https://i.ibb.co/fzgpNcp5/post-pt.jpg",
-                "image_delete_url": "https://ibb.co/mVjqyxqw/7144025c20830c822f92d33fd245dc4c",
+                "image_url": "https://i.ibb.co/r2Smr2VN/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/60xmC0kL/bb1b9c57f61773683f2e63cf280c64b0",
                 "local_image_path": "images/review/pt/2026-11-30_05_2025_estado-condenado-a-devolver-200-milhoes-ao-setor-bancario.jpg",
                 "background_source_url": "https://commons.wikimedia.org/wiki/File:Entrega_de_assinaturas_no_Tribunal_Constitucional_(Esquerda.Net_50733495121).jpg",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/2026-11-30_05_2025_estado-condenado-a-devolver-200-milhoes-ao-setor-bancario-fundo.jpg",
@@ -22833,8 +22833,11 @@
         "last_image_refresh_at": "2026-11-09T01:48:29.069402",
         "facebook_id": "1030669413467151_122140805804824703",
         "facebook_url": "https://www.facebook.com/122136509126824703/posts/122140805804824703",
-        "published_at": "2026-11-30T17:01:51.629949",
-        "facebook_story_id": "1462672765327739"
+        "published_at": "2026-11-30T17:26:26.156158",
+        "facebook_story_id": "1462672765327739",
+        "instagram_id": "18652153243025449",
+        "instagram_url": "https://www.instagram.com/p/DgX8BfhDSh5/",
+        "instagram_story_id": "18095800238695464"
     },
     {
         "id": "pt_2026-12-01_1",
@@ -52629,8 +52632,8 @@
                 "article_url": "https://arquivo.pt/wayback/20251130203835/https://dinheirovivo.dn.pt/economia/estado-condenado-a-devolver-200-milh%C3%B5es-que-os-bancos-pagaram-com-lei-de-centeno",
                 "source_profile": "dn.pt",
                 "source_platform": "arquivo.pt",
-                "image_url": "https://i.ibb.co/0jVgbR6N/post-en.jpg",
-                "image_delete_url": "https://ibb.co/mCFLWV2s/93cd4446b0fe8f4220212b5f094623c0",
+                "image_url": "https://i.ibb.co/gZSdVBPx/post-en.jpg",
+                "image_delete_url": "https://ibb.co/jkyzR1WS/a3d15ee58ed839c8fc8c30dbe07d1949",
                 "local_image_path": "site/images/approved/en_2026-11-30_2.jpg",
                 "background_source_url": "https://commons.wikimedia.org/wiki/File:Entrega_de_assinaturas_no_Tribunal_Constitucional_(Esquerda.Net_50733495121).jpg",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-11-30_2-fundo.jpg",
@@ -52639,7 +52642,10 @@
         ],
         "facebook_id": "1318455601360516_122115203301541219",
         "facebook_url": "https://www.facebook.com/122096313699541219/posts/122115203301541219",
-        "published_at": "2026-11-30T17:02:13.464566",
-        "facebook_story_id": "2687919028335716"
+        "published_at": "2026-11-30T17:26:51.197856",
+        "facebook_story_id": "2687919028335716",
+        "instagram_id": "17869697850680778",
+        "instagram_url": "https://www.instagram.com/p/DgX8EaBnf5j/",
+        "instagram_story_id": "18138476245680463"
     }
 ]
