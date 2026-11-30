@@ -21867,13 +21867,13 @@
         "date": "2026-11-30",
         "slot": 1,
         "lang": "pt",
-        "selected_option": 0,
+        "selected_option": 9,
         "layout_override": "",
         "theme_suggestion": "",
-        "manual_background_url": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-30_1-bg.jpg",
         "review_action": "",
-        "review_note": "",
-        "status": "pending",
+        "review_note": "Opção 10 construída à mão a partir da sugestão externa (Saramago Nobel 1998); texto verificado no artigo AP/Instituto Camões de 10 out 1998 guardado no Arquivo.pt; restantes 9 opções pré-geradas intactas.",
+        "status": "approved",
         "generated_month": "2026-11",
         "external_suggestions": [
             {
@@ -22311,6 +22311,58 @@
                 "caption_instagram": "O Parlamento aprovou propostas do Governo que impõem mais restrições à imigração, contando com apoio de vários partidos para garantir a luz verde.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
                 "caption_facebook": "O Parlamento aprovou propostas do Governo que impõem mais restrições à imigração, contando com apoio de vários partidos para garantir a luz verde.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
                 "body": ""
+            },
+            {
+                "year": "1998",
+                "category": "CULTURA",
+                "editorial_tier": "high",
+                "title": "José Saramago recebe o Prémio Nobel da Literatura",
+                "highlight_text": "Prémio Nobel",
+                "overlay_description": "Primeiro autor de língua portuguesa a ganhar o Nobel",
+                "image_theme": "José Saramago",
+                "layout_preference": "template_2",
+                "breaking_candidate": false,
+                "conditional_trigger": "",
+                "caption": "José Saramago tornou-se, a 8 de outubro de 1998, o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura. O escritor, de 75 anos, estava na Feira do Livro de Frankfurt quando o anúncio foi feito e disse partilhar a honra com o seu país; o Presidente Jorge Sampaio falou de «grande satisfação coletiva».\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 1998.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
+                "summary": "José Saramago tornou-se o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura, em 1998.",
+                "title_en": "José Saramago wins the Nobel Prize in Literature",
+                "summary_en": "José Saramago became the first Portuguese-language Nobel laureate in Literature, in 1998.",
+                "body_en": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.",
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 42.0,
+                        "dimensao_impacto": 38.0,
+                        "consequencias": 34.0,
+                        "relevancia_posterior": 36.0,
+                        "dimensao_duracao": 38.0,
+                        "relevancia_mediatica": 40.0,
+                        "singularidade": 34.0
+                    },
+                    "weighted_score": 37.4,
+                    "justification": "Primeiro Nobel da Literatura em língua portuguesa, marco cultural nacional.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/19991127224651/https://instituto-camoes.pt/nobel/portugsiconoclast.htm",
+                "source_platform": "arquivo.pt",
+                "source_profile": "instituto-camoes.pt",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "body": "José Saramago tornou-se, a 8 de outubro de 1998, o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura. O escritor, de 75 anos, estava na Feira do Livro de Frankfurt quando o anúncio foi feito e disse partilhar a honra com o seu país; o Presidente Jorge Sampaio falou de «grande satisfação coletiva».",
+                "highlight_text_en": "Parliament",
+                "caption_narrative_en": "Portugal's Parliament approved changes to the country's euthanasia law in 2021, legalizing medically assisted dying. The move came after President Marcelo Rebelo de Sousa initially vetoed the proposal, prompting lawmakers to revise the text to address his concerns. The legislation now heads to the presidency for final approval.",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-30_1.jpg",
+                "image_delete_url": "",
+                "local_image_path": "images/review/pt/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia.jpg",
+                "background_source_url": "https://commons.wikimedia.org/wiki/File:22_11_2022_Encontro_com_o_senhor_Augusto_Santos_Silva,_Presidente_da_Assembleia_da_Rep%C3%BAblica_(52518273981).jpg",
+                "local_background_path": "C:/Users/luisf/Documents/Notícias de Ontem/images/backgrounds/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia-fundo.jpg",
+                "caption_instagram": "José Saramago tornou-se, a 8 de outubro de 1998, o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura. O escritor, de 75 anos, estava na Feira do Livro de Frankfurt quando o anúncio foi feito e disse partilhar a honra com o seu país; o Presidente Jorge Sampaio falou de «grande satisfação coletiva».\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 1998.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
+                "caption_facebook": "José Saramago tornou-se, a 8 de outubro de 1998, o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura. O escritor, de 75 anos, estava na Feira do Livro de Frankfurt quando o anúncio foi feito e disse partilhar a honra com o seu país; o Presidente Jorge Sampaio falou de «grande satisfação coletiva».\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 1998.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
+                "link": "https://arquivo.pt/wayback/19991127224651/https://instituto-camoes.pt/nobel/portugsiconoclast.htm",
+                "caption_en": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
+                "score": 70
             }
         ]
     },
