@@ -22630,7 +22630,8 @@
                 "source_platform": "arquivo.pt",
                 "source_profile": "dn.pt",
                 "networks": [
-                    "facebook"
+                    "facebook",
+                    "instagram"
                 ],
                 "image_url": "https://i.ibb.co/fzgpNcp5/post-pt.jpg",
                 "image_delete_url": "https://ibb.co/mVjqyxqw/7144025c20830c822f92d33fd245dc4c",
@@ -52606,7 +52607,8 @@
                 "layout_preference": "template_2",
                 "breaking_candidate": false,
                 "networks": [
-                    "facebook"
+                    "facebook",
+                    "instagram"
                 ],
                 "relevance": {
                     "level": 4,
