@@ -21873,7 +21873,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-30_1-bg.jpg",
         "review_action": "",
         "review_note": "Opção 10 construída à mão a partir da sugestão externa (Saramago Nobel 1998); texto verificado no artigo AP/Instituto Camões de 10 out 1998 guardado no Arquivo.pt; restantes 9 opções pré-geradas intactas.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-11",
         "external_suggestions": [
             {
@@ -22354,8 +22354,8 @@
                 "body": "José Saramago tornou-se, a 8 de outubro de 1998, o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura. O escritor, de 75 anos, estava na Feira do Livro de Frankfurt quando o anúncio foi feito e disse partilhar a honra com o seu país; o Presidente Jorge Sampaio falou de «grande satisfação coletiva».",
                 "highlight_text_en": "Parliament",
                 "caption_narrative_en": "In 1998, José Saramago became the first author writing in Portuguese to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made, and he said he shared the honor with his country. President Jorge Sampaio called it a “great collective satisfaction.”",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-11-30_1.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/0jB7qRQr/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/KjNP6pmW/d2722d8ebea5d9e3cc76ed6e3beb2bb3",
                 "local_image_path": "images/review/pt/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia.jpg",
                 "background_source_url": "https://commons.wikimedia.org/wiki/File:22_11_2022_Encontro_com_o_senhor_Augusto_Santos_Silva,_Presidente_da_Assembleia_da_Rep%C3%BAblica_(52518273981).jpg",
                 "local_background_path": "C:/Users/luisf/Documents/Notícias de Ontem/images/backgrounds/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia-fundo.jpg",
@@ -22365,7 +22365,14 @@
                 "caption_en": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
                 "score": 70
             }
-        ]
+        ],
+        "instagram_id": "17888746833511479",
+        "instagram_url": "https://www.instagram.com/p/DgXWkt_pU5U/",
+        "published_at": "2026-11-30T11:59:35.122526",
+        "instagram_story_id": "17874994551646415",
+        "facebook_id": "1030669413467151_122140778912824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122140778912824703",
+        "facebook_story_id": "2178205463068754"
     },
     {
         "id": "pt_2026-11-30_2",
@@ -52500,7 +52507,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-30_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-11-30_1",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-11",
         "source_profile": "instituto-camoes.pt",
         "external_suggestions": [],
@@ -52545,14 +52552,21 @@
                 "article_url": "https://arquivo.pt/wayback/19991127224651/https://instituto-camoes.pt/nobel/portugsiconoclast.htm",
                 "source_profile": "instituto-camoes.pt",
                 "source_platform": "arquivo.pt",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-30_1.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/HT8ZbgYQ/post-en.jpg",
+                "image_delete_url": "https://ibb.co/pjFqMXZp/7a9b3eb3b2c49d882bb1492bc9da7c77",
                 "local_image_path": "site/images/approved/en_2026-11-30_1.jpg",
                 "background_source_url": "https://commons.wikimedia.org/wiki/File:22_11_2022_Encontro_com_o_senhor_Augusto_Santos_Silva,_Presidente_da_Assembleia_da_Rep%C3%BAblica_(52518273981).jpg",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia-fundo.jpg",
                 "caption_en": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura"
             }
-        ]
+        ],
+        "instagram_id": "18042498059844836",
+        "instagram_url": "https://www.instagram.com/p/DgXWptmjjtF/",
+        "published_at": "2026-11-30T12:00:48.365790",
+        "instagram_story_id": "17899977729683511",
+        "facebook_id": "1318455601360516_122115126789541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122115126789541219",
+        "facebook_story_id": "2687098315142675"
     },
     {
         "id": "en_2026-11-30_2",
