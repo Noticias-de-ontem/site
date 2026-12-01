@@ -23188,7 +23188,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-01_2-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 6 opções construído à mão a partir do perfil aprovado (Portugal, vida quotidiana e instituições); cada texto verificado no artigo do Arquivo.pt; substitui as 5 opções pré-geradas, consideradas fracas.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
@@ -23351,8 +23351,8 @@
                 "body": "As rendas habitacionais registaram em junho o maior aumento homólogo desde o final de 2014, numa altura em que mantêm uma trajetória ininterrupta de subidas. As rendas contrariam a tendência de abrandamento que se verifica na inflação de bens e serviços.",
                 "highlight_text_en": "Four",
                 "caption_narrative_en": "June data shows rents climbed at the fastest pace since late 2014, continuing a relentless upward trend that contrasts with the broader cooling in goods and services inflation throughout 2023.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-01_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/RTrZ4qyG/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/m5Z1F38r/bd16c2fde13bf9903155957d0ad06283",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -23518,7 +23518,14 @@
                 "caption_en": "The strike by CP and Infraestruturas de Portugal workers cancelled 320 of the 419 trains scheduled between 00:00 and 16:00. Only 99 trains ran, all under the decreed minimum services.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
                 "score": 55
             }
-        ]
+        ],
+        "instagram_id": "18118420661132281",
+        "instagram_url": "https://www.instagram.com/p/DgayldfEgVt/",
+        "published_at": "2026-12-01T20:02:37.829154",
+        "instagram_story_id": "17893074042686962",
+        "facebook_id": "1030669413467151_122140950956824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122140950956824703",
+        "facebook_story_id": "1704566727690582"
     },
     {
         "id": "pt_2026-12-02_1",
@@ -52903,7 +52910,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-01_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-01_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
         "external_suggestions": [],
@@ -52948,13 +52955,20 @@
                 "article_url": "https://arquivo.pt/wayback/20230714023840/https://publico.pt/2023/07/13/economia/noticia/rendas-habitacao-registaram-junho-maior-aumento-desde-2014-2056647",
                 "source_profile": "publico.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-01_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/0yQKM3LD/post-en.jpg",
+                "image_delete_url": "https://ibb.co/qYxCsw8y/15f9e1f71f464df706b737d33ade8a35",
                 "local_image_path": "site/images/approved/en_2026-12-01_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-01_2-fundo.jpg",
                 "caption_en": "Housing rents recorded in June their largest year-on-year increase since the end of 2014, continuing an uninterrupted upward run. Rents are bucking the slowdown in goods and services inflation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia"
             }
-        ]
+        ],
+        "instagram_id": "18116175155164789",
+        "instagram_url": "https://www.instagram.com/p/DgayusjEu2Y/",
+        "published_at": "2026-12-01T20:03:28.174913",
+        "instagram_story_id": "18037177028891120",
+        "facebook_id": "1318455601360516_122115598233541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122115598233541219",
+        "facebook_story_id": "1848680709570223"
     }
 ]
