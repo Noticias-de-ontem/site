@@ -1,0 +1,41 @@
+name: Temp EN Sync 1 Dez
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.6'
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Sync EN
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          from en_sync import sync_approved_pt_to_en
+          posts = json.load(open('pending_posts.json', encoding='utf-8'))
+          n = sync_approved_pt_to_en(posts)
+          print('SYNCED', n)
+          with open('pending_posts.json', 'w', encoding='utf-8') as f:
+              json.dump(posts, f, indent=4, ensure_ascii=False)
+              f.write('\n')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "Manel (temp sync)"
+          git config user.email "manel@noticiasdeontem.pt"
+          git add pending_posts.json site/images/approved/
+          git diff --cached --quiet && echo NO_CHANGES || {
+            for i in 1 2 3 4 5; do
+              git pull --rebase origin main && break || sleep 10
+            done
+            git commit -m "chore: sync EN aprovados 1 dez [skip ci]"
+            git push origin main
+          }
