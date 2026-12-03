@@ -5,21 +5,21 @@
         "evening_target_time": "17:40",
         "instagram": {
             "morning_posted": true,
-            "evening_posted": false,
+            "evening_posted": true,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
-            "evening_story_posted": false,
-            "last_post_time": "2026-12-03T11:01:38.711310+00:00"
+            "evening_story_posted": true,
+            "last_post_time": "2026-12-03T11:36:29.630470+00:00"
         },
         "facebook": {
             "morning_posted": true,
-            "evening_posted": false,
+            "evening_posted": true,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
-            "evening_story_posted": false,
-            "last_post_time": "2026-12-03T11:01:38.711310+00:00"
+            "evening_story_posted": true,
+            "last_post_time": "2026-12-03T11:36:29.630470+00:00"
         }
     },
     "en": {
@@ -28,21 +28,21 @@
         "evening_target_time": "17:40",
         "instagram": {
             "morning_posted": true,
-            "evening_posted": false,
+            "evening_posted": true,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
-            "evening_story_posted": false,
-            "last_post_time": "2026-12-03T11:04:49.542268+00:00"
+            "evening_story_posted": true,
+            "last_post_time": "2026-12-03T11:40:14.290646+00:00"
         },
         "facebook": {
             "morning_posted": true,
-            "evening_posted": false,
+            "evening_posted": true,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
-            "evening_story_posted": false,
-            "last_post_time": "2026-12-03T11:04:49.542268+00:00"
+            "evening_story_posted": true,
+            "last_post_time": "2026-12-03T11:40:14.290646+00:00"
         }
     }
 }

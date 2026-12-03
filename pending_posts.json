@@ -24279,7 +24279,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-03_2-bg.jpg",
         "review_action": "",
         "review_note": "Opcao 2 aprovada para a tarde, titulo editado a pedido dele: A CP trava compra dos 117 comboios. Publicar 30 min depois da manha.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
@@ -24491,7 +24491,14 @@
                 "source_profile": "expresso.sapo.pt",
                 "score": 56
             }
-        ]
+        ],
+        "instagram_id": "18112153511312331",
+        "instagram_url": "https://www.instagram.com/p/DgfCfhljRxC/",
+        "published_at": "2026-12-03T11:39:06.129748",
+        "instagram_story_id": "18190680700423616",
+        "facebook_id": "1030669413467151_122141174396824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122141174396824703",
+        "facebook_story_id": "2237183147207337"
     },
     {
         "id": "pt_2026-12-04_1",
@@ -53019,7 +53026,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-03_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-03_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "expresso.pt",
         "external_suggestions": [],
@@ -53071,6 +53078,13 @@
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-03_2-fundo.jpg",
                 "caption_en": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia"
             }
-        ]
+        ],
+        "instagram_id": "17916620670571949",
+        "instagram_url": "https://www.instagram.com/p/DgfC6-HlPA0/",
+        "published_at": "2026-12-03T11:43:02.643650",
+        "instagram_story_id": "18145425784616584",
+        "facebook_id": "1318455601360516_122116087227541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122116087227541219",
+        "facebook_story_id": "4659467624325044"
     }
 ]
