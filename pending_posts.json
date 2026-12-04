@@ -24867,7 +24867,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-04_2-bg.jpg",
         "review_action": "",
         "review_note": "Aprovada pelo utilizador a 4 dez (opcao 3 da tarde).",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
@@ -25036,8 +25036,8 @@
                 "body": "A CP terminou o ano de 2022 com lucros de oito milhões de euros, a primeira vez na história em que a empresa obtém um resultado positivo. Os lucros resultam da aplicação do primeiro contrato de serviço público entre a CP e o Estado, que pagou uma indemnização compensatória de 85,3 milhões de euros.",
                 "highlight_text_en": "EDP",
                 "caption_narrative_en": "In a landmark financial turnaround, CP reported its first-ever annual profit in 2023, driven by the groundbreaking public service contract with the State. The eight million euro result marks a historic first for the company, signaling a new era of fiscal stability.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-04_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/BK3K4zw3/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/h191X7C9/414be57e1adff5cc016e2ce1e384baae",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -25203,7 +25203,14 @@
                 "caption_en": "There are 42 health centres operating after 8pm on weekdays, ensuring a night-time response to illness. Primary care is the alternative for appointments in non-emergency situations, and patients should contact SNS24 before going to emergency departments.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
                 "score": 55
             }
-        ]
+        ],
+        "instagram_id": "18121443779587254",
+        "instagram_url": "https://www.instagram.com/p/DgiJNHxDX7Y/",
+        "published_at": "2026-12-04T16:34:39.164734",
+        "instagram_story_id": "18111314200959351",
+        "facebook_id": "1030669413467151_122141330786824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122141330786824703",
+        "facebook_story_id": "2097318770967176"
     },
     {
         "id": "pt_2026-12-05_1",
@@ -53343,7 +53350,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-04_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-04_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -53388,14 +53395,21 @@
                 "article_url": "https://arquivo.pt/wayback/20230421015335/https://observador.pt/2023/04/19/cp-com-lucros-pela-primeira-vez-na-historia-apos-aplicacao-do-contrato-de-servico-publico/",
                 "source_profile": "observador.pt",
                 "source_platform": "web",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-04_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/ZpPBjnR9/post-en.jpg",
+                "image_delete_url": "https://ibb.co/yc169wm2/a15143af7abe5ef0a0e99cc20a1c7bd3",
                 "local_image_path": "site/images/approved/en_2026-12-04_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-04_2-fundo.jpg",
                 "caption_en": "CP ended 2022 with profits of eight million euros, the first time in its history the company has posted a positive result. The profits stem from the first public service contract between CP and the State, which paid 85.3 million euros in compensation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "link": "https://arquivo.pt/wayback/20230421015335/https://observador.pt/2023/04/19/cp-com-lucros-pela-primeira-vez-na-historia-apos-aplicacao-do-contrato-de-servico-publico/"
             }
-        ]
+        ],
+        "instagram_id": "18092386805299751",
+        "instagram_url": "https://www.instagram.com/p/DgiJTkPDQ1u/",
+        "published_at": "2026-12-04T16:35:13.403525",
+        "instagram_story_id": "18444095968196203",
+        "facebook_id": "1318455601360516_122116453515541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122116453515541219",
+        "facebook_story_id": "1923802708783858"
     }
 ]
