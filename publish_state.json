@@ -1,48 +1,48 @@
 {
     "pt": {
-        "date": "2026-12-03",
-        "morning_target_time": "10:58",
-        "evening_target_time": "17:40",
+        "date": "2026-12-04",
+        "morning_target_time": "12:10",
+        "evening_target_time": "21:05",
         "instagram": {
-            "morning_posted": true,
-            "evening_posted": true,
-            "morning_attempted": true,
-            "evening_attempted": true,
-            "morning_story_posted": true,
-            "evening_story_posted": true,
-            "last_post_time": "2026-12-03T11:36:29.630470+00:00"
+            "morning_posted": false,
+            "evening_posted": false,
+            "morning_attempted": false,
+            "evening_attempted": false,
+            "morning_story_posted": false,
+            "evening_story_posted": false,
+            "last_post_time": null
         },
         "facebook": {
-            "morning_posted": true,
-            "evening_posted": true,
-            "morning_attempted": true,
-            "evening_attempted": true,
-            "morning_story_posted": true,
-            "evening_story_posted": true,
-            "last_post_time": "2026-12-03T11:36:29.630470+00:00"
+            "morning_posted": false,
+            "evening_posted": false,
+            "morning_attempted": false,
+            "evening_attempted": false,
+            "morning_story_posted": false,
+            "evening_story_posted": false,
+            "last_post_time": null
         }
     },
     "en": {
-        "date": "2026-12-03",
-        "morning_target_time": "10:58",
-        "evening_target_time": "17:40",
+        "date": "2026-12-04",
+        "morning_target_time": "12:10",
+        "evening_target_time": "21:05",
         "instagram": {
-            "morning_posted": true,
-            "evening_posted": true,
-            "morning_attempted": true,
-            "evening_attempted": true,
-            "morning_story_posted": true,
-            "evening_story_posted": true,
-            "last_post_time": "2026-12-03T11:40:14.290646+00:00"
+            "morning_posted": false,
+            "evening_posted": false,
+            "morning_attempted": false,
+            "evening_attempted": false,
+            "morning_story_posted": false,
+            "evening_story_posted": false,
+            "last_post_time": null
         },
         "facebook": {
-            "morning_posted": true,
-            "evening_posted": true,
-            "morning_attempted": true,
-            "evening_attempted": true,
-            "morning_story_posted": true,
-            "evening_story_posted": true,
-            "last_post_time": "2026-12-03T11:40:14.290646+00:00"
+            "morning_posted": false,
+            "evening_posted": false,
+            "morning_attempted": false,
+            "evening_attempted": false,
+            "morning_story_posted": false,
+            "evening_story_posted": false,
+            "last_post_time": null
         }
     }
 }
