@@ -24861,13 +24861,13 @@
         "date": "2026-12-04",
         "slot": 2,
         "lang": "pt",
-        "selected_option": 0,
+        "selected_option": 2,
         "layout_override": "",
         "theme_suggestion": "",
         "manual_background_url": "",
         "review_action": "",
-        "review_note": "Lote de 6 opcoes NOVAS para a tarde de 4 dez, a pedido do utilizador; nenhuma repetida das 20 anteriores; cada texto verificado no artigo do Arquivo.pt.",
-        "status": "pending",
+        "review_note": "Aprovada pelo utilizador a 4 dez (opcao 3 da tarde).",
+        "status": "approved",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
