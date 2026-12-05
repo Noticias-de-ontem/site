@@ -870,7 +870,7 @@
     },
     {
         "id": "pt_2026-10-29_1",
-        "date": "2026-10-29",
+        "date": "2026-10-24",
         "slot": 1,
         "lang": "pt",
         "selected_option": 0,
@@ -2737,7 +2737,7 @@
     },
     {
         "id": "pt_2026-11-01_2",
-        "date": "2026-11-01",
+        "date": "2026-03-18",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -3293,7 +3293,7 @@
     },
     {
         "id": "pt_2026-11-02_2",
-        "date": "2026-11-02",
+        "date": "2026-12-18",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -3326,7 +3326,7 @@
         ],
         "options": [
             {
-                "year": "2015",
+                "year": "2014",
                 "category": "POLÍTICA",
                 "editorial_tier": "high",
                 "title": "Governo omitiu 500 milhões de euros em benefícios fiscais no Orçamento",
@@ -5128,7 +5128,7 @@
     },
     {
         "id": "pt_2026-11-05_1",
-        "date": "2026-11-05",
+        "date": "2026-10-13",
         "slot": 1,
         "lang": "pt",
         "selected_option": 0,
@@ -5405,7 +5405,7 @@
     },
     {
         "id": "pt_2026-11-05_2",
-        "date": "2026-11-05",
+        "date": "2026-09-06",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -5638,7 +5638,7 @@
     },
     {
         "id": "en_2026-11-05_1",
-        "date": "2026-11-05",
+        "date": "2026-10-13",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -5708,7 +5708,7 @@
     },
     {
         "id": "en_2026-11-05_2",
-        "date": "2026-11-05",
+        "date": "2026-09-06",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -5778,7 +5778,7 @@
     },
     {
         "id": "pt_2026-11-06_1",
-        "date": "2026-11-06",
+        "date": "2026-09-27",
         "slot": 1,
         "lang": "pt",
         "selected_option": 0,
@@ -6054,7 +6054,7 @@
     },
     {
         "id": "pt_2026-11-06_2",
-        "date": "2026-11-06",
+        "date": "2026-11-05",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -6330,7 +6330,7 @@
     },
     {
         "id": "en_2026-11-06_1",
-        "date": "2026-11-06",
+        "date": "2026-09-27",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -6400,7 +6400,7 @@
     },
     {
         "id": "en_2026-11-06_2",
-        "date": "2026-11-06",
+        "date": "2026-11-05",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -6746,7 +6746,7 @@
     },
     {
         "id": "pt_2026-11-07_2",
-        "date": "2026-11-07",
+        "date": "2026-10-10",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -7092,7 +7092,7 @@
     },
     {
         "id": "en_2026-11-07_2",
-        "date": "2026-11-07",
+        "date": "2026-10-10",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -7162,7 +7162,7 @@
     },
     {
         "id": "pt_2026-11-08_1",
-        "date": "2026-11-08",
+        "date": "2026-11-07",
         "slot": 1,
         "lang": "pt",
         "selected_option": 0,
@@ -8021,7 +8021,7 @@
     },
     {
         "id": "en_2026-11-08_1",
-        "date": "2026-11-08",
+        "date": "2026-11-07",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -8161,7 +8161,7 @@
     },
     {
         "id": "pt_2026-11-09_1",
-        "date": "2026-11-09",
+        "date": "2026-10-22",
         "slot": 1,
         "lang": "pt",
         "selected_option": 3,
@@ -8630,7 +8630,7 @@
     },
     {
         "id": "en_2026-11-09_1",
-        "date": "2026-11-09",
+        "date": "2026-10-22",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -9040,7 +9040,7 @@
     },
     {
         "id": "pt_2026-11-10_2",
-        "date": "2026-11-10",
+        "date": "2026-11-05",
         "slot": 2,
         "lang": "pt",
         "selected_option": 5,
@@ -9432,7 +9432,7 @@
     },
     {
         "id": "en_2026-11-10_2",
-        "date": "2026-11-10",
+        "date": "2026-11-05",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -9502,7 +9502,7 @@
     },
     {
         "id": "pt_2026-11-11_1",
-        "date": "2026-11-11",
+        "date": "2026-11-15",
         "slot": 1,
         "lang": "pt",
         "selected_option": 5,
@@ -9820,7 +9820,7 @@
     },
     {
         "id": "pt_2026-11-11_2",
-        "date": "2026-11-11",
+        "date": "2026-11-07",
         "slot": 2,
         "lang": "pt",
         "selected_option": 5,
@@ -10138,7 +10138,7 @@
     },
     {
         "id": "en_2026-11-11_1",
-        "date": "2026-11-11",
+        "date": "2026-11-15",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -10208,7 +10208,7 @@
     },
     {
         "id": "en_2026-11-11_2",
-        "date": "2026-11-11",
+        "date": "2026-11-07",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -10278,7 +10278,7 @@
     },
     {
         "id": "pt_2026-11-12_1",
-        "date": "2026-11-12",
+        "date": "2026-11-03",
         "slot": 1,
         "lang": "pt",
         "selected_option": 1,
@@ -10741,7 +10741,7 @@
     },
     {
         "id": "pt_2026-11-12_2",
-        "date": "2026-11-12",
+        "date": "2026-11-04",
         "slot": 2,
         "lang": "pt",
         "selected_option": 8,
@@ -11206,7 +11206,7 @@
     },
     {
         "id": "en_2026-11-12_1",
-        "date": "2026-11-12",
+        "date": "2026-11-03",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -11276,7 +11276,7 @@
     },
     {
         "id": "en_2026-11-12_2",
-        "date": "2026-11-12",
+        "date": "2026-11-04",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -12748,7 +12748,7 @@
     },
     {
         "id": "pt_2026-11-15_1",
-        "date": "2026-11-15",
+        "date": "2026-12-01",
         "slot": 1,
         "lang": "pt",
         "selected_option": 3,
@@ -12981,7 +12981,7 @@
     },
     {
         "id": "pt_2026-11-15_2",
-        "date": "2026-11-15",
+        "date": "2026-06-15",
         "slot": 2,
         "lang": "pt",
         "selected_option": 1,
@@ -13122,7 +13122,7 @@
     },
     {
         "id": "en_2026-11-15_1",
-        "date": "2026-11-15",
+        "date": "2026-12-01",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -13192,7 +13192,7 @@
     },
     {
         "id": "en_2026-11-15_2",
-        "date": "2026-11-15",
+        "date": "2026-06-15",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -13540,7 +13540,7 @@
     },
     {
         "id": "pt_2026-11-16_2",
-        "date": "2026-11-16",
+        "date": "2026-11-11",
         "slot": 2,
         "lang": "pt",
         "selected_option": 3,
@@ -13844,7 +13844,7 @@
     },
     {
         "id": "en_2026-11-16_2",
-        "date": "2026-11-16",
+        "date": "2026-11-11",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -13914,7 +13914,7 @@
     },
     {
         "id": "pt_2026-11-17_1",
-        "date": "2026-11-17",
+        "date": "2026-11-16",
         "slot": 1,
         "lang": "pt",
         "selected_option": 2,
@@ -14149,7 +14149,7 @@
     },
     {
         "id": "pt_2026-11-17_2",
-        "date": "2026-11-17",
+        "date": "2026-05-02",
         "slot": 2,
         "lang": "pt",
         "selected_option": 4,
@@ -14426,7 +14426,7 @@
     },
     {
         "id": "en_2026-11-17_1",
-        "date": "2026-11-17",
+        "date": "2026-11-16",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -14496,7 +14496,7 @@
     },
     {
         "id": "en_2026-11-17_2",
-        "date": "2026-11-17",
+        "date": "2026-05-02",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -15430,7 +15430,7 @@
     },
     {
         "id": "pt_2026-11-19_2",
-        "date": "2026-11-19",
+        "date": "2026-11-16",
         "slot": 2,
         "lang": "pt",
         "selected_option": 1,
@@ -15671,7 +15671,7 @@
                 "caption": "In 2017, economist João César das Neves said in an interview that Portugal is a socialist country and that we are a country that loves the State and the State's affection.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "caption_instagram": "In 2017, economist João César das Neves said in an interview that Portugal is a socialist country and that we are a country that loves the State and the State's affection.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "caption_facebook": "In 2017, economist João César das Neves said in an interview that Portugal is a socialist country and that we are a country that loves the State and the State's affection.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Economy",
-                "year": "2017",
+                "year": "2018",
                 "summary": "Reflection on the country's political culture and economy in relation to the State's role in society.",
                 "summary_en": "Reflection on the country's political culture and economy in relation to the State's role in society.",
                 "body": "In 2017, economist João César das Neves said in an interview that Portugal is a socialist country and that we are a country that loves the State and the State's affection. The interview reflects on the country's political culture and economy and the role of the State in society.",
@@ -15721,7 +15721,7 @@
     },
     {
         "id": "en_2026-11-19_2",
-        "date": "2026-11-19",
+        "date": "2026-11-16",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -16061,7 +16061,7 @@
     },
     {
         "id": "pt_2026-11-20_2",
-        "date": "2026-11-20",
+        "date": "2026-06-18",
         "slot": 2,
         "lang": "pt",
         "selected_option": 2,
@@ -16305,7 +16305,7 @@
     },
     {
         "id": "en_2026-11-20_2",
-        "date": "2026-11-20",
+        "date": "2026-06-18",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -17457,7 +17457,7 @@
     },
     {
         "id": "pt_2026-11-22_2",
-        "date": "2026-11-22",
+        "date": "2026-11-21",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -17550,7 +17550,7 @@
     },
     {
         "id": "en_2026-11-22_2",
-        "date": "2026-11-22",
+        "date": "2026-11-21",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -17881,7 +17881,7 @@
     },
     {
         "id": "pt_2026-11-23_2",
-        "date": "2026-11-23",
+        "date": "2026-11-18",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -18007,7 +18007,7 @@
     },
     {
         "id": "en_2026-11-23_1",
-        "date": "2026-11-23",
+        "date": "2026-11-02",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -18030,7 +18030,7 @@
                 "caption": "In 2016, Portugal announced plans for new labor legislation aimed at closing the gender pay gap in the workforce, marking a significant step toward workplace equality.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "caption_instagram": "In 2016, Portugal announced plans for new labor legislation aimed at closing the gender pay gap in the workforce, marking a significant step toward workplace equality.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "caption_facebook": "In 2016, Portugal announced plans for new labor legislation aimed at closing the gender pay gap in the workforce, marking a significant step toward workplace equality.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Economy",
-                "year": "2016",
+                "year": "2017",
                 "summary": "Government announces proposal of law to reduce wage inequality, structural social justice measure",
                 "summary_en": "Government announces proposal of law to reduce wage inequality, structural social justice measure",
                 "body": "In 2016, the Portuguese government announced its intention to approve new legislation designed to combat gender-based wage inequality, one of the most debated topics in the country's economic and social landscape. The executive justified the measure through the need to reduce persistent pay disparities in the labor market despite progress made in recent decades.\n\nThe context reveals that, although Portugal has advanced in equality policies, the average wage gap between men and women continued to hover around 15% in key sectors, according to data from the National Statistics Institute. The new law imposes stricter obligations on companies, including periodic salary audits and transparency in remuneration disclosure by professional category. The goal is to eliminate indirect discrimination and ensure that work of equal value receives equivalent compensation.\n\nDuring the process, the Ministry of State Modernization and Public Administration led negotiations with social partners, including unions and business associations. General consensus pointed to the need to balance business competitiveness with social justice, avoiding disproportionate bureaucratic burdens while guaranteeing effective oversight mechanisms. The legislation was designed to be applicable to both the public and private sectors, reinforcing the principle of pay equality as a fundamental pillar of democracy.\n\nThe lasting relevance of this measure lies in its potential to transform deeply rooted structures in the labor market. By institutionalizing pay transparency and mandating the correction of disparities, the government not only responds to a matter of justice but also boosts productivity and female talent retention. Expectations are that, over time, the new law will contribute to greater female participation in leadership positions and a structural reduction of the wage gap, aligning Portugal with European best practices on gender equality in the workplace.",
@@ -18077,7 +18077,7 @@
     },
     {
         "id": "en_2026-11-23_2",
-        "date": "2026-11-23",
+        "date": "2026-11-18",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -18663,7 +18663,7 @@
     },
     {
         "id": "en_2026-11-24_1",
-        "date": "2026-11-24",
+        "date": "2026-03-07",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -21864,7 +21864,7 @@
     },
     {
         "id": "pt_2026-11-30_1",
-        "date": "2026-11-30",
+        "date": "2026-10-08",
         "slot": 1,
         "lang": "pt",
         "selected_option": 9,
@@ -22376,7 +22376,7 @@
     },
     {
         "id": "pt_2026-11-30_2",
-        "date": "2026-11-30",
+        "date": "2026-07-17",
         "slot": 2,
         "lang": "pt",
         "selected_option": 4,
@@ -22841,7 +22841,7 @@
     },
     {
         "id": "pt_2026-12-01_1",
-        "date": "2026-12-01",
+        "date": "2026-11-21",
         "slot": 1,
         "lang": "pt",
         "selected_option": 4,
@@ -23179,7 +23179,7 @@
     },
     {
         "id": "pt_2026-12-01_2",
-        "date": "2026-12-01",
+        "date": "2026-07-13",
         "slot": 2,
         "lang": "pt",
         "selected_option": 2,
@@ -24030,7 +24030,7 @@
     },
     {
         "id": "pt_2026-12-03_1",
-        "date": "2026-12-03",
+        "date": "2026-11-07",
         "slot": 1,
         "lang": "pt",
         "selected_option": 0,
@@ -24270,7 +24270,7 @@
     },
     {
         "id": "pt_2026-12-03_2",
-        "date": "2026-12-03",
+        "date": "2026-11-10",
         "slot": 2,
         "lang": "pt",
         "selected_option": 1,
@@ -24502,7 +24502,7 @@
     },
     {
         "id": "pt_2026-12-04_1",
-        "date": "2026-12-04",
+        "date": "2026-08-01",
         "slot": 1,
         "lang": "pt",
         "selected_option": 3,
@@ -24858,7 +24858,7 @@
     },
     {
         "id": "pt_2026-12-04_2",
-        "date": "2026-12-04",
+        "date": "2026-04-19",
         "slot": 2,
         "lang": "pt",
         "selected_option": 2,
@@ -53003,7 +53003,7 @@
     },
     {
         "id": "en_2026-11-30_1",
-        "date": "2026-11-30",
+        "date": "2026-10-08",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -53075,7 +53075,7 @@
     },
     {
         "id": "en_2026-11-30_2",
-        "date": "2026-11-30",
+        "date": "2026-07-17",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -53147,7 +53147,7 @@
     },
     {
         "id": "en_2026-12-01_1",
-        "date": "2026-12-01",
+        "date": "2026-11-21",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -53219,7 +53219,7 @@
     },
     {
         "id": "en_2026-12-01_2",
-        "date": "2026-12-01",
+        "date": "2026-07-13",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -53291,7 +53291,7 @@
     },
     {
         "id": "en_2026-12-03_1",
-        "date": "2026-12-03",
+        "date": "2026-11-07",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -53363,7 +53363,7 @@
     },
     {
         "id": "en_2026-12-03_2",
-        "date": "2026-12-03",
+        "date": "2026-11-10",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -53435,7 +53435,7 @@
     },
     {
         "id": "en_2026-12-04_1",
-        "date": "2026-12-04",
+        "date": "2026-08-01",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -53508,7 +53508,7 @@
     },
     {
         "id": "en_2026-12-04_2",
-        "date": "2026-12-04",
+        "date": "2026-04-19",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
