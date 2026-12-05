@@ -25579,7 +25579,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-05_2-bg.jpg",
         "review_action": "",
         "review_note": "Aprovada pelo utilizador a 5 dez (opcao 6 da tarde, 5 de dezembro).",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
@@ -25891,8 +25891,8 @@
                 "highlight_text_en": "Treason",
                 "caption_narrative_en": "A new study projects local lodging will contribute 432 million euros to Portugal's economy this year. The sector attracted nearly 1.9 million travelers, who spent an average of 637.74 euros each.",
                 "body_en": "Local accommodation is set to generate an economic impact of 432 million euros this year in Portugal, a study says. It was used by about 1.9 million travellers, spending an average of 637.74 euros per person.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-05_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/kg6YKgwr/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/0jVPqj6W/9fec9bfe362c20fc8a5935a95e64e258",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -25903,7 +25903,14 @@
                 "source_profile": "observador.pt",
                 "score": 55
             }
-        ]
+        ],
+        "instagram_id": "18079443116764096",
+        "instagram_url": "https://www.instagram.com/p/DgkR1aMjIMw/",
+        "published_at": "2026-12-05T12:28:25.573827",
+        "instagram_story_id": "18108296726458128",
+        "facebook_id": "1030669413467151_122141445944824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122141445944824703",
+        "facebook_story_id": "1191965406823375"
     },
     {
         "id": "pt_2026-12-06_1",
@@ -53656,7 +53663,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-05_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-05_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -53701,14 +53708,21 @@
                 "article_url": "https://arquivo.pt/wayback/20191207054635/https://observador.pt/2019/12/05/alojamento-local-deve-gerar-impacto-economico-de-432-milhoes-de-euros-este-ano-em-portugal-diz-estudo/",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-05_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/rYBzss3/post-en.jpg",
+                "image_delete_url": "https://ibb.co/ff3yvv9/b3dc86a84306f2d5244b2c6cf985c93e",
                 "local_image_path": "site/images/approved/en_2026-12-05_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-05_2-fundo.jpg",
                 "caption_en": "Local accommodation is set to generate an economic impact of 432 million euros this year in Portugal, a study says. It was used by about 1.9 million travellers, spending an average of 637.74 euros per person.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "link": "https://arquivo.pt/wayback/20191207054635/https://observador.pt/2019/12/05/alojamento-local-deve-gerar-impacto-economico-de-432-milhoes-de-euros-este-ano-em-portugal-diz-estudo/"
             }
-        ]
+        ],
+        "instagram_id": "18289240669293458",
+        "instagram_url": "https://www.instagram.com/p/DgkR7mtjCij/",
+        "published_at": "2026-12-05T12:29:11.844105",
+        "instagram_story_id": "18031590413920322",
+        "facebook_id": "1318455601360516_122116710441541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122116710441541219",
+        "facebook_story_id": "918351731298804"
     }
 ]
