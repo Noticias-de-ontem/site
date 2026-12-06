@@ -1474,6 +1474,92 @@ def build_payload():
         if pid.startswith("en_"):
             en_posts_by_key[pid[3:]] = post  # key = "2026-11-02_1"
 
+    # GARANTIA DE PARIDADE EN: todo post PT publicado tem obrigatoriamente
+    # uma entrada EN correspondente (apenas no site, sem redes sociais).
+    # Isto evita que posts fiquem sem versao EN no futuro.
+    def _ensure_en_entry(pt_post):
+        pt_key = clean_text(pt_post.get("id") or "")
+        if not pt_key.startswith("pt_"):
+            return
+        pt_short = pt_key[3:]
+        if pt_short in en_posts_by_key:
+            return
+        date_str = str(pt_post.get("date") or "")
+        slot = pt_post.get("slot", 1)
+        en_id = f"en_{date_str}_{slot}"
+        # Evitar criar duplicatas se ja existir uma entrada EN com esse id na lista
+        if any(str(p.get("id") or "") == en_id for p in all_posts):
+            return
+        opts = pt_post.get("options") or []
+        idx = pt_post.get("selected_option", 0)
+        pt_opt = opts[idx] if isinstance(idx, int) and 0 <= idx < len(opts) else (opts[0] if opts else {})
+        en_entry = {
+            "id": en_id,
+            "date": pt_post.get("date"),
+            "slot": slot,
+            "lang": "en",
+            "selected_option": 0,
+            "layout_override": "",
+            "theme_suggestion": "",
+            "manual_background_url": pt_post.get("manual_background_url", ""),
+            "review_action": "",
+            "review_note": "Entrada EN gerada automaticamente por garantia de paridade (site apenas, sem redes sociais).",
+            "status": pt_post.get("status", "published"),
+            "generated_month": pt_post.get("generated_month", ""),
+            "external_suggestions": [],
+            "options": [{
+                "year": pt_opt.get("year", ""),
+                "category": pt_opt.get("category", "ATUALIDADE"),
+                "editorial_tier": pt_opt.get("editorial_tier", "medium"),
+                "title": str(pt_opt.get("title_en") or pt_opt.get("title") or ""),
+                "highlight_text": pt_opt.get("highlight_text", ""),
+                "overlay_description": pt_opt.get("overlay_description", ""),
+                "image_theme": pt_opt.get("image_theme", ""),
+                "layout_preference": "",
+                "breaking_candidate": False,
+                "conditional_trigger": "",
+                "caption": str(pt_opt.get("summary_en") or pt_opt.get("summary") or ""),
+                "summary": pt_opt.get("summary", ""),
+                "title_en": str(pt_opt.get("title_en") or pt_opt.get("title") or ""),
+                "summary_en": str(pt_opt.get("summary_en") or pt_opt.get("summary") or ""),
+                "body_en": str(pt_opt.get("body_en") or pt_opt.get("body") or ""),
+                "relevance": pt_opt.get("relevance", {}),
+                "article_url": pt_opt.get("article_url", ""),
+                "source_url": pt_opt.get("source_url", pt_opt.get("article_url", "")),
+                "source_platform": pt_opt.get("source_platform", ""),
+                "source_profile": pt_opt.get("source_profile", ""),
+                "networks": [],
+                "body": pt_opt.get("body", ""),
+                "highlight_text_en": pt_opt.get("highlight_text_en", ""),
+                "caption_narrative_en": str(pt_opt.get("summary_en") or pt_opt.get("summary") or ""),
+                "image_url": pt_opt.get("image_url", ""),
+                "image_delete_url": pt_opt.get("image_delete_url", ""),
+                "local_image_path": pt_opt.get("local_image_path", ""),
+                "background_source_url": pt_opt.get("background_source_url", ""),
+                "local_background_path": pt_opt.get("local_background_path", ""),
+                "caption_instagram": str(pt_opt.get("summary_en") or pt_opt.get("summary") or ""),
+                "caption_facebook": str(pt_opt.get("summary_en") or pt_opt.get("summary") or ""),
+                "link": pt_opt.get("link", ""),
+                "caption_en": str(pt_opt.get("summary_en") or pt_opt.get("summary") or ""),
+                "score": pt_opt.get("score", 0),
+            }],
+            "instagram_id": pt_post.get("instagram_id", ""),
+            "instagram_url": "",
+            "published_at": pt_post.get("published_at", ""),
+            "instagram_story_id": "",
+            "facebook_id": pt_post.get("facebook_id", ""),
+            "facebook_url": "",
+            "facebook_story_id": "",
+        }
+        all_posts.append(en_entry)
+        en_posts_by_key[pt_short] = en_entry
+        print(f"[build_site] Criada entrada EN automatica: {en_id}")
+
+    for post in list(all_posts):
+        pid = clean_text(post.get("id") or "")
+        if pid.startswith("pt_") and str(post.get("status") or "published").lower() == "published":
+            _ensure_en_entry(post)
+
     items = []
     seen_titles_build = {}
     for post in all_posts:
