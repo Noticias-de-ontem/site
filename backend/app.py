@@ -35,7 +35,7 @@ from backend.topic_service import load_site_data
 ROOT = Path(__file__).resolve().parents[1]
 SITE_DIR = ROOT / "site"
 # Manter em sincronia com build_site.py SITE_ASSET_VERSION.
-SITE_ASSET_VERSION = "20260913o"
+SITE_ASSET_VERSION = "20261206a"
 DEFAULT_PUBLIC_URL = "https://www.noticiasdeontem.pt/"
 TOPIC_MAX_ACTIVE_JOBS = positive_int("TOPIC_MAX_ACTIVE_JOBS", 8)
 TOPIC_JOB_SLOT_TTL_SECONDS = positive_int("TOPIC_JOB_SLOT_TTL_SECONDS", 7200)
@@ -190,7 +190,10 @@ def public_site_url():
 
 
 def absolute_site_url(path=""):
-    return f"{public_site_url()}/{str(path or '').lstrip('/')}"
+    raw = str(path or "").strip()
+    if raw.startswith(("http://", "https://")):
+        return raw
+    return f"{public_site_url()}/{raw.lstrip('/')}"
 
 
 def story_title(item):
@@ -203,7 +206,7 @@ def story_title(item):
 
 def find_snapshot_item(site_payload, page_id):
     for item in site_payload.get("all", []):
-        if str(item.get("page_id") or "") == page_id:
+        if str(item.get("page_id") or "") == page_id or str(item.get("page_id_en") or "") == page_id:
             return item
     recommendations = (site_payload.get("calendar") or {}).get("recommendations_by_day") or {}
     for items in recommendations.values():

@@ -187,15 +187,45 @@ def _pick_en_highlight(title_en, en_candidate=""):
     return words[0] if words else ""
 
 
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
+_WEEKDAY_RE = re.compile(
+    r"\b(?:segunda-feira|terça-feira|quarta-feira|quinta-feira|sexta-feira|sábado|domingo|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+    re.IGNORECASE,
+)
+
+
+def _strip_cjk(value):
+    return re.sub(r"[ \t]{2,}", " ", _CJK_RE.sub("", str(value or ""))).strip()
+
+
+def _has_weekday_or_incomplete(text):
+    t = str(text or "").strip()
+    if not t:
+        return True
+    if _WEEKDAY_RE.search(t):
+        return True
+    return t[-1] not in '.!?"»”\')'
+
+
 def _resolve_local_background(pt_entry, pt_opt):
+    pt_id = str(pt_entry.get("id") or "").strip()
     candidates = [
         pt_opt.get("local_background_path") or "",
         pt_entry.get("manual_background_url") or "",
     ]
+    if pt_id:
+        for ext in ("jpg", "jpeg", "png", "webp"):
+            candidates.append(f"site/images/backgrounds/{pt_id}-bg.{ext}")
     for raw in candidates:
         val = str(raw or "").strip()
-        if not val or val.startswith(("http://", "https://")):
+        if not val:
             continue
+        if val.startswith(("http://", "https://")):
+            if "/images/backgrounds/" in val:
+                val = "site/images/backgrounds/" + val.split("/images/backgrounds/", 1)[1].split("?")[0]
+            else:
+                continue
         norm = val.replace("\\", "/")
         direct = Path(norm)
         if direct.is_file():
@@ -217,11 +247,18 @@ def ensure_option_en_fields(option, pool=None, need_caption_en=False):
     pool = pool or NvidiaKeyPool(load_nvidia_api_keys())
     relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else {}
 
-    has_title_en = bool(str(option.get("title_en") or "").strip())
-    has_summary_en = bool(str(option.get("summary_en") or "").strip())
-    has_body_en = len(str(option.get("body_en") or "").split()) >= 120
+    # Limpar highlight_text_en órfão/lixo que não pertença ao title_en atual.
+    cur_title_en = str(option.get("title_en") or "").strip()
+    cur_h_en = str(option.get("highlight_text_en") or "").strip()
+    if cur_h_en and cur_title_en and cur_h_en.lower() not in cur_title_en.lower():
+        option["highlight_text_en"] = _pick_en_highlight(cur_title_en)
+
+    has_title_en = bool(cur_title_en) and not _WEEKDAY_RE.search(cur_title_en)
+    has_summary_en = bool(str(option.get("summary_en") or "").strip()) and not _WEEKDAY_RE.search(str(option.get("summary_en") or ""))
+    cur_body_en = str(option.get("body_en") or "").strip()
+    has_body_en = len(cur_body_en.split()) >= 120 and not _has_weekday_or_incomplete(cur_body_en) and not _CJK_RE.search(cur_body_en)
     has_just_en = bool(str(relevance.get("justification_en") or "").strip())
-    has_caption_en = bool(str(option.get("caption_narrative_en") or "").strip())
+    has_caption_en = bool(str(option.get("caption_narrative_en") or "").strip()) and not _WEEKDAY_RE.search(str(option.get("caption_narrative_en") or ""))
 
     if has_title_en and has_summary_en and has_body_en and (has_just_en or not relevance.get("justification")) and (not need_caption_en or has_caption_en):
         return False
@@ -231,13 +268,17 @@ def ensure_option_en_fields(option, pool=None, need_caption_en=False):
 
     level = relevance.get("level") or 4
     word_target = {1: "500-700", 2: "500-700", 3: "350-450", 4: "220-320", 5: "180-240"}.get(level, "220-320")
-    pt_body = str(option.get("body") or "").strip()
+    pt_body = _strip_cjk(option.get("body") or "")
     pt_caption = strip_caption_metadata(option.get("caption_instagram") or option.get("caption") or "")
     pt_just = str(relevance.get("justification") or "").strip()
 
     prompt = f"""Translate and adapt this historical Portuguese news item into natural, idiomatic United States English (journalistic tone, factual, never literal word-for-word translation).
 Pretend the social caption is published on the day it happened (never say "on this day" or "years ago", integrate the year {option.get("year")} naturally inside the narrative).
-Never invent facts, quotes, or numbers not supported by the Portuguese text.
+STRICT RULES:
+- Never invent facts, quotes, party names, framing, or dates not supported by the Portuguese text. Do NOT pad with unverified historical background.
+- NEVER mention days of the week (never write Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, or Sunday).
+- Translate "Assembleia da República" as "Portuguese Parliament" or "Assembly of the Republic" (NEVER "Assembly of Representatives").
+- Every sentence and paragraph must end with complete punctuation (no truncated endings).
 
 Year: {option.get("year")}
 Category: {option.get("category")}
@@ -250,12 +291,12 @@ Portuguese Article Body:
 
 Return ONLY valid JSON with these exact keys:
 {{
-  "title_en": "Sharp, natural US English headline (max 12 words, no year at the end unless essential)",
-  "highlight_en": "1 key word that appears verbatim inside title_en (or empty string)",
-  "summary_en": "Natural US English subtitle/overlay sentence (10-18 words, no hashtags, no CTA)",
-  "caption_narrative_en": "Engaging 2-4 sentence social media summary in US English weaving in the year {option.get('year')} naturally (no disclaimer, no CTA, no hashtags)",
+  "title_en": "Sharp, natural US English headline (max 12 words, no year at the end unless essential, no weekday names)",
+  "highlight_en": "1-2 key words that appear verbatim inside title_en (or empty string)",
+  "summary_en": "Natural US English subtitle/overlay sentence (10-18 words, no hashtags, no CTA, no weekday names)",
+  "caption_narrative_en": "Engaging 2-4 sentence social media summary in US English weaving in the year {option.get('year')} naturally (no disclaimer, no CTA, no hashtags, no weekday names)",
   "justification_en": "1-2 short sentences in US English translating/adapting the relevance justification (max 28 words)",
-  "body_en": "Complete factual journalistic article in US English ({word_target} words, minimum 180 words, separated into 3-5 paragraphs with \\n\\n)"
+  "body_en": "Complete factual journalistic article in US English ({word_target} words, minimum 180 words, separated into 3-5 paragraphs with \\n\\n, faithful to the Portuguese text, no weekday names)"
 }}"""
 
     changed = False
@@ -266,23 +307,29 @@ Return ONLY valid JSON with these exact keys:
             if not isinstance(data, dict):
                 continue
             if not has_title_en and data.get("title_en"):
-                option["title_en"] = str(data["title_en"]).strip()
-                changed = True
+                t_cand = _strip_cjk(data["title_en"])
+                if t_cand and not _WEEKDAY_RE.search(t_cand):
+                    option["title_en"] = t_cand
+                    changed = True
             if data.get("highlight_en") and not option.get("highlight_text_en"):
                 option["highlight_text_en"] = _pick_en_highlight(option.get("title_en"), data.get("highlight_en"))
             if not has_summary_en and data.get("summary_en"):
-                option["summary_en"] = str(data["summary_en"]).strip()
-                changed = True
+                s_cand = _strip_cjk(data["summary_en"])
+                if s_cand and not _WEEKDAY_RE.search(s_cand):
+                    option["summary_en"] = s_cand
+                    changed = True
             if data.get("caption_narrative_en"):
-                option["caption_narrative_en"] = str(data["caption_narrative_en"]).strip()
-                changed = True
+                c_cand = _strip_cjk(data["caption_narrative_en"])
+                if c_cand and not _WEEKDAY_RE.search(c_cand):
+                    option["caption_narrative_en"] = c_cand
+                    changed = True
             if data.get("justification_en") and isinstance(relevance, dict):
-                relevance["justification_en"] = str(data["justification_en"]).strip()
+                relevance["justification_en"] = _strip_cjk(data["justification_en"])
                 option["relevance"] = relevance
                 changed = True
-            body_en = str(data.get("body_en") or "").strip()
+            body_en = _strip_cjk(data.get("body_en") or "")
             min_words = 120 if attempt < 2 else 80
-            if not has_body_en and len(body_en.split()) >= min_words:
+            if not has_body_en and len(body_en.split()) >= min_words and not _has_weekday_or_incomplete(body_en):
                 option["body_en"] = body_en
                 changed = True
             if option.get("title_en") and option.get("summary_en") and len(str(option.get("body_en") or "").split()) >= min_words:

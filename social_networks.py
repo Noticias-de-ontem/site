@@ -51,31 +51,15 @@ def fold_category(category):
 
 
 def networks_for_option(category, level):
-    """Devolve a lista de redes sociais recomendadas para a categoria e nível."""
-    folded = fold_category(category)
-    if level in (1, 2):
-        return list(NETWORKS)
-    result = []
-    for network, cats in NETWORK_CATEGORY_RULES.items():
-        if folded in cats:
-            result.append(network)
-    return result or ["instagram"]
+    """Devolve a lista de redes sociais recomendada (sempre ambas as redes)."""
+    del category, level
+    return list(NETWORKS)
 
 
 def normalize_networks(raw, category="", level=None):
-    """Normaliza a lista de redes: converte strings, filtra inválidas, fallback."""
-    if isinstance(raw, str):
-        import json as _json
-        try:
-            raw = _json.loads(raw)
-        except Exception:
-            raw = [raw]
-    if not isinstance(raw, list):
-        raw = []
-    valid = [n for n in raw if n in NETWORKS]
-    if not valid and category:
-        valid = networks_for_option(category, level)
-    return valid or ["instagram"]
+    """Normaliza a lista de redes: garante sempre ambas as redes ("instagram", "facebook")."""
+    del raw, category, level
+    return list(NETWORKS)
 
 
 def networks_prompt_rules():
@@ -83,12 +67,10 @@ def networks_prompt_rules():
         f"{network}: {', '.join(sorted(cats))}"
         for network, cats in NETWORK_CATEGORY_RULES.items()
     )
-    return """NETWORK TARGETING (mandatory for every option):
-- Add "networks": a JSON array choosing which of our social networks this story fits: "instagram", "facebook".
-- Audience profiles: {categories}.
-- Choose based on where the TARGET audience engages best with this specific story. Most stories belong to ONE network; two networks only when the story genuinely fits both audiences.
-- BOTH networks are allowed ONLY for historic landmark / major event stories (relevance level 1-2) that a very wide audience cares about.
-- Never choose a network whose audience has no interest in the story."""
+    return f"""NETWORK TARGETING (mandatory for every option):
+- Add "networks": ["instagram", "facebook"].
+- Audience profiles (reference only): {categories}.
+- Always include BOTH "instagram" and "facebook" in "networks"."""
 
 
 # ---------------------------------------------------------------------------

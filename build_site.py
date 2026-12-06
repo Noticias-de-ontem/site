@@ -32,7 +32,7 @@ CDXJ_BUILDER_FILE = ROOT / "build_arquivo_cdxj_index.py"
 INSTAGRAM_SCRAPER_FILE = ROOT / "scraper.py"
 ICON_SOURCE = ROOT / "images" / "noticias_de_ontem_icon.png"
 ICON_ASSET = "icon.png"
-SITE_ASSET_VERSION = "20261028a"
+SITE_ASSET_VERSION = "20261206a"
 SITE_FONTS = [
     "Montserrat-Regular.ttf",
     "Montserrat-Medium.ttf",
@@ -107,7 +107,10 @@ def static_site_only():
 
 
 def absolute_site_url(path=""):
-    return f"{public_site_url().rstrip('/')}/{str(path or '').lstrip('/')}"
+    raw = str(path or "").strip()
+    if raw.startswith(("http://", "https://")):
+        return raw
+    return f"{public_site_url().rstrip('/')}/{raw.lstrip('/')}"
 
 
 def seo_block(
@@ -593,6 +596,30 @@ def _fold_to_ascii(value):
     return "".join(char for char in normalized if not unicodedata.combining(char))
 
 
+_EN_CATEGORY_MAP = {
+    "economia": "economy",
+    "sociedade": "society",
+    "politica": "politics",
+    "mundial": "world",
+    "mundo": "world",
+    "educacao": "education",
+    "justica": "justice",
+    "cultura": "culture",
+    "saude": "health",
+    "desporto": "sports",
+    "ciencia": "science",
+    "tecnologia": "technology",
+    "historia": "history",
+    "atualidade": "news",
+}
+
+
+def english_category(value):
+    """Categoria EN estável para slugs de rotas EN e dados estruturados."""
+    folded = _fold_to_ascii(value)
+    return _EN_CATEGORY_MAP.get(folded, folded or "news")
+
+
 def news_url_path(item, taken_paths=None):
     """URL limpo estilo jornal: /noticia/AAAA/MM/DD/slug-do-título-d8/.
 
@@ -676,9 +703,22 @@ def resolve_wayback_for_build(title, year, fallback_url=""):
     return result
 
 
+def _is_placeholder_source_url(source_url):
+    text = clean_text(source_url).lower()
+    if not text:
+        return True
+    if "wikipedia.org" in text or "wikimedia.org" in text:
+        return True
+    if "/wayback/20240101000000" in text or "/wayback/20250101000000" in text:
+        return True
+    return False
+
+
 def arquivo_screenshot_url(source_url):
     source_url = clean_text(source_url)
-    if not source_url or ("arquivo.pt/wayback/" not in source_url and "arquivo.pt/noFrame/replay/" not in source_url):
+    if not source_url or _is_placeholder_source_url(source_url):
+        return ""
+    if "arquivo.pt/wayback/" not in source_url and "arquivo.pt/noFrame/replay/" not in source_url:
         return ""
     replay_url = source_url.replace("/wayback/", "/noFrame/replay/")
     return f"https://arquivo.pt/screenshot/?url={quote(replay_url, safe='')}"
@@ -927,6 +967,50 @@ def build_registry_lookup(records):
     return by_post_id
 
 
+def resolve_background_source(post_id, option, post=None):
+    """Encontra a foto de fundo limpa (sem texto) a partir da opção ou dos espelhos locais."""
+    candidates = [
+        option.get("local_background_path"),
+        post.get("manual_background_url") if isinstance(post, dict) else "",
+    ]
+    pid = clean_text(post_id)
+    if pid:
+        for ext in ("jpg", "jpeg", "png", "webp"):
+            candidates.append(f"site/images/backgrounds/{pid}-bg.{ext}")
+            candidates.append(f"images/backgrounds/{pid}-fundo.{ext}")
+        if pid.startswith("pt_"):
+            en_pid = f"en_{pid[3:]}"
+            for ext in ("jpg", "jpeg", "png", "webp"):
+                candidates.append(f"site/images/backgrounds/{en_pid}-bg.{ext}")
+                candidates.append(f"images/backgrounds/{en_pid}-fundo.{ext}")
+    for raw in candidates:
+        found = local_source_path(raw)
+        if found is not None:
+            return found
+    return None
+
+
+def resolve_local_approved_card(post_id, option):
+    """Fallback local para a capa aprovada apenas quando não há fotografia de fundo limpa."""
+    pid = clean_text(post_id)
+    if pid:
+        for ext in ("jpg", "jpeg", "png", "webp"):
+            cand = ROOT / "site" / "images" / "approved" / f"{pid}.{ext}"
+            if cand.is_file():
+                return cand
+    return local_source_path(option.get("local_image_path"))
+
+
+def _is_valid_local_snapshot(snapshot_path):
+    if not snapshot_path.is_file() or snapshot_path.stat().st_size <= 1024:
+        return False
+    try:
+        from scripts.collect_snapshots import is_valid_snapshot_bytes
+        return is_valid_snapshot_bytes(snapshot_path.read_bytes())
+    except Exception:
+        return True
+
+
 def post_to_site_item(post, registry_by_post_id):
     option = selected_option(post)
     if not option:
@@ -945,13 +1029,15 @@ def post_to_site_item(post, registry_by_post_id):
         or option.get("caption")
         or option.get("summary")
     )
-    image_path = clean_text(option.get("local_image_path"))
-    source_local_image = local_source_path(image_path)
     # A foto de fundo original (sem texto nem logótipos) alimenta os cartões e a página da
     # notícia, tal como nos sites de jornalismo; a capa com texto é estritamente para o Instagram.
-    background_local = local_source_path(option.get("local_background_path"))
+    background_local = resolve_background_source(post_id, option, post=post)
     card_source = background_local
     image = copy_site_image(card_source, f"{post.get('date', '')}-{post.get('slot', '')}-{title}") if card_source else ""
+    if not image:
+        approved_local = resolve_local_approved_card(post_id, option)
+        if approved_local:
+            image = copy_site_image(approved_local, f"{post.get('date', '')}-{post.get('slot', '')}-{post_id}")
     if not image:
         image = clean_text(option.get("image_url") or registry_record.get("image_url"))
 
@@ -1100,7 +1186,7 @@ def post_to_site_item(post, registry_by_post_id):
     snapshot_local = ASSETS_DIR / "snapshots" / f"{item['page_id']}.jpg"
     item["snapshot_url"] = (
         f"assets/snapshots/{snapshot_local.name}"
-        if snapshot_local.exists()
+        if _is_valid_local_snapshot(snapshot_local)
         else arquivo_screenshot_url(source_url)
     )
     return item
@@ -1417,6 +1503,25 @@ def build_payload():
                     item["summary_en"] = clean_text(item_en.get("summary"))
                 if not item.get("body_en"):
                     item["body_en"] = clean_text(item_en.get("body"))
+                # A versão EN usa SEMPRE os assets EN. Só se a entrada EN não tiver
+                # qualquer imagem é que se aceita um banner/fundo PT limpo (nunca
+                # um cartão social PT com texto em português).
+                for asset_field in ("image", "banner_image", "detail_image"):
+                    asset_value = clean_text(item_en.get(asset_field))
+                    if asset_value:
+                        item[f"{asset_field}_en"] = asset_value
+                if not item.get("image_en"):
+                    fallback_image = clean_text(item.get("banner_image")) or clean_text(item.get("image"))
+                    if fallback_image and "/images/approved/" not in fallback_image and "/images/review/" not in fallback_image:
+                        item["image_en"] = fallback_image
+                if not item.get("banner_image_en"):
+                    fallback_banner = clean_text(item.get("banner_image"))
+                    if fallback_banner and "/images/approved/" not in fallback_banner and "/images/review/" not in fallback_banner:
+                        item["banner_image_en"] = fallback_banner
+                if not item.get("detail_image_en"):
+                    fallback_detail = clean_text(item.get("detail_image"))
+                    if fallback_detail and "/images/approved/" not in fallback_detail and "/images/review/" not in fallback_detail:
+                        item["detail_image_en"] = fallback_detail
             en_opt_idx = en_post.get("selected_option", 0)
             en_opts = en_post.get("options", [])
             en_opt = en_opts[en_opt_idx] if en_opts and isinstance(en_opt_idx, int) and en_opt_idx < len(en_opts) else {}
@@ -1432,6 +1537,30 @@ def build_payload():
                 if not item.get("body_en"):
                     body_en_raw = en_opt.get("body") or en_opt.get("body_en") or ""
                     item["body_en"] = strip_hashtags(strip_social_disclaimer(body_en_raw))
+
+        # Posts antigos sem entrada EN separada: criar uma rota EN a partir dos
+        # campos traduzidos do próprio post PT. Nunca se inventa texto: a rota
+        # só nasce quando existe título EN e corpo EN.
+        if not item.get("url_path_en") and item.get("title_en") and item.get("body_en"):
+            category_en = clean_text(item.get("category_en")) or english_category(item.get("category"))
+            pseudo = {
+                "id": f"{item.get('id', '')}-en",
+                "title": item["title_en"],
+                "category": category_en,
+                "date": item.get("date", ""),
+                "slot": item.get("slot", 0),
+            }
+            path_en = news_url_path(pseudo)
+            existing_en_paths = {
+                clean_text(existing.get("url_path_en"))
+                for existing in items
+                if clean_text(existing.get("url_path_en"))
+            }
+            if path_en in existing_en_paths:
+                path_en = f"{path_en}-{news_page_id(pseudo)[8:16]}"
+            item["url_path_en"] = path_en
+            item["page_id_en"] = news_page_id(pseudo)
+            item["category_en"] = category_en
 
         # Obter justification_en com prioridade para a opção PT se definida
         pt_opt_idx = post.get("selected_option", 0)
@@ -1610,7 +1739,7 @@ def story_structured_data(item, canonical, image, lang="pt"):
     )
     year = clean_text(item.get("original_year"))
     if is_en and year and not re.search(rf"\b{re.escape(year)}\b", title):
-        title = f"{title} em {year}"
+        title = f"{title} in {year}"
     desc = clean_text(item.get("summary_en")) if is_en else clean_text(item.get("summary"))
     payload = {
         "@context": "https://schema.org",
@@ -1832,17 +1961,24 @@ def write_route_pages(payload):
         if url_path_en and title_en:
             canonical_path_en = f"{url_path_en}/"
             canonical_en = absolute_site_url(canonical_path_en)
-            desc_en = clean_text(item.get("summary_en")) or f"Consulte {title_en} e a fonte preservada no Arquivo.pt."
+            desc_en = clean_text(item.get("summary_en")) or f"Read {title_en} and the source preserved on Arquivo.pt."
             story_title_en = title_en
             year_val = clean_text(item.get("original_year"))
             if year_val and not re.search(rf"\b{re.escape(year_val)}\b", story_title_en):
-                story_title_en = f"{story_title_en} em {year_val}"
+                story_title_en = f"{story_title_en} in {year_val}"
+            image_path_en = clean_text(
+                item.get("detail_image_en")
+                or item.get("image_en")
+                or item.get("banner_image_en")
+                or image_path
+            ) or f"assets/{ICON_ASSET}"
+            image_en = absolute_site_url(image_path_en)
             story_seo_en = seo_block(
                 f"{story_title_en} | Notícias de Ontem",
                 desc_en,
                 canonical_path_en,
-                story_structured_data(item, canonical_en, image, lang="en"),
-                image_path=image_path,
+                story_structured_data(item, canonical_en, image_en, lang="en"),
+                image_path=image_path_en,
                 index=should_index,
                 og_type="article",
             )

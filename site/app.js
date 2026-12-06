@@ -855,9 +855,26 @@ function bannerTitle(item) {
   return cleanTitle(item).replace(/\s*\?+\s*/g, " ").replace(/\s{2,}/g, " ").trim();
 }
 
+function localizedImage(item, ...fields) {
+  if (!item) return "assets/icon.png";
+  if (state.lang === "en") {
+    for (const field of fields) {
+      if (item[`${field}_en`]) return item[`${field}_en`];
+    }
+  }
+  for (const field of fields) {
+    if (item[field]) return item[field];
+  }
+  return "assets/icon.png";
+}
+
 function newsPageUrl(item) {
-  // URL limpo estilo jornal (noticia/AAAA/MM/DD/slug-d8) quando existe.
+  // URL limpo estilo jornal (noticia/categoria/slug) quando existe.
+  if (state.lang === "en" && item?.url_path_en) return `${siteBasePath()}${item.url_path_en}/`;
   if (item?.url_path) return `${siteBasePath()}${item.url_path}/`;
+  if (state.lang === "en" && item?.page_id_en) {
+    return `${siteBasePath()}noticia/${encodeURIComponent(item.page_id_en)}/`;
+  }
   return item?.page_id
     ? `${siteBasePath()}noticia/${encodeURIComponent(item.page_id)}/`
     : "";
@@ -933,7 +950,7 @@ function updateDocumentMetadata() {
         path: newsPageUrl(item),
         type: "article",
       };
-      image = absolutePageUrl(assetPath(item.detail_image || item.image || item.banner_image || "assets/icon.png"));
+      image = absolutePageUrl(assetPath(localizedImage(item, "detail_image", "image", "banner_image")));
       if (String(item.status || "").toLowerCase() === "pending") robots = "noindex,follow";
       structured = {
         "@context": "https://schema.org",
@@ -1019,7 +1036,7 @@ function renderHero() {
     return;
   }
 
-  hero.style.backgroundImage = `url('${assetPath(item.banner_image || item.image || "assets/icon.png")}')`;
+  hero.style.backgroundImage = `url('${assetPath(localizedImage(item, "banner_image", "image"))}')`;
   // Título limpo (sem "?") + ano de volta na pílula pequena.
   setText("#hero-detail", bannerTitle(item));
   // Tamanho da letra ajustado ao comprimento: títulos longos encolhem em vez
@@ -1051,7 +1068,7 @@ function renderHero() {
 }
 
 function cardImage(item, linked = false) {
-  const src = assetPath(item.image || "assets/icon.png");
+  const src = assetPath(localizedImage(item, "image", "banner_image"));
   const image = `<img src="${escapeHtml(src)}" alt="">`;
   if (!linked || !item.page_id) return image;
   return `<a class="card-image-link" href="${escapeHtml(newsPageUrl(item))}" data-news-id="${escapeHtml(item.page_id)}" aria-label="${escapeHtml(titleWithYear(item))}">${image}</a>`;
@@ -1072,7 +1089,7 @@ function renderCarousel() {
   const items = state.data?.carousel || [];
   carousel.innerHTML = `<div class="carousel-track">${items.map((item) => {
     return `
-      <article class="story-card" style="background-image: url('${escapeHtml(assetPath(item.banner_image || item.image || "assets/icon.png"))}')">
+      <article class="story-card" style="background-image: url('${escapeHtml(assetPath(localizedImage(item, "banner_image", "image")))}')">
         <div class="story-shade"></div>
         <div class="content">
           <div class="meta">${cardMetaHtml(item)}</div>
@@ -1510,10 +1527,11 @@ function findNewsItem(pageId) {
     ...Object.values(state.data?.calendar?.recommendations_by_day || {}).flat(),
   ];
   return (
-    sources.find((item) => item && item.page_id === pageId) ||
-    // URL limpo: casar pelo caminho completo (noticia/AAAA/MM/DD/slug-d8).
-    sources.find((item) => item && item.url_path === pageId) ||
-    sources.find((item) => item && item.url_path && item.url_path.endsWith(`/${pageId}`)) ||
+    sources.find((item) => item && (item.page_id === pageId || item.page_id_en === pageId)) ||
+    // URL limpo: casar pelo caminho completo (noticia/categoria/slug).
+    sources.find((item) => item && (item.url_path === pageId || item.url_path_en === pageId)) ||
+    sources.find((item) => item && (item.url_path === `noticia/${pageId}` || item.url_path_en === `noticia/${pageId}`)) ||
+    sources.find((item) => item && ((item.url_path && item.url_path.endsWith(`/${pageId}`)) || (item.url_path_en && item.url_path_en.endsWith(`/${pageId}`)))) ||
     null
   );
 }
@@ -1689,7 +1707,7 @@ function renderNewsDetail() {
   }
 
   const title = titleWithYear(item);
-  const image = assetPath(item.detail_image || item.image || item.banner_image || "assets/icon.png");
+  const image = assetPath(localizedImage(item, "detail_image", "image", "banner_image"));
   const category = translateCategory(item.category || "");
   const dateLine = [
     item.date ? `${t("publishedOn")} ${formatDate(item.date)}` : "",

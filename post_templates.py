@@ -184,15 +184,15 @@ def _is_redundant_description(title, description):
     description_folded = _fold_text_for_compare(description)
     if not title_folded or not description_folded:
         return False
-    if description_folded in title_folded or title_folded in description_folded:
+    if description_folded == title_folded or description_folded in title_folded:
         return True
 
     title_words = {word for word in title_folded.split() if len(word) > 3}
     description_words = {word for word in description_folded.split() if len(word) > 3}
-    if not title_words or not description_words:
+    if len(description_words) < 5 or not title_words:
         return False
     overlap = len(title_words & description_words) / max(len(description_words), 1)
-    return overlap >= 0.72
+    return overlap >= 0.90
 
 
 def _build_background_search_query(title, background_query, category):

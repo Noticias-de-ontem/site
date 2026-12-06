@@ -684,17 +684,25 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
             ]):
                 continue
 
-            # Enforce date segment coherence: if URL contains an explicit date segment, it must match current year and month
-            m_date_seg = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/]", url)
-            if m_date_seg:
-                url_y = int(m_date_seg.group(1))
-                url_m = int(m_date_seg.group(2))
-                if url_y != int(year) or (url_m != int(month) and abs(url_m - int(month)) > 0):
+            # Enforce date segment coherence: if URL contains an explicit date segment, it must match current year, month, and day (when present)
+            m_full_date_seg = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/](\d{1,2})(?:[-_/]|$)", url)
+            if m_full_date_seg:
+                url_y = int(m_full_date_seg.group(1))
+                url_m = int(m_full_date_seg.group(2))
+                url_d = int(m_full_date_seg.group(3))
+                if url_y != int(year) or url_m != int(month) or url_d != int(day):
                     continue
             else:
-                m_year_seg = re.search(r"/(19\d\d|20\d\d)[-_/]", url)
-                if m_year_seg and int(m_year_seg.group(1)) != int(year):
-                    continue
+                m_date_seg = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/]", url)
+                if m_date_seg:
+                    url_y = int(m_date_seg.group(1))
+                    url_m = int(m_date_seg.group(2))
+                    if url_y != int(year) or url_m != int(month):
+                        continue
+                else:
+                    m_year_seg = re.search(r"/(19\d\d|20\d\d)[-_/]", url)
+                    if m_year_seg and int(m_year_seg.group(1)) != int(year):
+                        continue
 
             title = normalize_text(record.get("title") or record.get("metadata", {}).get("title") or "")
             if not title or len(title) < 8:

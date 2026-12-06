@@ -38,20 +38,27 @@ def collect(limit=None):
     downloaded = skipped = failed = 0
     for index, item in enumerate(targets, 1):
         target = SNAPSHOTS_DIR / f"{item['page_id']}.jpg"
-        if target.exists() and target.stat().st_size > 1024:
-            skipped += 1
-            continue
+        if target.exists():
+            if target.stat().st_size > 1024 and is_valid_snapshot_bytes(target.read_bytes()):
+                skipped += 1
+                continue
+            target.unlink(missing_ok=True)
         replay_url = item["source_url"].replace("/wayback/", "/noFrame/replay/")
         url = f"https://arquivo.pt/screenshot/?url={requests.utils.quote(replay_url, safe='')}"
         try:
             response = requests.get(url, timeout=180, headers={"User-Agent": "NoticiasDeOntem/1.0"})
-            if response.ok and response.headers.get("content-type", "").startswith(("image/", "application/octet-stream")) and len(response.content) > 1024:
+            if (
+                response.ok
+                and response.headers.get("content-type", "").startswith(("image/", "application/octet-stream"))
+                and len(response.content) > 1024
+                and is_valid_snapshot_bytes(response.content)
+            ):
                 target.write_bytes(response.content)
                 downloaded += 1
                 print(f"[{index}/{len(targets)}] ok: {item['page_id']} ({len(response.content) // 1024} KB)")
             else:
                 failed += 1
-                print(f"[{index}/{len(targets)}] falhou ({response.status_code}, {len(response.content)} B): {item['page_id']}")
+                print(f"[{index}/{len(targets)}] falhou ou invalida ({response.status_code}, {len(response.content)} B): {item['page_id']}")
         except Exception as exc:
             failed += 1
             print(f"[{index}/{len(targets)}] erro: {item['page_id']}: {exc}")

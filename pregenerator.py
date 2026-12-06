@@ -311,10 +311,19 @@ SUBSTANTIVE_ANNIVERSARY_MARKERS = [
 ]
 
 
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
+_WEEKDAY_RE = re.compile(
+    r"\b(?:segunda-feira|terça-feira|quarta-feira|quinta-feira|sexta-feira|sábado|domingo|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+    re.IGNORECASE,
+)
+
+
 def normalize_text(value, uppercase=False):
     if value is None:
         value = ""
     normalized = unicodedata.normalize("NFC", str(value)).strip()
+    normalized = re.sub(r"[ \t]{2,}", " ", _CJK_RE.sub("", normalized)).strip()
     return normalized.upper() if uppercase else normalized
 
 
@@ -818,6 +827,8 @@ def generate_option_body_with_ai(option):
         prompt = f"""Escreve o artigo da página desta notícia histórica, em português de Portugal, tom jornalístico, factual.
 Nível de relevância {level}: o corpo DEVE ter {word_target} palavras (mínimo absoluto 200).{consequences_rule}
 Estrutura: contexto → desenvolvimento → relevância duradoura. Nunca inventes factos, citações ou números que não estejam abaixo.
+NUNCA menciones dias da semana (nunca escrevas segunda-feira, terça-feira, quarta-feira, quinta-feira, sexta-feira, sábado ou domingo).
+Termina sempre o último parágrafo com pontuação completa (nunca cortes a meio de uma frase).
 
 Ano: {option.get("year")}
 Categoria: {option.get("category")}
@@ -831,7 +842,11 @@ Responde APENAS JSON válido: {{"body": "artigo completo"}}"""
                 response = nvidia_pool.chat_json(prompt, timeout=180)
                 payload = json.loads(response or "{}")
                 body_text = normalize_text(payload.get("body") or "")
-                if len(body_text.split()) >= 160:
+                if (
+                    len(body_text.split()) >= 160
+                    and not _WEEKDAY_RE.search(body_text)
+                    and body_text[-1] in '.!?"»”\')'
+                ):
                     option["body"] = body_text
                     existing_body = body_text
                     break
@@ -1175,10 +1190,14 @@ def resolve_verified_article_url(candidate_url, year, title=""):
 
     if raw and is_valid_article_url(raw):
         if "/wayback/" in raw.lower():
-            m_yr = re.search(r"/wayback/(\d{4})", raw)
-            if not m_yr or abs(int(m_yr.group(1)) - year_int) <= 1:
-                return raw
-            raw = ""
+            m_ts = re.search(r"/wayback/(\d{8,14})", raw)
+            if m_ts and m_ts.group(1) in {"20240101000000", "20250101000000"}:
+                raw = ""
+            else:
+                m_yr = re.search(r"/wayback/(\d{4})", raw)
+                if not m_yr or abs(int(m_yr.group(1)) - year_int) <= 1:
+                    return raw
+                raw = ""
         else:
             resolved = resolve_wayback_capture(raw, year_int, title=title)
             if resolved and is_valid_article_url(resolved):
@@ -1389,7 +1408,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
     1. TEMPORAL COHERENCE AND PLAUSIBILITY:
        - The post must read like factual breaking news happening today when the archival year is shown only in small print.
-       - NEVER include any year, month, or day in 	itle, overlay_description, caption, or summary. Stories must be written completely timelessly for delayed/historical publication (e.g. write 'Orçamento do Estado chumbado na Assembleia da República', NEVER 'Orçamento do Estado para 2022 chumbado').
+       - NEVER include any year, month, day, or weekday name (segunda-feira..domingo / Monday..Sunday) in title, overlay_description, caption, or summary. Stories must be written completely timelessly for delayed/historical publication (e.g. write 'Orçamento do Estado chumbado na Assembleia da República', NEVER 'Orçamento do Estado para 2022 chumbado' or 'esta sexta-feira').
        - NEVER use absolute or sensationalist historical claims like 'inédito', 'primeira vez na história', or 'acontecimento sem precedentes desde...'.
        - For lang='pt', STRICTLY REJECT domestic news of remote third countries (e.g. municipal/local health decrees in Liberia, smog in Beijing, provincial decrees in Latin America/Asia/Africa) whenever Portuguese or European stories exist. Prioritize Portugal, Portuguese institutions, society, and European events.
        - IMAGE THEME GUIDELINE: When the news concerns Portuguese institutional acts, government, or state organs (e.g. Presidente da República, Governo, Parlamento, São Bento, Belém), the image_theme query MUST explicitly specify Portuguese context (e.g. 'Palácio de Belém Lisboa', 'Assembleia da República Lisboa', 'Governo de Portugal São Bento'), NEVER generic words like 'posse governamental cerimonia' that could return images of Donald Trump or foreign leaders.
@@ -1502,6 +1521,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     relevance = normalize_relevance(option.get("relevance"))
                     option["relevance"] = relevance or default_relevance(lang)
                     if not option["title"] or not option["year"]:
+                        continue
+                    if _WEEKDAY_RE.search(option["title"]):
+                        print(f"[pregen] titulo com dia da semana descartado: {option['title'][:60]} ({option['year']})")
                         continue
                     if not _is_valid_option_title(option["title"]):
                         print(f"[pregen] titulo invalido descartado: {option['title'][:60]} ({option['year']})")
@@ -2091,10 +2113,11 @@ def refresh_marked_post_images(pending_posts):
             force_new_background=not bool(manual_background_url),
             selected_option_index=post.get("selected_option", 0),
         )
+        was_published = str(post.get("status") or "").strip().lower() == "published"
         post["options"] = clone_options(prepared_options)
         if post["selected_option"] >= len(post["options"]):
             post["selected_option"] = 0
-        post["status"] = "pending"
+        post["status"] = "published" if was_published else "pending"
         post["review_action"] = ""
         post["last_image_refresh_at"] = datetime.now().isoformat()
         changed = True
@@ -2202,21 +2225,23 @@ def regenerate_marked_posts(pending_posts):
             print(f"[{lang}] Sem noticias historicas para regenerar {date_str}.")
             continue
 
+        protected_statuses = {"approved", "published", "skip"}
         siblings = [
             post for post in pending_posts
             if post.get("lang", "pt") == lang and post.get("date", "") == date_str
         ]
-        approved_siblings = [
+        protected_siblings = [
             s for s in siblings
-            if s.get("status") == "approved" and s.get("review_action") != "regenerate"
+            if str(s.get("status") or "").strip().lower() in protected_statuses
+            and s.get("review_action") != "regenerate"
         ]
         avoid_notes = []
-        for app_sib in approved_siblings:
+        for app_sib in protected_siblings:
             app_opts = app_sib.get("options") or []
             app_sel = int(app_sib.get("selected_option", 0) or 0)
             if app_sel < len(app_opts):
                 app_opt = app_opts[app_sel]
-                avoid_notes.append(f"DO NOT duplicate this already-approved story on this day: {app_opt.get('title')} ({app_opt.get('year')})")
+                avoid_notes.append(f"DO NOT duplicate this already-approved/published story on this day: {app_opt.get('title')} ({app_opt.get('year')})")
 
         feedback_note = "\n".join(
             note for note in ([post.get("review_note", "") for post in grouped_targets] + avoid_notes) if note
@@ -2243,7 +2268,10 @@ def regenerate_marked_posts(pending_posts):
         slot_options_map = select_diverse_slot_options(options_list, post_date, all_selected_history, [1, 2])
 
         for sibling in siblings:
-            if sibling.get("status") == "approved" and sibling.get("review_action") != "regenerate":
+            if (
+                str(sibling.get("status") or "").strip().lower() in protected_statuses
+                and sibling.get("review_action") != "regenerate"
+            ):
                 continue
             slot = int(sibling.get("slot", 1))
             base_options = slot_options_map.get(slot, [])
@@ -3574,6 +3602,10 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
             deduped_candidates.append(cand)
 
     slot_options_map = {}
+    slot_primaries = {}
+    slot_scored_rest = {}
+    # 1.ª fase: escolher a opção principal de TODOS os slots primeiro para que
+    # as opções secundárias de um slot nunca esgotem as candidatas do slot seguinte.
     for slot in slots_to_create:
         if not deduped_candidates:
             break
@@ -3622,10 +3654,23 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
                 "tokens": cp_toks,
                 "title": chosen_primary.get("title", ""),
             })
-            remaining_sorted = [c for _, c, _ in scored_candidates if c is not chosen_primary]
-            slot_options = [chosen_primary] + remaining_sorted[:4]
-            slot_options_map[slot] = slot_options
-            deduped_candidates = [c for c in deduped_candidates if c not in slot_options]
+            slot_primaries[slot] = chosen_primary
+            slot_scored_rest[slot] = [c for _, c, _ in scored_candidates if c is not chosen_primary]
+            deduped_candidates = [c for c in deduped_candidates if c is not chosen_primary]
+
+    # 2.ª fase: distribuir até 4 alternativas por slot a partir das candidatas restantes.
+    assigned_backups = set()
+    for slot in slots_to_create:
+        primary = slot_primaries.get(slot)
+        if not primary:
+            continue
+        backups = [
+            c for c in slot_scored_rest.get(slot, [])
+            if c in deduped_candidates and id(c) not in assigned_backups
+        ][:4]
+        for b in backups:
+            assigned_backups.add(id(b))
+        slot_options_map[slot] = [primary] + backups
 
     return slot_options_map
 
