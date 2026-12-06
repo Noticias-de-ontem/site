@@ -25923,7 +25923,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-06_1-bg.jpg",
         "review_action": "",
         "review_note": "Aprovada por ele: manha opcao 4 (Climaximo), tarde opcao 6 (EDP sobreiros).",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
@@ -26132,8 +26132,8 @@
                 "body": "Ativistas do Climáximo pintaram e bloquearam jatos no aeródromo de Cascais.",
                 "highlight_text_en": "Portugal",
                 "caption_narrative_en": "In 2023, climate activists spray-painted and blocked aircraft at the Cascais airfield in Portugal. The protest targeted jets at the aerodrome, drawing attention to the group's environmental campaign.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-06_1.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/XfzrMLT8/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/FkBLC3tV/f5c20f4e1ffe55d7897de11c52873ad1",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -26247,7 +26247,14 @@
                 "caption_en": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
                 "score": 56
             }
-        ]
+        ],
+        "instagram_id": "18108971510201105",
+        "instagram_url": "https://www.instagram.com/p/DgmicxlDMfT/",
+        "published_at": "2026-12-06T09:32:18.924798",
+        "instagram_story_id": "18454095736133944",
+        "facebook_id": "1030669413467151_122141543186824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122141543186824703",
+        "facebook_story_id": "2394813408007785"
     },
     {
         "id": "pt_2026-12-06_2",
@@ -53899,7 +53906,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-06_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-06_1",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -53944,15 +53951,22 @@
                 "article_url": "https://arquivo.pt/wayback/20231206201707/https://observador.pt/2023/12/06/ativistas-do-climaximo-pintaram-e-bloquearam-jatos-no-aerodromo-de-cascais/",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-06_1.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/R4265NHM/post-en.jpg",
+                "image_delete_url": "https://ibb.co/zHs2kFfL/8da9e0a28ad68a79aedc45405e192ed4",
                 "local_image_path": "site/images/approved/en_2026-12-06_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-06_1-fundo.jpg",
                 "link": "https://arquivo.pt/wayback/20231206201707/https://observador.pt/2023/12/06/ativistas-do-climaximo-pintaram-e-bloquearam-jatos-no-aerodromo-de-cascais/",
                 "caption_en": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade"
             }
-        ]
+        ],
+        "instagram_id": "18108001874544738",
+        "instagram_url": "https://www.instagram.com/p/DgmikY1DCLb/",
+        "published_at": "2026-12-06T09:33:04.078986",
+        "instagram_story_id": "18143676715624807",
+        "facebook_id": "1318455601360516_122116955451541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122116955451541219",
+        "facebook_story_id": "1480342427517041"
     },
     {
         "id": "en_2026-12-06_2",
