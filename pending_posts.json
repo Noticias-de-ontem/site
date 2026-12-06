@@ -26287,7 +26287,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-06_2-bg.jpg",
         "review_action": "",
         "review_note": "Aprovada por ele: manha opcao 4 (Climaximo), tarde opcao 6 (EDP sobreiros).",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
@@ -26600,8 +26600,8 @@
                 "body": "A EDP mandou abater sobreiros no Algarve sem autorização.",
                 "highlight_text_en": "Polar Bear",
                 "caption_narrative_en": "In 2019, Portugal’s EDP ordered the cutting down of cork oak trees in the Algarve without authorization. The company said it had sent crews to remove trees it believed posed a risk to electrical infrastructure.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-06_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/Y73WfWwZ/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/Rp9SQSdy/8a3757e54bd22e3f63c81d21eb32af11",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -26611,7 +26611,14 @@
                 "caption_en": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
                 "score": 56
             }
-        ]
+        ],
+        "instagram_id": "18074422385612438",
+        "instagram_url": "https://www.instagram.com/p/DgnjrokGnJ6/",
+        "published_at": "2026-12-06T19:02:27.263961",
+        "instagram_story_id": "18123808975997891",
+        "facebook_id": "1030669413467151_122141599430824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122141599430824703",
+        "facebook_story_id": "1165323456466191"
     },
     {
         "id": "pt_2026-12-07_1",
@@ -53999,7 +54006,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-06_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-06_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -54044,15 +54051,22 @@
                 "article_url": "https://arquivo.pt/wayback/20191206183258/https://observador.pt/2019/12/06/algarve-edp-manda-abater-sobreiros-sem-autorizacao/",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-06_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/DHpbz9D8/post-en.jpg",
+                "image_delete_url": "https://ibb.co/q35n7NMW/83bdad4606bc9d804c2e522d832b0c6d",
                 "local_image_path": "site/images/approved/en_2026-12-06_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-06_2-fundo.jpg",
                 "link": "https://arquivo.pt/wayback/20191206183258/https://observador.pt/2019/12/06/algarve-edp-manda-abater-sobreiros-sem-autorizacao/",
                 "caption_en": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade"
             }
-        ]
+        ],
+        "instagram_id": "18354507985271585",
+        "instagram_url": "https://www.instagram.com/p/Dgnj0NUgK1S/",
+        "published_at": "2026-12-06T19:03:13.473505",
+        "instagram_story_id": "18654787135018661",
+        "facebook_id": "1318455601360516_122117200551541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117200551541219",
+        "facebook_story_id": "1191912479952722"
     },
     {
         "id": "en_2026-11-02_2",
