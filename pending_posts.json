@@ -615,7 +615,7 @@
     },
     {
         "id": "pt_2026-10-28_2",
-        "date": "2026-11-10",
+        "date": "2026-11-07",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -688,7 +688,7 @@
                 "caption_facebook": "Contra quase todas as previsões da época, as forças partidárias de esquerda concluíram as negociações bilaterais no Parlamento para viabilizar uma maioria governativa em 2015, dando origem ao histórico entendimento político que ficaria conhecido como a \"Geringonça\".\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2015.\n\n🔗 Lê a notícia completa no link na descrição do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
                 "title_en": "Left-wing parties reach framework agreement to form Government",
                 "summary_en": "Partisan forces conclude understandings to enable a governing solution.",
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20200228173714/https://www.publico.pt/2015/11/07/politica/noticia/ps-inclui-mais-de-70-medidas-negociadas-com-be-pcp-e-pev-no-seu-programa-de-governo-1713679",
                 "body_en": "Reaching a framework agreement to form a Government in 2015 resulted from intense negotiations between left-wing political forces in Portugal. The process resolved the impasse following the elections and paved the way for presenting an alternative parlamentary majority in the Assembly of the Republic. According to reports, the parties involved concluded programmatic understandings, establishing shared commitments to enable a viable governing solution.\n\nThe agreement went beyond a simple alignment of political wills. It established programmatic commitments, considered essential to ensure the viability and stability of the incoming Government. Negotiations among the left-wing parties gave rise to a broad support base centered on a common progressive agenda, with which they presented an alternative majority in Parliament.\n\nThis landmark event shaped Portuguese political history in 2015, demonstrating an unprecedented capacity for dialogue between forces that had previously never bridged their historic differences. The lasting significance of this development lies in the political model it pioneered: building a stable governing solution through programmatic compromise and dialogue among left-wing parties."
             },
             {
@@ -932,7 +932,7 @@
                     "justification": "Paralisação nacional afeta serviços essenciais e rotina diária da população. Impacto disruptivo mas sem consequências estruturais profundas a longo prazo.",
                     "lang": "pt"
                 },
-                "article_url": "https://arquivo.pt/wayback/20251029182025/https://expresso.pt/sociedade/2025-10-24-greve-da-funcao-publica-ameaca-escolas-hospitais-e-recolha-do-lixo-b2178910",
+                "article_url": "https://arquivo.pt/wayback/20251101014724/https://observador.pt/2025/10/24/greve-da-administracao-publica-ja-afetou-recolha-do-lixo-em-varios-concelhos/",
                 "source_platform": "arquivo.pt",
                 "source_profile": "expresso.pt",
                 "networks": [
@@ -1141,7 +1141,7 @@
     },
     {
         "id": "pt_2026-10-29_2",
-        "date": "2026-10-29",
+        "date": "2026-03-01",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -1174,7 +1174,7 @@
         ],
         "options": [
             {
-                "year": "1929",
+                "year": "1925",
                 "category": "CULTURA",
                 "title": "Primeira emissão experimental de rádio realizada em Portugal",
                 "summary": "Início das transmissões regulares de radiodifusão marca o nascimento da rádio no país.",
@@ -1190,7 +1190,7 @@
                 "local_image_path": "images/review/pt/2026-10-29_01_1929_primeira-emissao-experimental-de-radio-realizada-em-portugal.jpg",
                 "background_source_url": "https://upload.wikimedia.org/wikipedia/commons/d/db/Vintage_BMS_%28Brooklyn_Metal_Stamping_Company%29_Home_Broadcaster_Microphone_-_Be_Your_Own_Broadcaster_Using_Your_Home_Radio%2C_Made_In_USA%2C_Circa_Late_1920s_%2821091603028%29.jpg",
                 "local_background_path": "images/backgrounds/2026-10-29_01_1929_primeira-emissao-experimental-de-radio-realizada-em-portugal-fundo.jpg",
-                "body": "A primeira emissão experimental de rádio realizada em Portugal, em 1929, constituiu um marco pioneiro no desenvolvimento da radiodifusão nacional. Naquele período, um grupo de pioneiros começou a realizar transmissões regulares, abrindo caminho à comunicação radiofónica como novo meio de informação e cultura.\n\nEstas experiências ocorreram num momento em que a rádio ainda não dispunha de uma estrutura consolidada no país. A emissão experimental representou, por isso, uma etapa inicial e essencial, na qual se testaram as possibilidades da transmissão sonora e se criaram as bases para a sua afirmação.\n\nA iniciativa ganhou especial significado por ter sido levada a cabo por pioneiros dispostos a explorar um meio então experimental. As primeiras transmissões regulares demonstraram a viabilidade da rádio em Portugal e acompanharam a preparação de um sistema de radiodifusão capaz de alcançar um público mais vasto.\n\nO arranque da história da radiodifusão e da comunicação radiofónica em Portugal ficou, assim, associado a estas experiências de 1929. O seu legado permanece relevante, pois abriu caminho à consolidação da rádio como instrumento de circulação de notícias, cultura e informação, com efeitos duradouros na comunicação portuguesa.",
+                "body": "As primeiras emissões experimentais de rádio em Portugal começaram a 30 de setembro de 1924, com Abílio Nunes dos Santos e a estação P1AA, mais tarde CT1AA. A 1 de março de 1925, como «P1AA-Rádio Portugal», a estação passou a emitir em horários certos, com o emissor montado nos Grandes Armazéns do Chiado. A estação foi obrigada a fechar a 7 de maio de 1925 pelos Correios e Telégrafos.",
                 "relevance": {
                     "level": 3,
                     "scores": {
@@ -1214,8 +1214,8 @@
                 "caption_facebook": "Os pioneiros da radiodifusão nacional alcançaram um marco histórico no desenvolvimento das telecomunicações em 1929, ao realizarem em Portugal a primeira emissão experimental de rádio que abriu as portas às transmissões regulares no país.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1929.\n\n🔗 Lê a notícia completa no link na descrição do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
                 "title_en": "",
                 "summary_en": "",
-                "article_url": "",
-                "body_en": ""
+                "article_url": "https://arquivo.pt/wayback/20251116040901/https://www.aminharadio.com/radio/100anos",
+                "body_en": "The first experimental radio broadcasts in Portugal began on 30 September 1924, with Abílio Nunes dos Santos and the P1AA station, later CT1AA. On 1 March 1925, as ‘P1AA-Rádio Portugal’, the station began broadcasting on fixed schedules, with its transmitter installed at the Grandes Armazéns do Chiado. The station was forced to close on 7 May 1925 by the Correios e Telégrafos."
             },
             {
                 "year": "2025",
@@ -1396,7 +1396,7 @@
     },
     {
         "id": "pt_2026-10-30_1",
-        "date": "2026-10-30",
+        "date": "2026-07-03",
         "slot": 1,
         "lang": "pt",
         "selected_option": 3,
@@ -1661,7 +1661,7 @@
         "published_at": "2026-10-30T13:03:05.780205",
         "instagram_story_id": "18018530207956790",
         "facebook_id": "crosspost_18096851696149000",
-        "facebook_url": "https://www.facebook.com/noticiasdeontempt",
+        "facebook_url": "",
         "facebook_story_id": "crosspost_story_18018530207956790"
     },
     {
@@ -2206,7 +2206,7 @@
     },
     {
         "id": "pt_2026-10-31_2",
-        "date": "2026-10-31",
+        "date": "2026-01-31",
         "slot": 2,
         "lang": "pt",
         "selected_option": 0,
@@ -2239,9 +2239,9 @@
         ],
         "options": [
             {
-                "year": "1926",
+                "year": "1891",
                 "category": "HISTÓRIA",
-                "title": "Revolta militar de 31 de Outubro desafia poder governamental no Porto",
+                "title": "Revolta militar de 31 de janeiro desafia poder governamental no Porto",
                 "summary": "Levantamento militar eclode no Porto em protesto contra a liderança política e o regime instalado no país.",
                 "caption": "A cidade do Porto foi o epicentro de uma sublevação armada que desafiou abertamente a autoridade da ditadura militar em 1926, marcando um dos episódios de resistência militar mais tensos dos anos que se seguiram ao golpe do 28 de Maio.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1926.\n\n🔗 Lê a notícia completa no link na descrição do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Historia",
                 "overlay_description": "Sublevação militar eclode na cidade do Porto em desafio à governação",
@@ -2249,8 +2249,8 @@
                 "layout_preference": "template_1",
                 "breaking_candidate": false,
                 "conditional_trigger": "",
-                "highlight_text": "31 de Outubro",
-                "body": "No Porto, a madrugada de 31 de outubro de 1926 foi palco de uma das mais significativas agitações políticas e militares da Primeira República. Por volta das 04h00, um grupo de oficiais do Exército, liderado por figuras como General Gomes da Costa, ocupou pontos estratégicos da cidade, incluindo o quartel da Praça da República e o forte de S. João Baptista. A ação surgiu como resposta direta ao governo provisório liderado por José Domingues dos Santos, acusado de fraude eleitoral e de manter uma política de estabilidade que ignorava as crescentes tensões sociais e militares.\n\nO levante rapidamente ganhou adesão de tropas estacionadas na cidade, transformando-se em confrontos armados nas ruas. A artilharia do forte bombardeou o quartel do Carmo, enquanto grupos de civis apoiantes e opositores cruzavam-se em manifestações espontâneas. O clima de instabilidade era exacerbado pela crise econômica e pela desilusão generalizada com o regime republicano, que há anos lutava para consolidar o poder após a implantação da República em 1910.\n\nA relevância deste evento transcende o imediato confronto armado. A Revolta do 31 de Outubro funcionou como um catalisador para o golpe de Estado de 28 de maio de 1926, que culminaria na instalação da Ditadura Nacional. Ao desafiar abertamente a legitimidade do governo civil e demonstrar a capacidade dos militares para reorganizar o poder estatal, preparou o terreno para o fim da Primeira República. Hoje, marca-se o aniversário deste episódio como um ponto de viragem decisivo na história política portuguesa, simbolizando a transição de um regime parlamentar frágil para um Estado autoritário que duraria quase quatro décadas.",
+                "highlight_text": "31 de janeiro",
+                "body": "A 31 de janeiro de 1891, na cidade do Porto, deu-se um levantamento militar contra o governo da Coroa. A principal causa foi o ultimato britânico de 11 de janeiro de 1890, sobre o Mapa Cor-de-Rosa. As forças revoltosas, vindas do Campo de Santo Ovídio, hoje Praça da República, desceram a Rua do Almada.",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-10-31_2.jpg",
                 "image_delete_url": "https://ibb.co/dwDpbqj6/e1b7c1639aa728bd97c1456052fc4075",
                 "local_image_path": "images/review/pt/2026-10-31_01_1926_revolta-militar-de-31-de-outubro-desafia-poder-governamental-no-porto.jpg",
@@ -2279,8 +2279,8 @@
                 "caption_facebook": "A cidade do Porto foi o epicentro de uma sublevação armada que desafiou abertamente a autoridade da ditadura militar em 1926, marcando um dos episódios de resistência militar mais tensos dos anos que se seguiram ao golpe do 28 de Maio.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1926.\n\n🔗 Lê a notícia completa no link na descrição do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Historia",
                 "title_en": "",
                 "summary_en": "",
-                "article_url": "",
-                "body_en": ""
+                "article_url": "https://arquivo.pt/wayback/20210316144356/https://www.leme.pt/magazine/efemerides/0131/revolta-de-31-de-janeiro-de-1891.html",
+                "body_en": "On 31 January 1891, in the city of Porto, a military uprising against the Crown government took place. Its main cause was the British ultimatum of 11 January 1890, over the Pink Map. The rebel forces, coming from Campo de Santo Ovídio, now Praça da República, marched down Rua do Almada."
             },
             {
                 "year": "2021",
@@ -3331,7 +3331,7 @@
                 "editorial_tier": "high",
                 "title": "Governo omitiu 500 milhões de euros em benefícios fiscais no Orçamento",
                 "highlight_text": "benefícios fiscais",
-                "overlay_description": "Proposta orçamental de 2015 ocultou meio milhão de euros em desagravamentos tributários.",
+                "overlay_description": "Proposta orçamental de 2015 ocultou 500 milhões de euros em desagravamentos tributários.",
                 "image_theme": "Palacio Sao Bento Lisboa Parlamento",
                 "layout_preference": "template_1",
                 "breaking_candidate": false,
@@ -3689,7 +3689,7 @@
             }
         ],
         "instagram_id": "18181326253436470",
-        "instagram_url": "https://www.instagram.com/p/DfQJ22SmHJS/",
+        "instagram_url": "",
         "published_at": "2026-11-02T20:22:21.827657",
         "instagram_story_id": "18098556146553981",
         "republished_from": {
@@ -4732,7 +4732,7 @@
                     "justification": "Um dos momentos políticos mais marcantes do século XXI à escala global.",
                     "lang": "pt"
                 },
-                "article_url": "https://pt.wikipedia.org/wiki/Elei%C3%A7%C3%A3o_presidencial_nos_Estados_Unidos_em_2008",
+                "article_url": "",
                 "source_platform": "wikipedia",
                 "source_profile": "wikipedia",
                 "networks": [
@@ -7640,7 +7640,7 @@
                 "local_background_path": "",
                 "caption_instagram": "A visita oficial do Presidente chinês Hu Jintao a Lisboa selou parcerias financeiras e de energia entre empresas portuguesas e chinesas.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2010.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "caption_facebook": "A visita oficial do Presidente chinês Hu Jintao a Lisboa selou parcerias financeiras e de energia entre empresas portuguesas e chinesas.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2010.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "body": "Portugal e China assinaram em Lisboa, durante a visita oficial do Presidente chinês Hu Jintao, acordos bilaterais no valor de 712 milhões de euros. A visita, realizada em 2010, selou parcerias financeiras e de energia entre empresas portuguesas e chinesas e reforçou a cooperação económica entre os dois países.\n\nA delegationação chinesa deslocou-se a Portugal para uma visita de Estado, tendo o encontro com as autoridades portuguesas incluído a assinatura de vários acordos comerciais. O valor anunciado de 712 milhões de euros evidencia a dimensão dos compromissos assumidos, sobretudo nos sectores financeiro e energético.\n\nA cooperation económica entre Portugal e a China tem incluído o reforço das relações comerciais e a procura de oportunidades de investimento. As empresas chinesas procuram mercados na Europa, enquanto os grupos portugueses mantêm Presence em vários mercados asiáticos, incluindo a China.\n\nA assinatura dos acordos assume especial significado no contexto da crise económica que afectava Portugal em 2010, período de graves dificuldades.Orçamentos públicos e sector privado procuravam, neste contexto, novas oportunidades de exportação, investimento e cooperação empresarial.\n\nA parceria energética entre os dois países também contribuiu para dar substance aos acordos. A China, um dos maiores consumidores mundiais de energia, tem desenvolvido relações comerciais com Portugal, enquanto empresas portuguesas da área têm explorado mercados na China e identificado possibilidades de cooperação.\n\nA visita de Hu Jintao a Lisboa representou, assim, um momento de afirmação das relações bilaterais. Os acordos de 712 milhões de euros não se limitaram a criar expectations imediatas: lançaram as bases para uma cooperação económica mais profunda, com reflexos potentialmente duradouros para a economia portuguesa e para a presença portuguesa no mercado chinês.",
+                "body": "Portugal e China assinaram em Lisboa, durante a visita oficial do Presidente chinês Hu Jintao, acordos bilaterais no valor de 712 milhões de euros. A visita, realizada em 2010, selou parcerias financeiras e de energia entre empresas portuguesas e chinesas e reforçou a cooperação económica entre os dois países.\n\nA delegação chinesa deslocou-se a Portugal para uma visita de Estado, tendo o encontro com as autoridades portuguesas incluído a assinatura de vários acordos comerciais. O valor anunciado de 712 milhões de euros evidencia a dimensão dos compromissos assumidos, sobretudo nos sectores financeiro e energético.\n\nA cooperation económica entre Portugal e a China tem incluído o reforço das relações comerciais e a procura de oportunidades de investimento. As empresas chinesas procuram mercados na Europa, enquanto os grupos portugueses mantêm Presence em vários mercados asiáticos, incluindo a China.\n\nA assinatura dos acordos assume especial significado no contexto da crise económica que afectava Portugal em 2010, período de graves dificuldades.Orçamentos públicos e sector privado procuravam, neste contexto, novas oportunidades de exportação, investimento e cooperação empresarial.\n\nA parceria energética entre os dois países também contribuiu para dar substance aos acordos. A China, um dos maiores consumidores mundiais de energia, tem desenvolvido relações comerciais com Portugal, enquanto empresas portuguesas da área têm explorado mercados na China e identificado possibilidades de cooperação.\n\nA visita de Hu Jintao a Lisboa representou, assim, um momento de afirmação das relações bilaterais. Os acordos de 712 milhões de euros não se limitaram a criar expectations imediatas: lançaram as bases para uma cooperação económica mais profunda, com reflexos potentialmente duradouros para a economia portuguesa e para a presença portuguesa no mercado chinês.",
                 "highlight_text_en": "Portugal",
                 "caption_narrative_en": "During Chinese President Hu Jintao’s 2010 state visit to Lisbon, Portugal and China signed bilateral agreements worth 712 million euros. The deals established financial and energy partnerships between companies in both countries and deepened economic cooperation.",
                 "body_en": "Portugal and China signed bilateral agreements worth 712 million euros in Lisbon during Chinese President Hu Jintao’s official state visit in 2010. The agreements established financial and energy partnerships between Portuguese and Chinese companies and strengthened economic cooperation between the two countries.\n\nThe Chinese delegation traveled to Portugal for the state visit, which included meetings with Portuguese authorities and the signing of several trade agreements. The announced value of 712 million euros reflected the scale of the commitments, particularly in the financial and energy sectors.\n\nEconomic ties between Portugal and China have included stronger trade relations and a search for investment opportunities. Chinese companies have looked for access to European markets, while Portuguese companies maintain a presence across several Asian markets, including China.\n\nThe agreements took on particular significance amid the economic crisis affecting Portugal in 2010, a period of severe financial difficulties. Public institutions and private businesses alike were seeking new opportunities for exports, investment and business cooperation.\n\nThe energy partnership between the two countries also helped give substance to the agreements. China, one of the world’s largest energy consumers, has developed commercial ties with Portugal, while Portuguese energy companies have explored opportunities in China and identified areas for cooperation.\n\nHu Jintao’s visit to Lisbon marked a moment of renewed momentum in bilateral relations. The 712 million euros in agreements were not expected to produce immediate results, but they laid the foundation for deeper economic cooperation with potentially lasting effects for Portugal’s economy and Portuguese companies’ presence in the Chinese market.",
@@ -8365,7 +8365,7 @@
                     "justification": "Medida cerimonial sem alteração estrutural duradoura na sociedade.",
                     "lang": "pt"
                 },
-                "article_url": "https://arquivo.pt/wayback/20251109213024/https://www.noticiasaominuto.com/pais/2874918/governo-aprova-luto-nacional-de-dois-dias-pela-morte-de-balsemao",
+                "article_url": "",
                 "source_platform": "arquivo.pt",
                 "source_profile": "noticiasaominuto.com",
                 "networks": [
@@ -8598,7 +8598,7 @@
                     "justification": "A queda do Muro abriu caminho para a reunificação alemã e acelerou a transformação da Europa. O evento tornou-se marco permanente da história contemporânea.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20191111011347/https://observador.pt/2019/11/09/marcelo-sobre-queda-do-muro-de-berlim-vivi-la-dias-e-noites-sem-dormir-ininterruptamente/",
                 "source_platform": "wikipedia",
                 "source_profile": "wikipedia",
                 "networks": [
@@ -8682,7 +8682,7 @@
                     "justification": "This is a ceremonial measure with no lasting structural change to society.",
                     "lang": "pt"
                 },
-                "article_url": "https://arquivo.pt/wayback/20251109213024/https://www.noticiasaominuto.com/pais/2874918/governo-aprova-luto-nacional-de-dois-dias-pela-morte-de-balsemao",
+                "article_url": "",
                 "source_profile": "noticiasaominuto.com",
                 "source_platform": "arquivo.pt",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-09_1.jpg",
@@ -8752,7 +8752,7 @@
                     "justification": "The Wall’s fall paved the way for German reunification and accelerated Europe’s transformation, becoming an enduring landmark of contemporary history.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20191111011347/https://observador.pt/2019/11/09/marcelo-sobre-queda-do-muro-de-berlim-vivi-la-dias-e-noites-sem-dormir-ininterruptamente/",
                 "source_profile": "wikipedia",
                 "source_platform": "wikipedia",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-09_2.jpg",
@@ -9360,7 +9360,8 @@
         "instagram_story_id": "18122704864933834",
         "facebook_id": "1030669413467151_122138262710824703",
         "facebook_url": "https://www.facebook.com/122136509126824703/posts/122138262710824703",
-        "facebook_story_id": "1120985900818048"
+        "facebook_story_id": "1120985900818048",
+        "instagram_url": "https://www.instagram.com/p/DfknnmHETrn/"
     },
     {
         "id": "en_2026-11-10_1",
@@ -11629,7 +11630,7 @@
     },
     {
         "id": "pt_2026-11-13_2",
-        "date": "2026-12-15",
+        "date": "2026-11-29",
         "slot": 2,
         "lang": "pt",
         "selected_option": 2,
@@ -11768,10 +11769,10 @@
                 "breaking_candidate": false,
                 "conditional_trigger": "",
                 "caption": "O governo anuncia aumentos nas pensões mínimas a partir de Dezembro, com os pensionistas com carreira contributiva entre 30 e 32 anos a receberem o maior aumento de 4,4 por cento.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "summary": "Reforma previdenciaria portuguesa que eleva o valor das pensões mínimas, beneficiando pensionistas com trajetórias contributivas específicas.",
+                "summary": "Reforma previdenciária portuguesa que eleva o valor das pensões mínimas, beneficiando pensionistas com trajetórias contributivas específicas.",
                 "title_en": "Minimum pensions to increase starting December",
                 "summary_en": "Portuguese pension reform raising minimum pension values, benefiting pensioners with specific contribution trajectories.",
-                "body_en": "The government announced increases to minimum pensions beginning in December, part of a reform affecting retirees and other pension beneficiaries.\n\nPensioners with contribution histories of between 30 and 32 years will receive the largest increase, at 4.4 percent. The announcement focuses on adjustments to the minimum pension amounts paid under the retirement system.\n\nThe reform is aimed at pension beneficiaries whose careers and contribution records fall within specific ranges. While the government has not detailed every individual adjustment, the announcement identifies beneficiaries with 30 to 32 years of contributions as the group receiving the biggest percentage increase.\n\nThe increases are scheduled to take effect in December. The announcement marks the first major pension adjustment under the reform, with the size of each beneficiary’s raise tied to the length of their contribution history.",
+                "body_en": "Minimum pension beneficiaries will receive 4% more from 1 December, while general scheme pensions rise between 2.6% and 4.4%. Around 1.05 million minimum pension holders across the general, agricultural and contributory schemes will benefit from the increase. General scheme minimum pension beneficiaries will receive 208 euros, eight euros more than in November. Prime Minister Durão Barroso announced minimum pensions would rise 6% overall in 2004, the largest increase since 1995.",
                 "relevance": {
                     "level": 4,
                     "scores": {
@@ -11787,7 +11788,7 @@
                     "justification": "Reforma eleva pensões mínimas; beneficia pensionistas com trajetórias contributivas específicas.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20031231222200/https://ultimahora.publico.pt/shownews.asp?id=1177303",
                 "source_platform": "web",
                 "source_profile": "publico.pt",
                 "networks": [
@@ -11801,7 +11802,7 @@
                 "local_background_path": "",
                 "caption_instagram": "O governo anuncia aumentos nas pensões mínimas a partir de Dezembro, com os pensionistas com carreira contributiva entre 30 e 32 anos a receberem o maior aumento de 4,4 por cento.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "caption_facebook": "O governo anuncia aumentos nas pensões mínimas a partir de Dezembro, com os pensionistas com carreira contributiva entre 30 e 32 anos a receberem o maior aumento de 4,4 por cento.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "body": "",
+                "body": "Os beneficiários das pensões mínimas vão receber mais 4% a partir de 1 de dezembro, enquanto as pensões do regime geral aumentam entre 2,6% e 4,4%. Cerca de 1,05 milhões de titulares das pensões mínimas do regime geral, do regime agrícola e do regime contributivo vão beneficiar do aumento. Os beneficiários da pensão mínima do regime geral passam a receber 208 euros, mais oito euros do que em novembro. O primeiro-ministro Durão Barroso anunciou que as pensões mínimas teriam um aumento global de 6% em 2004, o maior desde 1995.",
                 "highlight_text_en": "Pensions",
                 "caption_narrative_en": "In 2003, the government announced increases to minimum pensions beginning in December. Beneficiaries with between 30 and 32 years of contributions will receive the largest raise, at 4.4 percent.",
                 "source_url": ""
@@ -11982,7 +11983,7 @@
     },
     {
         "id": "en_2026-11-13_2",
-        "date": "2026-12-15",
+        "date": "2026-11-29",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -12008,8 +12009,8 @@
                 "year": "2003",
                 "summary": "Portuguese pension reform raising minimum pension values, benefiting pensioners with specific contribution trajectories.",
                 "summary_en": "Portuguese pension reform raising minimum pension values, benefiting pensioners with specific contribution trajectories.",
-                "body": "The government announced increases to minimum pensions beginning in December, part of a reform affecting retirees and other pension beneficiaries.\n\nPensioners with contribution histories of between 30 and 32 years will receive the largest increase, at 4.4 percent. The announcement focuses on adjustments to the minimum pension amounts paid under the retirement system.\n\nThe reform is aimed at pension beneficiaries whose careers and contribution records fall within specific ranges. While the government has not detailed every individual adjustment, the announcement identifies beneficiaries with 30 to 32 years of contributions as the group receiving the biggest percentage increase.\n\nThe increases are scheduled to take effect in December. The announcement marks the first major pension adjustment under the reform, with the size of each beneficiary’s raise tied to the length of their contribution history.",
-                "body_en": "The government announced increases to minimum pensions beginning in December, part of a reform affecting retirees and other pension beneficiaries.\n\nPensioners with contribution histories of between 30 and 32 years will receive the largest increase, at 4.4 percent. The announcement focuses on adjustments to the minimum pension amounts paid under the retirement system.\n\nThe reform is aimed at pension beneficiaries whose careers and contribution records fall within specific ranges. While the government has not detailed every individual adjustment, the announcement identifies beneficiaries with 30 to 32 years of contributions as the group receiving the biggest percentage increase.\n\nThe increases are scheduled to take effect in December. The announcement marks the first major pension adjustment under the reform, with the size of each beneficiary’s raise tied to the length of their contribution history.",
+                "body": "Minimum pension beneficiaries will receive 4% more from 1 December, while general scheme pensions rise between 2.6% and 4.4%. Around 1.05 million minimum pension holders across the general, agricultural and contributory schemes will benefit from the increase. General scheme minimum pension beneficiaries will receive 208 euros, eight euros more than in November. Prime Minister Durão Barroso announced minimum pensions would rise 6% overall in 2004, the largest increase since 1995.",
+                "body_en": "Minimum pension beneficiaries will receive 4% more from 1 December, while general scheme pensions rise between 2.6% and 4.4%. Around 1.05 million minimum pension holders across the general, agricultural and contributory schemes will benefit from the increase. General scheme minimum pension beneficiaries will receive 208 euros, eight euros more than in November. Prime Minister Durão Barroso announced minimum pensions would rise 6% overall in 2004, the largest increase since 1995.",
                 "image_theme": "Pensionista documento financeiro",
                 "layout_preference": "template_2",
                 "breaking_candidate": false,
@@ -12032,7 +12033,7 @@
                     "justification": "The reform raises minimum pensions and provides larger increases to beneficiaries with specific contribution histories.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20031231222200/https://ultimahora.publico.pt/shownews.asp?id=1177303",
                 "source_profile": "publico.pt",
                 "source_platform": "web",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-13_2.jpg",
@@ -12379,7 +12380,7 @@
     },
     {
         "id": "pt_2026-11-14_2",
-        "date": "2026-11-14",
+        "date": "2026-03-12",
         "slot": 2,
         "lang": "pt",
         "selected_option": 3,
@@ -12582,7 +12583,7 @@
                     "justification": "Primeira publicação de Os Lusíadas; marco fundador da literatura e da língua portuguesas.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20220312014411/https://www.bbc.com/portuguese/geral-60711413",
                 "source_platform": "web",
                 "source_profile": "commons.wikimedia.org",
                 "networks": [
@@ -12686,7 +12687,7 @@
     {
         "id": "en_2026-11-14_2",
         "lang": "en",
-        "date": "2026-11-14",
+        "date": "2026-03-12",
         "slot": 2,
         "generated_month": "2026-11",
         "status": "published",
@@ -12713,7 +12714,7 @@
                 "local_image_path": "",
                 "background_source_url": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Os_Lus%C3%ADadas.jpg",
                 "local_background_path": "",
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20220312014411/https://www.bbc.com/portuguese/geral-60711413",
                 "source_platform": "web",
                 "source_profile": "commons.wikimedia.org",
                 "highlight_text": "Os Lusíadas",
@@ -12958,7 +12959,7 @@
                     "justification": "Restauração da Independência; marco fundador da soberania nacional e da dinastia de Bragança.",
                     "lang": "pt"
                 },
-                "article_url": "https://arquivo.pt/wayback/20240101000000/https://pt.wikipedia.org/wiki/Restaura%C3%A7%C3%A3o_da_independ%C3%AAncia",
+                "article_url": "",
                 "source_platform": "web",
                 "source_profile": "commons.wikimedia.org",
                 "networks": [
@@ -13269,7 +13270,7 @@
     },
     {
         "id": "pt_2026-11-16_1",
-        "date": "2026-11-16",
+        "date": "2026-11-17",
         "slot": 1,
         "lang": "pt",
         "selected_option": 0,
@@ -13332,7 +13333,7 @@
                     "justification": "Greve aprovada por categoria crítica ao pacote laboral, impactando serviços de saúde. Consequências: mobilização nacional e debate sobre políticas laborais.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20251130033151/https://www.fnam.pt/seccoes/comunicados/fnam-adere-a-greve-geral-de-11-de-dezembro-conclusoes-do-xiv-congresso-da-fnam",
                 "source_platform": "",
                 "source_profile": "",
                 "networks": [
@@ -13349,7 +13350,7 @@
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/2026-11-16_01_2025_medicos-aprovam-adesao-a-greve-geral-contra-pacote-laboral-do-governo-fundo.jpg",
                 "caption_instagram": "Delegados reunidos em Viana do Castelo votaram unanimidade pela adesão à greve geral convocada para 11 de dezembro, reforçando pressão sobre o executivo atual.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
                 "caption_facebook": "Delegados reunidos em Viana do Castelo votaram unanimidade pela adesão à greve geral convocada para 11 de dezembro, reforçando pressão sobre o executivo atual.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
-                "source_url": "https://pt.wikipedia.org/wiki/Greve_dos_m%C3%A9dicos"
+                "source_url": ""
             },
             {
                 "year": "2024",
@@ -13752,7 +13753,7 @@
                     "justification": "Fim da Primeira Guerra Mundial; marco histórico global.",
                     "lang": "pt"
                 },
-                "article_url": "https://arquivo.pt/wayback/20240101000000/https://pt.wikipedia.org/wiki/Armist%C3%ADcio_de_Compi%C3%A8gne",
+                "article_url": "https://arquivo.pt/wayback/20181111184610/https://observador.pt/2018/11/11/comemoracoes-falham-hora-exata-em-que-ha-100-anos-a-paz-substituiu-a-guerra/",
                 "source_platform": "web",
                 "source_profile": "commons.wikimedia.org",
                 "networks": [
@@ -13783,7 +13784,7 @@
     },
     {
         "id": "en_2026-11-16_1",
-        "date": "2026-11-16",
+        "date": "2026-11-17",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -13833,7 +13834,7 @@
                     "justification": "The strike places health services at the center of a national labor dispute, with doctors warning that the proposed measures could undermine working conditions and the sustainability of public health care.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20251130033151/https://www.fnam.pt/seccoes/comunicados/fnam-adere-a-greve-geral-de-11-de-dezembro-conclusoes-do-xiv-congresso-da-fnam",
                 "source_profile": "",
                 "source_platform": "",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-16_1.jpg",
@@ -13903,7 +13904,7 @@
                     "justification": "The end of World War I was a pivotal global event, reshaping Europe and leaving profound worldwide consequences.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20181111184610/https://observador.pt/2018/11/11/comemoracoes-falham-hora-exata-em-que-ha-100-anos-a-paz-substituiu-a-guerra/",
                 "source_profile": "commons.wikimedia.org",
                 "source_platform": "web",
                 "image_url": "https://i.ibb.co/4g9Chnz5/post-en.jpg",
@@ -14383,11 +14384,11 @@
                 "year": "1962",
                 "summary": "Eusébio marca dois golos na vitória por 5-3 sobre o Real Madrid, em Amesterdão, e o Benfica conquista a segunda Taça dos Campeões consecutiva.",
                 "summary_en": "Eusébio scored twice in the 5-3 win over Real Madrid in Amsterdam, as Benfica won their second consecutive European Cup.",
-                "body": "Em 1962, o Benfica venceu o Real Madrid por 5-3 na final da Taça dos Clubes Campeões Europeus, disputada no Estádio Olímpico de Amesterdão. Eusébio, com 20 anos, marcou dois golos e foi a figura da final, garantindo ao clube da Luz a depois da vitória de 1961 sobre o Barcelona.",
-                "body_en": "Benfica defeated Real Madrid 5-3 in the 1962 European Cup final at Amsterdam’s Olympic Stadium, securing the Portuguese club’s second consecutive title in Europe’s premier club competition.\n\nAt 20 years old, Eusébio was the standout figure of the final, scoring two goals and leading Benfica’s attack against one of Spain’s most celebrated clubs. His performance helped the team earn the European Cup for a second straight year, following its 1961 victory over Barcelona.\n\nThe victory also marked a historic milestone for Portuguese football. Benfica became the first club to win the European Cup in consecutive seasons, a record that would remain unmatched for a decade.\n\nReal Madrid entered the final with a distinguished record in European competition, but Benfica’s attacking play proved decisive. Eusébio’s two goals were central to the 5-3 result, which gave the club known as “the Luz” another major triumph on the European stage.\n\nBenfica’s back-to-back championships cemented its place among the era’s leading European sides and affirmed the growing stature of Portuguese football. The 1962 final remains one of the most memorable matches in the history of the European Cup.",
+                "body": "A 2 de maio de 1962, o Benfica venceu o Real Madrid por 5-3 na final da Taça dos Clubes Campeões Europeus, no Estádio Olímpico de Amesterdão. Eusébio marcou dois golos e foi a figura da final, depois de o Real Madrid ter chegado ao intervalo a vencer por 3-2, com três golos de Puskás. Mário Coluna empatou e Eusébio decidiu o jogo, garantindo ao Benfica a segunda Taça dos Campeões consecutiva, depois da vitória de 1961 sobre o Barcelona.",
+                "body_en": "Benfica defeated Real Madrid 5-3 in the 1962 European Cup final at Amsterdam's Olympic Stadium, securing the Portuguese club's second consecutive title in Europe's premier club competition. Eusébio was the standout figure of the final, scoring two goals, after a Puskás hat-trick had given Madrid a 3-2 interval lead. Mário Coluna levelled before Eusébio settled the match, earning Benfica the European Cup for a second straight year, following its 1961 victory over Barcelona.",
                 "caption_narrative_en": "In 1962, Benfica defeated Real Madrid 5-3 in Amsterdam, with Eusébio scoring twice in the European Cup final. The victory gave the Lisbon club its second consecutive European title.",
                 "caption": "Em 1962, o Benfica venceu o Real Madrid por 5-3, em Amesterdão, com dois golos de Eusébio, e conquistou a Taça dos Campeões Europeus pelo segundo ano consecutivo.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1962.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Desporto",
-                "article_url": "https://arquivo.pt/wayback/20240101000000/https://pt.wikipedia.org/wiki/Final_da_Ta%C3%A7a_dos_Clubes_Campe%C3%B5es_Europeus_de_1961%E2%80%9362",
+                "article_url": "https://arquivo.pt/wayback/20240315131037/https://uefa.com/uefachampionsleague/news/0258-0e6a045944ea-75ee25be6a88-1000--1961-62-eusebio-strikes-gold-for-benfica/",
                 "source_profile": "commons.wikimedia.org",
                 "networks": [
                     "instagram",
@@ -14531,8 +14532,8 @@
                 "year": "1962",
                 "summary": "Eusébio scored twice in the 5-3 win over Real Madrid in Amsterdam, as Benfica won their second consecutive European Cup.",
                 "summary_en": "Eusébio scored twice in the 5-3 win over Real Madrid in Amsterdam, as Benfica won their second consecutive European Cup.",
-                "body": "Benfica defeated Real Madrid 5-3 in the 1962 European Cup final at Amsterdam’s Olympic Stadium, securing the Portuguese club’s second consecutive title in Europe’s premier club competition.\n\nAt 20 years old, Eusébio was the standout figure of the final, scoring two goals and leading Benfica’s attack against one of Spain’s most celebrated clubs. His performance helped the team earn the European Cup for a second straight year, following its 1961 victory over Barcelona.\n\nThe victory also marked a historic milestone for Portuguese football. Benfica became the first club to win the European Cup in consecutive seasons, a record that would remain unmatched for a decade.\n\nReal Madrid entered the final with a distinguished record in European competition, but Benfica’s attacking play proved decisive. Eusébio’s two goals were central to the 5-3 result, which gave the club known as “the Luz” another major triumph on the European stage.\n\nBenfica’s back-to-back championships cemented its place among the era’s leading European sides and affirmed the growing stature of Portuguese football. The 1962 final remains one of the most memorable matches in the history of the European Cup.",
-                "body_en": "Benfica defeated Real Madrid 5-3 in the 1962 European Cup final at Amsterdam’s Olympic Stadium, securing the Portuguese club’s second consecutive title in Europe’s premier club competition.\n\nAt 20 years old, Eusébio was the standout figure of the final, scoring two goals and leading Benfica’s attack against one of Spain’s most celebrated clubs. His performance helped the team earn the European Cup for a second straight year, following its 1961 victory over Barcelona.\n\nThe victory also marked a historic milestone for Portuguese football. Benfica became the first club to win the European Cup in consecutive seasons, a record that would remain unmatched for a decade.\n\nReal Madrid entered the final with a distinguished record in European competition, but Benfica’s attacking play proved decisive. Eusébio’s two goals were central to the 5-3 result, which gave the club known as “the Luz” another major triumph on the European stage.\n\nBenfica’s back-to-back championships cemented its place among the era’s leading European sides and affirmed the growing stature of Portuguese football. The 1962 final remains one of the most memorable matches in the history of the European Cup.",
+                "body": "Benfica defeated Real Madrid 5-3 in the 1962 European Cup final at Amsterdam's Olympic Stadium, securing the Portuguese club's second consecutive title in Europe's premier club competition. Eusébio was the standout figure of the final, scoring two goals, after a Puskás hat-trick had given Madrid a 3-2 interval lead. Mário Coluna levelled before Eusébio settled the match, earning Benfica the European Cup for a second straight year, following its 1961 victory over Barcelona.",
+                "body_en": "Benfica defeated Real Madrid 5-3 in the 1962 European Cup final at Amsterdam's Olympic Stadium, securing the Portuguese club's second consecutive title in Europe's premier club competition. Eusébio was the standout figure of the final, scoring two goals, after a Puskás hat-trick had given Madrid a 3-2 interval lead. Mário Coluna levelled before Eusébio settled the match, earning Benfica the European Cup for a second straight year, following its 1961 victory over Barcelona.",
                 "image_theme": "Eusébio Benfica",
                 "layout_preference": "template_1",
                 "breaking_candidate": false,
@@ -14555,7 +14556,7 @@
                     "justification": "Public interest event documented at the time.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20240315131037/https://uefa.com/uefachampionsleague/news/0258-0e6a045944ea-75ee25be6a88-1000--1961-62-eusebio-strikes-gold-for-benfica/",
                 "source_profile": "commons.wikimedia.org",
                 "source_platform": "",
                 "image_url": "https://i.ibb.co/jk7Tw4wY/post-en.jpg",
@@ -14809,7 +14810,7 @@
                 "summary": "Protesto setorial no Parlamento contra lei do arrendamento que comerciantes temem levar ao despejo de inquilinos e instabilidade no comércio.",
                 "title_en": "Parliament: merchants protest new rental law",
                 "summary_en": "Merchants protest in Parliament against law feared to lead to tenant evictions and small commerce instability; sectoral protest against rental law provisions.",
-                "body_en": "Merchants gathered at Parliament in 2004 to protest a new rental law, arguing that it could have serious consequences for tenants and the stability of small businesses.\n\nThe demonstrators said they feared the measure could make it easier for landlords to remove tenants from their properties. For shop owners who rely on nearby residents and stable commercial districts, the prospect of displacement raised concerns about the future of their businesses.\n\nTheir protest focused on the law's potential effects rather than any immediate enforcement action. Merchants warned that a wave of evictions could disrupt the relationships between landlords, tenants and local businesses, creating uncertainty for small retailers and other entrepreneurs.\n\nThe protest brought merchants together at the seat of Portugal's legislature, where they sought to make their concerns known. Despite their objections, the rental law remained unchanged in the immediate aftermath of the demonstration.",
+                "body_en": "Around 200 protesters, mostly small traders, gathered outside the Assembly of the Republic to protest the rent law reform, which was due to be voted in plenary that day. The demonstration, called by the National Commerce Federation, brought together around 15 associations. The Porto Traders' Association warned the reform would lead to tenants being evicted after rents were updated, jeopardising shops and jobs. The majority's proposal provided for a five-year transition for post-1990 contracts with no cap, an arbitration committee and compensation of six years’ rent for denounced micro-enterprises.",
                 "relevance": {
                     "level": 5,
                     "scores": {
@@ -14825,7 +14826,7 @@
                     "justification": "Comerciantes protestaram contra nova lei do arrendamento no Parlamento; temiam despejos e instabilidade no comércio, mas a lei manteve-se sem alterações imediatas.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20041123015634/https://ultimahora.publico.pt/shownews.asp?id=1208759",
                 "source_platform": "web",
                 "source_profile": "publico.pt",
                 "networks": [
@@ -14839,7 +14840,7 @@
                 "local_background_path": "",
                 "caption_instagram": "Comerciantes realizam protesto no Parlamento contra nova lei do arrendamento, temendo consequências para inquilinos e estabilidade do pequeno comércio.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2004.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
                 "caption_facebook": "Comerciantes realizam protesto no Parlamento contra nova lei do arrendamento, temendo consequências para inquilinos e estabilidade do pequeno comércio.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2004.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
-                "body": "",
+                "body": "Cerca de 200 manifestantes, na sua maioria pequenos comerciantes, concentraram-se em frente à Assembleia da República num protesto contra a reforma da lei do arrendamento, que ia ser votada em plenário nesse dia. A manifestação, convocada pela Federação Nacional do Comércio, juntava cerca de 15 associações. A Associação de Comerciantes do Porto avisava que a reforma ia levar ao despejo de inquilinos depois da atualização das rendas, pondo em causa estabelecimentos e postos de trabalho. A proposta da maioria previa uma transição de cinco anos para os contratos posteriores a 1990 sem limite, uma comissão arbitral e uma indemnização de seis anos de renda para as microempresas denunciadas.",
                 "caption_narrative_en": "In 2004, merchants gathered outside Parliament to protest a newly enacted rental law. They feared the measure could lead to tenant evictions and threaten the stability of small businesses, but the law remained unchanged in the immediate aftermath.",
                 "highlight_text_en": "Merchants",
                 "source_url": ""
@@ -14996,11 +14997,11 @@
                 "layout_preference": "template_1",
                 "breaking_candidate": true,
                 "conditional_trigger": "",
-                "caption": "Operação da PJ atinge empresas ligadas ao processo de privatização da TAP, em causa estão contratos da venda de 2015 ao consórcio de Neelman e Humber.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
+                "caption": "Operação da PJ atinge empresas ligadas ao processo de privatização da TAP, em causa estão contratos da venda de 2015 ao consórcio de Neeleman e Humberto Pedrosa.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
                 "summary": "Investigação da PJ sobre a privatização da TAP em 2015, na reta final do Governo PSD/CDS, mobiliza buscas na aérea e na empresa de transportes Barraqueiro.",
                 "title_en": "PJ launches search operation at TAP in privatization investigation",
                 "summary_en": "Ongoing investigation into the 2015 airline privatization process, finalizing under Pedro Passos Coelho's government, mobilizes searches at the airline and transport company Barraqueiro.",
-                "body_en": "Portuguese police conducted searches at TAP and Barraqueiro facilities in 2025 as part of an investigation reopening the 2015 airline privatization case. The action targets contracts linked to the sale of the national carrier, which took place in 2015, during the final days of the Passos Coelho government, to a consortium led by David Neeleman and Humberto Pedrosa. Authorities aim to uncover potential irregularities in a deal that sparked intense parlamentary and social debate over the valuation and national interest safeguards.\n\nThe 2015 privatization of TAP, one of Portugal's largest state assets, was a controversial process involving international investors. The right-wing executive's decision to sell the airline faced criticism regarding the transaction value and the protection of national interests. Nearly a decade later, the PJ justifies the searches by seeking to clarify responsibilities and potential illicit acts that may have marked the transaction, bringing to light previously archived documents and information.\n\nDuring the investigation, authorities are focusing on analyzing contracts, internal communications, and financial movements tied to the sale. Barrakeiro, a business group with strong transport sector ties that also participated in the process consultancy, is among the targets of diligences. The objective is to determine whether undue favoritism was shown to certain groups or if public competition rules were properly fulfilled — aspects questioned by left-wing parties and unions during the previous government period.\n\nThe lasting relevance of this case lies in challenging the credibility of one of the most significant business deals of the last decade and reopening debate over public patrimony management. occurring in the present day, the PJ operation serves as a reminder of the importance of permanent oversight and the need to ensure privatizations occur under conditions of equality and transparency, protecting the collective interest above private interests. The outcome of this investigation could have significant implications for public confidence in future state enterprise alienations.",
+                "body_en": "Portuguese police conducted searches at TAP and Barraqueiro facilities in 2025 as part of an investigation reopening the 2015 airline privatization case. The action targets contracts linked to the sale of the national carrier, which took place in 2015, during the final days of the Passos Coelho government, to a consortium led by David Neeleman and Humberto Pedrosa. Authorities aim to uncover potential irregularities in a deal that sparked intense parlamentary and social debate over the valuation and national interest safeguards.\n\nThe 2015 privatization of TAP, one of Portugal's largest state assets, was a controversial process involving international investors. The right-wing executive's decision to sell the airline faced criticism regarding the transaction value and the protection of national interests. Nearly a decade later, the PJ justifies the searches by seeking to clarify responsibilities and potential illicit acts that may have marked the transaction, bringing to light previously archived documents and information.\n\nDuring the investigation, authorities are focusing on analyzing contracts, internal communications, and financial movements tied to the sale. Barraqueiro, a business group with strong transport sector ties that also participated in the process consultancy, is among the targets of diligences. The objective is to determine whether undue favoritism was shown to certain groups or if public competition rules were properly fulfilled — aspects questioned by left-wing parties and unions during the previous government period.\n\nThe lasting relevance of this case lies in challenging the credibility of one of the most significant business deals of the last decade and reopening debate over public patrimony management. occurring in the present day, the PJ operation serves as a reminder of the importance of permanent oversight and the need to ensure privatizations occur under conditions of equality and transparency, protecting the collective interest above private interests. The outcome of this investigation could have significant implications for public confidence in future state enterprise alienations.",
                 "relevance": {
                     "level": 3,
                     "scores": {
@@ -15016,7 +15017,7 @@
                     "justification": "Investigação sobre privatização da TAP na reta final do governo PSD/CDS; mobilizou buscas e levantamento de documentos, mas sem consequências estruturais imediatas após 2015.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20260528030222/https://www.publico.pt/2025/11/18/sociedade/noticia/ministerio-publico-faz-buscas-tap-grupo-barraqueiro-2155032",
                 "source_platform": "",
                 "source_profile": "",
                 "networks": [
@@ -15025,14 +15026,14 @@
                 ],
                 "body": "Em 2025, a Polícia Judiciária desencadeou uma operação de buscas nas instalações da TAP e da Barraqueiro, no âmbito de uma investigação que reabre o processo de privatização da companhia aérea ocorrido em 2015. A ação visa apurar eventuais irregularidades nos contratos da venda da empresa, ocorrida em 2015, na reta final do Governo de Pedro Passos Coelho, ao consórcio liderado por David Neeleman e Humberto Pedrosa, suscitando novas polémicas sobre a transparência do negócio.\n\nO contexto da operação remonta à decisão do executivo de direita de avançar com a privatização da TAP, um dos maiores ativos do Estado português, em 2015. O processo, que contou com a participação de investidores internacionais, foi alvo de intenso debate parlamentar e social, com críticas focadas no valor da operação e na salvaguarda dos interesses nacionais. Agora, quase uma década depois, a PJ justifica as buscas com o objetivo de esclarecer responsabilidades e eventuais ilícitos que possam ter marcado a transação, trazendo à tona documentos e informações que estavam arquivados.\n\nNo desenvolvimento da investigação, as autoridades estão a concentrar-se na análise de contratos, comunicações internas e movimentações financeiras ligadas à venda. A Barraqueiro, grupo empresarial com fortes ligações ao setor dos transportes e que esteve envolvido na consultoria do processo, é também alvo de diligências. O objetivo é determinar se houve favorecimento indevido a determinado grupos ou se as regras de concurso público foram devidamente cumpridas, aspectos que foram questionados por diversos partidos de esquerda e por sindicatos durante o período de governação anterior.\n\nA relevância duradoura deste caso reside no facto de colocar em causa a credibilidade de um dos negócios mais significativos da última década e de reabrir o debate sobre a gestão dos patrimónios públicos. Ao ocorrer na atualidade, a operação da PJ serve como um lembrete da importância da fiscalização permanente e da necessidade de garantir que as privatizações ocorrem em condições de igualdade e transparência, protegendo o interesse coletivo acima de interesses privados. O desfecho desta investigação poderá ter implicações significativas para a confiança pública nas futuras alienações de empresas estatais.",
                 "highlight_text_en": "PJ",
-                "caption_narrative_en": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neelman and Humber.",
+                "caption_narrative_en": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neeleman and Humberto Pedrosa.",
                 "image_url": "https://i.ibb.co/67MhQ4fp/post-pt.jpg",
                 "image_delete_url": "https://ibb.co/2192JjfL/406916ce2b5ec48534b5105ccc0fe69a",
                 "local_image_path": "images/review/pt/2026-11-18_01_2025_pj-lanca-operacao-de-buscas-na-tap-e-na-barraqueiro-na-investigacao-a-privatizac.jpg",
                 "background_source_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Assembleia_da_Rep%C3%BAblica_-_Lisboa_%285437067252%29.jpg",
                 "local_background_path": "",
-                "caption_instagram": "Operação da PJ atinge empresas ligadas ao processo de privatização da TAP, em causa estão contratos da venda de 2015 ao consórcio de Neelman e Humber.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
-                "caption_facebook": "Operação da PJ atinge empresas ligadas ao processo de privatização da TAP, em causa estão contratos da venda de 2015 ao consórcio de Neelman e Humber.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
+                "caption_instagram": "Operação da PJ atinge empresas ligadas ao processo de privatização da TAP, em causa estão contratos da venda de 2015 ao consórcio de Neeleman e Humberto Pedrosa.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
+                "caption_facebook": "Operação da PJ atinge empresas ligadas ao processo de privatização da TAP, em causa estão contratos da venda de 2015 ao consórcio de Neeleman e Humberto Pedrosa.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
                 "source_url": ""
             }
         ],
@@ -15075,8 +15076,8 @@
                 "year": "2004",
                 "summary": "Merchants protest in Parliament against law feared to lead to tenant evictions and small commerce instability; sectoral protest against rental law provisions.",
                 "summary_en": "Merchants protest in Parliament against law feared to lead to tenant evictions and small commerce instability; sectoral protest against rental law provisions.",
-                "body": "Merchants gathered at Parliament in 2004 to protest a new rental law, arguing that it could have serious consequences for tenants and the stability of small businesses.\n\nThe demonstrators said they feared the measure could make it easier for landlords to remove tenants from their properties. For shop owners who rely on nearby residents and stable commercial districts, the prospect of displacement raised concerns about the future of their businesses.\n\nTheir protest focused on the law's potential effects rather than any immediate enforcement action. Merchants warned that a wave of evictions could disrupt the relationships between landlords, tenants and local businesses, creating uncertainty for small retailers and other entrepreneurs.\n\nThe protest brought merchants together at the seat of Portugal's legislature, where they sought to make their concerns known. Despite their objections, the rental law remained unchanged in the immediate aftermath of the demonstration.",
-                "body_en": "Merchants gathered at Parliament in 2004 to protest a new rental law, arguing that it could have serious consequences for tenants and the stability of small businesses.\n\nThe demonstrators said they feared the measure could make it easier for landlords to remove tenants from their properties. For shop owners who rely on nearby residents and stable commercial districts, the prospect of displacement raised concerns about the future of their businesses.\n\nTheir protest focused on the law's potential effects rather than any immediate enforcement action. Merchants warned that a wave of evictions could disrupt the relationships between landlords, tenants and local businesses, creating uncertainty for small retailers and other entrepreneurs.\n\nThe protest brought merchants together at the seat of Portugal's legislature, where they sought to make their concerns known. Despite their objections, the rental law remained unchanged in the immediate aftermath of the demonstration.",
+                "body": "Around 200 protesters, mostly small traders, gathered outside the Assembly of the Republic to protest the rent law reform, which was due to be voted in plenary that day. The demonstration, called by the National Commerce Federation, brought together around 15 associations. The Porto Traders' Association warned the reform would lead to tenants being evicted after rents were updated, jeopardising shops and jobs. The majority's proposal provided for a five-year transition for post-1990 contracts with no cap, an arbitration committee and compensation of six years’ rent for denounced micro-enterprises.",
+                "body_en": "Around 200 protesters, mostly small traders, gathered outside the Assembly of the Republic to protest the rent law reform, which was due to be voted in plenary that day. The demonstration, called by the National Commerce Federation, brought together around 15 associations. The Porto Traders' Association warned the reform would lead to tenants being evicted after rents were updated, jeopardising shops and jobs. The majority's proposal provided for a five-year transition for post-1990 contracts with no cap, an arbitration committee and compensation of six years’ rent for denounced micro-enterprises.",
                 "image_theme": "Parlamento Lisboa",
                 "layout_preference": "template_3",
                 "breaking_candidate": false,
@@ -15099,7 +15100,7 @@
                     "justification": "Merchants protested the rental law at Parliament, citing fears of evictions and instability for small businesses. The law remained unchanged immediately afterward.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20041123015634/https://ultimahora.publico.pt/shownews.asp?id=1208759",
                 "source_profile": "publico.pt",
                 "source_platform": "web",
                 "image_url": "https://i.ibb.co/RTSHZ5zn/post-en.jpg",
@@ -15139,14 +15140,14 @@
                 "title_en": "PJ launches search operation at TAP in privatization investigation",
                 "highlight_text": "PJ",
                 "overlay_description": "Ongoing investigation into the 2015 airline privatization process, finalizing under Pedro Passos Coelho's government, mobilizes searches at the airline and transport company Barraqueiro.",
-                "caption": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neelman and Humber.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics",
-                "caption_instagram": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neelman and Humber.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics",
-                "caption_facebook": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neelman and Humber.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Politics",
+                "caption": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neeleman and Humberto Pedrosa.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics",
+                "caption_instagram": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neeleman and Humberto Pedrosa.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics",
+                "caption_facebook": "In 2025, Portugal’s Judicial Police searched the premises of TAP Air Portugal and Barraqueiro as part of an investigation into the airline’s 2015 privatization. The operation focuses on sale contracts, internal communications and financial transactions involving the consortium led by David Neeleman and Humberto Pedrosa.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Politics",
                 "year": "2025",
                 "summary": "Ongoing investigation into the 2015 airline privatization process, finalizing under Pedro Passos Coelho's government, mobilizes searches at the airline and transport company Barraqueiro.",
                 "summary_en": "Ongoing investigation into the 2015 airline privatization process, finalizing under Pedro Passos Coelho's government, mobilizes searches at the airline and transport company Barraqueiro.",
-                "body": "Portuguese police conducted searches at TAP and Barrakeiro facilities in 2025 as part of an investigation reopening the 2015 airline privatization case. The action takes place during the final days of the Passos Coelho government and targets contracts linked to the sale of the national carrier to a consortium led by David Neelman and Humber. Authorities aim to uncover potential irregularities in a deal that sparked intense parlamentary and social debate over the valuation and national interest safeguards.\n\nThe 2015 privatization of TAP, one of Portugal's largest state assets, was a controversial process involving international investors. The right-wing executive's decision to sell the airline faced criticism regarding the transaction value and the protection of national interests. Nearly a decade later, the PJ justifies the searches by seeking to clarify responsibilities and potential illicit acts that may have marked the transaction, bringing to light previously archived documents and information.\n\nDuring the investigation, authorities are focusing on analyzing contracts, internal communications, and financial movements tied to the sale. Barrakeiro, a business group with strong transport sector ties that also participated in the process consultancy, is among the targets of diligences. The objective is to determine whether undue favoritism was shown to certain groups or if public competition rules were properly fulfilled — aspects questioned by left-wing parties and unions during the previous government period.\n\nThe lasting relevance of this case lies in challenging the credibility of one of the most significant business deals of the last decade and reopening debate over public patrimony management. occurring in the present day, the PJ operation serves as a reminder of the importance of permanent oversight and the need to ensure privatizations occur under conditions of equality and transparency, protecting the collective interest above private interests. The outcome of this investigation could have significant implications for public confidence in future state enterprise alienations.",
-                "body_en": "Portuguese police conducted searches at TAP and Barrakeiro facilities in 2025 as part of an investigation reopening the 2015 airline privatization case. The action takes place during the final days of the Passos Coelho government and targets contracts linked to the sale of the national carrier to a consortium led by David Neelman and Humber. Authorities aim to uncover potential irregularities in a deal that sparked intense parlamentary and social debate over the valuation and national interest safeguards.\n\nThe 2015 privatization of TAP, one of Portugal's largest state assets, was a controversial process involving international investors. The right-wing executive's decision to sell the airline faced criticism regarding the transaction value and the protection of national interests. Nearly a decade later, the PJ justifies the searches by seeking to clarify responsibilities and potential illicit acts that may have marked the transaction, bringing to light previously archived documents and information.\n\nDuring the investigation, authorities are focusing on analyzing contracts, internal communications, and financial movements tied to the sale. Barrakeiro, a business group with strong transport sector ties that also participated in the process consultancy, is among the targets of diligences. The objective is to determine whether undue favoritism was shown to certain groups or if public competition rules were properly fulfilled — aspects questioned by left-wing parties and unions during the previous government period.\n\nThe lasting relevance of this case lies in challenging the credibility of one of the most significant business deals of the last decade and reopening debate over public patrimony management. occurring in the present day, the PJ operation serves as a reminder of the importance of permanent oversight and the need to ensure privatizations occur under conditions of equality and transparency, protecting the collective interest above private interests. The outcome of this investigation could have significant implications for public confidence in future state enterprise alienations.",
+                "body": "Portuguese police conducted searches at TAP and Barraqueiro facilities in 2025 as part of an investigation reopening the 2015 airline privatization case. The action takes place during the final days of the Passos Coelho government and targets contracts linked to the sale of the national carrier to a consortium led by David Neeleman and Humberto Pedrosa. Authorities aim to uncover potential irregularities in a deal that sparked intense parlamentary and social debate over the valuation and national interest safeguards.\n\nThe 2015 privatization of TAP, one of Portugal's largest state assets, was a controversial process involving international investors. The right-wing executive's decision to sell the airline faced criticism regarding the transaction value and the protection of national interests. Nearly a decade later, the PJ justifies the searches by seeking to clarify responsibilities and potential illicit acts that may have marked the transaction, bringing to light previously archived documents and information.\n\nDuring the investigation, authorities are focusing on analyzing contracts, internal communications, and financial movements tied to the sale. Barraqueiro, a business group with strong transport sector ties that also participated in the process consultancy, is among the targets of diligences. The objective is to determine whether undue favoritism was shown to certain groups or if public competition rules were properly fulfilled — aspects questioned by left-wing parties and unions during the previous government period.\n\nThe lasting relevance of this case lies in challenging the credibility of one of the most significant business deals of the last decade and reopening debate over public patrimony management. occurring in the present day, the PJ operation serves as a reminder of the importance of permanent oversight and the need to ensure privatizations occur under conditions of equality and transparency, protecting the collective interest above private interests. The outcome of this investigation could have significant implications for public confidence in future state enterprise alienations.",
+                "body_en": "Portuguese police conducted searches at TAP and Barraqueiro facilities in 2025 as part of an investigation reopening the 2015 airline privatization case. The action takes place during the final days of the Passos Coelho government and targets contracts linked to the sale of the national carrier to a consortium led by David Neeleman and Humberto Pedrosa. Authorities aim to uncover potential irregularities in a deal that sparked intense parlamentary and social debate over the valuation and national interest safeguards.\n\nThe 2015 privatization of TAP, one of Portugal's largest state assets, was a controversial process involving international investors. The right-wing executive's decision to sell the airline faced criticism regarding the transaction value and the protection of national interests. Nearly a decade later, the PJ justifies the searches by seeking to clarify responsibilities and potential illicit acts that may have marked the transaction, bringing to light previously archived documents and information.\n\nDuring the investigation, authorities are focusing on analyzing contracts, internal communications, and financial movements tied to the sale. Barraqueiro, a business group with strong transport sector ties that also participated in the process consultancy, is among the targets of diligences. The objective is to determine whether undue favoritism was shown to certain groups or if public competition rules were properly fulfilled — aspects questioned by left-wing parties and unions during the previous government period.\n\nThe lasting relevance of this case lies in challenging the credibility of one of the most significant business deals of the last decade and reopening debate over public patrimony management. occurring in the present day, the PJ operation serves as a reminder of the importance of permanent oversight and the need to ensure privatizations occur under conditions of equality and transparency, protecting the collective interest above private interests. The outcome of this investigation could have significant implications for public confidence in future state enterprise alienations.",
                 "image_theme": "Palácio de Belém Lisboa",
                 "layout_preference": "template_1",
                 "breaking_candidate": true,
@@ -15169,7 +15170,7 @@
                     "justification": "The investigation revived scrutiny of TAP’s 2015 privatization, prompting searches and document seizures but yielding no immediate structural consequences.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20260528030222/https://www.publico.pt/2025/11/18/sociedade/noticia/ministerio-publico-faz-buscas-tap-grupo-barraqueiro-2155032",
                 "source_profile": "",
                 "source_platform": "",
                 "image_url": "https://i.ibb.co/v4PTwdQ1/post-en.jpg",
@@ -15460,7 +15461,7 @@
                     "justification": "Entrevista de opinião sobre cultura política; não gerou mudanças legislativas ou estruturais concretas.",
                     "lang": "pt"
                 },
-                "article_url": "https://24noticias.sapo.pt/atualidade/artigos/joao-cesar-das-neves-o-pais-e-socialista-somos-um-pais-que-adora-o-estado-e-os-carinhos-do-estado",
+                "article_url": "https://arquivo.pt/wayback/20210822131320/https://24.sapo.pt/atualidade/artigos/joao-cesar-das-neves-o-pais-e-socialista-somos-um-pais-que-adora-o-estado-e-os-carinhos-do-estado",
                 "source_platform": "",
                 "source_profile": "",
                 "networks": [
@@ -15758,7 +15759,7 @@
                     "justification": "Opinion interview on political culture; did not generate concrete legislative or structural changes.",
                     "lang": "pt"
                 },
-                "article_url": "https://24noticias.sapo.pt/atualidade/artigos/joao-cesar-das-neves-o-pais-e-socialista-somos-um-pais-que-adora-o-estado-e-os-carinhos-do-estado",
+                "article_url": "https://arquivo.pt/wayback/20210822131320/https://24.sapo.pt/atualidade/artigos/joao-cesar-das-neves-o-pais-e-socialista-somos-um-pais-que-adora-o-estado-e-os-carinhos-do-estado",
                 "source_profile": "commons.wikimedia.org",
                 "source_platform": "web",
                 "image_url": "https://i.ibb.co/mMjVQvV/post-en.jpg",
@@ -17443,7 +17444,7 @@
         "last_image_refresh_at": "2026-11-09T01:44:46.441585",
         "published_at": "2026-11-23T06:29:13",
         "instagram_id": "17953843362057248",
-        "instagram_url": "",
+        "instagram_url": "https://www.instagram.com/p/DgEvC6Tml6D/",
         "instagram_story_id": "17974560618188165",
         "facebook_id": "1030669413467151_122139821186824703",
         "facebook_story_id": "1823592952261300",
@@ -17516,7 +17517,8 @@
         "instagram_story_id": "17999095185049531",
         "facebook_id": "1318455601360516_122112369663541219",
         "facebook_story_id": "1140792898876856",
-        "instagram_url": ""
+        "instagram_url": "https://www.instagram.com/p/DgEvKBOGkfr/",
+        "facebook_url": "https://www.facebook.com/permalink.php?story_fbid=pfbid02mnF68MWyK1CEbQqymrvf7NKRPjsKPwYqS3352fvCGg3GaqdqJYGfMq2VogVRnTLjl&id=61596236577237"
     },
     {
         "id": "pt_2026-11-23_1",
@@ -17874,15 +17876,15 @@
                 "editorial_tier": "lower_relevance",
                 "title": "Lançado novo telemóvel Nokia",
                 "highlight_text": "Nokia N1",
-                "overlay_description": "Apresentação do novo dispositivo Nokia N1 com sistema operativo Android em plataforma 4G",
+                "overlay_description": "A Nokia apresentou o tablet N1, com sistema operativo Android e construção em alumínio de corpo único.",
                 "image_theme": "Telemóvel Nokia",
                 "layout_preference": "template_3",
                 "breaking_candidate": false,
                 "conditional_trigger": "",
                 "caption": "Divulgação do novo Nokia N1 com Android em plataforma 4GNews.pt.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2014.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Tecnologia",
-                "summary": "Lançamento de novo dispositivo móvel Nokia N1 com sistema operativo Android.",
+                "summary": "A Nokia apresentou o tablet N1, com sistema operativo Android e construção em alumínio de corpo único.",
                 "title_en": "New Nokia mobile phone launched",
-                "summary_en": "Presentation of new Nokia N1 device with Android operating system on 4G platform.",
+                "summary_en": "Nokia unveiled the N1 tablet, running Android with a unibody aluminium construction.",
                 "body_en": "Nokia unveiled the N1 tablet, running Android with a unibody aluminium construction, announced without any prior warning. Nokia could only return to making smartphones from 2016 onwards, so the N1 was presented as a fresh start and a statement of life after that era.",
                 "relevance": {
                     "level": 5,
@@ -18063,13 +18065,13 @@
                 "title": "New Nokia mobile phone launched",
                 "title_en": "New Nokia mobile phone launched",
                 "highlight_text": "New Nokia",
-                "overlay_description": "Presentation of new Nokia N1 device with Android operating system on 4G platform.",
+                "overlay_description": "Nokia unveiled the N1 tablet, running Android with a unibody aluminium construction.",
                 "caption": "In 2014, Nokia launched a new mobile device, the Nokia N1, running the Android operating system.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2014.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Technology",
                 "caption_instagram": "In 2014, Nokia launched a new mobile device, the Nokia N1, running the Android operating system.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2014.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Technology",
                 "caption_facebook": "In 2014, Nokia launched a new mobile device, the Nokia N1, running the Android operating system.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2014.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Technology",
                 "year": "2014",
-                "summary": "Presentation of new Nokia N1 device with Android operating system on 4G platform.",
-                "summary_en": "Presentation of new Nokia N1 device with Android operating system on 4G platform.",
+                "summary": "Nokia unveiled the N1 tablet, running Android with a unibody aluminium construction.",
+                "summary_en": "Nokia unveiled the N1 tablet, running Android with a unibody aluminium construction.",
                 "body": "Nokia unveiled the N1 tablet, running Android with a unibody aluminium construction, announced without any prior warning. Nokia could only return to making smartphones from 2016 onwards, so the N1 was presented as a fresh start and a statement of life after that era.",
                 "body_en": "Nokia unveiled the N1 tablet, running Android with a unibody aluminium construction, announced without any prior warning. Nokia could only return to making smartphones from 2016 onwards, so the N1 was presented as a fresh start and a statement of life after that era.",
                 "image_theme": "Telemóvel Nokia",
@@ -19018,7 +19020,7 @@
                 "body": ""
             },
             {
-                "article_url": "https://arquivo.pt/wayback/20240101000000/https://pt.wikipedia.org/wiki/Crise_de_25_de_Novembro_de_1975",
+                "article_url": "https://arquivo.pt/wayback/20201125203915/https://www.publico.pt/2020/11/25/politica/ensaio/25-novembro-1975-historia-1940411",
                 "background_source_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Assembleia_da_Rep%C3%BAblica_-_Lisboa_%285437067252%29.jpg",
                 "body": "Na madrugada de 25 de novembro de 1975, paraquedistas ocuparam bases aéreas, o aeroporto de Lisboa e os estúdios da RTP. O Presidente Costa Gomes decretou o estado de sítio e, sob o comando estratégico de Ramalho Eanes, os comandos asseguraram a rendição dos sublevados. O COPCON foi dissolvido e o país retomou o caminho da democracia.",
                 "body_en": "In the early hours of 25 November 1975, paratroopers occupied air bases, Lisbon airport and the RTP studios. President Costa Gomes declared a state of siege and, under Ramalho Eanes' strategic command, the commandos secured the rebels' surrender. COPCON was dissolved and the country resumed the path to democracy.",
@@ -19082,7 +19084,7 @@
         "date": "2026-11-25",
         "slot": 2,
         "lang": "pt",
-        "selected_option": 1,
+        "selected_option": 0,
         "layout_override": "",
         "theme_suggestion": "",
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-11-25_2-bg.jpg",
@@ -19105,51 +19107,6 @@
             }
         ],
         "options": [
-            {
-                "article_url": "",
-                "year": "2025",
-                "category": "SAÚDE",
-                "title": "A Plataforma em Defesa do SNS manifestou-se hoje, junto à entrada",
-                "highlight_text": "",
-                "overlay_description": "A Plataforma em Defesa do SNS manifestou-se hoje, junto à entrada do Hospital Dona Estefânia, em Lisboa, cont...",
-                "image_theme": "A Plataforma em Defesa do SNS manifestou-se hoje, junto à entrada",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "caption": "A Plataforma em Defesa do SNS manifestou-se hoje, junto à entrada do Hospital Dona Estefânia, em Lisboa, contra o encerramento do serviço de neonatologia, rejeitando que as medidas anunciadas sejam apenas de reorganização. Continue a ler em 24horas.pt ou na App\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
-                "summary": "A Plataforma em Defesa do SNS manifestou-se hoje, junto à entrada do Hospital Dona Estefânia, em Lisboa, contra o encerramento do serviço de neonatologia, rejeitando que as medida...",
-                "title_en": "Health advocates rally against Lisbon hospital's neonatal unit closure",
-                "summary_en": "The Platform in Defense of Portugal's National Health Service protested outside Dona Estefânia Hospital in Lisbon, opposing the closure of its neonatal unit.",
-                "relevance": {
-                    "level": 5,
-                    "scores": {
-                        "impacto_historico": 12.0,
-                        "dimensao_impacto": 18.0,
-                        "consequencias": 15.0,
-                        "relevancia_posterior": 20.0,
-                        "dimensao_duracao": 25.0,
-                        "relevancia_mediatica": 30.0,
-                        "singularidade": 18.0
-                    },
-                    "weighted_score": 17.3,
-                    "justification": "A manifestação opôs-se ao encerramento da neonatologia, mas a fonte não documenta decisões posteriores nem mudanças duradouras no serviço.",
-                    "lang": "pt"
-                },
-                "networks": [
-                    "facebook"
-                ],
-                "conditional_trigger": "",
-                "body": "A Plataforma em Defesa do Serviço Nacional de Saúde (SNS) concentrou-se esta manhã junto à entrada do Hospital Dona Estefânia, em Lisboa, para protestar contra o encerramento do serviço de neonatologia. Dezenas de manifestantes, entre profissionais de saúde e pais, ergueram cartazes com legendas como \"Não ao fechamento\" e \"Vida não se reorganiza\".\n\nA manifestação surge após o anúncio, pelo Ministério da Saúde, de medidas de reestruturação do serviço, que a Plataforma classifica como \"ameaça real\" à continuidade dos cuidados intensivos neonatais. Os manifestantes rejeitam a justificação oficial de eficiência operacional, alertando para o risco de aumento da mortalidade infantil e para o aumento da pressão nos hospitais vizinhos.\n\nA ação insere-se num contexto de crescente insatisfação com o estado do SNS, marcado por falhas de recursos humanos e equipamentos. A Plataforma exige a reversão da decisão e uma reunião urgente com o Governo para garantir a manutenção dos serviços essenciais.\n\nA relevância duradoura deste protesto reside no impacto direto na saúde pública e na defesa de um dos pilares do Estado de bem-estar social. A mobilização pode marcar o início de uma nova fase de pressão social sobre as reformas do SNS, colocando a questão dos cuidados neonatais no centro do debate nacional de saúde.",
-                "highlight_text_en": "Neonatal",
-                "caption_narrative_en": "Hundreds gathered outside Lisbon's Hospital Dona Estefania in 2025 to protest the announced closure of the neonatal unit, rejecting the government's reorganization plan as a threat to infant care.",
-                "body_en": "Dozens of healthcare workers and parents gathered outside Hospital Dona Estefania in Lisbon on Thursday to protest the announced closure of the neonatal unit. The Platform in Defense of the National Health Service (SNS) organized the demonstration, carrying signs reading \"No Closure\" and \"Life Is Not Reorganized.\"\n\nThe protest follows the Ministry of Health's announcement of service restructuring measures, which the Platform characterizes as a \"real threat\" to the continuity of intensive neonatal care. Demonstrators reject the official justification of operational efficiency, warning of increased infant mortality and added pressure on neighboring hospitals.\n\nThe action reflects growing nationwide dissatisfaction with the state of the SNS, marked by shortages of human resources and medical equipment. The Platform demands the reversal of the decision and an urgent meeting with the government to guarantee the maintenance of essential services.\n\nThe protest underscores the direct impact on public health and the defense of a cornerstone of the welfare state. Mobilization may mark the beginning of a new phase of social pressure on SNS reforms, placing neonatal care at the center of the national health debate.",
-                "image_url": "https://i.ibb.co/jvk7KFxR/2026-11-25-01-2025-a-plataforma-em-defesa-do-sns-manifestou-se-hoje-junto-a-entrada.jpg",
-                "image_delete_url": "https://ibb.co/PZGBp8bQ/8046f62df2f3b90c5f27ac7522b7845a",
-                "local_image_path": "images/review/pt/2026-11-25_01_2025_a-plataforma-em-defesa-do-sns-manifestou-se-hoje-junto-a-entrada.jpg",
-                "background_source_url": "",
-                "local_background_path": "",
-                "caption_instagram": "A Plataforma em Defesa do SNS manifestou-se hoje, junto à entrada do Hospital Dona Estefânia, em Lisboa, contra o encerramento do serviço de neonatologia, rejeitando que as medidas anunciadas sejam apenas de reorganização. Continue a ler em 24horas.pt ou na App\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
-                "caption_facebook": "A Plataforma em Defesa do SNS manifestou-se hoje, junto à entrada do Hospital Dona Estefânia, em Lisboa, contra o encerramento do serviço de neonatologia, rejeitando que as medidas anunciadas sejam apenas de reorganização. Continue a ler em 24horas.pt ou na App\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Saude"
-            },
             {
                 "year": "2023",
                 "category": "POLÍTICA",
@@ -19261,7 +19218,7 @@
                     "justification": "Public interest event documented at the time.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20201125203915/https://www.publico.pt/2020/11/25/politica/ensaio/25-novembro-1975-historia-1940411",
                 "source_profile": "commons.wikimedia.org",
                 "source_platform": "arquivo.pt",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-11-25_1.jpg",
@@ -19703,7 +19660,7 @@
                 "summary": "Grande Reportagem da SIC sobre uma rede de branqueamento de capitais investigada durante dois anos pela Polícia Judiciária e pela Polícia Nacional de Espanha.",
                 "title_en": "Banco de Portugal reports millions in suspicious transfers",
                 "summary_en": "SIC investigative report on a money-laundering network investigated for two years by Portugal's Judicial Police and Spain's National Police.",
-                "body_en": "A two-year joint investigation by the Portuguese Judicial Police and Spain's National Police dismantled a significant money laundering network. The judicial process in Portugal concluded with the arrest and detention of the suspected ringleader. Following the case's resolution, SIC dedicated three months to investigative reporting, reconstructing the complex operations that crossed the Portugal-Spain border. The Grande Reportagem 'A Lavandaria' provides a comprehensive look at the financial trails and legal proceedings that defined the trial.\n\nThe investigation revealed intricate methods used to legitimize illicit funds. Authorities traced transactions through various accounts, highlighting the challenges in detecting cross-border financial crimes. The collaboration between the two nations' police forces proved essential in building the case against the organized group. SIC's reporting focused on the procedural details and the real-world impact of the seized assets.\n\nLegal experts note the case's significance in understanding modern money laundering techniques. The reconstruction by SIC journalists shed light on how such networks operate across international boundaries. The report serves as both a journalistic account and a record of the judicial outcome. Readers gain insight into the procedural steps taken from initial suspicion to final sentencing.",
+                "body_en": "For two years, Portugal's Judicial Police and Spain's National Police jointly investigated a money-laundering network. The court case came to an end in Portugal, and the network's leader was imprisoned. Over three months, SIC delved into this mega-case and reconstructed it between Portugal and Spain in the investigative report «A Lavandaria».",
                 "relevance": {
                     "level": 4,
                     "scores": {
@@ -19978,7 +19935,7 @@
                 "year": "2019",
                 "summary": "SIC investigative report on a money-laundering network investigated for two years by Portugal's Judicial Police and Spain's National Police.",
                 "summary_en": "SIC investigative report on a money-laundering network investigated for two years by Portugal's Judicial Police and Spain's National Police.",
-                "body": "A two-year joint investigation by the Portuguese Judicial Police and Spain's National Police dismantled a significant money laundering network. The judicial process in Portugal concluded with the arrest and detention of the suspected ringleader. Following the case's resolution, SIC dedicated three months to investigative reporting, reconstructing the complex operations that crossed the Portugal-Spain border. The Grande Reportagem 'A Lavandaria' provides a comprehensive look at the financial trails and legal proceedings that defined the trial.\n\nThe investigation revealed intricate methods used to legitimize illicit funds. Authorities traced transactions through various accounts, highlighting the challenges in detecting cross-border financial crimes. The collaboration between the two nations' police forces proved essential in building the case against the organized group. SIC's reporting focused on the procedural details and the real-world impact of the seized assets.\n\nLegal experts note the case's significance in understanding modern money laundering techniques. The reconstruction by SIC journalists shed light on how such networks operate across international boundaries. The report serves as both a journalistic account and a record of the judicial outcome. Readers gain insight into the procedural steps taken from initial suspicion to final sentencing.",
+                "body": "For two years, Portugal's Judicial Police and Spain's National Police jointly investigated a money-laundering network. The court case came to an end in Portugal, and the network's leader was imprisoned. Over three months, SIC delved into this mega-case and reconstructed it between Portugal and Spain in the investigative report «A Lavandaria».",
                 "body_en": "For two years, Portugal's Judicial Police and Spain's National Police jointly investigated a money-laundering network. The court case came to an end in Portugal, and the network's leader was imprisoned. Over three months, SIC delved into this mega-case and reconstructed it between Portugal and Spain in the investigative report «A Lavandaria».",
                 "image_theme": "Banco de Portugal edifício",
                 "layout_preference": "template_3",
@@ -20069,7 +20026,7 @@
                 "summary": "Aprovação do Orçamento do Estado para o próximo ano, segundo ano de Luís Montenegro como primeiro-ministro, mantendo a prática de votações contingentes com abstenção parlamentar.",
                 "title_en": "State Budget for next year approved in the Assembly of the Republic",
                 "summary_en": "Approval of the State Budget for next year, second year of Luís Montenegro as prime minister, maintaining contingent parlamentary votes with abstention.",
-                "body_en": "The State Budget proposal for the upcoming year was finalized in a global vote on November 27th, securing passage through the Assembly of the Republic. The ruling coalition, comprising the Social Democrats and Centrist Democrats, voted in favor, while the Socialist Party opted for abstention, a procedural choice repeated in previous legislative cycles. Opposition parties including Chega, Liberal Initiative, Livre, Communist Party, Left Bloc, People Animals Nature, and the Democratic Political Action jointly opposed the measure. Prime Minister Luis Montenegro defended the final text, asserting that the plan remained unaltered from its core principles. He specifically highlighted that no new taxes were introduced and that the package included provisions for salary valorization. The budget proposal had initially been submitted on October 9th, following a period of debate and specialty voting that extended through late November. This approval underscores the ongoing pattern of contingent budgetary governance within the parlamentary framework.",
+                "body_en": "The State Budget bill for next year was approved in the final global vote on 27 November, with votes in favour from the PSD and CDS-PP and the abstention of the PS. Chega, the Liberal Initiative, Livre, the PCP, the Left Bloc, PAN and JPP voted against. Prime Minister Luís Montenegro said the budget came out undistorted, stressing that it raised no tax and included salary valorization measures. The proposal had been tabled on 9 October, and the debate and specialty vote ran until 27 November.",
                 "relevance": {
                     "level": 5,
                     "scores": {
@@ -20390,7 +20347,7 @@
                 "summary": "Mohsen Fakhrizadeh assassinado a tiro; Teerão aponta o dedo a Israel e fala em ato de terrorismo de Estado.",
                 "title_en": "Iran's top nuclear scientist assassinated",
                 "summary_en": "Mohsen Fakhrizadeh shot dead; Tehran blames Israel and calls the attack an act of state terrorism.",
-                "body_en": "Mohsen Fakhrizadeh, Iran's leading nuclear scientist, was shot and killed on November 27, 2020, in an attack that Tehran blamed on Israel. The Iranian government described the killing as an act of state terrorism, adding a major diplomatic dispute to already strained relations between the two countries.\n\nFakhrizadeh was widely regarded as the central figure in Iran's nuclear program. His death drew immediate attention because of the significance of his work to Tehran's nuclear ambitions and the broader regional consequences of any escalation following the attack.\n\nIran's response placed responsibility for the killing on Israel. By characterizing the attack as state terrorism, Tehran framed the incident as an act of government rather than the work of an ordinary armed group, underscoring its accusation that Israel was directly involved.\n\nThe assassination carried implications well beyond Iran. It risked further destabilizing the Middle East at a time when the region was already dealing with significant security challenges and competing interests. The killing also placed additional pressure on diplomatic efforts aimed at addressing Iran's nuclear activities.\n\nThe circumstances surrounding the attack remained a source of international concern. Tehran's accusations drew attention to the possibility of retaliatory action and a wider confrontation, while the death of Fakhrizadeh left a prominent figure in Iran's nuclear program dead and the country's leadership seeking a response to what it called an act of state terrorism.",
+                "body_en": "Iran's leading nuclear scientist, Mohsen Fakhrizadeh, was shot dead on 27 November 2020. Tehran blamed Israel and described the attack as an act of state terrorism.",
                 "relevance": {
                     "level": 3,
                     "scores": {
@@ -22376,8 +22333,8 @@
                 "caption_narrative_en": "In 1998, José Saramago became the first author writing in Portuguese to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made, and he said he shared the honor with his country. President Jorge Sampaio called it a “great collective satisfaction.”",
                 "image_url": "https://i.ibb.co/0jB7qRQr/post-pt.jpg",
                 "image_delete_url": "https://ibb.co/KjNP6pmW/d2722d8ebea5d9e3cc76ed6e3beb2bb3",
-                "local_image_path": "images/review/pt/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia.jpg",
-                "background_source_url": "https://commons.wikimedia.org/wiki/File:22_11_2022_Encontro_com_o_senhor_Augusto_Santos_Silva,_Presidente_da_Assembleia_da_Rep%C3%BAblica_(52518273981).jpg",
+                "local_image_path": "",
+                "background_source_url": "",
                 "local_background_path": "C:/Users/luisf/Documents/Notícias de Ontem/images/backgrounds/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia-fundo.jpg",
                 "caption_instagram": "José Saramago tornou-se, a 8 de outubro de 1998, o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura. O escritor, de 75 anos, estava na Feira do Livro de Frankfurt quando o anúncio foi feito e disse partilhar a honra com o seu país; o Presidente Jorge Sampaio falou de «grande satisfação coletiva».\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1998.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
                 "caption_facebook": "José Saramago tornou-se, a 8 de outubro de 1998, o primeiro autor de língua portuguesa a ganhar o Prémio Nobel da Literatura. O escritor, de 75 anos, estava na Feira do Livro de Frankfurt quando o anúncio foi feito e disse partilhar a honra com o seu país; o Presidente Jorge Sampaio falou de «grande satisfação coletiva».\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1998.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
@@ -52796,11 +52753,11 @@
                 "overlay_description": "Approval of the State Budget for next year, second year of Luís Montenegro as prime minister, maintaining contingent parlamentary votes with abstention.",
                 "caption": "The 2026 state budget cleared the Assembly on November 27th, backed by the governing coalition and abstaining socialists. Prime Minister Luis Montenegro emphasized no tax hikes and salary increases as the measure marked another year of contingent fiscal stability.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "caption_instagram": "The 2026 state budget cleared the Assembly on November 27th, backed by the governing coalition and abstaining socialists. Prime Minister Luis Montenegro emphasized no tax hikes and salary increases as the measure marked another year of contingent fiscal stability.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
-                "caption_facebook": "The 2026 state budget cleared the Assembly on November 27th, backed by the governing coalition and abstaining socialists. Prime Minister Luis Montenegro emphasized no tax hikes and salary increases as the measure marked another year of contingent fiscal stability.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_facebook": "The state budget cleared the Assembly on November 27th, backed by the governing coalition and abstaining socialists. Prime Minister Luis Montenegro emphasized no tax hikes and salary increases as the measure marked another year of contingent fiscal stability.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2025.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "year": "2025",
                 "summary": "Approval of the State Budget for next year, second year of Luís Montenegro as prime minister, maintaining contingent parlamentary votes with abstention.",
                 "summary_en": "Approval of the State Budget for next year, second year of Luís Montenegro as prime minister, maintaining contingent parlamentary votes with abstention.",
-                "body": "The State Budget proposal for the upcoming year was finalized in a global vote on November 27th, securing passage through the Assembly of the Republic. The ruling coalition, comprising the Social Democrats and Centrist Democrats, voted in favor, while the Socialist Party opted for abstention, a procedural choice repeated in previous legislative cycles. Opposition parties including Chega, Liberal Initiative, Livre, Communist Party, Left Bloc, People Animals Nature, and the Democratic Political Action jointly opposed the measure. Prime Minister Luis Montenegro defended the final text, asserting that the plan remained unaltered from its core principles. He specifically highlighted that no new taxes were introduced and that the package included provisions for salary valorization. The budget proposal had initially been submitted on October 9th, following a period of debate and specialty voting that extended through late November. This approval underscores the ongoing pattern of contingent budgetary governance within the parlamentary framework.",
+                "body": "The State Budget bill for next year was approved in the final global vote on 27 November, with votes in favour from the PSD and CDS-PP and the abstention of the PS. Chega, the Liberal Initiative, Livre, the PCP, the Left Bloc, PAN and JPP voted against. Prime Minister Luís Montenegro said the budget came out undistorted, stressing that it raised no tax and included salary valorization measures. The proposal had been tabled on 9 October, and the debate and specialty vote ran until 27 November.",
                 "body_en": "The State Budget bill for next year was approved in the final global vote on 27 November, with votes in favour from the PSD and CDS-PP and the abstention of the PS. Chega, the Liberal Initiative, Livre, the PCP, the Left Bloc, PAN and JPP voted against. Prime Minister Luís Montenegro said the budget came out undistorted, stressing that it raised no tax and included salary valorization measures. The proposal had been tabled on 9 October, and the debate and specialty vote ran until 27 November.",
                 "image_theme": "Assembleia da República Lisboa",
                 "layout_preference": "template_1",
@@ -52871,8 +52828,8 @@
                 "year": "2020",
                 "summary": "Mohsen Fakhrizadeh shot dead; Tehran blames Israel and calls the attack an act of state terrorism.",
                 "summary_en": "Mohsen Fakhrizadeh shot dead; Tehran blames Israel and calls the attack an act of state terrorism.",
-                "body": "Mohsen Fakhrizadeh, Iran's leading nuclear scientist, was shot and killed on November 27, 2020, in an attack that Tehran blamed on Israel. The Iranian government described the killing as an act of state terrorism, adding a major diplomatic dispute to already strained relations between the two countries.\n\nFakhrizadeh was widely regarded as the central figure in Iran's nuclear program. His death drew immediate attention because of the significance of his work to Tehran's nuclear ambitions and the broader regional consequences of any escalation following the attack.\n\nIran's response placed responsibility for the killing on Israel. By characterizing the attack as state terrorism, Tehran framed the incident as an act of government rather than the work of an ordinary armed group, underscoring its accusation that Israel was directly involved.\n\nThe assassination carried implications well beyond Iran. It risked further destabilizing the Middle East at a time when the region was already dealing with significant security challenges and competing interests. The killing also placed additional pressure on diplomatic efforts aimed at addressing Iran's nuclear activities.\n\nThe circumstances surrounding the attack remained a source of international concern. Tehran's accusations drew attention to the possibility of retaliatory action and a wider confrontation, while the death of Fakhrizadeh left a prominent figure in Iran's nuclear program dead and the country's leadership seeking a response to what it called an act of state terrorism.",
-                "body_en": "Mohsen Fakhrizadeh, Iran's leading nuclear scientist, was shot and killed on November 27, 2020, in an attack that Tehran blamed on Israel. The Iranian government described the killing as an act of state terrorism, adding a major diplomatic dispute to already strained relations between the two countries.\n\nFakhrizadeh was widely regarded as the central figure in Iran's nuclear program. His death drew immediate attention because of the significance of his work to Tehran's nuclear ambitions and the broader regional consequences of any escalation following the attack.\n\nIran's response placed responsibility for the killing on Israel. By characterizing the attack as state terrorism, Tehran framed the incident as an act of government rather than the work of an ordinary armed group, underscoring its accusation that Israel was directly involved.\n\nThe assassination carried implications well beyond Iran. It risked further destabilizing the Middle East at a time when the region was already dealing with significant security challenges and competing interests. The killing also placed additional pressure on diplomatic efforts aimed at addressing Iran's nuclear activities.\n\nThe circumstances surrounding the attack remained a source of international concern. Tehran's accusations drew attention to the possibility of retaliatory action and a wider confrontation, while the death of Fakhrizadeh left a prominent figure in Iran's nuclear program dead and the country's leadership seeking a response to what it called an act of state terrorism.",
+                "body": "Iran's leading nuclear scientist, Mohsen Fakhrizadeh, was shot dead on 27 November 2020. Tehran blamed Israel and described the attack as an act of state terrorism.",
+                "body_en": "Iran's leading nuclear scientist, Mohsen Fakhrizadeh, was shot dead on 27 November 2020. Tehran blamed Israel and described the attack as an act of state terrorism.",
                 "image_theme": "Teerão Irão",
                 "layout_preference": "template_2",
                 "breaking_candidate": false,
@@ -53220,9 +53177,9 @@
                 "title_en": "José Saramago wins the Nobel Prize in Literature",
                 "highlight_text": "José Saramago",
                 "overlay_description": "José Saramago became the first Portuguese-language Nobel laureate in Literature, in 1998.",
-                "caption": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
-                "caption_instagram": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
-                "caption_facebook": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura",
+                "caption": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at Frankfurt Airport, after visiting the Frankfurt Book Fair, when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Culture",
+                "caption_instagram": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at Frankfurt Airport, after visiting the Frankfurt Book Fair, when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Culture",
+                "caption_facebook": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at Frankfurt Airport, after visiting the Frankfurt Book Fair, when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Culture",
                 "year": "1998",
                 "summary": "José Saramago became the first Portuguese-language Nobel laureate in Literature, in 1998.",
                 "summary_en": "José Saramago became the first Portuguese-language Nobel laureate in Literature, in 1998.",
@@ -53259,7 +53216,7 @@
                 "local_image_path": "site/images/approved/en_2026-11-30_1.jpg",
                 "background_source_url": "https://commons.wikimedia.org/wiki/File:22_11_2022_Encontro_com_o_senhor_Augusto_Santos_Silva,_Presidente_da_Assembleia_da_Rep%C3%BAblica_(52518273981).jpg",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia-fundo.jpg",
-                "caption_en": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at the Frankfurt Book Fair when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Cultura"
+                "caption_en": "On 8 October 1998, José Saramago became the first Portuguese-language author to win the Nobel Prize in Literature. The 75-year-old writer was at Frankfurt Airport, after visiting the Frankfurt Book Fair, when the announcement was made and said he shared the honour with his country; President Jorge Sampaio spoke of 'great collective satisfaction'.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1998.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Culture"
             }
         ],
         "instagram_id": "18042498059844836",
@@ -53292,9 +53249,9 @@
                 "title_en": "State ordered to return 200 million to banking sector",
                 "highlight_text": "State ordered",
                 "overlay_description": "The Constitutional Court struck down the banking surcharge; the State must repay €200 million.",
-                "caption": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_instagram": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_facebook": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "caption": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_instagram": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_facebook": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "year": "2025",
                 "summary": "The Constitutional Court struck down the banking surcharge; the State must repay €200 million.",
                 "summary_en": "The Constitutional Court struck down the banking surcharge; the State must repay €200 million.",
@@ -53331,7 +53288,7 @@
                 "local_image_path": "site/images/approved/en_2026-11-30_2.jpg",
                 "background_source_url": "https://commons.wikimedia.org/wiki/File:Entrega_de_assinaturas_no_Tribunal_Constitucional_(Esquerda.Net_50733495121).jpg",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-11-30_2-fundo.jpg",
-                "caption_en": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia"
+                "caption_en": "The Constitutional Court declared the Solidarity Surcharge on the Banking Sector, created in 2020 by Mário Centeno, then Finance Minister, unconstitutional, for violating the principles of non-retroactivity in taxation, tax equality and ability to pay. The surcharge, created as a temporary measure during the Covid-19 pandemic to bolster Social Security funding, ended up becoming permanent. The State will have to pay banks around 200 million euros, including compensatory interest at the legal rate of 4%: around 179 million euros were assessed between early 2020 and May 2025, almost all of it paid, plus 22 million euros from individual court rulings.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy"
             }
         ],
         "facebook_id": "1318455601360516_122115203301541219",
@@ -53508,9 +53465,9 @@
                 "title_en": "President accepts prime minister's resignation and convenes Council of State",
                 "highlight_text": "President accepts",
                 "overlay_description": "President accepts prime minister's resignation and convenes the Council of State.",
-                "caption": "The President of the Republic accepted the prime minister's resignation and convened the parties with parlamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
-                "caption_instagram": "The President of the Republic accepted the prime minister's resignation and convened the parties with parlamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
-                "caption_facebook": "The President of the Republic accepted the prime minister's resignation and convened the parties with parlamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
+                "caption": "The President of the Republic accepted the prime minister's resignation and convened the parties with parliamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics",
+                "caption_instagram": "The President of the Republic accepted the prime minister's resignation and convened the parties with parliamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics",
+                "caption_facebook": "The President of the Republic accepted the prime minister's resignation and convened the parties with parliamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics",
                 "year": "2023",
                 "summary": "President accepts prime minister's resignation and convenes the Council of State.",
                 "summary_en": "President accepts prime minister's resignation and convenes the Council of State.",
@@ -53547,7 +53504,7 @@
                 "local_image_path": "site/images/approved/en_2026-12-03_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-03_1-fundo.jpg",
-                "caption_en": "The President of the Republic accepted the prime minister's resignation and convened the parties with parlamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica"
+                "caption_en": "The President of the Republic accepted the prime minister's resignation and convened the parties with parliamentary seats and the Council of State. According to the Presidency, the head of state acted following the prime minister's resignation request.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics"
             }
         ],
         "instagram_id": "18115375757242669",
@@ -53580,9 +53537,9 @@
                 "title_en": "CP halts purchase of 117 trains",
                 "highlight_text": "CP halts",
                 "overlay_description": "CP halts the purchase of 117 trains.",
-                "caption": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_instagram": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_facebook": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "caption": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_instagram": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_facebook": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "year": "2023",
                 "summary": "CP halts the purchase of 117 trains.",
                 "summary_en": "CP halts the purchase of 117 trains.",
@@ -53619,7 +53576,7 @@
                 "local_image_path": "site/images/approved/en_2026-12-03_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-03_2-fundo.jpg",
-                "caption_en": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia"
+                "caption_en": "The final decision on the tender for CP's purchase of 117 trains was delayed to 'avoid litigation'. Infrastructure Minister João Galamba said CP is reviewing competitors' complaints to try to keep the case out of court and avoid further delaying the award.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy"
             }
         ],
         "instagram_id": "17916620670571949",
@@ -53944,9 +53901,9 @@
                 "title_en": "Climáximo activists painted and blocked jets at Cascais airfield",
                 "highlight_text": "jets",
                 "overlay_description": "Climáximo paints and blocks jets in Cascais.",
-                "caption": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
-                "caption_instagram": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
-                "caption_facebook": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "caption": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
+                "caption_instagram": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
+                "caption_facebook": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
                 "year": "2023",
                 "summary": "Climáximo paints and blocks jets in Cascais.",
                 "summary_en": "Climáximo paints and blocks jets in Cascais.",
@@ -53984,7 +53941,7 @@
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-06_1-fundo.jpg",
                 "link": "https://arquivo.pt/wayback/20231206201707/https://observador.pt/2023/12/06/ativistas-do-climaximo-pintaram-e-bloquearam-jatos-no-aerodromo-de-cascais/",
-                "caption_en": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade"
+                "caption_en": "Climáximo activists painted and blocked jets at the Cascais airfield.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society"
             }
         ],
         "instagram_id": "18108001874544738",
@@ -54017,9 +53974,9 @@
                 "title_en": "EDP orders cork oaks felled without authorisation in the Algarve",
                 "highlight_text": "without authorisation",
                 "overlay_description": "EDP fells cork oaks without authorisation.",
-                "caption": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
-                "caption_instagram": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
-                "caption_facebook": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "caption": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
+                "caption_instagram": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
+                "caption_facebook": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
                 "year": "2019",
                 "summary": "EDP fells cork oaks without authorisation.",
                 "summary_en": "EDP fells cork oaks without authorisation.",
@@ -54057,7 +54014,7 @@
                 "background_source_url": "",
                 "local_background_path": "/home/runner/work/site/site/images/backgrounds/en_2026-12-06_2-fundo.jpg",
                 "link": "https://arquivo.pt/wayback/20191206183258/https://observador.pt/2019/12/06/algarve-edp-manda-abater-sobreiros-sem-autorizacao/",
-                "caption_en": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade"
+                "caption_en": "EDP ordered cork oaks to be felled in the Algarve without authorisation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society"
             }
         ],
         "instagram_id": "18354507985271585",
@@ -54218,7 +54175,7 @@
     },
     {
         "id": "en_2026-10-31_2",
-        "date": "2026-10-31",
+        "date": "2026-01-31",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -54232,11 +54189,11 @@
         "external_suggestions": [],
         "options": [
             {
-                "year": "1926",
+                "year": "1891",
                 "category": "HISTÓRIA",
                 "editorial_tier": "medium",
-                "title": "Military revolt of 31 October challenges governmental power in Porto",
-                "highlight_text": "31 de Outubro",
+                "title": "Military revolt of 31 January challenges governmental power in Porto",
+                "highlight_text": "31 January",
                 "overlay_description": "Sublevação militar eclode na cidade do Porto em desafio à governação",
                 "image_theme": "Porto praca da liberdade historia militar Portugal",
                 "layout_preference": "",
@@ -54244,9 +54201,9 @@
                 "conditional_trigger": "",
                 "caption": "In the early hours of 31 October 1926, Porto was the stage for one of the most significant political and military agitations of the period.",
                 "summary": "Levantamento militar eclode no Porto em protesto contra a liderança política e o regime instalado no país.",
-                "title_en": "Military revolt of 31 October challenges governmental power in Porto",
-                "summary_en": "In the early hours of 31 October 1926, Porto was the stage for one of the most significant political and military agitations of the period.",
-                "body_en": "In the early hours of 31 October 1926, Porto was the stage for one of the most significant political and military agitations of the period. A military revolt challenged the governmental power of the time, reflecting the growing instability of the First Republic.",
+                "title_en": "Military revolt of 31 January challenges governmental power in Porto",
+                "summary_en": "In the early hours of 31 January 1891, Porto was the stage for a military uprising against the Crown government.",
+                "body_en": "On 31 January 1891, in the city of Porto, a military uprising against the Crown government took place. Its main cause was the British ultimatum of 11 January 1890, over the Pink Map. The rebel forces, coming from Campo de Santo Ovídio, now Praça da República, marched down Rua do Almada.",
                 "relevance": {
                     "level": 3,
                     "scores": {
@@ -54262,12 +54219,12 @@
                     "justification": "Revolta militar de 31 de Outubro no Porto desafia a ditadura militar instalada.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20210316144356/https://www.leme.pt/magazine/efemerides/0131/revolta-de-31-de-janeiro-de-1891.html",
                 "source_url": "",
                 "source_platform": "",
                 "source_profile": "",
                 "networks": [],
-                "body": "No Porto, a madrugada de 31 de outubro de 1926 foi palco de uma das mais significativas agitações políticas e militares da Primeira República. Por volta das 04h00, um grupo de oficiais do Exército, liderado por figuras como General Gomes da Costa, ocupou pontos estratégicos da cidade, incluindo o quartel da Praça da República e o forte de S. João Baptista. A ação surgiu como resposta direta ao governo provisório liderado por José Domingues dos Santos, acusado de fraude eleitoral e de manter uma política de estabilidade que ignorava as crescentes tensões sociais e militares.\n\nO levante rapidamente ganhou adesão de tropas estacionadas na cidade, transformando-se em confrontos armados nas ruas. A artilharia do forte bombardeou o quartel do Carmo, enquanto grupos de civis apoiantes e opositores cruzavam-se em manifestações espontâneas. O clima de instabilidade era exacerbado pela crise econômica e pela desilusão generalizada com o regime republicano, que há anos lutava para consolidar o poder após a implantação da República em 1910.\n\nA relevância deste evento transcende o imediato confronto armado. A Revolta do 31 de Outubro funcionou como um catalisador para o golpe de Estado de 28 de maio de 1926, que culminaria na instalação da Ditadura Nacional. Ao desafiar abertamente a legitimidade do governo civil e demonstrar a capacidade dos militares para reorganizar o poder estatal, preparou o terreno para o fim da Primeira República. Hoje, marca-se o aniversário deste episódio como um ponto de viragem decisivo na história política portuguesa, simbolizando a transição de um regime parlamentar frágil para um Estado autoritário que duraria quase quatro décadas.",
+                "body": "On 31 January 1891, in the city of Porto, a military uprising against the Crown government took place. Its main cause was the British ultimatum of 11 January 1890, over the Pink Map. The rebel forces, coming from Campo de Santo Ovídio, now Praça da República, marched down Rua do Almada.",
                 "highlight_text_en": "",
                 "caption_narrative_en": "In the early hours of 31 October 1926, Porto was the stage for one of the most significant political and military agitations of the period.",
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-10-31_2.jpg",
@@ -54440,7 +54397,7 @@
     },
     {
         "id": "en_2026-10-30_1",
-        "date": "2026-10-30",
+        "date": "2026-07-03",
         "slot": 1,
         "lang": "en",
         "selected_option": 0,
@@ -54514,7 +54471,7 @@
     },
     {
         "id": "en_2026-10-29_2",
-        "date": "2026-10-29",
+        "date": "2026-03-01",
         "slot": 2,
         "lang": "en",
         "selected_option": 0,
@@ -54528,7 +54485,7 @@
         "external_suggestions": [],
         "options": [
             {
-                "year": "1929",
+                "year": "1925",
                 "category": "CULTURA",
                 "editorial_tier": "medium",
                 "title": "First experimental radio broadcast in Portugal",
@@ -54541,8 +54498,8 @@
                 "caption": "The first experimental radio broadcast carried out in Portugal, in 1929, constituted a pioneering milestone in broadcasting.",
                 "summary": "Início das transmissões regulares de radiodifusão marca o nascimento da rádio no país.",
                 "title_en": "First experimental radio broadcast in Portugal",
-                "summary_en": "The first experimental radio broadcast carried out in Portugal, in 1929, constituted a pioneering milestone in broadcasting.",
-                "body_en": "The first experimental radio broadcast carried out in Portugal, in 1929, constituted a pioneering milestone in the development of broadcasting in the country.",
+                "summary_en": "The first experimental radio broadcasts in Portugal began in 1924, with regular schedules from 1 March 1925.",
+                "body_en": "The first experimental radio broadcasts in Portugal began on 30 September 1924, with Abílio Nunes dos Santos and the P1AA station, later CT1AA. On 1 March 1925, as ‘P1AA-Rádio Portugal’, the station began broadcasting on fixed schedules, with its transmitter installed at the Grandes Armazéns do Chiado. The station was forced to close on 7 May 1925 by the Correios e Telégrafos.",
                 "relevance": {
                     "level": 3,
                     "scores": {
@@ -54558,12 +54515,12 @@
                     "justification": "Primeira transmissão experimental de rádio em Portugal; marco da radiodifusão nacional.",
                     "lang": "pt"
                 },
-                "article_url": "",
+                "article_url": "https://arquivo.pt/wayback/20251116040901/https://www.aminharadio.com/radio/100anos",
                 "source_url": "",
                 "source_platform": "",
                 "source_profile": "",
                 "networks": [],
-                "body": "A primeira emissão experimental de rádio realizada em Portugal, em 1929, constituiu um marco pioneiro no desenvolvimento da radiodifusão nacional. Naquele período, um grupo de pioneiros começou a realizar transmissões regulares, abrindo caminho à comunicação radiofónica como novo meio de informação e cultura.\n\nEstas experiências ocorreram num momento em que a rádio ainda não dispunha de uma estrutura consolidada no país. A emissão experimental representou, por isso, uma etapa inicial e essencial, na qual se testaram as possibilidades da transmissão sonora e se criaram as bases para a sua afirmação.\n\nA iniciativa ganhou especial significado por ter sido levada a cabo por pioneiros dispostos a explorar um meio então experimental. As primeiras transmissões regulares demonstraram a viabilidade da rádio em Portugal e acompanharam a preparação de um sistema de radiodifusão capaz de alcançar um público mais vasto.\n\nO arranque da história da radiodifusão e da comunicação radiofónica em Portugal ficou, assim, associado a estas experiências de 1929. O seu legado permanece relevante, pois abriu caminho à consolidação da rádio como instrumento de circulação de notícias, cultura e informação, com efeitos duradouros na comunicação portuguesa.",
+                "body": "The first experimental radio broadcasts in Portugal began on 30 September 1924, with Abílio Nunes dos Santos and the P1AA station, later CT1AA. On 1 March 1925, as ‘P1AA-Rádio Portugal’, the station began broadcasting on fixed schedules, with its transmitter installed at the Grandes Armazéns do Chiado. The station was forced to close on 7 May 1925 by the Correios e Telégrafos.",
                 "highlight_text_en": "",
                 "caption_narrative_en": "The first experimental radio broadcast carried out in Portugal, in 1929, constituted a pioneering milestone in broadcasting.",
                 "image_url": "https://www.noticiasdeontem.pt/images/rescue/2026-10-29-evening.jpg",
@@ -54632,7 +54589,7 @@
                     "justification": "Paralisação nacional afeta serviços essenciais e rotina diária da população. Impacto disruptivo mas sem consequências estruturais profundas a longo prazo.",
                     "lang": "pt"
                 },
-                "article_url": "https://arquivo.pt/wayback/20251029182025/https://expresso.pt/sociedade/2025-10-24-greve-da-funcao-publica-ameaca-escolas-hospitais-e-recolha-do-lixo-b2178910",
+                "article_url": "https://arquivo.pt/wayback/20251101014724/https://observador.pt/2025/10/24/greve-da-administracao-publica-ja-afetou-recolha-do-lixo-em-varios-concelhos/",
                 "source_url": "https://arquivo.pt/wayback/20251029182025/https://expresso.pt/sociedade/2025-10-24-greve-da-funcao-publica-ameaca-escolas-hospitais-e-recolha-do-lixo-b2178910",
                 "source_platform": "arquivo.pt",
                 "source_profile": "expresso.pt",
@@ -54733,5 +54690,79 @@
         "facebook_id": "1030669413467151_122137031066824703",
         "facebook_url": "",
         "facebook_story_id": ""
+    },
+    {
+        "date": "2026-11-07",
+        "external_suggestions": [],
+        "facebook_id": "1030669413467151_122136508664824703",
+        "facebook_story_id": "",
+        "facebook_url": "",
+        "generated_month": "2026-10",
+        "id": "en_2026-10-28_2",
+        "instagram_id": "18182963707442613",
+        "instagram_story_id": "",
+        "instagram_url": "",
+        "lang": "en",
+        "layout_override": "",
+        "manual_background_url": "",
+        "published_at": "2026-10-28T19:02:30.011181",
+        "review_action": "",
+        "review_note": "Entrada EN criada apenas para o site, sem redes sociais.",
+        "selected_option": 0,
+        "slot": 2,
+        "status": "published",
+        "theme_suggestion": "",
+        "options": [
+            {
+                "article_url": "https://arquivo.pt/wayback/20200228173714/https://www.publico.pt/2015/11/07/politica/noticia/ps-inclui-mais-de-70-medidas-negociadas-com-be-pcp-e-pev-no-seu-programa-de-governo-1713679",
+                "background_source_url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Sala_das_Sess%C3%B5es_%282017-04-25%29.png",
+                "body": "Reaching a framework agreement to form a Government in 2015 resulted from intense negotiations between left-wing political forces in Portugal. The process resolved the impasse following the elections and paved the way for presenting an alternative parliamentary majority in the Assembly of the Republic. According to reports, the parties involved concluded programmatic understandings, establishing shared commitments to enable a viable governing solution.\n\nThe agreement went beyond a simple alignment of political wills. It established programmatic commitments, considered essential to ensure the viability and stability of the incoming Government. Negotiations among the left-wing parties gave rise to a broad support base centered on a common progressive agenda, with which they presented an alternative majority in Parliament.\n\nThis landmark event shaped Portuguese political history in 2015, demonstrating an unprecedented capacity for dialogue between forces that had previously never bridged their historic differences. The lasting significance of this development lies in the political model it pioneered: building a stable governing solution through programmatic compromise and dialogue among left-wing parties.",
+                "body_en": "Reaching a framework agreement to form a Government in 2015 resulted from intense negotiations between left-wing political forces in Portugal. The process resolved the impasse following the elections and paved the way for presenting an alternative parliamentary majority in the Assembly of the Republic. According to reports, the parties involved concluded programmatic understandings, establishing shared commitments to enable a viable governing solution.\n\nThe agreement went beyond a simple alignment of political wills. It established programmatic commitments, considered essential to ensure the viability and stability of the incoming Government. Negotiations among the left-wing parties gave rise to a broad support base centered on a common progressive agenda, with which they presented an alternative majority in Parliament.\n\nThis landmark event shaped Portuguese political history in 2015, demonstrating an unprecedented capacity for dialogue between forces that had previously never bridged their historic differences. The lasting significance of this development lies in the political model it pioneered: building a stable governing solution through programmatic compromise and dialogue among left-wing parties.",
+                "breaking_candidate": false,
+                "caption": "Partisan forces conclude understandings to enable a governing solution.",
+                "caption_en": "Partisan forces conclude understandings to enable a governing solution.",
+                "caption_facebook": "Partisan forces conclude understandings to enable a governing solution.",
+                "caption_instagram": "Partisan forces conclude understandings to enable a governing solution.",
+                "caption_narrative_en": "Partisan forces conclude understandings to enable a governing solution.",
+                "category": "POLITICS",
+                "conditional_trigger": "",
+                "editorial_tier": "high",
+                "highlight_text": "Parties",
+                "highlight_text_en": "",
+                "image_delete_url": "",
+                "image_theme": "Assembleia da Republica Parlamento Lisboa Portugal",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-10-28_2.jpg",
+                "layout_preference": "template_1",
+                "link": "",
+                "local_background_path": "",
+                "local_image_path": "site/images/approved/en_2026-10-28_2.jpg",
+                "networks": [],
+                "overlay_description": "Forças partidárias concluem entendimentos para viabilizar solução governativa",
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 80.0,
+                        "dimensao_impacto": 70.0,
+                        "consequencias": 75.0,
+                        "relevancia_posterior": 70.0,
+                        "dimensao_duracao": 60.0,
+                        "relevancia_mediatica": 60.0,
+                        "singularidade": 65.0
+                    },
+                    "weighted_score": 72.0,
+                    "justification": "Acordo histórico de esquerda viabiliza governo e muda ciclo político português.",
+                    "lang": "en"
+                },
+                "score": 0,
+                "source_platform": "arquivo.pt",
+                "source_profile": "publico.pt",
+                "source_url": "https://arquivo.pt/wayback/20200228173714/https://www.publico.pt/2015/11/07/politica/noticia/ps-inclui-mais-de-70-medidas-negociadas-com-be-pcp-e-pev-no-seu-programa-de-governo-1713679",
+                "summary": "Partisan forces conclude understandings to enable a governing solution.",
+                "summary_en": "Partisan forces conclude understandings to enable a governing solution.",
+                "title": "Left-wing parties reach framework agreement to form Government",
+                "title_en": "Left-wing parties reach framework agreement to form Government",
+                "year": "2015"
+            }
+        ]
     }
 ]
