@@ -13416,5 +13416,31 @@
         "created_at": "2026-12-06T19:03:13+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-18",
+        "option_index": 0,
+        "title": "Parlamento aprova despenalização da eutanásia",
+        "year": "2020",
+        "image_url": "https://i.ibb.co/p6PL3hH3/2026-12-18-01-2020-parlamento-aprova-despenalizacao-da-eutanasia.jpg",
+        "delete_url": "https://ibb.co/rKtwZdBZ/8d0e0198717658ee1252bcce6a75bb5c",
+        "created_at": "2026-12-07T01:04:26+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-18",
+        "option_index": 0,
+        "title": "Governo notifica clubes de futebol para pagar dívidas ao fisco",
+        "year": "2004",
+        "image_url": "https://i.ibb.co/YTN7h7nX/2026-12-18-01-2004-governo-notifica-clubes-de-futebol-para-pagar-dividas-ao-fisco.jpg",
+        "delete_url": "https://ibb.co/h1gRVRQc/053abb6f4b37bfab593755933fa9044e",
+        "created_at": "2026-12-07T01:04:53+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
