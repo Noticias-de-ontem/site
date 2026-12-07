@@ -130,4 +130,4 @@ jobs:
           [ -d site ] && git add site || true
           [ -f arquivo_cdxj_state.json ] && git add arquivo_cdxj_state.json || true
 
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: regenerate interval posts [skip ci]" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: regenerate interval posts [skip ci]" && git pull --rebase --autostash && git push)

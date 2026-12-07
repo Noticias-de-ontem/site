@@ -10189,5 +10189,1306 @@
    "reason": "Cena icónica do cinema clássico mudo que representa de forma marcante o património audiovisual histórico."
   },
   "_model": "gemini-3.7-flash"
+ },
+ "2026-11-02_01_2022_professores-realizam-greve-nacional-contra-o-orcamento-do-estado-fundo.jpg:206541": {
+  "_final": {
+   "subject": "Quadro de giz com lápis de cor em suporte",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.85,
+    0.7
+   ],
+   "cover_focus": [
+    0.75,
+    0.65
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Elemento escolar com quadro de giz e lápis de cor é simbolicamente relevante para notícias sobre educação."
+  },
+  "_model": "gemini-3.6-flash"
+ },
+ "2026-11-05_01_2015_parlamento-do-irao-aprova-acordo-nuclear-fundo.jpg:487304": {
+  "_final": {
+   "subject": "Página de caligrafia persa manuscrita e iluminada",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "Caligrafia persa histórica não é relevante para a notícia sobre o acordo nuclear do Irão."
+  },
+  "_model": "gemini-3.5-flash"
+ },
+ "2026-11-05_01_2019_tribunal-britanico-valida-suspensao-do-parlamento-fundo.jpg:336818": {
+  "_final": {
+   "subject": "Palácio de Westminster, sede do Parlamento britânico em Londres",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.65
+   ],
+   "cover_focus": [
+    0.5,
+    0.6
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Palácio de Westminster é a sede do Parlamento britânico, diretamente relacionado com a notícia."
+  },
+  "_model": "gemini-3.6-flash"
+ },
+ "en_2026-11-04_2-bg.jpg:441736": {
+  "_final": {
+   "subject": "Retrato oficial de Barack Obama na Sala Oval",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.49,
+     0.17
+    ]
+   ],
+   "banner_focus": [
+    0.49,
+    0.22
+   ],
+   "cover_focus": [
+    0.49,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Retrato oficial de Barack Obama, figura central da notícia da sua eleição presencial."
+  },
+  "_model": "gemini-3.6-flash"
+ },
+ "2026-11-06_01_2024_parlamento-aprova-alargamento-da-licenca-parental-e-pre-escolar-a-partir-dos-tre-fundo.jpg:481779": {
+  "_final": {
+   "subject": "Dois homens de fato a posar lado a lado.",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.295,
+     0.354
+    ],
+    [
+     0.735,
+     0.355
+    ]
+   ],
+   "banner_focus": [
+    0.515,
+    0.35
+   ],
+   "cover_focus": [
+    0.515,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem mostra dois homens políticos, sem ligação direta à notícia económica sobre licença parental."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "2026-11-06_01_2015_psd-e-cds-aprovam-programa-de-governo-fundo.jpg:365162": {
+  "_final": {
+   "subject": "Guarita e fortificação histórica com canhão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Imagem de contexto político-histórico genérico, pouco específica para a aprovação do programa de governo."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "2026-11-07_01_2011_escolas-com-aumento-de-alunos-mal-alimentados-fundo.jpg:309297": {
+  "_final": {
+   "subject": "Exposição de aguarelas sobre África numa parede",
+   "embedded_text": true,
+   "faces": [
+    [
+     0.05,
+     0.865
+    ]
+   ],
+   "banner_focus": [
+    0.35,
+    0.35
+   ],
+   "cover_focus": [
+    0.3,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "Exposição artística sobre África, sem ligação direta a alunos mal alimentados em escolas."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "2026-11-07_01_2020_portugal-e-espanha-rejeitam-novo-fecho-de-fronteiras-fundo.jpg:550161": {
+  "_final": {
+   "subject": "Placa comemorativa em latim sobre fronteira entre Espanha e Portugal",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.44
+   ],
+   "cover_focus": [
+    0.5,
+    0.44
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A placa assinala acordos e marcos fronteiriços entre Espanha e Portugal, contextualizando a notícia sobre fronteiras."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "2026-11-08_01_2018_governo-determina-encerramento-compulsivo-da-escola-superior-artistica-de-guimar-fundo.jpg:434997": {
+  "_final": {
+   "subject": "arquitetura moderna com escadaria e corrimão branco",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício evoca o contexto arquitetónico e institucional de uma escola artística superior."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-11-08_2-fundo.jpg:293931": {
+  "_final": {
+   "subject": "Palácio Nacional de Queluz",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.35
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Palácio Nacional de Queluz contextualiza notícias sobre Portugal e acordos bilaterais."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "2026-11-10_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia-fundo.jpg:328657": {
+  "_final": {
+   "subject": "Estátua de leão e fachada do Palácio de S. Bento à noite",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.3,
+    0.45
+   ],
+   "cover_focus": [
+    0.3,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A fachada do parlamento é historicamente adequada para ilustrar notícias legislativas nacionais."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-13_1-bg.jpg:276077": {
+  "_final": {
+   "subject": "Ponte Dom Luís I iluminada à noite na cidade do Porto",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra a cidade do Porto onde decorrem os protestos do setor da restauração."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-13_2-bg.jpg:459880": {
+  "_final": {
+   "subject": "Idosos a passear na rua",
+   "embedded_text": false,
+   "faces": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.35,
+    0.45
+   ],
+   "cover_focus": [
+    0.35,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra cidadãos séniores na rua, ilustrando o contexto de pensões e reforma."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-14_1-bg.jpg:268031": {
+  "_final": {
+   "subject": "Ativistas climáticos sentados no chão com tarjas de protesto",
+   "embedded_text": true,
+   "faces": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.75
+   ],
+   "cover_focus": [
+    0.5,
+    0.72
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra ativistas climáticos em protesto de rua, contextualizando ações ligadas a escolas e sociedade."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-14_2-bg.jpg:404078": {
+  "_final": {
+   "subject": "Capa da primeira edição de Os Lusíadas, 1572",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra a capa da primeira edição de Os Lusíadas, de Luís de Camões."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-15_1-bg.jpg:413656": {
+  "_final": {
+   "subject": "Monumento aos Restauradores na Praça dos Restauradores em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.45
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Monumento aos Restauradores homenageia a Restauração da Independência de Portugal."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-16_2-bg.jpg:279617": {
+  "_final": {
+   "subject": "Assinatura do Armistício da Primeira Guerra Mundial",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.655,
+     0.355
+    ],
+    [
+     0.56,
+     0.365
+    ],
+    [
+     0.825,
+     0.38
+    ],
+    [
+     0.445,
+     0.36
+    ]
+   ],
+   "banner_focus": [
+    0.65,
+    0.35
+   ],
+   "cover_focus": [
+    0.65,
+    0.38
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Ilustração histórica icónica da delegação aliada na carruagem onde foi assinado o armistício."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-17_1-bg.jpg:361489": {
+  "_final": {
+   "subject": "Edifício da Faculdade de Ciências da Universidade",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o edifício da Faculdade de Ciências, diretamente relacionado com o local do ataque."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-17_2-bg.jpg:442774": {
+  "_final": {
+   "subject": "Eusébio em campo com equipamento desportivo",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.51,
+     0.32
+    ]
+   ],
+   "banner_focus": [
+    0.51,
+    0.28
+   ],
+   "cover_focus": [
+    0.51,
+    0.35
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Eusébio foi a figura central do Benfica na vitória da Taça dos Campeões Europeus."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-18_1-bg.jpg:517208": {
+  "_final": {
+   "subject": "Fachada do Palácio de São Bento, sede do Parlamento português",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o edifício do Parlamento português, sendo relevante para uma notícia sobre a atividade parlamentar."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-18_2-bg.jpg:517208": {
+  "_final": {
+   "subject": "Edifício da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da Assembleia da República ilustra adequadamente uma notícia de âmbito político."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-19_2-bg.jpg:389541": {
+  "_final": {
+   "subject": "Edifício histórico em área urbana",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A fotografia mostra um edifício genérico, sem ligação direta à escola do Lumiar ou ao incidente noticiado."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-20_1-bg.jpg:94477": {
+  "_final": {
+   "subject": "Avião comercial da Ryanair em voo",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.55,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra um avião da companhia aérea Ryanair, ilustrando diretamente a notícia sobre a operação da empresa."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-20_2-bg.jpg:175751": {
+  "_final": {
+   "subject": "Retrato do escritor José Saramago de óculos, fato e gravata",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.465,
+     0.354
+    ]
+   ],
+   "banner_focus": [
+    0.465,
+    0.32
+   ],
+   "cover_focus": [
+    0.465,
+    0.354
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Fotografia de retrato ideal para ilustrar a notícia do falecimento de José Saramago."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-21_1-bg.jpg:138368": {
+  "_final": {
+   "subject": "Reunião parlamentar com quatro pessoas sentadas à mesa",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.08,
+     0.28
+    ],
+    [
+     0.39,
+     0.35
+    ],
+    [
+     0.67,
+     0.25
+    ],
+    [
+     0.85,
+     0.25
+    ]
+   ],
+   "banner_focus": [
+    0.65,
+    0.28
+   ],
+   "cover_focus": [
+    0.75,
+    0.28
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Reunião institucional sobre economia, adequada para contexto parlamentar e de pensões."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-21_2-bg.jpg:295350": {
+  "_final": {
+   "subject": "Políticos e público a aplaudir no Parlamento Europeu",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.14,
+     0.42
+    ],
+    [
+     0.43,
+     0.44
+    ],
+    [
+     0.55,
+     0.35
+    ],
+    [
+     0.72,
+     0.4
+    ]
+   ],
+   "banner_focus": [
+    0.4,
+    0.38
+   ],
+   "cover_focus": [
+    0.38,
+    0.48
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra uma sessão no Parlamento Europeu, contexto adequado para a participação de Greta Thunberg."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "2026-11-22_01_2016_governo-vai-aprovar-lei-que-reduz-desigualdade-salarial-fundo.jpg:365162": {
+  "_final": {
+   "subject": "Torre de sentinela e muralha de fortificação histórica",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.43,
+    0.35
+   ],
+   "cover_focus": [
+    0.45,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem mostra uma fortificação histórica, sem relação direta com a notícia económica sobre desigualdade salarial."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-23_2-bg.jpg:105877": {
+  "_final": {
+   "subject": "Mão a segurar um tablet ou telemóvel preto",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.41,
+    0.51
+   ],
+   "cover_focus": [
+    0.41,
+    0.51
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra um dispositivo tecnológico preto, adequado para ilustrar o lançamento de um novo telemóvel Nokia."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-24_1-bg.jpg:413364": {
+  "_final": {
+   "subject": "Edifício sede da RTP em Lisboa, onde historicamente funcionou a emissora",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.654,
+     0.812
+    ]
+   ],
+   "banner_focus": [
+    0.65,
+    0.45
+   ],
+   "cover_focus": [
+    0.65,
+    0.6
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da RTP ilustra contextual e historicamente a atividade da estação e o lançamento de canais."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-25_1-bg.jpg:517208": {
+  "_final": {
+   "subject": "Fachada monumental da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da Assembleia da República está diretamente ligado a notícias políticas em Lisboa."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-25_2-bg.jpg:517208": {
+  "_final": {
+   "subject": "Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da Assembleia da República ilustra perfeitamente as eleições legislativas portuguesas."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-26_1-bg.jpg:517208": {
+  "_final": {
+   "subject": "Edifício da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.55
+   ],
+   "cover_focus": [
+    0.5,
+    0.6
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da Assembleia da República ilustra a atividade parlamentar e as decisões sobre o Novo Banco."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-11-26_1-fundo.jpg:706492": {
+  "_final": {
+   "subject": "Fachada do Palácio de São Bento, sede da Assembleia da República",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o edifício do Parlamento português, local onde o governo e os partidos debatem o orçamento e o caso Novo Banco."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-11-26_2-fundo.jpg:514526": {
+  "_final": {
+   "subject": "edifício histórico com transeuntes na rua",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.5,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício histórico ilustra adequadamente o contexto financeiro ou institucional associado à notícia."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-27_1-bg.jpg:517208": {
+  "_final": {
+   "subject": "Fachada principal da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra a Assembleia da República, edifício onde é aprovado o Orçamento do Estado."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-11-27_1-fundo.jpg:706492": {
+  "_final": {
+   "subject": "Assembleia da República de Portugal em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da Assembleia da República ilustra perfeitamente notícias sobre o orçamento de Estado."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-27_2-bg.jpg:1010217": {
+  "_final": {
+   "subject": "Vista aérea panorâmica da cidade de Teerão, Irão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra a capital iraniana, contexto geográfico plausível para o assassinato do cientista nuclear."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-28_1-bg.jpg:691161": {
+  "_final": {
+   "subject": "Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.35
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da Assembleia da República representa o contexto político português associado à notícia governamental."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-28_2-bg.jpg:908343": {
+  "_final": {
+   "subject": "Estádio Atanasio Girardot em Medellín, Colômbia",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra a cidade de Medellín onde a equipa Chapecoense iria jogar e ocorreu a tragédia."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-29_1-bg.jpg:638472": {
+  "_final": {
+   "subject": "Parque eólico numa montanha em Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.53,
+    0.48
+   ],
+   "cover_focus": [
+    0.53,
+    0.48
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem ilustra um parque eólico em Portugal, enquadrando-se perfeitamente na notícia económica sobre o setor."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-11-29_1-fundo.jpg:379662": {
+  "_final": {
+   "subject": "Parque eólico nas montanhas em Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra um parque eólico em Portugal, ilustrando diretamente a notícia sobre energia eólica."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-29_2-bg.jpg:797183": {
+  "_final": {
+   "subject": "Estátua e praça em Lisboa com transeuntes",
+   "embedded_text": false,
+   "faces": [
+    null
+   ],
+   "banner_focus": [
+    0.49,
+    0.42
+   ],
+   "cover_focus": [
+    0.49,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A praça histórica em Lisboa contextualiza visualmente uma notícia sobre a cidade."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-11-29_2-fundo.jpg:434000": {
+  "_final": {
+   "subject": "Estátua e praça em Lisboa",
+   "embedded_text": false,
+   "faces": [
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra a Praça da Figueira em Lisboa, local comum de manifestações."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "2026-11-30_01_2021_parlamento-aprova-alteracoes-a-lei-da-eutanasia-fundo.jpg:481779": {
+  "_final": {
+   "subject": "Dois homens de fato a posar em sala com pintura",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.297,
+     0.354
+    ],
+    [
+     0.728,
+     0.323
+    ]
+   ],
+   "banner_focus": [
+    0.513,
+    0.339
+   ],
+   "cover_focus": [
+    0.513,
+    0.339
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem mostra dois homens não identificados que não correspondem a José Saramago."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-11-30_2-bg.jpg:1495947": {
+  "_final": {
+   "subject": "Tribunal Constitucional em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Tribunal Constitucional está diretamente ligado a decisões económicas e estatais sobre o setor bancário."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-01_1-bg.jpg:1125842": {
+  "_final": {
+   "subject": "Aeroporto de Lisboa, local da notícia relacionada com a detenção",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra o Aeroporto de Lisboa, local relevante para a notícia da detenção."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-01_2-bg.jpg:1190375": {
+  "_final": {
+   "subject": "Edifícios residenciais de habitação coletiva",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.55,
+    0.45
+   ],
+   "cover_focus": [
+    0.55,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Ilustra o parque habitacional e a crise da habitação relacionada com o aumento das rendas."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-03_1-bg.jpg:670455": {
+  "_final": {
+   "subject": "Guarda de honra à entrada do Palácio de Belém",
+   "embedded_text": false,
+   "faces": [
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.46,
+    0.65
+   ],
+   "cover_focus": [
+    0.46,
+    0.65
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Palácio de Belém é a residência oficial do Presidente da República, associado a decisões políticas."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-03_2-bg.jpg:646334": {
+  "_final": {
+   "subject": "Comboio da CP estacionado na estação",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.48,
+    0.51
+   ],
+   "cover_focus": [
+    0.45,
+    0.48
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O comboio ilustra diretamente a frota e os serviços da CP referidos na notícia."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-04_1-bg.jpg:369397": {
+  "_final": {
+   "subject": "Multidão reunida num evento religioso com palco e cruz gigante.",
+   "embedded_text": false,
+   "faces": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.5,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra um grande encontro religioso, adequado para ilustrar notícias sobre eventos papais."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-12-04_1-fundo.jpg:335785": {
+  "_final": {
+   "subject": "Multidão reunida num evento papal com grande cruz ao fundo",
+   "embedded_text": false,
+   "faces": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.65
+   ],
+   "cover_focus": [
+    0.5,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra fielmente a preparação e multidão num evento relacionado com a visita papal."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-04_2-bg.jpg:540214": {
+  "_final": {
+   "subject": "Comboios da CP estacionados na estação",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.6,
+    0.55
+   ],
+   "cover_focus": [
+    0.6,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra comboios da CP, o objeto principal associado à notícia económica da empresa."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-12-04_2-fundo.jpg:417458": {
+  "_final": {
+   "subject": "Comboio da CP parado na estação",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.6,
+    0.55
+   ],
+   "cover_focus": [
+    0.6,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O comboio ilustra diretamente a CP e o setor ferroviário em notícia económica."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-05_1-bg.jpg:518544": {
+  "_final": {
+   "subject": "Bolo-rei tradicional de Natal decorado com frutos secos e cristalizados",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.53
+   ],
+   "cover_focus": [
+    0.5,
+    0.53
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O bolo-rei ilustra o consumo alimentar típico associado às festividades e economia natalícias."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-12-05_1-fundo.jpg:438587": {
+  "_final": {
+   "subject": "Bolo-rei tradicional decorado com frutas cristalizadas e açúcar",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra um bolo-rei tradicional de Natal, adequado para ilustrar artigos sobre a economia do cabaz natalício."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-05_2-bg.jpg:1419857": {
+  "_final": {
+   "subject": "Edifício tradicional colorido com janelas em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Edifício tradicional em Lisboa, associável visualmente ao setor imobiliário e ao alojamento local."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-12-05_2-fundo.jpg:551851": {
+  "_final": {
+   "subject": "Prédio tradicional português cor de rosa em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Prédio tradicional português ilustra o setor de alojamento local e turismo associado ao impacto económico."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "pt_2026-12-06_1-bg.jpg:736873": {
+  "_final": {
+   "subject": "Dois jatos particulares estacionados no aeródromo",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.51,
+    0.55
+   ],
+   "cover_focus": [
+    0.51,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra jatos particulares no aeródromo de Cascais, contextualizando a notícia sobre o bloqueio de jatos."
+  },
+  "_model": "gemini-3.5-flash-lite"
+ },
+ "en_2026-12-06_1-fundo.jpg:390767": {
+  "_final": {
+   "subject": "Private jets parked at Cascais airfield",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.6,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A fotografia mostra jatos particulares no aeródromo de Cascais, diretamente relacionados com o protesto."
+  },
+  "_model": "gemini-3.5-flash-lite"
  }
 }

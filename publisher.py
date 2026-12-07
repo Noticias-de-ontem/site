@@ -31,6 +31,22 @@ from imgbb_registry import register_imgbb_upload
 from nvidia_client import DEFAULT_NVIDIA_MODEL, NvidiaKeyPool, load_nvidia_api_keys
 from post_templates import create_image_with_text as render_post_image
 from http_cache import cached_get
+_SOCIAL_CTA = {
+    ("instagram", "pt"): "\U0001f517 L\u00ea a not\u00edcia completa no link da bio.",
+    ("instagram", "en"): "\U0001f517 Read the full story at the link in bio.",
+    ("facebook", "pt"): "\U0001f517 L\u00ea a not\u00edcia completa no site no sobre do perfil.",
+    ("facebook", "en"): "\U0001f517 Read the full story on our website (see About section).",
+}
+_CTA_STRIP_RE = __import__('re').compile(
+    r"\U0001f517\s*(?:L\u00ea|Le|Read|See)\s+[^\n]{0,120}", __import__('re').IGNORECASE
+)
+
+
+def replace_social_cta(caption: str, platform: str, lang: str) -> str:
+    """Remove any existing CTA from caption and append the canonical one."""
+    cleaned = _CTA_STRIP_RE.sub("", caption or "").strip()
+    cta = _SOCIAL_CTA.get((platform.lower(), lang.lower()), "")
+    return f"{cleaned}\n\n{cta}".strip() if cta else cleaned
 
 
 IG_CREDENTIALS = {
@@ -74,6 +90,12 @@ def copy_image_reference_to_path(image_url, output_path, timeout=30, retries=3):
     registar o erro; um estado HTTP diferente de 200 devolve False."""
     if not image_url:
         return False
+    mirror_match = re.search(r"/images/approved/([^/?#]+)$", str(image_url))
+    if mirror_match:
+        local_mirror = os.path.join("site", "images", "approved", mirror_match.group(1))
+        if os.path.isfile(local_mirror):
+            shutil.copyfile(local_mirror, output_path)
+            return True
     if re.match(r"^https?://", image_url, flags=re.IGNORECASE):
         import time as _time
         last_exc = None
@@ -467,6 +489,75 @@ def iter_cdxj_records(path):
         print(f"[Arquivo.pt][CDXJ] Erro ao ler {path}: {exc}")
 
 
+def clean_headline_text(title):
+    """Sanitiza títulos e manchetes removendo resíduos técnicos de URLs,
+    hashes hexadecimais, IDs numéricos de CMS, extensões de ficheiro e palavras truncadas.
+    """
+    if not title:
+        return ""
+    text = normalize_text(title).strip()
+    # Remove prefixo de ano como "[2010] "
+    text = re.sub(r"^\[\d{3,4}\]\s*", "", text).strip()
+
+    # Remove extensões de URL (.html, .htm, .aspx, .asp, .php)
+    text = re.sub(r"\.(?:html?|aspx?|php)$", "", text, flags=re.IGNORECASE).strip()
+
+    # Remove iterativamente sufixos de IDs alfanuméricos, códigos hexadecimais ou marcadores de artigo
+    prev = None
+    while prev != text:
+        prev = text
+        # Hashes hexadecimais (7 a 12 caracteres hex), IDs com prefixo b/v ou numéricos longos (ex: 83f5ea93, b2178910, 1673000)
+        text = re.sub(r"[\s\-_]+(?:[a-f0-9]{7,12}|b\d{6,10}|v?\d{5,12})$", "", text, flags=re.IGNORECASE).strip()
+        # Sufixos de CMS (ex: noticia-12345, artigo-12345, foto, galeria)
+        text = re.sub(r"[\s\-_]+(?:noticia|artigo|foto|video|galeria)[\s\-_]*\d*$", "", text, flags=re.IGNORECASE).strip()
+        # Dígitos soltos ou letras isoladas no final (exceto preposições/artigos válidos)
+        text = re.sub(r"[\s\-_]+(?!(?:e|a|o|à)\b)[a-z0-9]$", "", text, flags=re.IGNORECASE).strip()
+
+    # Correção de palavras truncadas por limites de comprimento de slug em jornais
+    TRUNCATED_WORD_REPLACEMENTS = {
+        "hosp": "hospitais",
+        "gover": "governo",
+        "minist": "ministério",
+        "admin": "administração",
+        "tribun": "tribunal",
+        "nacion": "nacional",
+        "repub": "república",
+        "presid": "presidente",
+        "educ": "educação",
+        "inter": "internacional",
+    }
+    words = text.split()
+    if words:
+        last_low = words[-1].lower().rstrip(" ,;:-.")
+        if last_low in TRUNCATED_WORD_REPLACEMENTS:
+            words[-1] = TRUNCATED_WORD_REPLACEMENTS[last_low]
+            text = " ".join(words)
+        elif len(last_low) <= 4 and last_low not in {
+            "ano", "anos", "dia", "dias", "mes", "mês", "lei", "leis", "paz", "fim", "sul", "mar",
+            "psd", "cds", "pcp", "cdu", "stj", "tcl", "paf", "fmi", "bce", "ue", "onu", "eua", "otan",
+            "psp", "gnr", "pj", "sef", "irs", "irc", "iva", "dap", "tap", "cgd", "bcp", "bpi", "bes",
+            "diz", "quer", "pede", "tera", "terá", "teve", "vai", "vem", "ha", "há", "ja", "já", "so", "só",
+            "sem", "sob", "com", "por", "que", "uma", "uns", "nem", "mas", "bem", "bom", "mau", "mal",
+            "alto", "baixa", "novo", "nova", "lusa", "rtp", "sic", "tvi", "lixo", "ouro", "taxa", "jogo",
+            "caso", "voto", "pais", "país", "vida", "modo", "fogo", "sede", "zona", "rede", "base", "meta",
+            "mais", "stop", "euro", "pena", "mil", "pelo", "pela"
+        }:
+            if not last_low.isupper() and len(last_low) <= 3:
+                words.pop()
+                text = " ".join(words)
+
+    # Limpeza de pontuação dangling e aspas desemparelhadas
+    text = re.sub(r"\s+", " ", text).strip(" -:;,.!?'\"")
+    if text.count('"') % 2 == 1:
+        text = text.replace('"', "")
+    if text.count("'") % 2 == 1:
+        text = text.replace("'", "")
+
+    if text:
+        text = text[:1].upper() + text[1:]
+    return text
+
+
 def title_from_url(url):
     parsed = urlparse(url)
     path = unquote(parsed.path or "").strip("/")
@@ -474,9 +565,16 @@ def title_from_url(url):
     slug = segments[-1] if segments else ""
     slug = re.sub(r"\.[a-z0-9]{2,6}$", "", slug, flags=re.IGNORECASE)
     slug = re.sub(r"^(?:19|20)\d{2}[-_/]\d{1,2}[-_/]\d{1,2}[-_/]*", "", slug)
-    slug = re.sub(r"[-_/]+(?:v?\d{5,}|\d{1,2})$", "", slug, flags=re.IGNORECASE)
+
+    prev_slug = None
+    while prev_slug != slug:
+        prev_slug = slug
+        slug = re.sub(r"[-_/]+(?:[a-f0-9]{7,12}|b\d{6,10}|v?\d{5,}|\d{1,2})$", "", slug, flags=re.IGNORECASE)
+        slug = re.sub(r"[-_/]+(?:noticia|artigo|foto|video|galeria)[-_/]*\d*$", "", slug, flags=re.IGNORECASE)
+
     slug = re.sub(r"[-_]+", " ", slug)
     slug = re.sub(r"\s+", " ", slug).strip(" -_/")
+    slug = clean_headline_text(slug)
     alpha_words = [w for w in slug.split() if re.search(r"[a-zA-ZÀ-ÿ]{3,}", w)]
     if not slug or len(slug) < 14 or len(alpha_words) < 3:
         return ""
@@ -586,14 +684,31 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
             ]):
                 continue
 
-            # Enforce year coherence: if URL contains an explicit year segment, it must match current year
-            m_year_seg = re.search(r"/(19\d\d|20\d\d)[-_/]", url)
-            if m_year_seg and int(m_year_seg.group(1)) != int(year):
-                continue
+            # Enforce date segment coherence: if URL contains an explicit date segment, it must match current year, month, and day (when present)
+            m_full_date_seg = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/](\d{1,2})(?:[-_/]|$)", url)
+            if m_full_date_seg:
+                url_y = int(m_full_date_seg.group(1))
+                url_m = int(m_full_date_seg.group(2))
+                url_d = int(m_full_date_seg.group(3))
+                if url_y != int(year) or url_m != int(month) or url_d != int(day):
+                    continue
+            else:
+                m_date_seg = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/]", url)
+                if m_date_seg:
+                    url_y = int(m_date_seg.group(1))
+                    url_m = int(m_date_seg.group(2))
+                    if url_y != int(year) or url_m != int(month):
+                        continue
+                else:
+                    m_year_seg = re.search(r"/(19\d\d|20\d\d)[-_/]", url)
+                    if m_year_seg and int(m_year_seg.group(1)) != int(year):
+                        continue
 
             title = normalize_text(record.get("title") or record.get("metadata", {}).get("title") or "")
             if not title or len(title) < 8:
                 title = title_from_url(url)
+            else:
+                title = clean_headline_text(title)
             if not title or "pagina arquivada em" in title.lower():
                 continue
 
@@ -1374,7 +1489,7 @@ Look at the following raw news publications from exactly this day in the past. Y
    - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
 2. Determine a short category in uppercase (max 2 words, examples: "ATUALIDADE", "POLITICA", "MUNDO", "DESPORTO", "ECONOMIA", "CIENCIA", "TECNOLOGIA", "CULTURA").
 3. Write a short, punchy title for the image overlay. (Use the TITLE-ONLY OFFICE HOOK if applicable).
-4. Choose highlight_text as either an empty string or 1 to 3 words that already appear exactly in the title. Prefer just 1 word. Only choose highlight_text when it improves the design and editorial emphasis.
+4. Choose highlight_text as 1 to 3 key words that appear verbatim in the title (MANDATORY: NEVER leave empty, a phrase is required to be highlighted in blue).
 5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
 6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
 7. If this is not breaking news, choose layout_preference from: "template_1", "template_2", "template_3", "template_4".
@@ -1383,11 +1498,10 @@ Look at the following raw news publications from exactly this day in the past. Y
    - template_3: photo-led composition with centered lower title
    - template_4: same as template_1 but cleaner, with no shadow, only when the text area can stay simple
 8. Set breaking_candidate to true only if this clearly deserves the special breaking layout. Otherwise false.
-9. Add "networks": a JSON array choosing which of our social networks this story fits: "instagram", "facebook", "x".
+9. Add "networks": a JSON array choosing which of our social networks this story fits: "instagram", "facebook".
    - Instagram: visual, nostalgic, desporto, cultura, estrelas, curiosidades.
    - Facebook: política, sociedade, economia, marcos nacionais, discussão geral (público maduro 35-65+).
-   - X: política, economia, ciência, tecnologia, mundial, debate atualizado (público instruído).
-   - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use all three only for historic landmark / major event stories (level 1-2).
+   - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use both only for historic landmark / major event stories (level 1-2).
 10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use the TITLE-ONLY OFFICE HOOK if applicable).
 11. Write like a strong social editor, not a formal newspaper archive. It can feel lively and culturally aware, focusing on nostalgia and recognition, while staying accurate.
 12. Pretend you are publishing this news ON THE VERY DAY IT HAPPENED. NEVER say things like "hoje faz X anos", "neste dia", or "noticia antiga".
@@ -1395,12 +1509,12 @@ Look at the following raw news publications from exactly this day in the past. Y
 14. PLATFORM-SPECIFIC CAPTIONS:
 - Do NOT start the caption with the year (e.g. NEVER start with "Em 2015," or "No ano de 2021,"). Integrate the year naturally inside or towards the end of the narrative phrase (e.g. "A Assembleia da República viveu um momento inédito na democracia em 2021: ...").
 - Standard disclaimer MUST follow: "Este post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de [ANO]."
-- For "caption_instagram": include link phrase "🔗 Lê a notícia completa no link na descrição do perfil." and hashtags "#NoticiasDeOntem #ArquivoPT #[Category]" (e.g. #Politica, #Mundo, #Sociedade). NEVER use #atualidade.
-- For "caption_facebook": include link phrase "🔗 Lê a notícia completa no link na descrição do perfil." and hashtags "#NoticiasDeOntem #ArquivoPT #[Category]". NEVER use #atualidade.
+- For "caption_instagram": include link phrase "🔗 Lê a notícia completa no link da bio." and hashtags "#NoticiasDeOntem #ArquivoPT #[Category]" (e.g. #Politica, #Mundo, #Sociedade). NEVER use #atualidade.
+- For "caption_facebook": include link phrase "🔗 Lê a notícia completa no site no sobre do perfil." and hashtags "#NoticiasDeOntem #ArquivoPT #[Category]". NEVER use #atualidade.
 
 Write your response in Portuguese.
 Return a JSON object with exactly these keys:
-category, title, highlight_text, overlay_description, image_theme, layout_preference, breaking_candidate, networks, caption_instagram, caption_facebook, caption_x
+category, title, highlight_text, overlay_description, image_theme, layout_preference, breaking_candidate, networks, caption_instagram, caption_facebook
 
 News Items:
 {context_list}"""
@@ -1417,7 +1531,7 @@ Look at the following raw news publications from exactly this day in the past. Y
    - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
 2. Determine a short category in uppercase (max 2 words, examples: "NEWS", "POLITICS", "WORLD", "SPORTS", "ECONOMY", "SCIENCE", "TECHNOLOGY", "CULTURE").
 3. Write a short, punchy title for the image overlay. (Use the TITLE-ONLY OFFICE HOOK if applicable).
-4. Choose highlight_text as either an empty string or 1 to 3 words that already appear exactly in the title. Prefer just 1 word. Only choose highlight_text when it improves the design and editorial emphasis.
+4. Choose highlight_text as 1 to 3 key words that appear verbatim in the title (MANDATORY: NEVER leave empty, a phrase is required to be highlighted in blue).
 5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
 6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
 7. If this is not breaking news, choose layout_preference from: "template_1", "template_2", "template_3", "template_4".
@@ -1426,20 +1540,22 @@ Look at the following raw news publications from exactly this day in the past. Y
    - template_3: photo-led composition with centered lower title
    - template_4: same as template_1 but cleaner, with no shadow, only when the text area can stay simple
 8. Set breaking_candidate to true only if this clearly deserves the special breaking layout. Otherwise false.
-9. Add "networks": a JSON array choosing which of our social networks this story fits: "instagram", "facebook", "x".
+9. Add "networks": a JSON array choosing which of our social networks this story fits: "instagram", "facebook".
    - Instagram: visual, nostalgic, sports, culture, celebrities, curiosities.
    - Facebook: politics, society, economy, national milestones, general discussion (mature audience 35-65+).
-   - X: politics, economy, science, technology, world news, real-time debate (informed audience).
-   - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use all three only for historic landmark / major event stories (level 1-2).
+   - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use both only for historic landmark / major event stories (level 1-2).
 10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use the TITLE-ONLY OFFICE HOOK if applicable).
 11. Write like a strong social editor, not a formal newspaper archive. It can feel lively and culturally aware, focusing on nostalgia and recognition, while staying accurate.
 12. Pretend you are publishing this news ON THE VERY DAY IT HAPPENED. NEVER say things like "X years ago today", "on this day", or "old news".
 13. VERY IMPORTANT: Remove any calls to action and original hashtags.
-14. PLATFORM-SPECIFIC CAPTIONS: Write "caption_instagram" (visual, engaging, nostalgic tone with emojis), "caption_facebook" (discussion-oriented, invites comments), and "caption_x" (short, under 280 chars, punchy, current-events style). Each should be adapted to its platform's audience while covering the same story.
+14. PLATFORM-SPECIFIC CAPTIONS:
+- Standard disclaimer MUST follow: "This post is intended solely to recall past events in history, never representing current events. This story is from [YEAR]."
+- For "caption_instagram": include link phrase "🔗 Read the full story at the link in bio." and hashtags "#YesterdaysNews #ArquivoPT #[Category]".
+- For "caption_facebook": include link phrase "🔗 Read the full story on the website in the profile's About section." and hashtags "#YesterdaysNews #ArquivoPT #[Category]".
 
 Write your response in English.
 Return a JSON object with exactly these keys:
-category, title, highlight_text, overlay_description, image_theme, layout_preference, breaking_candidate, networks, caption_instagram, caption_facebook, caption_x
+category, title, highlight_text, overlay_description, image_theme, layout_preference, breaking_candidate, networks, caption_instagram, caption_facebook
 
 News Items:
 {context_list}"""
@@ -1462,12 +1578,11 @@ News Items:
             networks = payload.get("networks", ["instagram"])
             if not isinstance(networks, list):
                 networks = ["instagram"]
-            networks = [str(n).strip().lower() for n in networks if str(n).strip().lower() in ("instagram", "facebook", "x")]
+            networks = [str(n).strip().lower() for n in networks if str(n).strip().lower() in ("instagram", "facebook")]
             if not networks:
                 networks = ["instagram"]
             caption_instagram = normalize_text(payload.get("caption_instagram", "") or payload.get("caption", ""))
             caption_facebook = normalize_text(payload.get("caption_facebook", "") or payload.get("caption", ""))
-            caption_x = normalize_text(payload.get("caption_x", "") or payload.get("caption", ""))
             new_caption = normalize_text(payload.get("caption", ""))
 
             if not title or not new_caption:
@@ -1486,7 +1601,6 @@ News Items:
                 networks,
                 caption_instagram,
                 caption_facebook,
-                caption_x,
             )
         except Exception as e:
             err_msg = str(e).lower()
@@ -1739,19 +1853,35 @@ def publish_to_instagram(image_url, caption, lang):
     return {"success": False}
 
 
-def story_image_9x16_url(image_url):
+_STORY_9X16_CACHE = {}
+
+
+def story_image_9x16_url(image_url, lang="pt"):
     """Devolve uma URL 9:16 (1080x1920) da imagem do feed, sem cortar a
     imagem original: a imagem do feed fica inteira, centrada, sobre um
     fundo desfocado da propria imagem. Se a conversao ou o upload
     falharem, devolve a URL original, para a story sair na mesma,
     ainda que cortada, em vez de falhar."""
+    if not image_url:
+        return image_url
+    if image_url in _STORY_9X16_CACHE:
+        return _STORY_9X16_CACHE[image_url]
     try:
         import io
         from PIL import Image, ImageFilter, ImageEnhance
-        resp = requests.get(image_url, timeout=30)
-        if resp.status_code != 200 or not resp.content:
-            return image_url
-        img = Image.open(io.BytesIO(resp.content)).convert("RGB")
+        mirror_match = re.search(r"/images/approved/([^/?#]+)$", str(image_url))
+        raw_bytes = None
+        if mirror_match:
+            local_mirror = os.path.join("site", "images", "approved", mirror_match.group(1))
+            if os.path.isfile(local_mirror):
+                with open(local_mirror, "rb") as lf:
+                    raw_bytes = lf.read()
+        if raw_bytes is None:
+            resp = requests.get(image_url, timeout=30)
+            if resp.status_code != 200 or not resp.content:
+                return image_url
+            raw_bytes = resp.content
+        img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
         W, H = 1080, 1920
         bg = img.copy()
         scale = max(W / bg.width, H / bg.height)
@@ -1766,7 +1896,7 @@ def story_image_9x16_url(image_url):
         scale_fg = min(W / fg.width, H / fg.height)
         fg = fg.resize((int(fg.width * scale_fg + 0.5), int(fg.height * scale_fg + 0.5)), Image.LANCZOS)
         canvas.paste(fg, ((W - fg.width) // 2, (H - fg.height) // 2))
-        out_path = "story_9x16.jpg"
+        out_path = f"story_9x16_{lang}.jpg"
         canvas.save(out_path, "JPEG", quality=92)
         api_key = os.environ.get("IMGBB_API_KEY", "")
         if not api_key:
@@ -1780,7 +1910,9 @@ def story_image_9x16_url(image_url):
             )
         data = res.json()
         if data.get("success"):
-            return data["data"]["url"]
+            story_url = data["data"]["url"]
+            _STORY_9X16_CACHE[image_url] = story_url
+            return story_url
         return image_url
     except Exception as e:
         print(f"Story 9:16: conversao falhou ({e}), a usar a imagem original.")
@@ -1797,7 +1929,7 @@ def publish_instagram_story(image_url, lang):
     excecao, para uma falha na story nao transformar um post do feed ja
     publicado num falhado.
     """
-    image_url = story_image_9x16_url(image_url)
+    image_url = story_image_9x16_url(image_url, lang=lang)
     token = IG_CREDENTIALS.get(lang, {}).get("token")
     user_id = IG_CREDENTIALS.get(lang, {}).get("user_id")
     if not token or not user_id:
@@ -1892,7 +2024,9 @@ def main():
     force_publish = os.environ.get("FORCE_PUBLISH", "false").strip().lower() in ("true", "1", "yes")
     publish_immediate = os.environ.get("PUBLISH_IMMEDIATE", "1").strip().lower() in ("true", "1", "yes")
 
-    for lang in ["pt"]:
+    enable_en_publish = os.environ.get("ENABLE_EN_PUBLISH", "false").strip().lower() in ("true", "1", "yes")
+    langs = ["pt"] + (["en"] if enable_en_publish else [])
+    for lang in langs:
         tz_name = "Europe/Lisbon"
         tz = ZoneInfo(tz_name)
         local_now = datetime.now(tz)
@@ -1957,8 +2091,14 @@ def main():
             or (in_evening_window and (local_time_str >= evening_target or local_mins >= 21 * 60 + 20))
         )
 
-        enable_direct_facebook = os.environ.get("ENABLE_DIRECT_FB_PUBLISH", "false").strip().lower() in ("true", "1", "yes")
-        target_platforms = ("instagram", "facebook") if enable_direct_facebook else ("instagram",)
+        # Facebook vai pelo Buffer (posts publicos no feed). Sem chave, o
+        # Facebook fica de fora do ciclo e nao sai um post direto privado.
+        buffer_api_key = os.environ.get("BUFFER_API_KEY", "").strip()
+        if buffer_api_key:
+            target_platforms = ("instagram", "facebook")
+        else:
+            print(f"[{lang}] Facebook: sem BUFFER_API_KEY, so Instagram neste ciclo.")
+            target_platforms = ("instagram",)
 
         platforms_to_post = []
         for pname in target_platforms:
@@ -2029,7 +2169,6 @@ def main():
                         networks = ["instagram"]
                     caption_instagram = normalize_text(option.get("caption_instagram", "") or option.get("caption", ""))
                     caption_facebook = normalize_text(option.get("caption_facebook", "") or option.get("caption", ""))
-                    caption_x = normalize_text(option.get("caption_x", "") or option.get("caption", ""))
                     year = option.get("year")
                     # Post aprovado ja traz tudo (legenda, titulo, ano, imagem):
                     # nao ir buscar candidatos ao Arquivo aqui. O get_today_news
@@ -2077,7 +2216,9 @@ def main():
                             # post nunca sai com uma foto diferente da
                             # aprovada. Sem isto, um timeout do ImgBB
                             # trocava a foto em silencio (4 nov 2026,
-                            # manha e tarde).
+                            # manha e tarde). Reaplicada a 5 nov 2026 apos
+                            # o commit fab6e14 a ter revertido (push local
+                            # sem sincronizar com a main).
                             if manual_background_url:
                                 used_bg = str((render_details or {}).get("background_source_url", "") or "").strip()
                                 if used_bg != manual_background_url.strip():
@@ -2187,6 +2328,11 @@ def main():
                         upload_data = imgbb_data.get("data", {})
                         public_image_url = upload_data["url"]
                         delete_url = upload_data.get("delete_url", "")
+                        if option is not None:
+                            option["image_url"] = public_image_url
+                            option["image_delete_url"] = delete_url
+                            with open("pending_posts.json", "w", encoding="utf-8") as pf:
+                                json.dump(pending_posts, pf, ensure_ascii=False, indent=4)
                     else:
                         print(f"[{lang}] Erro IMGBB: {imgbb_data}")
                 except Exception as e:
@@ -2224,18 +2370,18 @@ def main():
                 if pname == "instagram":
                     story_result = publish_instagram_story(public_image_url, lang)
                 elif pname == "facebook":
-                    story_result = publish_facebook_story(public_image_url)
+                    story_result = publish_facebook_story(public_image_url, lang)
                 if story_result:
                     if approved_entry:
                         approved_entry[f"{pname}_story_id"] = str(story_result)
-                        if pname == "instagram" and not enable_direct_facebook:
+                        if pname == "instagram" and "facebook" not in target_platforms and os.environ.get("META_CROSSPOST_ENABLED", "").strip().lower() in ("true", "1", "yes"):
                             approved_entry["facebook_story_id"] = f"crosspost_story_{story_result}"
                             lang_state.get("facebook", {})[f"{pslot}_story_posted"] = True
                         with open("pending_posts.json", "w", encoding="utf-8") as pf:
                             json.dump(pending_posts, pf, ensure_ascii=False, indent=4)
                     pstate[f"{pslot}_story_posted"] = True
                     save_publish_state(state)
-                    print(f"[{lang}] {pname}: Story retentada com sucesso na proxima run (feed nao republicado).")
+                    print(f"[{lang}] {pname}: Story concluida ({story_result}) na proxima run (feed nao republicado).")
                 else:
                     print(f"[{lang}] {pname}: Story continua a falhar apos as tentativas imediatas; sera retentada na proxima run, ate ao fim da janela.")
                 continue
@@ -2245,12 +2391,7 @@ def main():
                 final_caption = caption_instagram or short_title
             elif pname == "facebook":
                 final_caption = caption_facebook or short_title
-            final_caption = re.sub(
-                r"🔗?\s*L[eê] a not[ií]cia completa no link (?:da bio|do sobre do perfil)\.?",
-                "🔗 Lê a notícia completa no link na descrição do perfil.",
-                final_caption,
-                flags=re.IGNORECASE,
-            )
+            final_caption = replace_social_cta(final_caption, platform=pname, lang=lang)
             final_caption = normalize_text(final_caption)
 
             # Publish to the platform
@@ -2261,7 +2402,7 @@ def main():
                 publish_result = publish_to_instagram(public_image_url, final_caption, lang)
                 publish_success = bool(publish_result.get("success")) if isinstance(publish_result, dict) else bool(publish_result)
             elif pname == "facebook":
-                publish_result = publish_to_facebook(final_caption, public_image_url)
+                publish_result = publish_to_buffer(final_caption, public_image_url, lang)
                 publish_success = publish_result is not None
 
             if publish_success:
@@ -2302,7 +2443,7 @@ def main():
                     if pname == "instagram":
                         story_result = publish_instagram_story(public_image_url, lang)
                     elif pname == "facebook":
-                        story_result = publish_facebook_story(public_image_url)
+                        story_result = publish_facebook_story(public_image_url, lang)
                     if story_result:
                         approved_entry[f"{pname}_story_id"] = str(story_result)
                         with open("pending_posts.json", "w", encoding="utf-8") as pf:
@@ -2319,8 +2460,8 @@ def main():
                     pstate[f"{pslot}_story_posted"] = True
                 pstate["last_post_time"] = local_now.isoformat()
 
-                if pname == "instagram" and not enable_direct_facebook:
-                    # Meta Cross-posting automatico alimenta a Pagina de Facebook
+                if pname == "instagram" and "facebook" not in target_platforms and os.environ.get("META_CROSSPOST_ENABLED", "").strip().lower() in ("true", "1", "yes"):
+                    # Meta Cross-posting automatico alimenta a Pagina de Facebook (apenas quando ativo)
                     fb_state = lang_state.get("facebook", {})
                     fb_state[f"{pslot}_posted"] = True
                     fb_state[f"{pslot}_attempted"] = True
@@ -2329,7 +2470,11 @@ def main():
                     fb_state["last_post_time"] = local_now.isoformat()
                     if approved_entry:
                         approved_entry["facebook_id"] = f"crosspost_{post_id_str}"
-                        approved_entry["facebook_url"] = "https://www.facebook.com/noticiasdeontempt"
+                        approved_entry["facebook_url"] = (
+                            "https://www.facebook.com/profile.php?id=1318455601360516"
+                            if lang == "en"
+                            else "https://www.facebook.com/noticiasdeontempt"
+                        )
                         if story_result:
                             approved_entry["facebook_story_id"] = f"crosspost_story_{story_result}"
                         with open("pending_posts.json", "w", encoding="utf-8") as pf:
@@ -2357,6 +2502,10 @@ def main():
 def publish_to_facebook(message, image_url, backdated_time=None):
     """Publica uma foto como publicacao genuina no Feed (Timeline de Publicacoes) da Pagina do Facebook.
     Requer FB_PAGE_ID + FB_PAGE_ACCESS_TOKEN.
+    NOTA (2026-11-02): o ciclo diario ja nao usa esta funcao â€” o feed vai pelo
+    Buffer (publish_to_buffer), porque os posts diretos via Graph API, com a
+    app em modo Development, ficam so na aba Fotos e nao aparecem no feed.
+    Mantem-se aqui para uso manual pontual.
     Suporta opcionalmente backdated_time (timestamp Unix ou string ISO) para publicacoes com data retroativa.
 
     Usa o fluxo oficial da Meta para publicacoes com imagem no feed:
@@ -2431,7 +2580,145 @@ def publish_to_facebook(message, image_url, backdated_time=None):
     print("Facebook feed: falhou apos 3 tentativas na mesma run; sera retentado na proxima run.")
     return None
 
-def publish_facebook_story(image_url):
+# Canais do Buffer por lingua (confirmados a 2026-11-02): a chave e o segredo
+# BUFFER_API_KEY; os IDs dos canais podem vir das variaveis de ambiente
+# BUFFER_CHANNEL_ID_PT / BUFFER_CHANNEL_ID_EN.
+BUFFER_CHANNELS = {
+    "pt": {
+        "channel_id": "6ae8e746e29c69a1713d9390",
+        "page_id": "1030669413467151",
+        "page_token_env": "FB_PAGE_ACCESS_TOKEN",
+        "fallback_permalink": "https://www.facebook.com/noticiasdeontempt",
+    },
+    "en": {
+        "channel_id": "6ae8e746e29c69a1713d938f",
+        "page_id": "1318455601360516",
+        "page_token_env": "FB_PAGE_ACCESS_TOKEN_EN",
+        "fallback_permalink": "https://www.facebook.com/profile.php?id=1318455601360516",
+    },
+}
+
+
+def _find_facebook_post_by_message(page_id, page_token, caption, attempts=3):
+    """Procura no feed da Pagina o post com esta legenda (para guardar o ID
+    real do Facebook depois de publicar via Buffer). Devolve
+    {"id": ..., "permalink": ...} ou None."""
+    import time as _time
+
+    import requests as _r
+
+    snippet = (caption or "")[:120]
+    _time.sleep(5)
+    for _attempt in range(1, attempts + 1):
+        try:
+            res = _r.get(
+                f"https://graph.facebook.com/v25.0/{page_id}/posts",
+                params={"fields": "id,permalink_url,created_time,message", "limit": 5, "access_token": page_token},
+                timeout=30,
+            )
+            for post in (res.json().get("data") or []):
+                msg = post.get("message") or ""
+                if msg and (msg == caption or msg.startswith(snippet)):
+                    return {"id": str(post["id"]), "permalink": post.get("permalink_url") or f"https://www.facebook.com/{post['id']}"}
+        except Exception as exc:
+            print(f"Facebook (Buffer): procura do post no feed (tentativa {_attempt}/{attempts}):", exc)
+        if _attempt < attempts:
+            _time.sleep(10)
+    return None
+
+
+def publish_to_buffer(message, image_url, lang):
+    """Publica a imagem com legenda no feed da Pagina do Facebook via Buffer
+    (API GraphQL em https://api.buffer.com, Bearer BUFFER_API_KEY).
+    O Buffer publica como a propria Pagina, por isso o post aparece publico
+    no feed â€” ao contrario do post direto via Graph API em modo Development,
+    que fica so na aba Fotos. Devolve {"success": True, "id": <id do post no
+    Facebook>, "permalink": ...} ou None apos 3 tentativas. A story do
+    Facebook continua pelo caminho direto (publish_facebook_story)."""
+    import time as _time
+
+    import requests as _r
+
+    api_key = os.environ.get("BUFFER_API_KEY", "").strip()
+    cfg = BUFFER_CHANNELS.get(lang)
+    if not cfg:
+        print(f"Facebook (Buffer): lingua desconhecida '{lang}'; a abortar para evitar publicar no canal errado.")
+        return None
+    channel_id = os.environ.get(f"BUFFER_CHANNEL_ID_{lang.upper()}", "").strip() or cfg["channel_id"]
+    page_id = os.environ.get("FB_PAGE_ID" if lang == "pt" else "FB_PAGE_ID_EN", "").strip() or cfg["page_id"]
+    page_token = os.environ.get(cfg["page_token_env"], "").strip()
+    fallback_permalink = cfg.get("fallback_permalink") or f"https://www.facebook.com/{page_id}"
+    if not api_key or not channel_id:
+        print(f"[{lang}] Facebook (Buffer): BUFFER_API_KEY ou canal nao configurado.")
+        return None
+
+    mutation = """
+    mutation CreatePost($input: CreatePostInput!) {
+      createPost(input: $input) {
+        ... on PostActionSuccess { post { id text status createdAt } }
+        ... on MutationError { message }
+      }
+    }
+    """
+    variables = {
+        "input": {
+            "text": message,
+            "channelId": channel_id,
+            "schedulingType": "automatic",
+            "mode": "shareNow",
+            "assets": [{"image": {"url": image_url}}],
+            "metadata": {"facebook": {"type": "post"}},
+        }
+    }
+    for _attempt in range(1, 4):
+        try:
+            res = _r.post(
+                "https://api.buffer.com",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"query": mutation, "variables": variables},
+                timeout=60,
+            )
+            data = res.json()
+            created = ((data.get("data") or {}).get("createPost") or {}).get("post") or {}
+            buffer_post_id = created.get("id")
+            if buffer_post_id:
+                print(f"[{lang}] Facebook (Buffer): publicado! Post Buffer: {buffer_post_id}")
+                # Ir buscar o ID real do post no Facebook para guardar na entrada.
+                found = _find_facebook_post_by_message(page_id, page_token, message) if page_token else None
+                if found:
+                    print(f"[{lang}] Facebook (Buffer): post no feed: {found['id']}")
+                    return {"success": True, "id": found["id"], "permalink": found["permalink"]}
+                print(f"[{lang}] Facebook (Buffer): post publicado, a guardar o ID do Buffer ({buffer_post_id}).")
+                return {"success": True, "id": str(buffer_post_id), "permalink": fallback_permalink}
+            print(f"[{lang}] Facebook (Buffer) (tentativa {_attempt}/3): Erro:", data)
+            # O Buffer rejeita um post identico ao que ja publicou ha pouco
+            # ("already got this one scheduled or posted"): se o post ja
+            # estiver no Buffer/feed, trata-se de sucesso e evita loop infinito.
+            _msg_parts = []
+            _cp = (data.get("data") or {}).get("createPost") or {}
+            if isinstance(_cp, dict) and _cp.get("message"):
+                _msg_parts.append(str(_cp["message"]))
+            for _err in (data.get("errors") or []):
+                if isinstance(_err, dict) and _err.get("message"):
+                    _msg_parts.append(str(_err["message"]))
+            _msg = " ".join(_msg_parts)
+            if "already got this one" in _msg.lower():
+                found = _find_facebook_post_by_message(page_id, page_token, message) if page_token else None
+                if found:
+                    print(f"[{lang}] Facebook (Buffer): o post ja existia no feed: {found['id']}")
+                    return {"success": True, "id": found["id"], "permalink": found["permalink"]}
+                print(f"[{lang}] Facebook (Buffer): o Buffer confirma que o post ja foi agendado/publicado; a marcar como concluido.")
+                return {"success": True, "id": "buffer_duplicate_ok", "permalink": fallback_permalink}
+        except Exception as exc:
+            print(f"[{lang}] Facebook (Buffer) (tentativa {_attempt}/3): Excecao:", exc)
+        if _attempt < 3:
+            print(f"[{lang}] Facebook (Buffer): a retentar apenas o feed, na mesma run, em 20 s...")
+            _time.sleep(20)
+    print(f"[{lang}] Facebook (Buffer): falhou apos 3 tentativas na mesma run; sera retentado na proxima run.")
+    return None
+
+
+def publish_facebook_story(image_url, lang="pt"):
     """Publica a mesma imagem como Story da Pagina do Facebook (24h).
 
     Dois passos Graph API: primeiro upload da foto como nao publicada,
@@ -2440,15 +2727,22 @@ def publish_facebook_story(image_url):
     a story sai, em principio, junto ao feed, com retry imediato; so se
     as 3 tentativas imediatas falharem e que vai para a proxima run. Best-effort: devolve o post_id ou True/False, nunca levanta
     excecao, para uma falha na story nao transformar um post do feed ja
-    publicado num falhado. Requer FB_PAGE_ID + FB_PAGE_ACCESS_TOKEN, os
-    mesmos do feed.
+    publicado num falhado. Requer FB_PAGE_ID + FB_PAGE_ACCESS_TOKEN (PT) ou
+    FB_PAGE_ID_EN + FB_PAGE_ACCESS_TOKEN_EN (EN) â€” nunca faz fallback entre linguas.
     """
-    image_url = story_image_9x16_url(image_url)
-    page_id = os.environ.get("FB_PAGE_ID", "")
-    page_token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "")
+    if lang == "en":
+        page_id = os.environ.get("FB_PAGE_ID_EN", "").strip()
+        page_token = os.environ.get("FB_PAGE_ACCESS_TOKEN_EN", "").strip()
+    elif lang == "pt":
+        page_id = os.environ.get("FB_PAGE_ID", "").strip()
+        page_token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
+    else:
+        page_id = ""
+        page_token = ""
     if not page_id or not page_token:
-        print("Story Facebook: credenciais nao configuradas.")
-        return False
+        print(f"[{lang}] Story Facebook: credenciais nao configuradas para '{lang}'; story ignorada.")
+        return "skipped_no_credentials"
+    image_url = story_image_9x16_url(image_url, lang=lang)
     import requests as _r
     import time as _time
     for _attempt in range(1, 4):
@@ -2485,3 +2779,4 @@ def publish_facebook_story(image_url):
 
 if __name__ == "__main__":
     main()
+

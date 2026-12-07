@@ -9,11 +9,18 @@ from datetime import datetime, timedelta
 import requests
 
 from archive_storage import load_posts_for_date
-from historical_relevance import DEFAULT_LEVEL, default_relevance, normalize_relevance, relevance_json_shape, relevance_prompt_rules
+from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
 from social_networks import networks_prompt_rules, normalize_networks
 from imgbb_registry import register_imgbb_upload
 from nvidia_client import DEFAULT_NVIDIA_MODEL, NvidiaKeyPool, load_nvidia_api_keys
 from post_templates import create_image_with_text as render_post_image, is_volatile_image_url
+from en_sync import (
+    ensure_option_en_fields,
+    format_platform_caption,
+    is_valid_article_url,
+    sync_approved_pt_to_en,
+)
+from publisher import clean_headline_text
 
 
 PENDING_POSTS_FILE = "pending_posts.json"
@@ -156,22 +163,25 @@ def extract_macro_topic(title, summary="", category=""):
     """
     Identifica macro-temas para controlo estrito de cadencia e saturacao:
     - covid: Covid-19, SARS-CoV-2, coronavirus, pandemia, confinamento, quarentena, etc.
-    - sef: Servico de Estrangeiros e Fronteiras / SEF
+    - sef: Servico de Estrangeiros e Fronteiras / SEF / lei da nacionalidade / fronteiras
     - bpp_rendeiro: Caso BPP / Joao Rendeiro
     - bes_salgado: Caso BES / Ricardo Salgado / Espirito Santo
     - eutanasia: Morte medicamente assistida / eutanasia
     - guerra_ucrania: Invasao russa / guerra na Ucrania
     - conflito_oriente: Israel, Gaza, Palestina
+    - greve_educacao: Greves e protestos de professores, docentes, estudantes e fecho de escolas
+    - orcamento_financas: Orcamento do Estado, beneficios fiscais, defice e divida
+    - eleicoes: Eleicoes legislativas, presidenciais, autarquicas ou internacionais marcantes
     """
     text = f"{title} {summary}".lower()
     norm = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
-    if any(k in norm for k in ["covid", "coronavirus", "pandemia", "confinamento", "quarentena", "sars-cov"]):
+    if any(k in norm for k in ["covid", "anticovid", "coronavirus", "pandemia", "confinamento", "quarentena", "sars-cov"]):
         return "covid"
-    if "estado de emergencia" in norm and any(k in norm for k in ["pandemia", "virus", "contagio", "restricoes", "mascaras", "sanitaria", "covid"]):
+    if "estado de emergencia" in norm and any(k in norm for k in ["pandemia", "virus", "contagio", "restricoes", "mascaras", "sanitaria", "covid", "combate"]):
         return "covid"
     if any(k in norm for k in ["fecha escolas", "fecho de escolas", "suspende cantinas", "aulas presenciais"]) and any(k in norm for k in ["pandemia", "coronavirus", "covid", "confinamento", "novo coronavirus", "contagio", "2020", "2021"]):
         return "covid"
-    if re.search(r"\bsef\b", norm) or ("fronteiras" in norm and "estrangeiros" in norm):
+    if re.search(r"\bsef\b", norm) or ("fronteiras" in norm and ("estrangeiros" in norm or "aeroportos" in norm)) or "lei da nacionalidade" in norm:
         return "sef"
     if "rendeiro" in norm or "bpp" in norm:
         return "bpp_rendeiro"
@@ -181,13 +191,20 @@ def extract_macro_topic(title, summary="", category=""):
         return "eutanasia"
     if any(k in norm for k in ["ucrania", "zelensky", "zaporizhzhia", "invasao russa"]):
         return "guerra_ucrania"
-    if any(k in norm for k in ["israel", "palestin", "gaza", "cisjordania", "netanyahu"]):
+    if any(k in norm for k in ["israel", "palestin", "gaza", "cisjordania", "netanyahu", "unrwa"]):
         return "conflito_oriente"
-    if any(k in norm for k in ["greve de professor", "greve dos professor", "greve dos docentes", "docentes do ensino particular", "fenprof", "fne", "fecho de escolas"]) and not any(k in norm for k in ["covid", "pandemia"]):
+    if (
+        any(k in norm for k in [
+            "greve de professor", "greve dos professor", "greve nacional", "greve dos docentes",
+            "docentes do ensino", "professores realizam greve", "professores mobilizam",
+            "estudantes protestam", "fenprof", "fne", "fecho de escolas", "fecho de 311 escolas",
+        ])
+        and not any(k in norm for k in ["covid", "pandemia"])
+    ):
         return "greve_educacao"
-    if any(k in norm for k in ["orcamento do estado", "beneficios fiscais", "beneficio fiscal", "chumbo do orcamento", "chumbado na generalidade", "divida publica", "defice"]):
+    if any(k in norm for k in ["orcamento do estado", "beneficios fiscais", "beneficio fiscal", "chumbo do orcamento", "chumbado na generalidade", "chumbado na assembleia", "divida publica", "defice"]):
         return "orcamento_financas"
-    if any(k in norm for k in ["eleicoes legislativas", "eleicao presidencial", "eleicoes presidenciais", "eleicoes autarquicas", "eleito presidente dos estados unidos"]):
+    if any(k in norm for k in ["eleicoes legislativas", "eleicao presidencial", "eleicoes presidenciais", "eleicoes autarquicas", "eleito presidente", "primeiro presidente afro-americano"]):
         return "eleicoes"
     return None
 
@@ -294,10 +311,19 @@ SUBSTANTIVE_ANNIVERSARY_MARKERS = [
 ]
 
 
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
+_WEEKDAY_RE = re.compile(
+    r"\b(?:segunda-feira|terça-feira|quarta-feira|quinta-feira|sexta-feira|sábado|domingo|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+    re.IGNORECASE,
+)
+
+
 def normalize_text(value, uppercase=False):
     if value is None:
         value = ""
     normalized = unicodedata.normalize("NFC", str(value)).strip()
+    normalized = re.sub(r"[ \t]{2,}", " ", _CJK_RE.sub("", normalized)).strip()
     return normalized.upper() if uppercase else normalized
 
 
@@ -313,12 +339,12 @@ def extract_item_headline(item):
         return ""
     direct = normalize_text(item.get("title", ""))
     if direct and not direct.endswith("..."):
-        return re.sub(r"^\[\d{3,4}\]\s*", "", direct).strip()
+        return clean_headline_text(re.sub(r"^\[\d{3,4}\]\s*", "", direct).strip())
     opts = item.get("options")
     if isinstance(opts, list) and opts and isinstance(opts[0], dict):
         opt_title = normalize_text(opts[0].get("title", ""))
         if opt_title and not opt_title.endswith("..."):
-            return re.sub(r"^\[\d{3,4}\]\s*", "", opt_title).strip()
+            return clean_headline_text(re.sub(r"^\[\d{3,4}\]\s*", "", opt_title).strip())
     return ""
 
 
@@ -357,6 +383,7 @@ def is_iconic_historical_milestone(item):
 def score_nvidia_candidate(item):
     context_text = build_editorial_context(item)
     text = normalize_text(context_text).lower()
+    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
     score = 0
     for keyword in STRONG_TOPIC_KEYWORDS:
         if keyword in text:
@@ -376,8 +403,24 @@ def score_nvidia_candidate(item):
         score += 3
     if re.search(r"\b[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç]+(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç]+){1,3}\b", context_text):
         score += 2
-    if any(p in text for p in ["/pais/", "/nacional/", "/sociedade/", "/politica/", "portugal", "governo"]):
-        score += 3
+    if any(p in text for p in ["/pais/", "/nacional/", "/sociedade/", "/politica/", "/economia/", "/educacao/", "portugal", "governo", "assembleia da república", "parlamento"]):
+        score += 4
+    if re.search(r"\b\d+(?:[.,]\d+)?\s*(?:%|mil|milhoes|escolas|universidades|hospitais|produtos|euros)\b", folded):
+        score += 5
+    if any(p in folded for p in [
+        "da posse", "secretarios de estado", "parada militar", "centenario do armisticio",
+        "lanca desafio", "auditoria do tribunal", "atraso na entrega", "falta de auxiliares",
+        "novas medidas anticovid", "novas restricoes contra a covid",
+    ]):
+        score -= 8
+    try:
+        year_int = int(str(item.get("date", ""))[:4] or 0)
+    except ValueError:
+        year_int = 0
+    if 1996 <= year_int <= 2018:
+        score += 4
+    elif year_int >= 2025:
+        score -= 5
     if any(p in text for p in ["venezuela", "maduro", "peru", "guatemala", "nicaragua"]):
         score -= 4
     if 80 <= len(text) <= 900:
@@ -489,7 +532,17 @@ _DANGLING_FALLBACK_WORDS = {
 def build_fallback_title(text, lang, item=None):
     headline = extract_item_headline(item) if item else ""
     if headline:
-        return headline[:78].rstrip(" ,;:-")
+        headline = clean_headline_text(headline)
+        if len(headline) > 78:
+            words = headline.split()
+            truncated = ""
+            for w in words:
+                if len(truncated) + len(w) + 1 <= 78:
+                    truncated = f"{truncated} {w}".strip()
+                else:
+                    break
+            headline = truncated or headline[:78]
+        return clean_headline_text(headline)
     cleaned = strip_publicity_text(text)
     if not cleaned:
         return "Atualidade" if lang == "pt" else "News"
@@ -508,10 +561,10 @@ def build_fallback_title(text, lang, item=None):
     # Close or remove unmatched quotes
     if result.count('"') % 2 == 1:
         result = result.replace('"', "")
-    return result
+    return clean_headline_text(result)
 
 
-def build_fallback_options(news_items, lang, limit=5):
+def build_fallback_options(news_items, lang, limit=12):
     fallback_items = select_nvidia_candidates(news_items, max_total=limit)
     if not fallback_items:
         fallback_items = list(news_items[:limit])
@@ -522,10 +575,12 @@ def build_fallback_options(news_items, lang, limit=5):
         cleaned_text = strip_publicity_text(source_text) or normalize_text(source_text)
         title = build_fallback_title(cleaned_text, lang, item=item)
         caption = compact_text(cleaned_text or title, limit=600)
+        year_val = normalize_text(item.get("date", "")[:4])
+        raw_url = normalize_text(item.get("source_url") or item.get("url") or "")
         options.append(
             {
-                "article_url": normalize_text(item.get("source_url") or item.get("url") or ""),
-                "year": normalize_text(item.get("date", "")[:4]),
+                "article_url": resolve_verified_article_url(raw_url, year_val, title=title),
+                "year": year_val,
                 "category": infer_category_from_text(f"{title} {cleaned_text}", lang),
                 "title": title,
                 "highlight_text": "",
@@ -757,22 +812,23 @@ _WAYBACK_RESOLUTION_CACHE = {}
 
 
 def generate_option_body_with_ai(option):
-    """Gera o artigo detalhado (200-800 palavras) apenas para a opção selecionada do slot."""
+    """Gera o artigo detalhado (200-800 palavras) em PT e EN apenas para a opção selecionada do slot."""
     if not option or not option.get("title") or not nvidia_pool.has_keys():
         return ""
     existing_body = normalize_text(option.get("body", ""))
-    if len(existing_body.split()) >= 180:
-        return existing_body
-    level = (option.get("relevance") or {}).get("level") or 4
-    word_target = {1: "600-800", 2: "600-800", 3: "400-500", 4: "250-350", 5: "200-250"}.get(level, "250-350")
-    consequences_rule = (
-        ' O último parágrafo deve começar por "Consequências posteriores:" e descrever as consequências documentadas.'
-        if level in (1, 2)
-        else ""
-    )
-    prompt = f"""Escreve o artigo da página desta notícia histórica, em português de Portugal, tom jornalístico, factual.
+    if len(existing_body.split()) < 180:
+        level = (option.get("relevance") or {}).get("level") or 4
+        word_target = {1: "600-800", 2: "600-800", 3: "400-500", 4: "250-350", 5: "200-250"}.get(level, "250-350")
+        consequences_rule = (
+            ' O último parágrafo deve começar por "Consequências posteriores:" e descrever as consequências documentadas.'
+            if level in (1, 2)
+            else ""
+        )
+        prompt = f"""Escreve o artigo da página desta notícia histórica, em português de Portugal, tom jornalístico, factual.
 Nível de relevância {level}: o corpo DEVE ter {word_target} palavras (mínimo absoluto 200).{consequences_rule}
 Estrutura: contexto → desenvolvimento → relevância duradoura. Nunca inventes factos, citações ou números que não estejam abaixo.
+NUNCA menciones dias da semana (nunca escrevas segunda-feira, terça-feira, quarta-feira, quinta-feira, sexta-feira, sábado ou domingo).
+Termina sempre o último parágrafo com pontuação completa (nunca cortes a meio de uma frase).
 
 Ano: {option.get("year")}
 Categoria: {option.get("category")}
@@ -781,21 +837,27 @@ Resumo: {option.get("overlay_description") or option.get("summary")}
 Legenda: {option.get("caption")}
 
 Responde APENAS JSON válido: {{"body": "artigo completo"}}"""
-    for attempt in range(2):
-        try:
-            response = nvidia_pool.chat_json(prompt, timeout=180)
-            payload = json.loads(response or "{}")
-            body_text = normalize_text(payload.get("body") or "")
-            if len(body_text.split()) >= 160:
-                option["body"] = body_text
-                return body_text
-        except Exception as exc:
-            print(f"[pregen] geração de body falhou (tentativa {attempt + 1}): {exc}")
+        for attempt in range(2):
+            try:
+                response = nvidia_pool.chat_json(prompt, timeout=180)
+                payload = json.loads(response or "{}")
+                body_text = normalize_text(payload.get("body") or "")
+                if (
+                    len(body_text.split()) >= 160
+                    and not _WEEKDAY_RE.search(body_text)
+                    and body_text[-1] in '.!?"»”\')'
+                ):
+                    option["body"] = body_text
+                    existing_body = body_text
+                    break
+            except Exception as exc:
+                print(f"[pregen] geração de body falhou (tentativa {attempt + 1}): {exc}")
+    ensure_option_en_fields(option, pool=nvidia_pool, need_caption_en=True)
     return existing_body
 
 
 def enrich_options_with_ai(options, lang):
-    """2.ª chamada leve: inglês americano + pontuação de relevância + redes."""
+    """2.ª chamada leve: inglês americano (título + resumo + justificação) + relevância + redes."""
     if not options or not nvidia_pool.has_keys():
         return options
     compact = [
@@ -816,8 +878,7 @@ def enrich_options_with_ai(options, lang):
       "idx": 0,
       "title_en": "The headline in natural United States English (not a literal translation)",
       "summary_en": "The overlay/summary in natural United States English",
-      "body_en": "The journalistic article body in natural United States English (300-500 words)",
-      "networks": ["instagram", "facebook" ou "x" — ver regras],
+      "networks": ["instagram" ou "facebook" — ver regras],
       "relevance": {{
         "impacto_historico": 0-100,
         "dimensao_impacto": 0-100,
@@ -826,7 +887,8 @@ def enrich_options_with_ai(options, lang):
         "dimensao_duracao": 0-100,
         "relevancia_mediatica": 0-100,
         "singularidade": 0-100,
-        "justification": "1-2 SHORT sentences in Portuguese (max 25 words)"
+        "justification": "1-2 SHORT sentences in Portuguese (max 25 words)",
+        "justification_en": "1-2 SHORT sentences in United States English (max 25 words)"
       }}
     }}
   ]
@@ -874,6 +936,38 @@ Options:
     return options
 
 
+def _fold_search_token(value):
+    norm = unicodedata.normalize("NFKD", str(value or "").lower())
+    return "".join(ch for ch in norm if not unicodedata.combining(ch))
+
+
+def _title_keywords(title):
+    stopwords = {
+        "para", "como", "mais", "pela", "pelo", "sobre", "entre", "apos",
+        "contra", "durante", "antes", "depois", "onde", "quando", "este",
+        "esta", "isso", "novo", "nova", "novos", "novas", "dois", "tres",
+        "hoje", "ontem", "ainda", "vira", "torna", "portugal", "governo",
+        "nacional", "estado", "primeira", "primeiro", "mundial",
+        "janeiro", "fevereiro", "marco", "abril", "maio", "junho",
+        "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+    }
+    words = []
+    for raw in re.findall(r"[A-Za-zÀ-ÿ0-9]{4,}", str(title or "")):
+        folded = _fold_search_token(raw)
+        if folded not in stopwords and not folded.isdigit() and folded not in words:
+            words.append(folded)
+    return words
+
+
+def _candidate_matches_title(archive_link, item_title, keywords):
+    if not keywords:
+        return True
+    haystack = _fold_search_token(f"{item_title or ''} {archive_link or ''}")
+    hits = sum(1 for kw in keywords if kw in haystack)
+    required = 1 if len(keywords) <= 2 else 2
+    return hits >= required
+
+
 def resolve_wayback_capture(url, year, title=""):
     """Resolve a captura wayback mais próxima do artigo original.
 
@@ -885,11 +979,13 @@ def resolve_wayback_capture(url, year, title=""):
     url = normalize_text(url)
     if not url or not url.startswith(("http://", "https://")):
         return ""
+    if "/noFrame/replay/" in url:
+        url = url.replace("/noFrame/replay/", "/wayback/")
+    if not is_valid_article_url(url):
+        return ""
     url_lower = url.lower()
     if "/wayback/" in url_lower:
         return url
-    if any(host in url_lower for host in ("instagram.com/", "facebook.com/", "fb.com/", "wikipedia.org/")):
-        return ""
     cache_key = f"{url}|{year}"
     if cache_key in _WAYBACK_RESOLUTION_CACHE:
         return _WAYBACK_RESOLUTION_CACHE[cache_key]
@@ -898,9 +994,7 @@ def resolve_wayback_capture(url, year, title=""):
         year_int = int(str(year)[:4] or 0)
     except ValueError:
         year_int = 0
-    if year_int >= 2023:
-        return url
-    if year_int:
+    if year_int and year_int >= 1996:
         try:
             response = requests.get(
                 "https://arquivo.pt/wayback/cdx",
@@ -946,6 +1040,9 @@ def resolve_wayback_capture(url, year, title=""):
             if not isinstance(row, (list, tuple)) or len(row) < 2:
                 continue
             timestamp, status = str(row[0]), str(row[1])
+            mime = str(row[2] or "").lower() if len(row) > 2 else ""
+            if mime and any(mime.startswith(bad) for bad in ("image/", "video/", "audio/", "application/pdf", "application/json", "text/plain", "text/css")):
+                continue
             try:
                 capture_year = int(timestamp[:4])
             except ValueError:
@@ -958,13 +1055,15 @@ def resolve_wayback_capture(url, year, title=""):
                 status_rank = 1
             else:
                 continue
-            is_html = str(row[2] or "").startswith("text/html")
+            is_html = mime.startswith("text/html")
             rank = (status_rank, 0 if is_html else 1, abs(capture_year - year_int))
             if best_rank is None or rank < best_rank:
                 best_ts, best_rank = timestamp, rank
         if best_ts:
-            result = f"https://arquivo.pt/wayback/{best_ts}/{url}"
-    if not result and year_int:
+            candidate = f"https://arquivo.pt/wayback/{best_ts}/{url}"
+            if is_valid_article_url(candidate):
+                result = candidate
+    if not result and year_int and year_int >= 1996:
         # Fallback Memento timemap: mais tolerante com variações do URL.
         try:
             timemap = requests.get(
@@ -973,23 +1072,20 @@ def resolve_wayback_capture(url, year, title=""):
             )
             for line in (timemap.text or "").splitlines():
                 line = line.strip()
-                if not line.startswith("<") or ">" not in line:
+                m_link = re.search(r"<(https?://arquivo\.pt/wayback/(\d{8,14})/[^>]+)>", line)
+                if not m_link:
                     continue
-                capture_url = line[1 : line.index(">")]
-                timestamp = ""
-                for part in line.split(";"):
-                    if part.strip().startswith("datetime="):
-                        timestamp = part.split("=", 1)[1].strip('"').replace("Z", "")
-                        break
-                if timestamp and timestamp[:4].isdigit() and abs(int(timestamp[:4]) - year_int) <= 1:
-                    result = f"https://arquivo.pt/wayback/{timestamp}/{url}"
+                candidate, timestamp = m_link.group(1), m_link.group(2)
+                if abs(int(timestamp[:4]) - year_int) <= 1 and is_valid_article_url(candidate):
+                    result = candidate
                     break
         except requests.RequestException:
             pass
-    if not result:
+    if not result and year_int >= 1996:
         # O URL exato pode nunca ter sido arquivado (ex.: sitemaps modernos
         # com datas antigas): procurar a captura pelo título no mesmo domínio.
         title_query = normalize_text(title)
+        keywords = _title_keywords(title_query)
         domain_match = re.search(r"https?://([^/]+)/", url)
         domain = domain_match.group(1) if domain_match else ""
         if title_query and year_int:
@@ -1005,12 +1101,15 @@ def resolve_wayback_capture(url, year, title=""):
                 search = requests.get("https://arquivo.pt/textsearch", params=search_params, timeout=4)
                 items = (search.json() or {}).get("response_items", []) if search.status_code == 200 else []
                 for item in items:
-                    archive_link = normalize_text(item.get("linkToArchive"))
-                    if "/wayback/" in archive_link:
-                        result = archive_link
-                        break
+                    archive_link = normalize_text(item.get("linkToArchive")).replace("/noFrame/replay/", "/wayback/")
+                    if "/wayback/" in archive_link and is_valid_article_url(archive_link):
+                        if _candidate_matches_title(archive_link, item.get("title"), keywords):
+                            result = archive_link
+                            break
             except (requests.RequestException, ValueError):
                 pass
+    if not result and year_int >= 2023 and is_valid_article_url(url):
+        result = url
     _WAYBACK_RESOLUTION_CACHE[cache_key] = result
     return result
 
@@ -1025,35 +1124,30 @@ def resolve_wayback_by_title(title, year):
         year_int = int(str(year)[:4] or 0)
     except ValueError:
         year_int = 0
-    if not title_query or not year_int:
+    # Eventos anteriores a 1996 não têm cobertura contemporânea na web do Arquivo.pt
+    if not title_query or year_int < 1996:
         return ""
-    stopwords = {
-        "para", "como", "mais", "pela", "pelo", "sobre", "entre", "após",
-        "apos", "contra", "durante", "antes", "depois", "onde", "quando",
-        "este", "esta", "isso", "novo", "nova", "novos", "novas", "dois",
-        "três", "tres", "hoje", "ontem", "ainda", "vira", "torna",
-    }
-    words = [
-        w for w in re.findall(r"[A-Za-zÀ-ÿ0-9]{4,}", title_query)
-        if w.lower() not in stopwords and not w.isdigit()
-    ]
-    short_query = " ".join(words[:4])
+    keywords = _title_keywords(title_query)
+    if not keywords:
+        return ""
+    short_query = " ".join(keywords[:5])
+    compact_query = " ".join(keywords[:3]) if len(keywords) >= 3 else ""
     queries = [title_query]
-    if short_query and short_query != title_query:
+    if short_query and short_query != title_query.lower():
         queries.append(short_query)
-    if len(words) > 2:
-        queries.append(" ".join(words[:2]))
+    if compact_query and compact_query not in queries:
+        queries.append(compact_query)
 
-    from_year = max(1996, year_int)
     for q in queries:
         try:
             search = requests.get(
                 "https://arquivo.pt/textsearch",
                 params={
                     "q": q,
-                    "maxItems": "8",
-                    "from": f"{from_year}0101",
+                    "maxItems": "12",
+                    "from": f"{year_int}0101",
                     "to": f"{year_int + 1}1231",
+                    "type": "html",
                 },
                 timeout=12,
             )
@@ -1063,13 +1157,59 @@ def resolve_wayback_by_title(title, year):
                 archive_link = normalize_text(item.get("linkToArchive"))
                 if "/noFrame/replay/" in archive_link:
                     archive_link = archive_link.replace("/noFrame/replay/", "/wayback/")
-                if "/wayback/" not in archive_link:
+                if "/wayback/" not in archive_link or not is_valid_article_url(archive_link):
                     continue
                 capture_year = re.search(r"/wayback/(\d{4})", archive_link)
-                if capture_year and (abs(int(capture_year.group(1)) - year_int) <= 1 or year_int < 1996):
+                if not capture_year or abs(int(capture_year.group(1)) - year_int) > 1:
+                    continue
+                if _candidate_matches_title(archive_link, item.get("title"), keywords):
                     return archive_link
         except (requests.RequestException, ValueError):
             pass
+    return ""
+
+
+def resolve_verified_article_url(candidate_url, year, title=""):
+    """Garante que qualquer article_url guardado num post futuro é uma notícia válida e arquivada.
+
+    - Rejeita URLs inválidos (Wikipédia, Instagram/Facebook, imagens .jpg/.png/im_, tags, pesquisas).
+    - Para eventos anteriores a 1996, devolve "" (sem cobertura web contemporânea no Arquivo.pt).
+    - Se já for um URL /wayback/ válido do mesmo ano (±1), mantém-no diretamente.
+    - Caso contrário, resolve captura wayback pelo URL original e faz fallback para pesquisa por título.
+    - Só aceita URL ao vivo não arquivado quando o ano é >= 2023.
+    """
+    raw = normalize_text(candidate_url)
+    if "/noFrame/replay/" in raw:
+        raw = raw.replace("/noFrame/replay/", "/wayback/")
+    try:
+        year_int = int(str(year)[:4] or 0)
+    except ValueError:
+        year_int = 0
+    if year_int < 1996:
+        return ""
+
+    if raw and is_valid_article_url(raw):
+        if "/wayback/" in raw.lower():
+            m_ts = re.search(r"/wayback/(\d{8,14})", raw)
+            if m_ts and m_ts.group(1) in {"20240101000000", "20250101000000"}:
+                raw = ""
+            else:
+                m_yr = re.search(r"/wayback/(\d{4})", raw)
+                if not m_yr or abs(int(m_yr.group(1)) - year_int) <= 1:
+                    return raw
+                raw = ""
+        else:
+            resolved = resolve_wayback_capture(raw, year_int, title=title)
+            if resolved and is_valid_article_url(resolved):
+                return resolved
+
+    if title:
+        by_title = resolve_wayback_by_title(title, year_int)
+        if by_title and is_valid_article_url(by_title):
+            return by_title
+
+    if raw and year_int >= 2023 and is_valid_article_url(raw) and "/wayback/" not in raw.lower():
+        return raw
     return ""
 
 
@@ -1091,6 +1231,13 @@ def save_new_conditional_options(cond_options, lang):
         if not key[1] or key in existing_keys:
             continue
         trig = normalize_text(opt.get("conditional_trigger", ""))
+        verified_url = resolve_verified_article_url(
+            opt.get("article_url", ""),
+            opt.get("year", ""),
+            title=opt.get("title", ""),
+        )
+        opt_copy = dict(opt)
+        opt_copy["article_url"] = verified_url
         pool.append(
             {
                 "id": f"cond_auto_{opt.get('year', '0000')}_{len(pool) + 1}",
@@ -1106,10 +1253,10 @@ def save_new_conditional_options(cond_options, lang):
                 "overlay_description": opt.get("overlay_description", ""),
                 "caption": opt.get("caption", ""),
                 "summary": opt.get("summary", ""),
-                "article_url": opt.get("article_url", ""),
+                "article_url": verified_url,
                 "image_url": opt.get("image_url", ""),
                 "local_image_path": opt.get("local_image_path", ""),
-                "option": dict(opt),
+                "option": opt_copy,
             }
         )
         existing_keys.add(key)
@@ -1119,7 +1266,110 @@ def save_new_conditional_options(cond_options, lang):
         print(f"[{lang}][Bolsa Condicional] +{added} notícia(s) condicional(is) guardada(s) em {CONDITIONAL_POOL_FILE}.")
 
 
-def rank_all_stories_for_day(news_items, lang, feedback_note=""):
+
+def _parse_day_month(value):
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _load_used_external_titles(lang):
+    try:
+        state = load_pregeneration_state()
+    except Exception:
+        return []
+    if not isinstance(state, dict):
+        return []
+    by_lang = state.get("external_suggestion_titles") or {}
+    titles = by_lang.get(lang) or []
+    return [normalize_text(t) for t in titles if normalize_text(t)]
+
+
+def _record_used_external_titles(lang, titles):
+    try:
+        state = load_pregeneration_state()
+    except Exception:
+        state = {}
+    if not isinstance(state, dict):
+        state = {}
+    by_lang = state.get("external_suggestion_titles") or {}
+    if not isinstance(by_lang, dict):
+        by_lang = {}
+    existing = [normalize_text(t) for t in (by_lang.get(lang) or []) if normalize_text(t)]
+    for title in titles:
+        norm = normalize_text(title)
+        if norm and norm not in existing:
+            existing.append(norm)
+    by_lang[lang] = existing[-500:]
+    state["external_suggestion_titles"] = by_lang
+    try:
+        save_pregeneration_state(state)
+    except Exception as exc:
+        print(f"[pregen] nao foi possivel guardar memoria de sugestoes externas: {exc}")
+
+
+def _is_valid_option_title(title):
+    text = normalize_text(title)
+    if not text or len(text) > 70:
+        return False
+    words = text.split()
+    if len(words) < 3:
+        return False
+    if re.search(r"\b(19|20)\d{2}\b", text):
+        return False
+    last = words[-1].lower().strip(",;:.!?'\"“”")
+    if last in _DANGLING_FALLBACK_WORDS:
+        return False
+    return True
+
+
+def _history_collides(option, selected_history, current_date=None):
+    if not selected_history:
+        return False
+    toks = _story_tokens(option.get("title", ""))
+    topic = extract_macro_topic(option.get("title", ""), option.get("summary", ""), option.get("category", ""))
+    year = str(option.get("year", ""))[:4]
+    for item in selected_history:
+        item_date = item.get("date")
+        diff = None
+        if current_date is not None and item_date:
+            try:
+                diff = abs((current_date - item_date).days)
+            except Exception:
+                diff = None
+        if topic and item.get("topic") == topic:
+            gap = 7 if topic == "covid" else 3
+            if diff is not None and diff <= gap:
+                return True
+        if diff is not None and diff <= 15:
+            ov = len(toks & item.get("tokens", set()))
+            if ov >= 3 or (year == item.get("year") and ov >= 2):
+                return True
+    return False
+
+
+def _recent_history_titles(selected_history, current_date=None, days=15, limit=30):
+    entries = []
+    for item in selected_history or []:
+        item_date = item.get("date")
+        if current_date is not None and item_date:
+            try:
+                if abs((current_date - item_date).days) > days:
+                    continue
+            except Exception:
+                pass
+        entries.append(item)
+    entries.sort(key=lambda e: (e.get("date") is not None, e.get("date") or 0), reverse=True)
+    out = []
+    for item in entries[:limit]:
+        title = normalize_text(item.get("title", ""))
+        if title:
+            out.append((title, str(item.get("year", ""))[:4]))
+    return out
+
+
+def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None):
     global NVIDIA_DISABLED
 
     if NVIDIA_DISABLED or not nvidia_pool.has_keys() or not news_items:
@@ -1138,6 +1388,16 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
 
     normalized_feedback = normalize_text(feedback_note)
 
+    history_exclusion_note = ""
+    if selected_history:
+        recent_titles = _recent_history_titles(selected_history, current_date, days=15, limit=30)
+        if recent_titles:
+            history_exclusion_note = (
+                "\n    Stories already published in the last 15 days — DO NOT select these or near-duplicates:\n"
+                + "\n".join(f"    - {title} ({year})" for title, year in recent_titles)
+                + "\n"
+            )
+
     prompt = f"""
     You are the chief editorial director for an archival news publication.
     I will provide you with historical news records from previous years that took place on this exact calendar day and month.
@@ -1148,7 +1408,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
 
     1. TEMPORAL COHERENCE AND PLAUSIBILITY:
        - The post must read like factual breaking news happening today when the archival year is shown only in small print.
-       - NEVER include any year, month, or day in 	itle, overlay_description, caption, or summary. Stories must be written completely timelessly for delayed/historical publication (e.g. write 'Orçamento do Estado chumbado na Assembleia da República', NEVER 'Orçamento do Estado para 2022 chumbado').
+       - NEVER include any year, month, day, or weekday name (segunda-feira..domingo / Monday..Sunday) in title, overlay_description, caption, or summary. Stories must be written completely timelessly for delayed/historical publication (e.g. write 'Orçamento do Estado chumbado na Assembleia da República', NEVER 'Orçamento do Estado para 2022 chumbado' or 'esta sexta-feira').
        - NEVER use absolute or sensationalist historical claims like 'inédito', 'primeira vez na história', or 'acontecimento sem precedentes desde...'.
        - For lang='pt', STRICTLY REJECT domestic news of remote third countries (e.g. municipal/local health decrees in Liberia, smog in Beijing, provincial decrees in Latin America/Asia/Africa) whenever Portuguese or European stories exist. Prioritize Portugal, Portuguese institutions, society, and European events.
        - IMAGE THEME GUIDELINE: When the news concerns Portuguese institutional acts, government, or state organs (e.g. Presidente da República, Governo, Parlamento, São Bento, Belém), the image_theme query MUST explicitly specify Portuguese context (e.g. 'Palácio de Belém Lisboa', 'Assembleia da República Lisboa', 'Governo de Portugal São Bento'), NEVER generic words like 'posse governamental cerimonia' that could return images of Donald Trump or foreign leaders.
@@ -1196,7 +1456,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
        - INTER-DAY DIVERSITY: Avoid selecting the same macro-topic or sector across consecutive days (e.g. do not schedule strikes or elections two days in a row).
        - HISTORICAL WEIGHT OF WORLD EVENTS: Any world event ('MUNDIAL') must be a landmark historical turning point that impacted world history (e.g. Barack Obama elected first African-American president, fall of the Berlin Wall) rather than foreign local news.
 
-    Format:
+    Format: return an object with an "options" array containing exactly 10 options:
     {{
       "options": [
         {{
@@ -1218,7 +1478,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
 
     Editorial review feedback from the human reviewer:
     {normalized_feedback or "No extra feedback provided."}
-
+{history_exclusion_note}
     RAW DATA:
     {json.dumps(payload_items, ensure_ascii=False)}
     """
@@ -1262,6 +1522,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
                     option["relevance"] = relevance or default_relevance(lang)
                     if not option["title"] or not option["year"]:
                         continue
+                    if _WEEKDAY_RE.search(option["title"]):
+                        print(f"[pregen] titulo com dia da semana descartado: {option['title'][:60]} ({option['year']})")
+                        continue
+                    if not _is_valid_option_title(option["title"]):
+                        print(f"[pregen] titulo invalido descartado: {option['title'][:60]} ({option['year']})")
+                        continue
                     # Ligar a opção à notícia candidata correspondente (ano +
                     # palavras partilhadas) e resolver a captura wayback —
                     # opções desancoradas (ex.: alucinações da IA) são
@@ -1290,15 +1556,22 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
                                     best = candidate
                                     best_domain = c_domain
                                     break
+                        headline_tokens = _option_tokens(extract_item_headline(best))
+                        title_tokens = _option_tokens(option.get("title", ""))
+                        shared_tokens = title_tokens & headline_tokens
+                        if headline_tokens and title_tokens and len(shared_tokens) < 3 and len(shared_tokens) / len(title_tokens) < 0.5:
+                            print(f"[pregen] titulo sem fidelidade a fonte descartado: {option['title'][:60]} ({option['year']})")
+                            continue
                         best_opts = best.get("options") if isinstance(best.get("options"), list) else []
                         opt0_url = best_opts[0].get("article_url") or best_opts[0].get("url") if best_opts and isinstance(best_opts[0], dict) else ""
                         candidate_url = normalize_text(best.get("source_url") or opt0_url or best.get("url") or "")
-                        if "/noFrame/replay/" in candidate_url:
-                            candidate_url = candidate_url.replace("/noFrame/replay/", "/wayback/")
-                        # Âncora a um candidato REAL (impede alucinações); a
-                        # captura wayback é procurada mas é best-effort — sem
-                        # captura mantém-se o artigo original como fonte.
-                        option["article_url"] = candidate_url
+                        # Âncora a um candidato REAL (impede alucinações) e garante que
+                        # todas as opções ficam apenas com um URL de notícia válido e arquivado.
+                        option["article_url"] = resolve_verified_article_url(
+                            candidate_url,
+                            option.get("year", ""),
+                            title=option.get("title", ""),
+                        )
                         # Proveniência do candidato (chip Jornal/Perfil/Wikipédia).
                         option["source_platform"] = normalize_text(best.get("source_platform"))
                         option["source_profile"] = normalize_text(best.get("source_profile"))
@@ -1307,6 +1580,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
                         print(f"[pregen] opção desancorada descartada: {option['title'][:60]} ({option['year']})")
                 options = enrich_options_with_ai(grounded_options, lang) if grounded_options else []
                 if options:
+                    kept_options = []
+                    for opt in options:
+                        if _history_collides(opt, selected_history, current_date):
+                            print(f"[pregen] opcao descartada (repete historia recente): {opt.get('title', '')[:60]} ({opt.get('year', '')})")
+                            continue
+                        kept_options.append(opt)
+                    options = kept_options
                     regular_options = []
                     cond_options = []
                     for opt in options:
@@ -1319,10 +1599,33 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
                             regular_options.append(opt)
                     if cond_options:
                         save_new_conditional_options(cond_options, lang)
+                    if len(regular_options) < 10:
+                        existing_titles = {normalize_text(o.get("title", "")) for o in regular_options}
+                        existing_token_sets = [_option_tokens(o.get("title", "")) for o in regular_options]
+                        fallback_batch = build_fallback_options(news_items, lang, limit=12)
+                        fallback_batch = [
+                            o for o in fallback_batch
+                            if normalize_text(o.get("title", "")) not in existing_titles
+                            and _is_valid_option_title(o.get("title", ""))
+                            and not _history_collides(o, selected_history, current_date)
+                            and not any(len(_option_tokens(o.get("title", "")) & toks) >= 3 for toks in existing_token_sets)
+                        ]
+                        if fallback_batch:
+                            fallback_batch = enrich_options_with_ai(fallback_batch, lang)
+                            for o in fallback_batch:
+                                if len(regular_options) >= 10:
+                                    break
+                                if normalize_text(o.get("title", "")) in existing_titles:
+                                    continue
+                                o["conditional_trigger"] = ""
+                                o.setdefault("networks", ["instagram", "facebook"])
+                                regular_options.append(o)
+                                existing_titles.add(normalize_text(o.get("title", "")))
                     if regular_options:
                         regular_options.sort(
                             key=lambda o: 0 if str(o.get("editorial_tier", "high")).lower() == "high" else 1
                         )
+                        regular_options = regular_options[:10]
                     if len(regular_options) >= 2:
                         options = regular_options
             return options if isinstance(options, list) and options else []
@@ -1330,6 +1633,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
             err_msg = str(e).lower()
             is_quota = "429" in err_msg or "exhausted" in err_msg or "limit" in err_msg or "quota" in err_msg
             if is_quota:
+                if "minute" in err_msg and "day" not in err_msg and "daily" not in err_msg:
+                    # Limite de minuto: esperar ~60s e retomar; o fallback
+                    # local so entra se as tentativas se esgotarem.
+                    print("[NVIDIA] limite de minuto na pre-geracao; a aguardar 60s e a retomar...")
+                    import time
+                    time.sleep(60)
+                    continue
                 if ("day" in err_msg or "daily" in err_msg) and "minute" not in err_msg:
                     print(f"\n[NVIDIA] {get_current_key_info()} atingiu limite de API na pre-geracao. A rodar...")
                     nvidia_pool.mark_current_exhausted()
@@ -1345,7 +1655,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note=""):
     return build_fallback_options(news_items, lang)
 
 
-def generate_external_day_suggestions(date_obj, lang, existing_options=None):
+def generate_external_day_suggestions(date_obj, lang, existing_options=None, exclude_titles=None):
     global NVIDIA_DISABLED
 
     if NVIDIA_DISABLED or not nvidia_pool.has_keys():
@@ -1357,6 +1667,9 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
         for option in existing_options
         if isinstance(option, dict) and normalize_text(option.get("title", ""))
     ]
+    used_titles = _load_used_external_titles(lang)
+    recent_used_titles = used_titles[-40:]
+    used_titles_prompt = json.dumps(recent_used_titles, ensure_ascii=False) if recent_used_titles else "None yet."
     audience_guidance = (
         "Focus primarily on events or cultural moments from Portugal, Portuguese public life, Portuguese media, Portuguese sport, "
         "or stories with especially strong resonance for a Portuguese audience."
@@ -1397,18 +1710,24 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
     Existing archive-backed titles already available in the local database:
     {json.dumps(existing_titles, ensure_ascii=False)}
 
+    Events already suggested on other days (do NOT repeat these or near-duplicates):
+    {used_titles_prompt}
+
     Task:
     1. Suggest exactly 3 historical events, moments, or culturally important stories tied exactly to this calendar day and month.
     2. These suggestions should be independent from the local archive and can come from your own general knowledge base.
     3. Prefer high-confidence, recognisable events rather than obscure ones.
     4. Try not to duplicate the existing archive-backed titles above.
     5. Mix seriousness and virality well when possible.
+    6. In each suggestion, include the exact "day" and "month" of the event as numbers, matching the calendar day above (day {date_obj.day}, month {date_obj.month}).
 
     Return strict JSON as an object with a "suggestions" array containing exactly 3 objects:
     {{
       "suggestions": [
         {{
           "year": "YYYY",
+          "day": {date_obj.day},
+          "month": {date_obj.month},
           "category": "SHORT CATEGORY IN PORTUGUESE (e.g., CULTURA, DESPORTO)",
           "title": "Short headline idea",
           "summary": "1 sentence on why this matters or could work well as a post"
@@ -1417,8 +1736,16 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
     }}
     """
 
-    max_retries = 3
-    for attempt in range(max_retries):
+    # Acumular ate 3 sugestoes validas em varias tentativas (antes: devolvia
+    # 1-2 sem voltar a pedir). Titulos ja aceites e exclude_titles nunca voltam.
+    exclude_set = {normalize_text(t) for t in (exclude_titles or []) if normalize_text(t)}
+    accepted = []
+    accepted_titles = set()
+    max_attempts = 5
+    minute_waits = 0
+    max_minute_waits = 3
+    attempt = 0
+    while attempt < max_attempts:
         if not nvidia_pool.has_keys():
             break
         try:
@@ -1430,40 +1757,86 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
             elif not isinstance(payload, list):
                 payload = []
             if not isinstance(payload, list):
-                return []
+                attempt += 1
+                continue
 
-            suggestions = []
+            new_here = []
             for item in payload[:3]:
                 if not isinstance(item, dict):
                     continue
-                suggestions.append(
+                sug_day = _parse_day_month(item.get("day"))
+                sug_month = _parse_day_month(item.get("month"))
+                if sug_day != date_obj.day or sug_month != date_obj.month:
+                    print(f"[pregen] sugestao externa descartada (data errada): {normalize_text(item.get('title', ''))[:60]}")
+                    continue
+                sug_title = normalize_text(item.get("title", ""))
+                sug_year = normalize_text(item.get("year", ""))
+                if not sug_title or not sug_year:
+                    continue
+                if sug_title in accepted_titles or sug_title in exclude_set:
+                    print(f"[pregen] sugestao externa descartada (repetida): {sug_title[:60]}")
+                    continue
+                if sug_title in used_titles:
+                    print(f"[pregen] sugestao externa descartada (repetida): {sug_title[:60]}")
+                    continue
+                sug_toks = _story_tokens(sug_title)
+                if any(len(sug_toks & _story_tokens(used)) >= 3 for used in used_titles[-200:]):
+                    print(f"[pregen] sugestao externa descartada (quase-duplicada): {sug_title[:60]}")
+                    continue
+                new_here.append(
                     {
-                        "year": normalize_text(item.get("year", "")),
+                        "year": sug_year,
+                        "day": sug_day,
+                        "month": sug_month,
                         "category": normalize_text(item.get("category", ""), uppercase=True),
-                        "title": normalize_text(item.get("title", "")),
+                        "title": sug_title,
                         "summary": normalize_text(item.get("summary", "")),
                     }
                 )
-            return suggestions
+            for sug in new_here:
+                if len(accepted) >= 3:
+                    break
+                if sug["title"] not in accepted_titles:
+                    accepted.append(sug)
+                    accepted_titles.add(sug["title"])
+            if len(accepted) >= 3:
+                break
+            attempt += 1
+            if attempt < max_attempts:
+                print(f"[pregen] sugestoes externas incompletas ({len(accepted)}/3); nova tentativa ({attempt + 1}/{max_attempts}).")
         except Exception as exc:
             err_msg = str(exc).lower()
             is_quota = "429" in err_msg or "exhausted" in err_msg or "limit" in err_msg or "quota" in err_msg
+            is_minute_limit = is_quota and "minute" in err_msg and "day" not in err_msg and "daily" not in err_msg
+            if is_minute_limit:
+                # Limite de minuto: esperar ~60s e retomar o mesmo trabalho.
+                # Nao falha nem conta como tentativa.
+                if minute_waits < max_minute_waits:
+                    minute_waits += 1
+                    print(f"[NVIDIA] limite de minuto nas sugestoes; a aguardar 60s ({minute_waits}/{max_minute_waits}) e a retomar...")
+                    import time
+                    time.sleep(60)
+                    continue
+                print("[NVIDIA] limite de minuto persistente nas sugestoes; a devolver o que ha.")
+                break
             if is_quota:
                 if ("day" in err_msg or "daily" in err_msg) and "minute" not in err_msg:
                     print(f"\n[NVIDIA] {get_current_key_info()} atingiu limite de API nas sugestoes. A rodar...")
                     nvidia_pool.mark_current_exhausted()
                 if rotate_nvidia_client():
                     continue
-            print(f"[NVIDIA] Erro nas sugestoes (tentativa {attempt + 1}/{max_retries}): {exc}")
-            if attempt < max_retries - 1:
+            print(f"[NVIDIA] Erro nas sugestoes (tentativa {attempt + 1}/{max_attempts}): {exc}")
+            attempt += 1
+            if attempt < max_attempts:
                 import time
                 time.sleep(2)
             else:
                 if any(marker in str(exc).lower() for marker in NVIDIA_ERROR_MARKERS):
                     NVIDIA_DISABLED = True
                     print(f"[{lang}] NVIDIA indisponivel nas sugestoes externas: {exc}")
-                return []
-    return []
+    if accepted:
+        _record_used_external_titles(lang, [s.get("title", "") for s in accepted])
+    return accepted[:3]
 
 
 def month_key(date_obj):
@@ -1623,7 +1996,12 @@ def match_option_to_article(option, articles):
     max_matches = -1
     for art in same_year_articles:
         art_title = (art.get("title") or "").lower()
-        art_context = (art.get("global_context") or "").lower()
+        art_context = art.get("global_context") or ""
+        if isinstance(art_context, list):
+            art_context = " ".join(str(x) for x in art_context)
+        elif not isinstance(art_context, str):
+            art_context = str(art_context)
+        art_context = art_context.lower()
         words = [w for w in opt_title.split() if len(w) > 3]
         matches = sum(1 for w in words if w in art_title or w in art_context)
         if matches > max_matches:
@@ -1634,29 +2012,7 @@ def match_option_to_article(option, articles):
 
 
 def format_standard_caption(caption, year, category, platform="instagram", lang="pt"):
-    clean_text = normalize_text(caption)
-    # Remove older generic hashtags if present
-    clean_text = re.sub(r"#\w+", "", clean_text).strip()
-    year_str = str(year or "").strip()
-    
-    if lang == "pt":
-        import unicodedata
-        cat_tag = re.sub(r"[^a-zA-Z0-9]", "", unicodedata.normalize("NFKD", str(category or "")).encode("ASCII", "ignore").decode("utf-8")).capitalize()
-        if not cat_tag or cat_tag.lower() in ("atualidade", "noticia", "noticias"):
-            cat_tag = "Portugal"
-        elif cat_tag.lower() == "mundial":
-            cat_tag = "Mundo"
-
-        alert = f"Este post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de {year_str}."
-        link_cta = "🔗 Lê a notícia completa no link na descrição do perfil."
-        hashtags = f"#NoticiasDeOntem #ArquivoPT #{cat_tag}"
-    else:
-        cat_tag = re.sub(r"[^a-zA-Z0-9]", "", str(category or "")).capitalize() or "World"
-        alert = f"This post is intended solely to recall past events in history, never representing current events. This story is from {year_str}."
-        link_cta = "🔗 Read the full story via the link in our bio/about section."
-        hashtags = f"#YesterdayNews #ArquivoPT #{cat_tag}"
-
-    return f"{clean_text}\n\n{alert}\n\n{link_cta}\n\n{hashtags}"
+    return format_platform_caption(caption, year, category, platform=platform, lang=lang)
 
 
 def append_review_hashtags(caption, lang, year="", category="", platform="instagram"):
@@ -1681,17 +2037,26 @@ def prepare_options_for_review(
 
     for option_index, opt in enumerate(options_list):
         option = dict(opt)
+        option["title"] = clean_headline_text(option.get("title", ""))
         should_render_image = render_all or option_index == selected_option_index
         matched_background_url = ""
-        if should_render_image and matching_news:
+        matched_article_url = ""
+        if matching_news:
             matched = match_option_to_article(option, matching_news)
             if matched:
-                option["background_source_url"] = matched.get("source_url") or matched.get("url") or ""
-                candidate_background_url = normalize_text(matched.get("image_url", ""))
-                if candidate_background_url and not is_volatile_image_url(candidate_background_url):
-                    matched_background_url = candidate_background_url
-                elif candidate_background_url:
-                    print(f"[{lang}] Imagem do artigo ignorada: URL temporario do Instagram/Facebook CDN.")
+                matched_article_url = normalize_text(matched.get("source_url") or matched.get("url") or "")
+                if should_render_image:
+                    candidate_background_url = normalize_text(matched.get("image_url", ""))
+                    if candidate_background_url and not is_volatile_image_url(candidate_background_url):
+                        matched_background_url = candidate_background_url
+                    elif candidate_background_url:
+                        print(f"[{lang}] Imagem do artigo ignorada: URL temporario do Instagram/Facebook CDN.")
+
+        option["article_url"] = resolve_verified_article_url(
+            option.get("article_url", "") or matched_article_url,
+            option.get("year", ""),
+            title=option.get("title", ""),
+        )
 
         if should_render_image:
             generate_option_body_with_ai(option)
@@ -1739,11 +2104,11 @@ def prepare_options_for_review(
             option["background_source_url"] = normalize_text(background_src)
             option["local_background_path"] = normalize_text(background_local)
         else:
-            option["image_url"] = ""
-            option["image_delete_url"] = ""
-            option["local_image_path"] = ""
-            option["background_source_url"] = ""
-            option["local_background_path"] = ""
+            option["image_url"] = normalize_text(option.get("image_url", ""))
+            option["image_delete_url"] = normalize_text(option.get("image_delete_url", ""))
+            option["local_image_path"] = normalize_text(option.get("local_image_path", ""))
+            option["background_source_url"] = normalize_text(option.get("background_source_url", ""))
+            option["local_background_path"] = normalize_text(option.get("local_background_path", ""))
 
         option["image_theme"] = normalize_text(option.get("image_theme", ""))
         option["layout_preference"] = str(option.get("layout_preference", "template_1")).strip().lower().replace("-", "_")
@@ -1786,10 +2151,11 @@ def refresh_marked_post_images(pending_posts):
             force_new_background=not bool(manual_background_url),
             selected_option_index=post.get("selected_option", 0),
         )
+        was_published = str(post.get("status") or "").strip().lower() == "published"
         post["options"] = clone_options(prepared_options)
         if post["selected_option"] >= len(post["options"]):
             post["selected_option"] = 0
-        post["status"] = "pending"
+        post["status"] = "published" if was_published else "pending"
         post["review_action"] = ""
         post["last_image_refresh_at"] = datetime.now().isoformat()
         changed = True
@@ -1808,17 +2174,20 @@ def tag_source_origin(items, origin):
 
 def get_news_with_arquivo_first(date_obj, lang):
     """Regra 1B: Usa a pasta D:\arquivo_cdxj como fonte principal e recorre a pt/*.json apenas como fallback."""
+    local_news = get_historical_news_for_date(date_obj, lang)
     arquivo_news = []
     try:
-        from publisher import get_today_news_from_arquivo
-        print(f"[{lang}][Arquivo.pt/CDXJ] A procurar notícias do dia em D:\\arquivo_cdxj...")
-        arquivo_news = get_today_news_from_arquivo(lang, date_obj.month, date_obj.day, max_items=24)
-        if arquivo_news:
-            print(f"[{lang}][Arquivo.pt/CDXJ] Obtidos {len(arquivo_news)} artigos a partir de D:\\arquivo_cdxj.")
+        from publisher import arquivo_cdxj_paths_for_day, get_today_news_from_arquivo
+        has_cdxj = any(arquivo_cdxj_paths_for_day(y, date_obj.month, date_obj.day) for y in range(1996, 2026))
+        if has_cdxj:
+            print(f"[{lang}][Arquivo.pt/CDXJ] A ler notícias do dia a partir dos ficheiros CDXJ locais...")
+            arquivo_news = get_today_news_from_arquivo(lang, date_obj.month, date_obj.day, max_items=24)
+            if arquivo_news:
+                print(f"[{lang}][Arquivo.pt/CDXJ] Obtidos {len(arquivo_news)} artigos a partir do índice CDXJ.")
         else:
-            print(f"[{lang}][Arquivo.pt/CDXJ] Sem resultados em D:\\arquivo_cdxj. A usar pt/*.json como fallback...")
+            print(f"[{lang}][Arquivo.pt/CDXJ] Sem ficheiros CDXJ para {date_obj.month:02d}-{date_obj.day:02d}. A usar pt/*.json ({len(local_news)} notícias)...")
     except Exception as e:
-        print(f"[{lang}][Arquivo.pt/CDXJ] Erro ao ler D:\\arquivo_cdxj ({e}). A usar pt/*.json como fallback...")
+        print(f"[{lang}][Arquivo.pt/CDXJ] Aviso ({e}). A usar pt/*.json como fallback...")
 
     local_news = get_historical_news_for_date(date_obj, lang)
     if len(arquivo_news) >= 8:
@@ -1894,21 +2263,23 @@ def regenerate_marked_posts(pending_posts):
             print(f"[{lang}] Sem noticias historicas para regenerar {date_str}.")
             continue
 
+        protected_statuses = {"approved", "published", "skip"}
         siblings = [
             post for post in pending_posts
             if post.get("lang", "pt") == lang and post.get("date", "") == date_str
         ]
-        approved_siblings = [
+        protected_siblings = [
             s for s in siblings
-            if s.get("status") == "approved" and s.get("review_action") != "regenerate"
+            if str(s.get("status") or "").strip().lower() in protected_statuses
+            and s.get("review_action") != "regenerate"
         ]
         avoid_notes = []
-        for app_sib in approved_siblings:
+        for app_sib in protected_siblings:
             app_opts = app_sib.get("options") or []
             app_sel = int(app_sib.get("selected_option", 0) or 0)
             if app_sel < len(app_opts):
                 app_opt = app_opts[app_sel]
-                avoid_notes.append(f"DO NOT duplicate this already-approved story on this day: {app_opt.get('title')} ({app_opt.get('year')})")
+                avoid_notes.append(f"DO NOT duplicate this already-approved/published story on this day: {app_opt.get('title')} ({app_opt.get('year')})")
 
         feedback_note = "\n".join(
             note for note in ([post.get("review_note", "") for post in grouped_targets] + avoid_notes) if note
@@ -1919,24 +2290,32 @@ def regenerate_marked_posts(pending_posts):
         )
 
         print(f"[{lang}] A regenerar {date_str} com {len(matching_news)} noticias.")
+        all_selected_history = build_selected_history(pending_posts, lang=lang)
         options_list = rank_all_stories_for_day(
             matching_news,
             lang,
             feedback_note=feedback_note,
+            selected_history=all_selected_history,
+            current_date=post_date,
         )
         if not options_list:
             print(f"[{lang}] Falha da IA em {date_str}.")
             continue
 
         external_suggestions = generate_external_day_suggestions(post_date, lang, options_list)
-        slot1_base_options = options_list[:5]
-        slot2_base_options = options_list[5:10] if len(options_list) > 5 else options_list
+        slot_options_map = select_diverse_slot_options(options_list, post_date, all_selected_history, [1, 2])
 
         for sibling in siblings:
-            if sibling.get("status") == "approved" and sibling.get("review_action") != "regenerate":
+            if (
+                str(sibling.get("status") or "").strip().lower() in protected_statuses
+                and sibling.get("review_action") != "regenerate"
+            ):
                 continue
             slot = int(sibling.get("slot", 1))
-            base_options = slot1_base_options if slot == 1 else slot2_base_options
+            base_options = slot_options_map.get(slot, [])
+            if not base_options:
+                print(f"[{lang}] Slot {slot} de {date_str} sem opcoes validas (cadencia); mantem-se como estava.")
+                continue
             default_selected = 1 if slot == 2 and len(base_options) > 1 else 0
             current_selected = int(sibling.get("selected_option", default_selected) or default_selected)
             current_selected = current_selected if current_selected < len(base_options) else default_selected
@@ -1961,645 +2340,1077 @@ def regenerate_marked_posts(pending_posts):
 
 
 def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
-    embedded_posts = json.dumps(pending_posts, ensure_ascii=False)
-    conditional_pool_data = json.dumps(load_json(CONDITIONAL_POOL_FILE, []), ensure_ascii=False)
+    embedded_posts = json.dumps(pending_posts, ensure_ascii=False).replace("</", "<\\/")
+    conditional_pool_data = json.dumps(load_json(CONDITIONAL_POOL_FILE, []), ensure_ascii=False).replace("</", "<\\/")
     month_options = json.dumps(
         sorted({post.get("date", "")[:7] for post in pending_posts if post.get("date") and post.get("lang") == lang_filter})
     )
     initial_focus_month = focus_month or determine_focus_month([post for post in pending_posts if post.get("lang") == lang_filter])
     review_output_path = REVIEW_HTML_FILES[lang_filter]
-    html = f"""<!DOCTYPE html>
+    html = """<!DOCTYPE html>
 <html lang="pt">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Delayed News - Review Queue ({lang_filter.upper()})</title>
+    <title>Notícias de Ontem · Painel Editorial (@@LANG_UPPER@@)</title>
     <style>
-        :root {{
-            color-scheme: dark;
-            --bg: #0f141b;
-            --panel: #161d27;
-            --panel-soft: #1e2834;
-            --text: #eef4f8;
-            --muted: #9db1bf;
-            --accent: #22c8d2;
-            --border: rgba(255,255,255,0.08);
-            --warning: #f7c14f;
-        }}
-        * {{ box-sizing: border-box; }}
-        body {{ margin: 0; font-family: Inter, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }}
-        .page {{ max-width: 1320px; margin: 0 auto; padding: 24px; }}
-        .toolbar {{
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            background: rgba(15,20,27,0.96);
-            backdrop-filter: blur(12px);
-            padding: 12px 16px;
-            border-bottom: 1px solid var(--border);
-            margin-bottom: 20px;
-        }}
-        .toolbar-header {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-            margin-bottom: 12px;
-            flex-wrap: wrap;
-        }}
-        .toolbar-header h1 {{
-            font-size: 20px;
-            font-weight: 800;
+        :root {
+            color-scheme: light;
+            --brand: #00c7d6;
+            --brand-deep: #0d9ba8;
+            --brand-soft: #e2f7f9;
+            --ink: #15181d;
+            --ink-deep: #0e1417;
+            --muted: #5a6a71;
+            --line: #dbe4e7;
+            --line-strong: #b9c7cc;
+            --paper: #ffffff;
+            --canvas: #f5f8f9;
+            --soft: #edf3f4;
+            --warning: #8a5a00;
+            --warning-bg: #fdf3e0;
+            --danger: #9b3f38;
+            --success: #1e7d4f;
+            --success-bg: #e4f4ec;
+            --shadow-low: 0 6px 22px rgba(14, 27, 33, 0.08);
+            --radius: 12px;
+        }
+        * { box-sizing: border-box; }
+        html { -webkit-text-size-adjust: 100%; }
+        body {
             margin: 0;
-        }}
-        .summary {{
-            display: flex;
-            gap: 8px;
-            margin: 0;
-            flex-wrap: wrap;
-        }}
-        .summary-card {{
-            background: var(--panel-soft);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 6px 12px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }}
-        .summary-card strong {{
-            font-size: 11px;
-            color: var(--muted);
-            font-weight: 700;
-            text-transform: uppercase;
-        }}
-        .summary-card span {{
-            font-size: 14px;
-            font-weight: 800;
-            color: var(--accent);
-        }}
-        .toolbar-main {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-            flex-wrap: wrap;
-        }}
-        .toolbar-actions, .toolbar-filters {{
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            align-items: center;
-        }}
-        button {{
-            background: var(--accent);
-            color: #081217;
-            border: 0;
-            border-radius: 8px;
-            padding: 8px 14px;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: opacity 0.2s ease;
-        }}
-        button:hover {{ opacity: 0.9; }}
-        button.secondary {{
-            background: var(--panel-soft);
-            color: var(--text);
-            border: 1px solid var(--border);
-        }}
-        .toolbar-filters select, .toolbar-filters input {{
-            background: var(--panel-soft);
-            color: var(--text);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 8px 12px;
-            font-size: 13px;
-            font: inherit;
-        }}
-        .toggle {{
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: var(--panel-soft);
-            padding: 8px 12px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            font-size: 13px;
-            cursor: pointer;
-        }}
-        .toggle input {{ margin: 0; cursor: pointer; }}
-        details.help-note {{
-            margin-top: 10px;
-            background: rgba(255,255,255,0.02);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 8px 12px;
-            font-size: 12px;
-        }}
-        details.help-note summary {{
-            font-weight: 700;
-            color: var(--accent);
-            cursor: pointer;
-        }}
-        details.help-note p {{
-            margin: 6px 0 0;
-            color: var(--muted);
+            font-family: Montserrat, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: var(--ink);
+            background: var(--canvas);
             line-height: 1.5;
-        }}
-        .post-card {{ background: var(--panel); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 22px; overflow: hidden; }}
-        .post-card.needs-refresh {{ border-color: rgba(247,193,79,0.55); box-shadow: 0 0 0 1px rgba(247,193,79,0.2) inset; }}
-        .post-header {{ padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #1a2430; border-bottom: 1px solid var(--border); }}
-        .post-title {{ font-weight: 700; }}
-        .post-status {{ color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }}
-        .post-body {{ display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 22px; padding: 20px; }}
-        .image-wrap {{ background: #0b0f14; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); align-self: start; }}
-        .image-wrap img {{ display: block; width: 100%; height: auto; }}
-        .field-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }}
-        .field, .field-full {{ display: flex; flex-direction: column; gap: 6px; }}
-        .field-full {{ margin-bottom: 16px; }}
-        label {{ font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }}
-        select, input, textarea {{ width: 100%; background: var(--panel-soft); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; font: inherit; }}
-        textarea {{ min-height: 96px; resize: vertical; }}
-        .headline {{ font-size: 36px; line-height: 1.03; font-weight: 800; margin: 0 0 10px; }}
-        .meta-row {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }}
-        .pill {{ display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgba(34,200,210,0.12); color: var(--accent); font-size: 12px; font-weight: 700; }}
-        .pill.warning {{ background: rgba(247,193,79,0.14); color: var(--warning); }}
-        .pill.info {{ background: rgba(52,152,219,0.14); color: #54a0ff; }}
-        .caption {{ white-space: pre-wrap; color: #dce8ef; font-size: 14px; line-height: 1.55; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }}
-        .options-list {{ display: grid; gap: 10px; margin-top: 18px; }}
-        .option-item {{ display: grid; grid-template-columns: auto 74px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); }}
-        .option-thumb img {{ width: 74px; height: 92px; object-fit: cover; border-radius: 8px; display: block; }}
-        .option-copy {{ color: var(--muted); font-size: 13px; }}
-        .option-copy strong {{ display: block; color: var(--text); font-size: 14px; margin-bottom: 3px; }}
-        .json-output {{ margin-top: 20px; }}
-        .json-output textarea {{ min-height: 220px; font-family: Consolas, monospace; font-size: 13px; }}
-        .empty {{ color: var(--muted); font-style: italic; padding: 18px 0; }}
-        @media (max-width: 980px) {{
-            .summary {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-            .post-body {{ grid-template-columns: 1fr; }}
-        }}
+        }
+        a { color: var(--brand-deep); }
+        button, input, select, textarea { font: inherit; color: inherit; }
+        button { cursor: pointer; }
+        .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+        .top-bar {
+            position: sticky; top: 0; z-index: 20;
+            background: rgba(255, 255, 255, 0.97);
+            border-bottom: 1px solid var(--line);
+        }
+        .top-bar-inner {
+            max-width: 780px; margin: 0 auto; padding: 0.6rem 1rem;
+            display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
+        }
+        .brand-cluster { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+        .brand-mark {
+            width: 34px; height: 34px; flex: none; border-radius: 9px;
+            background: var(--ink-deep); color: #fff;
+            display: grid; place-items: center; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.04em;
+        }
+        .brand-title { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 800; }
+        .brand-sub { font-size: 0.75rem; color: var(--muted); }
+        .summary-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-left: auto; }
+        .stat-chip {
+            font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px;
+            background: var(--soft); border: 1px solid var(--line); white-space: nowrap;
+        }
+        .stat-chip b { font-weight: 800; }
+        .stat-chip.accent { background: var(--brand-soft); border-color: var(--brand); }
+        .stat-chip.success { background: var(--success-bg); border-color: #bfe3d2; }
+        .stat-chip.warn { background: var(--warning-bg); border-color: #f0d9a8; }
+        .top-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+        .dirty-indicator { font-size: 0.78rem; color: var(--warning); font-weight: 700; }
+
+        .primary, .secondary {
+            min-height: 38px; padding: 0.45rem 0.85rem; border-radius: 9px;
+            font-size: 0.85rem; font-weight: 700; border: 1px solid transparent;
+        }
+        .primary { background: var(--brand-deep); color: #fff; }
+        .primary:hover { background: #0b8794; }
+        .secondary { background: #fff; border-color: var(--line-strong); color: var(--ink); }
+        .secondary:hover { border-color: var(--brand-deep); color: var(--brand-deep); }
+        .secondary.is-active { background: var(--brand-soft); border-color: var(--brand-deep); color: var(--brand-deep); }
+
+        .page { max-width: 780px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+        .control-strip { display: grid; gap: 0.6rem; margin-bottom: 0.75rem; }
+        .filter-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+        .form-field { display: grid; gap: 0.25rem; min-width: 0; }
+        .form-field label { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+        .form-field input, .form-field select, .form-field textarea {
+            background: #fff; border: 1px solid var(--line-strong); border-radius: 9px;
+            padding: 0.5rem 0.65rem; font-size: 0.88rem; width: 100%;
+        }
+        .form-field textarea { min-height: 72px; resize: vertical; }
+        .form-field input:focus, .form-field select:focus, .form-field textarea:focus {
+            outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand-deep);
+        }
+        .view-tabs { display: flex; gap: 0.3rem; }
+        .view-tab {
+            min-height: 38px; padding: 0.4rem 0.7rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+            background: #fff; border: 1px solid var(--line-strong); color: var(--ink);
+        }
+        .view-tab[aria-pressed="true"] { background: var(--ink-deep); color: #fff; border-color: var(--ink-deep); }
+
+        .day-jump-bar { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.2rem; scrollbar-width: thin; }
+        .day-chip {
+            flex: none; font-size: 0.78rem; font-weight: 700; padding: 0.3rem 0.6rem; border-radius: 999px;
+            background: #fff; border: 1px solid var(--line-strong); color: var(--ink); text-decoration: none;
+        }
+        .day-chip.is-complete { background: var(--success-bg); border-color: #bfe3d2; color: var(--success); }
+        .day-chip.is-current { background: var(--ink-deep); color: #fff; border-color: var(--ink-deep); }
+
+        .disclosure { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.8rem; }
+        .disclosure summary { cursor: pointer; font-weight: 700; font-size: 0.88rem; }
+        .disclosure p { margin: 0.5rem 0 0; }
+
+        .nav-bar {
+            display: flex; align-items: center; gap: 0.6rem; margin: 0.25rem 0 0.8rem;
+        }
+        .nav-bar .nav-btn { flex: 1; min-height: 46px; font-size: 0.95rem; }
+        .nav-counter { flex: none; font-weight: 800; font-size: 0.9rem; white-space: nowrap; }
+        .nav-progress { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+
+        .post-card {
+            background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+            box-shadow: var(--shadow-low); overflow: hidden;
+        }
+        .post-card.status-approved { border-color: #9fd6b8; }
+        .post-card.needs-refresh { border-color: #f0d9a8; }
+        .post-header {
+            display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between;
+            padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); background: var(--soft);
+        }
+        .post-slot-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+        .slot-date-badge { font-weight: 800; font-size: 0.9rem; }
+        .slot-num-badge { font-size: 0.78rem; color: var(--muted); }
+        .status-badge {
+            font-size: 0.75rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 999px;
+            background: var(--warning-bg); color: var(--warning);
+        }
+        .status-badge.approved { background: var(--success-bg); color: var(--success); }
+        .status-badge.published { background: var(--brand-soft); color: var(--brand-deep); }
+        .status-badge.refresh { background: var(--warning-bg); color: var(--warning); }
+        .status-badge.skip { background: var(--soft); color: var(--muted); }
+        .quick-status-group { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+        .quick-status-group .secondary { min-height: 36px; font-size: 0.8rem; padding: 0.35rem 0.6rem; }
+
+        .post-body { padding: 1rem; display: grid; gap: 1rem; }
+        .image-wrap { max-width: 460px; margin: 0 auto; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--ink-deep); }
+        .image-wrap img { display: block; width: 100%; height: auto; }
+        .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
+        .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
+        .source-ok { color: var(--success); }
+        .source-warn { color: var(--warning); }
+        .source-links { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin-top: 0.35rem; }
+        .btn-link { font-size: 0.82rem; font-weight: 700; }
+
+        .meta-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+        .pill {
+            font-size: 0.74rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px;
+            background: var(--soft); border: 1px solid var(--line); white-space: nowrap;
+        }
+        .pill.warning { background: var(--warning-bg); border-color: #f0d9a8; color: var(--warning); }
+        .pill.rel-1, .pill.rel-2 { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); }
+        .headline { margin: 0.55rem 0 0.2rem; font-size: 1.45rem; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; }
+        .overlay-lead { margin: 0; color: var(--muted); font-size: 0.95rem; }
+        .en-preview-box {
+            margin-top: 0.6rem; border: 1px dashed var(--line-strong); border-radius: 10px;
+            padding: 0.6rem 0.75rem; display: grid; gap: 0.2rem; font-size: 0.88rem; background: var(--canvas);
+        }
+        .caption-box { margin-top: 0.6rem; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+        .caption-tabs { display: flex; border-bottom: 1px solid var(--line); }
+        .caption-tab {
+            flex: 1; min-height: 38px; background: var(--soft); border: 0; font-size: 0.82rem; font-weight: 700; color: var(--muted);
+        }
+        .caption-tab.is-active { background: #fff; color: var(--ink); }
+        .caption-text { padding: 0.65rem 0.8rem; font-size: 0.86rem; white-space: pre-wrap; }
+
+        .slot-controls { display: grid; gap: 0.6rem; }
+        .options-fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem; margin: 0; }
+        .options-legend { font-weight: 800; font-size: 0.86rem; padding: 0 0.35rem; }
+        .options-list { display: grid; gap: 0.5rem; }
+        .option-item {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem; align-items: start;
+            border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; cursor: pointer; background: #fff;
+        }
+        .option-item.is-selected { border-color: var(--brand-deep); background: var(--brand-soft); }
+        .option-item input[type="radio"] { margin-top: 0.2rem; accent-color: var(--brand-deep); }
+        .option-copy { display: grid; gap: 0.2rem; min-width: 0; }
+        .option-head-line { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.78rem; }
+        .option-year { font-weight: 800; }
+        .option-title { font-weight: 800; font-size: 0.95rem; line-height: 1.3; }
+        .option-thumb img { border-radius: 6px; display: block; }
+        .move-option-btn { align-self: start; margin-top: 0.35rem; padding: 0.3rem 0.65rem; font-size: 0.76rem; font-weight: 700; color: var(--brand-deep); background: #fff; border: 1px solid var(--brand-deep); border-radius: 999px; cursor: pointer; }
+        .move-option-btn:hover { background: var(--brand-soft); }
+        .empty { color: var(--muted); text-align: center; padding: 2rem 1rem; }
+        .controls-grid { display: grid; gap: 0.6rem; grid-template-columns: 1fr 1fr; }
+        .controls-stack { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+        @media (max-width: 640px) {
+            .controls-grid { grid-template-columns: 1fr; }
+            .headline { font-size: 1.25rem; }
+            .page { padding: 0.75rem 0.75rem 2.5rem; }
+        }
+        .toast {
+            position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%) translateY(140%);
+            background: var(--ink-deep); color: #fff; padding: 0.6rem 1rem; border-radius: 999px;
+            font-size: 0.86rem; font-weight: 700; transition: transform 200ms ease; z-index: 50;
+            max-width: calc(100vw - 2rem); text-align: center;
+        }
+        .toast.is-visible { transform: translateX(-50%) translateY(0); }
+        #json-preview { width: 100%; }
     </style>
 </head>
 <body>
-    <div class="page">
-        <div class="toolbar">
-            <div class="toolbar-header">
-                <h1>Review Queue · {lang_filter.upper()}</h1>
-                <div class="summary" id="summary"></div>
-            </div>
-            <div class="toolbar-main">
-                <div class="toolbar-actions">
-                    <button onclick="downloadJson()">Descarregar JSON</button>
-                    <button class="secondary" onclick="saveDirect()">Guardar diretamente</button>
-                    <button class="secondary" onclick="copyJson()">Copiar JSON</button>
-                </div>
-                <div class="toolbar-filters">
-                    <select id="month-filter" onchange="onMonthFilter(this.value)"></select>
-                    <input id="search-filter" placeholder="Pesquisar..." oninput="onSearch(this.value)">
-                    <label class="toggle"><input type="checkbox" id="show-approved" onchange="onShowApproved(this.checked)"> Mostrar aprovados</label>
+    <header class="top-bar" id="top-bar">
+        <div class="top-bar-inner">
+            <div class="brand-cluster">
+                <div class="brand-mark" aria-hidden="true">NO</div>
+                <div>
+                    <h1 class="brand-title">Painel de Aprovação · @@LANG_UPPER@@</h1>
+                    <span class="brand-sub">Uma notícia de cada vez · desliza ou usa as setas</span>
                 </div>
             </div>
-            <details class="help-note" style="margin-bottom:8px;">
-                <summary>Bolsa de Eventos Condicionais (Clássicos / Taça / Campeonato / Eleições)</summary>
-                <div id="conditional-pool-panel" style="margin-top:10px; display:grid; gap:8px;"></div>
-            </details>
-            <details class="help-note">
-                <summary>Instruções de Edição</summary>
-                <p>
-                    Aqui podes trocar entre os 5 templates, mudar a opção escolhida, sugerir um novo tema, ver a fonte da imagem, trocar a imagem de fundo por um link teu, ou pedir uma nova imagem sem mexer no texto.
-                    Depois de guardares o pending_posts.json e correres novamente o pregenerator, só os posts marcados para refresh de imagem ou regeneração NVIDIA serão refeitos.
-                    Por defeito, a vista esconde posts já aprovados/publicados, mas podes mostrá-los e alterá-los quando quiseres.
-                </p>
-            </details>
+            <div class="summary-pills" id="summary"></div>
+            <div class="top-actions">
+                <span class="dirty-indicator" id="dirty-badge" hidden>● Alterações por guardar</span>
+                <button type="button" class="primary" id="btn-save-direct">💾 Guardar no pending_posts.json</button>
+                <button type="button" class="secondary" id="btn-approve-visible">✓ Aprovar visíveis</button>
+                <button type="button" class="secondary" id="btn-download-json">⬇ JSON</button>
+            </div>
         </div>
+    </header>
+
+    <main class="page" id="app-main">
+        <section class="control-strip" aria-label="Filtros e navegação">
+            <div class="filter-row">
+                <div class="form-field">
+                    <label id="view-mode-label">Vista</label>
+                    <div class="view-tabs" role="group" aria-labelledby="view-mode-label">
+                        <button type="button" class="view-tab" data-view-mode="open" aria-pressed="true">Por aprovar</button>
+                        <button type="button" class="view-tab" data-view-mode="approved" aria-pressed="false">Aprovados</button>
+                        <button type="button" class="view-tab" data-view-mode="all" aria-pressed="false">Todos</button>
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="month-filter">Mês</label>
+                    <select id="month-filter" name="month_filter"></select>
+                </div>
+                <div class="form-field" style="flex:1; min-width:180px;">
+                    <label for="search-filter">Pesquisar notícia, ano, categoria ou nota</label>
+                    <input type="search" id="search-filter" name="search_filter" placeholder="Ex.: 2008, educação, orçamento, Arquivo.pt..." autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+                </div>
+                <div class="form-field">
+                    <label for="btn-copy-json">Área de transferência</label>
+                    <button type="button" class="secondary" id="btn-copy-json">📋 Copiar JSON</button>
+                </div>
+            </div>
+
+            <nav class="day-jump-bar" id="day-jump-bar" aria-label="Saltar para dia"></nav>
+
+            <div class="secondary-drawers">
+                <details class="disclosure">
+                    <summary>Bolsa de Eventos Condicionais (Clássicos / Taça / Campeonato / Eleições)</summary>
+                    <div id="conditional-pool-panel" style="display:grid; gap:0.55rem;"></div>
+                </details>
+                <details class="disclosure">
+                    <summary>Como funciona o fluxo de aprovação &amp; sincronização EN</summary>
+                    <p style="margin:0; color:var(--muted); font-size:0.86rem;">
+                        1. Revê uma notícia de cada vez: escolhe a opção pretendida (ordenadas por relevância histórica, impacto concreto em Portugal, distância temporal e verificação no Arquivo.pt).<br>
+                        2. Clica em <strong>✓ Aprovar</strong> (ou pede <strong>↻ Nova imagem</strong> / <strong>✦ Regenerar IA</strong>) e avança para a seguinte com as setas ou deslizando.<br>
+                        3. No fim, clica em <strong>💾 Guardar no pending_posts.json</strong> e envia o ficheiro.<br>
+                        4. Todos os slots aprovados em PT geram automaticamente a versão inglesa espelhada (capa EN + título/resumo/artigo EN + CTAs específicas para Instagram e Facebook/Buffer).
+                    </p>
+                </details>
+            </div>
+        </section>
+
+        <div class="nav-bar" id="nav-bar-top">
+            <button type="button" class="secondary nav-btn" id="btn-prev" data-nav="prev">‹ Anterior</button>
+            <span class="nav-counter" id="nav-counter"></span>
+            <button type="button" class="secondary nav-btn" id="btn-next" data-nav="next">Seguinte ›</button>
+        </div>
+
         <div id="posts-root"></div>
-        <div class="json-output">
-            <label for="json-preview">JSON atualizado</label>
-            <textarea id="json-preview" readonly></textarea>
+
+        <div class="nav-bar" id="nav-bar-bottom">
+            <button type="button" class="secondary nav-btn" data-nav="prev">‹ Anterior</button>
+            <span class="nav-counter" id="nav-counter-bottom"></span>
+            <button type="button" class="secondary nav-btn" data-nav="next">Seguinte ›</button>
         </div>
-    </div>
+
+        <details class="disclosure" style="margin-block-top:1rem;">
+            <summary>Inspecionar JSON bruto atualizado (pending_posts.json)</summary>
+            <div class="form-field">
+                <label for="json-preview">Conteúdo completo do ficheiro</label>
+                <textarea id="json-preview" readonly style="min-height:220px; font-family:Consolas, monospace; font-size:0.82rem;"></textarea>
+            </div>
+        </details>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
     <script>
-        const posts = {embedded_posts};
-        const conditionalPool = {conditional_pool_data};
-        const monthOptions = {month_options};
-        const initialFocusMonth = {json.dumps(initial_focus_month)};
-        const fixedLang = {json.dumps(lang_filter)};
+        const posts = @@POSTS@@;
+        const conditionalPool = @@POOL@@;
+        const monthOptions = @@MONTHS@@;
+        const initialFocusMonth = @@FOCUS_MONTH@@;
+        const fixedLang = "@@LANG@@";
         const templateOptions = [
-            ["", "Sugestao IA + legibilidade"],
-            ["template_1", "Template 1"],
-            ["template_2", "Template 2"],
-            ["template_3", "Template 3"],
-            ["template_4", "Template 4"],
-            ["breaking", "Template Especial"],
+            ["", "Automático (IA + legibilidade)"],
+            ["template_1", "Template 1 · Editorial Clássico"],
+            ["template_2", "Template 2 · Destaque Topo"],
+            ["template_3", "Template 3 · Caixa Moderna"],
+            ["template_4", "Template 4 · Minimalista"],
+            ["breaking", "Template Especial · Última Hora"],
         ];
-        const statusOptions = ["pending", "approved", "skip", "published"];
         const reviewActionOptions = [
-            ["", "Manter como esta"],
-            ["refresh_image", "Pedir nova imagem"],
-            ["regenerate", "Regenerar com NVIDIA"],
+            ["", "Manter como está"],
+            ["refresh_image", "↻ Pedir nova imagem de fundo"],
+            ["regenerate", "✦ Regenerar opções com IA (NVIDIA)"],
         ];
-        const uiState = {{
-            showApproved: false,
+        const relevanceLabels = {
+            1: "Nível 1 · Marco Histórico",
+            2: "Nível 2 · Grande Relevância",
+            3: "Nível 3 · Relevância Nacional",
+            4: "Nível 4 · Interesse Público",
+            5: "Nível 5 · Memória do Dia",
+        };
+        const uiState = {
+            viewMode: "open",
             monthFilter: initialFocusMonth || "",
             search: "",
-        }};
+            captionPlatformByPost: {},
+            dirty: false,
+            fileHandle: null,
+            currentIndex: 0,
+        };
 
-        function escapeHtml(value) {{
-            return String(value ?? "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
-        }}
+        function escapeHtml(value) {
+            return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
 
-        function selectedOption(post) {{
+        function showToast(message) {
+            const el = document.getElementById("toast");
+            if (!el) return;
+            el.textContent = message;
+            el.classList.add("is-visible");
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => el.classList.remove("is-visible"), 2600);
+        }
+
+        function markDirty(isDirty = true) {
+            uiState.dirty = isDirty;
+            const badge = document.getElementById("dirty-badge");
+            if (badge) badge.hidden = !isDirty;
+        }
+
+        function selectedOption(post) {
             const options = Array.isArray(post.options) ? post.options : [];
-            return options[post.selected_option] || options[0] || null;
-        }}
+            return options[Number(post.selected_option || 0)] || options[0] || null;
+        }
 
-        function monthKey(post) {{
+        function monthKey(post) {
             return String(post.date || "").slice(0, 7);
-        }}
+        }
 
-        function isOpenPost(post) {{
+        function isOpenPost(post) {
             const status = post.status || "pending";
             return ["regenerate", "refresh_image"].includes(post.review_action || "") || !["approved", "published", "skip"].includes(status);
-        }}
+        }
 
-        function matchesFilters(post, option) {{
+        function matchesFilters(post, option) {
             if ((post.lang || "") !== fixedLang) return false;
-            if (!uiState.showApproved && !isOpenPost(post)) return false;
+            const status = post.status || "pending";
+            if (uiState.viewMode === "open" && !isOpenPost(post)) return false;
+            if (uiState.viewMode === "approved" && status !== "approved") return false;
             if (uiState.monthFilter && monthKey(post) !== uiState.monthFilter) return false;
             if (!uiState.search) return true;
             const haystack = [
                 post.date,
-                post.lang,
+                post.id,
                 post.theme_suggestion,
                 post.manual_background_url,
                 post.review_note,
                 option?.title,
+                option?.title_en,
                 option?.caption,
                 option?.summary,
+                option?.category,
+                option?.year,
                 option?.image_theme,
-                option?.background_source_url,
+                option?.article_url,
+                ...(Array.isArray(post.options) ? post.options.flatMap(o => [o?.title, o?.title_en, o?.year, o?.category]) : []),
                 ...(Array.isArray(post.external_suggestions) ? post.external_suggestions.flatMap(item => [item?.title, item?.summary, item?.category, item?.year]) : []),
             ].join(" ").toLowerCase();
             return haystack.includes(uiState.search.toLowerCase());
-        }}
+        }
 
-        function updateSummary() {{
-            const counts = {{
-                total: 0,
-                open: 0,
-                approved: 0,
-                regenerate: 0,
-            }};
-            posts.forEach(post => {{
+        function visibleList() {
+            const list = [];
+            posts.forEach((post, postIndex) => {
+                const option = selectedOption(post);
+                if (matchesFilters(post, option)) list.push({ post, postIndex });
+            });
+            return list;
+        }
+
+        function formatPtDateShort(dateStr) {
+            const parts = String(dateStr || "").split("-");
+            if (parts.length !== 3) return dateStr;
+            const months = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+            const m = parseInt(parts[1], 10);
+            return `${parts[2]} ${months[m - 1] || parts[1]}`;
+        }
+
+        function resolvePreviewSrc(opt) {
+            if (!opt) return "";
+            const localPath = String(opt.local_image_path || "").replace(/\\\\/g, "/");
+            if (window.location.protocol === "file:" && localPath) {
+                return localPath;
+            }
+            return opt.image_url || localPath || "";
+        }
+
+        function updateSummaryAndDays() {
+            const counts = { total: 0, open: 0, approved: 0, published: 0, refresh: 0 };
+            const byDate = new Map();
+            posts.forEach(post => {
                 if ((post.lang || "") !== fixedLang) return;
                 counts.total += 1;
+                const st = post.status || "pending";
                 if (isOpenPost(post)) counts.open += 1;
-                if ((post.status || "pending") === "approved") counts.approved += 1;
-                if (["regenerate", "refresh_image"].includes(post.review_action || "")) counts.regenerate += 1;
-            }});
+                if (st === "approved") counts.approved += 1;
+                if (st === "published") counts.published += 1;
+                if (["regenerate", "refresh_image"].includes(post.review_action || "")) counts.refresh += 1;
+
+                if (!uiState.monthFilter || monthKey(post) === uiState.monthFilter) {
+                    const d = post.date || "";
+                    if (d) {
+                        const rec = byDate.get(d) || { total: 0, done: 0, visible: false };
+                        rec.total += 1;
+                        if (["approved", "published", "skip"].includes(st) && !["regenerate", "refresh_image"].includes(post.review_action || "")) {
+                            rec.done += 1;
+                        }
+                        if (matchesFilters(post, selectedOption(post))) {
+                            rec.visible = true;
+                        }
+                        byDate.set(d, rec);
+                    }
+                }
+            });
+
             document.getElementById("summary").innerHTML = `
-                <div class="summary-card"><strong>Total</strong><span>${{counts.total}}</span></div>
-                <div class="summary-card"><strong>Em revisao</strong><span>${{counts.open}}</span></div>
-                <div class="summary-card"><strong>Aprovados</strong><span>${{counts.approved}}</span></div>
-                <div class="summary-card"><strong>Marcados para refresh</strong><span>${{counts.regenerate}}</span></div>
+                <span class="stat-chip accent">Por aprovar <b>${counts.open}</b></span>
+                <span class="stat-chip success">Aprovados <b>${counts.approved}</b></span>
+                <span class="stat-chip">Publicados <b>${counts.published}</b></span>
+                ${counts.refresh ? `<span class="stat-chip warn">Para refresh <b>${counts.refresh}</b></span>` : ""}
             `;
-        }}
 
-        function refreshJsonPreview() {{
-            document.getElementById("json-preview").value = JSON.stringify(posts, null, 2);
-        }}
+            const dayBar = document.getElementById("day-jump-bar");
+            const list = visibleList();
+            const currentDate = list[uiState.currentIndex]?.post?.date || "";
+            const visibleDates = Array.from(byDate.entries()).filter(([, info]) => info.visible);
+            dayBar.innerHTML = visibleDates.map(([dateStr, info]) => {
+                const complete = info.done >= info.total && info.total > 0;
+                const icon = complete ? "✓" : `${info.done}/${info.total}`;
+                const current = dateStr === currentDate ? " is-current" : "";
+                return `<button type="button" class="day-chip${complete ? " is-complete" : ""}${current}" data-day="${escapeHtml(dateStr)}">${escapeHtml(formatPtDateShort(dateStr))} · ${icon}</button>`;
+            }).join("");
 
-        function fillMonthFilter() {{
+            document.querySelectorAll(".view-tab[data-view-mode]").forEach(btn => {
+                btn.setAttribute("aria-pressed", btn.dataset.viewMode === uiState.viewMode ? "true" : "false");
+            });
+        }
+
+        function refreshJsonPreview() {
+            const preview = document.getElementById("json-preview");
+            if (preview) preview.value = JSON.stringify(posts, null, 2);
+        }
+
+        function fillMonthFilter() {
             const select = document.getElementById("month-filter");
+            if (!select) return;
             select.innerHTML = [`<option value="">Todos os meses</option>`]
-                .concat(monthOptions.map(month => {{
+                .concat(monthOptions.map(month => {
                     const selected = uiState.monthFilter === month ? "selected" : "";
-                    return `<option value="${{month}}" ${{selected}}>${{month}}</option>`;
-                }}))
+                    return `<option value="${escapeHtml(month)}" ${selected}>${escapeHtml(month)}</option>`;
+                }))
                 .join("");
-        }}
+        }
 
-        function onStatusChange(postIndex, value) {{
-            posts[postIndex].status = value;
-            render();
-        }}
+        function statusLabelAndClass(post) {
+            const action = post.review_action || "";
+            if (action === "regenerate") return ["✦ Regenerar IA", "refresh"];
+            if (action === "refresh_image") return ["↻ Nova imagem", "refresh"];
+            const st = post.status || "pending";
+            if (st === "approved") return ["✓ Aprovado", "approved"];
+            if (st === "published") return ["🚀 Publicado", "published"];
+            if (st === "skip") return ["⏭ Ignorado", "skip"];
+            return ["⏳ Por aprovar", "pending"];
+        }
 
-        function onSelectedOption(postIndex, value) {{
-            const post = posts[postIndex];
-            const previous = Number(post.selected_option || 0);
-            const next = Number(value);
-            post.selected_option = next;
-            const selected = Array.isArray(post.options) ? post.options[next] : null;
-            if (next !== previous && (!selected || !selected.image_url)) {{
-                post.review_action = "refresh_image";
-                post.status = "pending";
-            }}
-            render();
-        }}
+        function cardHtml(post, postIndex) {
+            const option = selectedOption(post);
+            const dateStr = post.date || "";
+            const [badgeText, badgeClass] = statusLabelAndClass(post);
+            const statusVal = post.status || "pending";
+            const cardClasses = [
+                "post-card",
+                statusVal === "approved" ? "status-approved" : "",
+                ["regenerate", "refresh_image"].includes(post.review_action || "") ? "needs-refresh" : "",
+            ].filter(Boolean).join(" ");
 
-        function onLayoutChange(postIndex, value) {{
-            posts[postIndex].layout_override = value;
-            refreshJsonPreview();
-        }}
+            const previewSrc = resolvePreviewSrc(option);
+            const imageMarkup = previewSrc
+                ? `<div class="image-wrap"><img src="${escapeHtml(previewSrc)}" alt="Pré-visualização ${escapeHtml(option?.title || "")}" width="1080" height="1350"></div>`
+                : `<div class="image-wrap"><div style="padding:1.5rem; text-align:center; color:var(--muted); font-size:0.88rem;">Sem imagem renderizada para esta opção.<br><strong style="color:var(--warning);">Guarda com "↻ Pedir nova imagem" e corre o pregenerator.</strong></div></div>`;
 
-        function onThemeChange(postIndex, value) {{
-            posts[postIndex].theme_suggestion = value;
-            refreshJsonPreview();
-        }}
+            const articleUrl = String(option?.article_url || "");
+            const hasWayback = articleUrl.toLowerCase().includes("arquivo.pt/wayback/");
+            const bgSourceUrl = String(option?.background_source_url || "");
+            const sourceVerifyMarkup = `
+                <div class="source-verify-card">
+                    <div class="source-status-line">
+                        <span class="${hasWayback ? "source-ok" : "source-warn"}">
+                            ${hasWayback ? "✓ Notícia preservada no Arquivo.pt" : (articleUrl ? "ℹ Fonte web direta (sem captura wayback)" : "⚠ Efeméride histórica sem link web")}
+                        </span>
+                        <span>${escapeHtml(option?.year || "")}</span>
+                    </div>
+                    <div class="source-links">
+                        ${articleUrl ? `<a class="btn-link" href="${escapeHtml(articleUrl)}" target="_blank" rel="noreferrer">🔗 Ver notícia original ↗</a>` : ""}
+                        ${bgSourceUrl && bgSourceUrl.startsWith("http") ? `<a class="btn-link" href="${escapeHtml(bgSourceUrl)}" target="_blank" rel="noreferrer">🖼️ Fonte da foto ↗</a>` : ""}
+                        ${previewSrc ? `<a class="btn-link" href="${escapeHtml(previewSrc)}" target="_blank" rel="noreferrer">🔍 Abrir capa 4:5 ↗</a>` : ""}
+                    </div>
+                </div>
+            `;
 
-        function onManualBackgroundUrl(postIndex, value) {{
-            posts[postIndex].manual_background_url = value;
-            refreshJsonPreview();
-        }}
+            const relLevel = Number(option?.relevance?.level || 4);
+            const relScore = option?.relevance?.weighted_score != null ? Number(option.relevance.weighted_score).toFixed(1) : "";
+            const relText = `${relevanceLabels[relLevel] || `Nível ${relLevel}`}${relScore ? ` (${relScore})` : ""}`;
+            const nets = Array.isArray(option?.networks) && option.networks.length ? option.networks.join(" + ").toUpperCase() : "INSTAGRAM + FACEBOOK";
 
-        function onReviewAction(postIndex, value) {{
-            posts[postIndex].review_action = value;
-            render();
-        }}
+            const pills = [
+                option?.year ? `<span class="pill">📅 ${escapeHtml(option.year)}</span>` : "",
+                option?.category ? `<span class="pill">${escapeHtml(option.category)}</span>` : "",
+                `<span class="pill rel-${relLevel}">★ ${escapeHtml(relText)}</span>`,
+                `<span class="pill">📣 ${escapeHtml(nets)}</span>`,
+                option?.layout_preference ? `<span class="pill">Layout: ${escapeHtml(option.layout_preference)}</span>` : "",
+                (post.review_action === "regenerate") ? `<span class="pill warning">✦ A regenerar no próximo run</span>` : "",
+                (post.review_action === "refresh_image") ? `<span class="pill warning">↻ A gerar nova imagem no próximo run</span>` : "",
+            ].filter(Boolean).join("");
 
-        function onReviewNote(postIndex, value) {{
-            posts[postIndex].review_note = value;
-            refreshJsonPreview();
-        }}
+            const activeCapTab = uiState.captionPlatformByPost[postIndex] || "ig";
+            const igCap = option?.caption_instagram || option?.caption || "";
+            const fbCap = option?.caption_facebook || option?.caption || "";
+            const shownCaption = activeCapTab === "fb" ? fbCap : igCap;
 
-        function useExternalSuggestion(postIndex, suggestionIndex) {{
-            const post = posts[postIndex];
-            const sug = (post.external_suggestions || [])[suggestionIndex];
-            if (!sug) return;
-            post.review_note = `Gera opções baseadas no evento de ${{sug.year}}: ${{sug.title}} (${{sug.summary}})`;
-            post.review_action = "regenerate";
-            post.theme_suggestion = sug.title;
-            render();
-        }}
+            const thisSlot = Number(post.slot || 1);
+            const targetSlot = thisSlot === 1 ? 2 : 1;
+            const hasSibling = posts.some(p => p.lang === post.lang && p.date === post.date && Number(p.slot || 1) === targetSlot);
+            const moveLabel = targetSlot === 1 ? "Mover para a manhã" : "Mover para a tarde";
 
-        function onMonthFilter(value) {{
-            uiState.monthFilter = value;
-            render();
-        }}
-
-        function onSearch(value) {{
-            uiState.search = value;
-            render();
-        }}
-
-        function onShowApproved(checked) {{
-            uiState.showApproved = checked;
-            render();
-        }}
-
-        function render() {{
-            updateSummary();
-            fillMonthFilter();
-            const root = document.getElementById("posts-root");
-            const visibleCards = posts.map((post, postIndex) => {{
-                const option = selectedOption(post);
-                if (!matchesFilters(post, option)) return "";
-
-                const optionCount = Array.isArray(post.options) ? post.options.length : 0;
-                const optionsMarkup = (post.options || []).map((opt, optionIndex) => {{
-                    const checked = optionIndex === Number(post.selected_option || 0) ? "checked" : "";
-                    const thumb = opt.image_url ? `<div class="option-thumb"><img src="${{escapeHtml(opt.image_url)}}" alt=""></div>` : `<div class="option-thumb"></div>`;
-                    return `
-                        <label class="option-item">
-                            <input type="radio" name="selected-option-${{postIndex}}" value="${{optionIndex}}" ${{checked}} onchange="onSelectedOption(${{postIndex}}, this.value)">
-                            ${{thumb}}
-                            <div class="option-copy">
-                                <strong>Opcao ${{optionIndex + 1}} · ${{escapeHtml(opt.year || "")}}</strong>
-                                <div>${{escapeHtml(opt.summary || "")}}</div>
-                                <div>Layout IA: <strong>${{escapeHtml(opt.layout_preference || "template_1")}}</strong> · Tema: <strong>${{escapeHtml(opt.image_theme || opt.title || "")}}</strong></div>
-                                <div>Fonte imagem: ${{opt.background_source_url ? `<a href="${{escapeHtml(opt.background_source_url)}}" target="_blank" rel="noreferrer">abrir origem</a>` : "sem origem guardada"}}</div>
-                            </div>
-                        </label>
-                    `;
-                }}).join("") || `<div class="empty">Sem opcoes.</div>`;
-
-                 const externalSuggestionsMarkup = (post.external_suggestions || []).map((suggestion, suggestionIndex) => `
-                    <div class="option-item">
-                        <div></div>
-                        <div class="option-thumb" style="display:flex; flex-direction:column; justify-content:center; align-items:center;">
-                            <button type="button" class="btn secondary" style="font-size:11px; padding:6px 10px; cursor:pointer;" onclick="useExternalSuggestion(${{postIndex}}, ${{suggestionIndex}})">Usar sugestão</button>
-                        </div>
+            const optionsMarkup = (post.options || []).map((opt, optionIndex) => {
+                const isSel = optionIndex === Number(post.selected_option || 0);
+                const optThumbSrc = resolvePreviewSrc(opt);
+                const optLevel = Number(opt?.relevance?.level || 4);
+                const optScore = opt?.relevance?.weighted_score != null ? Number(opt.relevance.weighted_score).toFixed(0) : "";
+                const optWayback = String(opt?.article_url || "").toLowerCase().includes("arquivo.pt/wayback/");
+                const radioId = `opt-${postIndex}-${optionIndex}`;
+                return `
+                    <label class="option-item ${isSel ? "is-selected" : ""}" for="${radioId}">
+                        <input type="radio" id="${radioId}" name="selected-option-${postIndex}" value="${optionIndex}" ${isSel ? "checked" : ""} data-action="select-option" data-post-index="${postIndex}">
                         <div class="option-copy">
-                            <strong>Sugestao externa ${{suggestionIndex + 1}} · ${{escapeHtml(suggestion.year || "")}}</strong>
-                            <div>${{escapeHtml(suggestion.title || "")}}</div>
-                            <div>${{escapeHtml(suggestion.summary || "")}}</div>
-                            <div>${{escapeHtml(suggestion.category || "")}}</div>
+                            <div class="option-head-line">
+                                <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
+                                ${opt.category ? `<span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${escapeHtml(opt.category)}</span>` : ""}
+                                <span class="pill rel-${optLevel}" style="padding:0.12rem 0.5rem; font-size:0.7rem;">L${optLevel}${optScore ? ` · ${optScore}` : ""}</span>
+                                ${optWayback ? `<span style="color:var(--success); font-size:0.74rem; font-weight:700;">Arquivo.pt ✓</span>` : ""}
+                            </div>
+                            <span class="option-title">${escapeHtml(opt.title || "")}</span>
+                            <div>${escapeHtml(opt.summary || opt.overlay_description || "")}</div>
+                            ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
+                        </div>
+                        ${optThumbSrc ? `<div class="option-thumb"><img src="${escapeHtml(optThumbSrc)}" alt="" width="56" height="70" loading="lazy"></div>` : `<div></div>`}
+                    </label>
+                `;
+            }).join("") || `<div class="empty">Sem opções disponíveis neste slot.</div>`;
+
+            const layoutMarkup = templateOptions.map(([value, label]) => {
+                const selected = (post.layout_override || "") === value ? "selected" : "";
+                return `<option value="${escapeHtml(value)}" ${selected}>${escapeHtml(label)}</option>`;
+            }).join("");
+
+            const reviewActionMarkup = reviewActionOptions.map(([value, label]) => {
+                const selected = (post.review_action || "") === value ? "selected" : "";
+                return `<option value="${escapeHtml(value)}" ${selected}>${escapeHtml(label)}</option>`;
+            }).join("");
+
+            const hasCustomOverrides = Boolean(post.theme_suggestion || post.manual_background_url || post.review_note || post.layout_override || post.review_action);
+
+            const externalSuggestionsMarkup = (post.external_suggestions || []).map((suggestion, suggestionIndex) => `
+                <div class="option-item" style="grid-template-columns: minmax(0, 1fr) auto; cursor:default;">
+                    <div class="option-copy">
+                        <div class="option-head-line">
+                            <span class="option-year">${escapeHtml(suggestion.year || "")}</span>
+                            ${suggestion.category ? `<span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${escapeHtml(suggestion.category)}</span>` : ""}
+                        </div>
+                        <span class="option-title">${escapeHtml(suggestion.title || "")}</span>
+                        <div>${escapeHtml(suggestion.summary || "")}</div>
+                    </div>
+                    <button type="button" class="secondary" style="min-height:38px; font-size:0.78rem;" data-action="use-external" data-post-index="${postIndex}" data-sug-index="${suggestionIndex}">Usar sugestão</button>
+                </div>
+            `).join("") || `<div style="color:var(--muted); font-size:0.84rem;">Sem sugestões externas guardadas para este dia.</div>`;
+
+            return `
+                <article class="${cardClasses}" id="current-card">
+                    <div class="post-header">
+                        <div class="post-slot-meta">
+                            <span class="slot-date-badge">${escapeHtml(dateStr)}</span>
+                            <span class="slot-num-badge">Slot ${escapeHtml(post.slot || 1)}/2 · ${escapeHtml(post.id || "")}</span>
+                            <span class="status-badge ${badgeClass}">${badgeText}</span>
+                        </div>
+                        <div class="quick-status-group" role="group" aria-label="Decisão editorial rápida">
+                            <button type="button" class="secondary approve-btn ${statusVal === "approved" && !post.review_action ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="approved">✓ Aprovar</button>
+                            <button type="button" class="secondary pending-btn ${statusVal === "pending" && !post.review_action ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="pending">⏳ Pendente</button>
+                            <button type="button" class="secondary" data-action="quick-refresh" data-post-index="${postIndex}" data-refresh="refresh_image">↻ Nova imagem</button>
+                            <button type="button" class="secondary" data-action="quick-refresh" data-post-index="${postIndex}" data-refresh="regenerate">✦ Regenerar IA</button>
+                            <button type="button" class="secondary skip-btn ${statusVal === "skip" ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="skip">⏭ Saltar</button>
                         </div>
                     </div>
-                `).join("") || `<div class="empty">Sem sugestoes externas guardadas.</div>`;
 
-                const layoutMarkup = templateOptions.map(([value, label]) => {{
-                    const selected = (post.layout_override || "") === value ? "selected" : "";
-                    return `<option value="${{value}}" ${{selected}}>${{label}}</option>`;
-                }}).join("");
-
-                const statusMarkup = statusOptions.map((value) => {{
-                    const selected = (post.status || "pending") === value ? "selected" : "";
-                    return `<option value="${{value}}" ${{selected}}>${{value}}</option>`;
-                }}).join("");
-
-                const reviewActionMarkup = reviewActionOptions.map(([value, label]) => {{
-                    const selected = (post.review_action || "") === value ? "selected" : "";
-                    return `<option value="${{value}}" ${{selected}}>${{label}}</option>`;
-                }}).join("");
-
-                const selectedOptionMarkup = (post.options || []).map((opt, optionIndex) => {{
-                    const selected = Number(post.selected_option || 0) === optionIndex ? "selected" : "";
-                    return `<option value="${{optionIndex}}" ${{selected}}>Opcao ${{optionIndex + 1}} · ${{escapeHtml(opt.year || "")}}</option>`;
-                }}).join("");
-
-                const imageMarkup = option && option.image_url
-                    ? `<div class="image-wrap"><img src="${{escapeHtml(option.image_url)}}" alt="preview"></div>`
-                    : `<div class="image-wrap"><div class="empty" style="padding:24px;">Sem preview</div></div>`;
-
-                const pills = [];
-                if (option?.category) pills.push(`<span class="pill">${{escapeHtml(option.category)}}</span>`);
-                if (option?.layout_preference) pills.push(`<span class="pill">IA layout: ${{escapeHtml(option.layout_preference)}}</span>`);
-                pills.push(`<span class="pill">Breaking: ${{option?.breaking_candidate ? "sim" : "nao"}}</span>`);
-                if (fixedLang === "pt") {{
-                    const isFromArquivo = String(post.source_url || "").toLowerCase().includes("arquivo.pt") || 
-                                          String(option?.background_source_url || "").toLowerCase().includes("arquivo.pt");
-                    const sourceText = isFromArquivo ? "Arquivo.pt" : "Dados Extraídos";
-                    pills.push(`<span class="pill info">Fonte: ${{sourceText}}</span>`);
-                }}
-                if ((post.review_action || "") === "regenerate") pills.push(`<span class="pill warning">A regenerar no proximo run</span>`);
-                if ((post.review_action || "") === "refresh_image") pills.push(`<span class="pill warning">A pedir nova imagem no proximo run</span>`);
-
-                const meta = option
-                    ? `
-                        <div class="meta-row">${{pills.join("")}}</div>
-                        <h2 class="headline">${{escapeHtml(option.title || "")}}</h2>
-                        <div class="caption">${{option.background_source_url ? `Fonte da imagem: ${{escapeHtml(option.background_source_url)}}` : "Fonte da imagem: sem origem guardada"}}</div>
-                        <div class="caption">${{escapeHtml(option.caption || "")}}</div>
-                    `
-                    : `<div class="empty">Sem opcao selecionada.</div>`;
-
-                const cardClass = ["regenerate", "refresh_image"].includes(post.review_action || "") ? "post-card needs-refresh" : "post-card";
-
-                return `
-                    <section class="${{cardClass}}">
-                        <div class="post-header">
-                            <div class="post-title">${{escapeHtml(post.date || "")}} · ${{escapeHtml((post.lang || "").toUpperCase())}} · Post ${{escapeHtml(post.slot || "")}}/${{optionCount >= 2 ? 2 : 1}}</div>
-                            <div class="post-status">${{escapeHtml((post.status || "pending").toUpperCase())}}</div>
-                        </div>
-                        <div class="post-body">
-                            ${{imageMarkup}}
+                    <div class="post-body">
+                        ${imageMarkup}
+                        ${sourceVerifyMarkup}
+                        ${option ? `
+                            <div class="meta-row">${pills}</div>
                             <div>
-                                <div class="field-grid">
-                                    <div class="field">
-                                        <label>Status</label>
-                                        <select onchange="onStatusChange(${{postIndex}}, this.value)">${{statusMarkup}}</select>
-                                    </div>
-                                    <div class="field">
-                                        <label>Opcao selecionada</label>
-                                        <select onchange="onSelectedOption(${{postIndex}}, this.value)">${{selectedOptionMarkup}}</select>
-                                    </div>
-                                    <div class="field">
-                                        <label>Template final</label>
-                                        <select onchange="onLayoutChange(${{postIndex}}, this.value)">${{layoutMarkup}}</select>
-                                    </div>
-                                    <div class="field">
-                                        <label>Acao de revisao</label>
-                                        <select onchange="onReviewAction(${{postIndex}}, this.value)">${{reviewActionMarkup}}</select>
-                                    </div>
-                                    <div class="field">
-                                        <label>Tema atual da IA</label>
-                                        <input value="${{escapeHtml(option?.image_theme || option?.title || "")}}" readonly>
-                                    </div>
-                                    <div class="field">
-                                        <label>Mes do lote</label>
-                                        <input value="${{escapeHtml(post.generated_month || monthKey(post))}}" readonly>
-                                    </div>
-                                    <div class="field">
-                                        <label>Fonte atual da imagem</label>
-                                        <input value="${{escapeHtml(option?.background_source_url || "")}}" readonly>
-                                    </div>
-                                </div>
-                                <div class="field-full">
-                                    <label>Sugestao manual de tema</label>
-                                    <input value="${{escapeHtml(post.theme_suggestion || "")}}" placeholder="Ex.: incendio urbano noturno, manifestacao em lisboa, bolsa, meme classico" oninput="onThemeChange(${{postIndex}}, this.value)">
-                                </div>
-                                <div class="field-full">
-                                    <label>Link manual para imagem de fundo</label>
-                                    <input value="${{escapeHtml(post.manual_background_url || "")}}" placeholder="https://..." oninput="onManualBackgroundUrl(${{postIndex}}, this.value)">
-                                </div>
-                                <div class="field-full">
-                                    <label>Nota para regeneracao seletiva</label>
-                                    <textarea placeholder="Ex.: trocar por uma historia mais pop, evitar desporto, procurar algo mais meme/viral..." oninput="onReviewNote(${{postIndex}}, this.value)">${{escapeHtml(post.review_note || "")}}</textarea>
-                                </div>
-                                ${{meta}}
-                                <div class="options-list">
-                                    <label>Alternativas</label>
-                                    ${{optionsMarkup}}
-                                </div>
-                                <div class="options-list">
-                                    <label>3 sugestoes externas da NVIDIA para este dia</label>
-                                    ${{externalSuggestionsMarkup}}
-                                </div>
+                                <h2 class="headline">${escapeHtml(option.title || "")}</h2>
+                                ${option.overlay_description ? `<p class="overlay-lead">${escapeHtml(option.overlay_description)}</p>` : ""}
                             </div>
-                        </div>
-                    </section>
-                `;
-            }}).filter(Boolean);
+                            <div class="en-preview-box">
+                                <strong>🇬🇧 EN · ${escapeHtml(option.title_en || "(tradução EN gerada automaticamente ao aprovar)")}</strong>
+                                <span>${escapeHtml(option.summary_en || "")}</span>
+                            </div>
+                            <div class="caption-box">
+                                <div class="caption-tabs" role="tablist" aria-label="Plataforma da legenda">
+                                    <button type="button" class="caption-tab ${activeCapTab === "ig" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="ig">Instagram (bio)</button>
+                                    <button type="button" class="caption-tab ${activeCapTab === "fb" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="fb">Facebook · Buffer (sobre)</button>
+                                </div>
+                                <div class="caption-text">${escapeHtml(shownCaption)}</div>
+                            </div>
+                        ` : `<div class="empty">Sem opção selecionada.</div>`}
 
-            root.innerHTML = visibleCards.length
-                ? visibleCards.join("")
-                : `<div class="empty">Nenhum post corresponde aos filtros atuais.</div>`;
+                        <form class="slot-controls" data-slot-form="${postIndex}">
+                            <fieldset class="options-fieldset">
+                                <legend class="options-legend">Escolher notícia para este slot (${(post.options || []).length} opções)</legend>
+                                <div class="options-list">
+                                    ${optionsMarkup}
+                                </div>
+                            </fieldset>
+
+                            <details class="disclosure" ${hasCustomOverrides ? "open" : ""}>
+                                <summary>Personalizar template, imagem de fundo ou nota de regeneração IA</summary>
+                                <div class="controls-grid">
+                                    <div class="form-field">
+                                        <label for="layout-${postIndex}">Template visual da capa</label>
+                                        <select id="layout-${postIndex}" name="layout_override" data-field="layout_override" data-post-index="${postIndex}">${layoutMarkup}</select>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="action-${postIndex}">Ação para o próximo pregenerator</label>
+                                        <select id="action-${postIndex}" name="review_action" data-field="review_action" data-post-index="${postIndex}">${reviewActionMarkup}</select>
+                                    </div>
+                                </div>
+                                <div class="controls-stack">
+                                    <div class="form-field">
+                                        <label for="theme-${postIndex}">Sugestão manual de tema visual (pesquisa de fotografia)</label>
+                                        <input type="text" id="theme-${postIndex}" name="theme_suggestion" value="${escapeHtml(post.theme_suggestion || "")}" placeholder="Ex.: Assembleia da República Lisboa, sala de aula anos 2000..." data-field="theme_suggestion" data-post-index="${postIndex}">
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="bgurl-${postIndex}">Link direto para imagem de fundo (opcional)</label>
+                                        <input type="url" id="bgurl-${postIndex}" name="manual_background_url" value="${escapeHtml(post.manual_background_url || "")}" placeholder="https://..." autocorrect="off" autocapitalize="off" spellcheck="false" data-field="manual_background_url" data-post-index="${postIndex}">
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="note-${postIndex}">Nota editorial para regeneração seletiva</label>
+                                        <textarea id="note-${postIndex}" name="review_note" placeholder="Ex.: procurar uma notícia portuguesa de economia/sociedade entre 2000 e 2015, evitar Covid..." data-field="review_note" data-post-index="${postIndex}">${escapeHtml(post.review_note || "")}</textarea>
+                                    </div>
+                                </div>
+                            </details>
+
+                            ${option ? `
+                            <details class="disclosure">
+                                <summary>Editar rapidamente texto PT / EN ou link da opção selecionada</summary>
+                                <div class="controls-stack" style="margin-block-start:0;">
+                                    <div class="controls-grid">
+                                        <div class="form-field">
+                                            <label for="opt-title-${postIndex}">Título PT (nota: alterar título pede nova capa se quiseres atualizar a imagem)</label>
+                                            <input type="text" id="opt-title-${postIndex}" value="${escapeHtml(option.title || "")}" data-opt-field="title" data-post-index="${postIndex}">
+                                        </div>
+                                        <div class="form-field">
+                                            <label for="opt-title-en-${postIndex}">Título EN (US English)</label>
+                                            <input type="text" id="opt-title-en-${postIndex}" value="${escapeHtml(option.title_en || "")}" data-opt-field="title_en" data-post-index="${postIndex}">
+                                        </div>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="opt-url-${postIndex}">URL da fonte preservada (Arquivo.pt)</label>
+                                        <input type="url" id="opt-url-${postIndex}" value="${escapeHtml(option.article_url || "")}" autocorrect="off" autocapitalize="off" spellcheck="false" data-opt-field="article_url" data-post-index="${postIndex}">
+                                    </div>
+                                </div>
+                            </details>
+                            ` : ""}
+
+                            <details class="disclosure">
+                                <summary>Sugestões externas de efemérides para este dia (${(post.external_suggestions || []).length})</summary>
+                                <div class="options-list">
+                                    ${externalSuggestionsMarkup}
+                                </div>
+                            </details>
+                        </form>
+                    </div>
+                </article>
+            `;
+        }
+
+        function render() {
+            updateSummaryAndDays();
+            fillMonthFilter();
+            const list = visibleList();
+            if (uiState.currentIndex >= list.length) uiState.currentIndex = Math.max(0, list.length - 1);
+            if (uiState.currentIndex < 0) uiState.currentIndex = 0;
+            const root = document.getElementById("posts-root");
+            const counter = document.getElementById("nav-counter");
+            const counterBottom = document.getElementById("nav-counter-bottom");
+            const label = list.length ? `${uiState.currentIndex + 1} de ${list.length}` : "0 de 0";
+            if (counter) counter.textContent = label;
+            if (counterBottom) counterBottom.textContent = label;
+            document.querySelectorAll("[data-nav]").forEach(btn => {
+                const dir = btn.dataset.nav;
+                btn.disabled = !list.length || (dir === "prev" && uiState.currentIndex <= 0) || (dir === "next" && uiState.currentIndex >= list.length - 1);
+            });
+            if (!list.length) {
+                root.innerHTML = `<div class="empty">Nenhum post corresponde aos filtros selecionados. Experimenta mudar a vista para <strong>Aprovados</strong> ou <strong>Todos</strong>.</div>`;
+                refreshJsonPreview();
+                return;
+            }
+            const { post, postIndex } = list[uiState.currentIndex];
+            root.innerHTML = cardHtml(post, postIndex);
             refreshJsonPreview();
-        }}
+        }
 
-        function downloadJson() {{
-            const blob = new Blob([JSON.stringify(posts, null, 2)], {{ type: "application/json" }});
+        function goTo(index, scroll = true) {
+            const list = visibleList();
+            if (!list.length) return;
+            uiState.currentIndex = Math.max(0, Math.min(index, list.length - 1));
+            render();
+            if (scroll) window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+        }
+
+        function advance() {
+            const list = visibleList();
+            if (!list.length) { render(); return; }
+            if (uiState.currentIndex < list.length - 1) {
+                uiState.currentIndex += 1;
+            }
+            render();
+            window.scrollTo({ top: 0 });
+        }
+
+        function downloadJson() {
+            const blob = new Blob([JSON.stringify(posts, null, 2)], { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
             link.download = "pending_posts.json";
             link.click();
             URL.revokeObjectURL(url);
-        }}
+            markDirty(false);
+            showToast("pending_posts.json transferido.");
+        }
 
-        async function saveDirect() {{
+        async function saveDirect() {
             const content = JSON.stringify(posts, null, 2);
-            if (window.showSaveFilePicker) {{
-                try {{
-                    const handle = await window.showSaveFilePicker({{
-                        suggestedName: "pending_posts.json",
-                        types: [{{ description: "JSON", accept: {{ "application/json": [".json"] }} }}],
-                    }});
-                    const writable = await handle.createWritable();
+            if (window.showSaveFilePicker) {
+                try {
+                    if (!uiState.fileHandle) {
+                        uiState.fileHandle = await window.showSaveFilePicker({
+                            suggestedName: "pending_posts.json",
+                            types: [{ description: "JSON", accept: { "application/json": [".json"] } }],
+                        });
+                    }
+                    const writable = await uiState.fileHandle.createWritable();
                     await writable.write(content);
                     await writable.close();
+                    markDirty(false);
+                    showToast("✓ Guardado diretamente em pending_posts.json!");
                     return;
-                }} catch (error) {{
+                } catch (error) {
+                    if (error && error.name === "AbortError") return;
+                    uiState.fileHandle = null;
                     console.warn(error);
-                }}
-            }}
+                }
+            }
             downloadJson();
-        }}
+        }
 
-        async function copyJson() {{
+        async function copyJson() {
             const content = JSON.stringify(posts, null, 2);
-            try {{
+            try {
                 await navigator.clipboard.writeText(content);
-            }} catch (error) {{
-                console.warn(error);
-            }}
-        }}
+                showToast("📋 JSON copiado para a área de transferência.");
+            } catch (error) {
+                showToast("Não foi possível copiar. Usa o botão JSON.");
+            }
+        }
 
-        function renderConditionalPool() {{
+        function approveAllVisible() {
+            let count = 0;
+            posts.forEach(post => {
+                const opt = selectedOption(post);
+                if (!matchesFilters(post, opt)) return;
+                if ((post.status || "pending") === "pending" && !post.review_action) {
+                    post.status = "approved";
+                    count += 1;
+                }
+            });
+            if (!count) {
+                showToast("Não há slots pendentes visíveis para aprovar.");
+                return;
+            }
+            markDirty(true);
+            render();
+            showToast(`✓ ${count} slot(s) marcados como aprovados. Clica em Guardar!`);
+        }
+
+        function renderConditionalPool() {
             const container = document.getElementById("conditional-pool-panel");
             if (!container) return;
-            if (!Array.isArray(conditionalPool) || !conditionalPool.length) {{
-                container.innerHTML = "<div class='empty'>Sem posts na bolsa condicional.</div>";
+            if (!Array.isArray(conditionalPool) || !conditionalPool.length) {
+                container.innerHTML = "<div style='color:var(--muted); font-size:0.85rem;'>Sem posts na bolsa condicional.</div>";
                 return;
-            }}
+            }
             container.innerHTML = conditionalPool.map((item, idx) => `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 12px; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; padding:0.65rem 0.85rem; background:var(--canvas); border:1px solid var(--line); border-radius:10px;">
                     <div>
-                        <span class="pill info" style="margin-right:8px;">${{escapeHtml(item.trigger || "condicional")}}</span>
-                        <strong>(${{escapeHtml(item.year)}}) ${{escapeHtml(item.title)}}</strong>
-                        <div style="color:var(--muted); font-size:11px; margin-top:2px;">${{escapeHtml(item.trigger_description || "")}}</div>
+                        <span class="pill" style="margin-inline-end:0.45rem;">${escapeHtml(item.trigger || "condicional")}</span>
+                        <strong>(${escapeHtml(item.year)}) ${escapeHtml(item.title)}</strong>
+                        <div style="color:var(--muted); font-size:0.78rem; margin-block-start:0.15rem;">${escapeHtml(item.trigger_description || "")}</div>
                     </div>
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <input id="cond-date-${{idx}}" placeholder="YYYY-MM-DD" style="width:120px; padding:6px 8px; font-size:12px;" value="${{escapeHtml(item.original_date || '')}}">
-                        <button class="secondary" style="padding:6px 10px; font-size:12px;" onclick="injectConditionalPost(${{idx}})">Ativar nesta data</button>
+                    <div style="display:flex; gap:0.5rem; align-items:center;">
+                        <label class="visually-hidden" for="cond-date-${idx}">Data alvo (YYYY-MM-DD)</label>
+                        <input type="text" id="cond-date-${idx}" placeholder="YYYY-MM-DD" style="width:140px; min-height:40px; padding:0.4rem 0.6rem; font-size:0.85rem;" autocorrect="off" autocapitalize="off" spellcheck="false" value="${escapeHtml(item.original_date || "")}">
+                        <button type="button" class="secondary" style="min-height:40px; padding:0.4rem 0.75rem; font-size:0.8rem;" data-action="inject-conditional" data-cond-index="${idx}">Ativar nesta data</button>
                     </div>
                 </div>
             `).join("");
-        }}
+        }
 
-        function injectConditionalPost(condIdx) {{
+        function injectConditionalPost(condIdx) {
             const item = conditionalPool[condIdx];
             if (!item || !item.option) return;
-            const dateInput = document.getElementById(`cond-date-${{condIdx}}`);
+            const dateInput = document.getElementById(`cond-date-${condIdx}`);
             const targetDate = (dateInput?.value || "").trim();
-            if (!targetDate) {{
-                alert("Indica a data (YYYY-MM-DD) onde queres ativar este post condicional.");
+            if (!targetDate) {
+                showToast("Indica a data (YYYY-MM-DD) para ativar este post condicional.");
+                dateInput?.focus();
                 return;
-            }}
-            const targetPost = posts.find(p => p.lang === fixedLang && p.date === targetDate && p.status !== "approved") ||
-                               posts.find(p => p.lang === fixedLang && p.date === targetDate);
-            if (!targetPost) {{
-                alert(`Não foi encontrado nenhum slot para a data ${{targetDate}} no JSON atual.`);
+            }
+            const targetPost = posts.find(p => p.lang === fixedLang && p.date === targetDate && p.status !== "approved")
+                || posts.find(p => p.lang === fixedLang && p.date === targetDate);
+            if (!targetPost) {
+                showToast(`Sem slot encontrado para ${targetDate} no ficheiro atual.`);
                 return;
-            }}
+            }
             targetPost.options.unshift(JSON.parse(JSON.stringify(item.option)));
             targetPost.selected_option = 0;
             targetPost.status = "approved";
             targetPost.review_action = "";
             targetPost.editorial_mode = "conditional_activated";
-            uiState.showApproved = true;
-            const chk = document.getElementById("show-approved");
-            if (chk) chk.checked = true;
+            uiState.viewMode = "all";
+            markDirty(true);
             render();
-            alert(`Post condicional "${{item.title}}" ativado e aprovado em ${{targetDate}} (${{targetPost.id}})!`);
-        }}
+            showToast(`✓ Post condicional ativado em ${targetDate} (${targetPost.id})!`);
+        }
+
+        function moveOptionToSibling(postIndex, optionIndex) {
+            const post = posts[postIndex];
+            const opt = post && Array.isArray(post.options) ? post.options[optionIndex] : null;
+            if (!post || !opt) return;
+            const targetSlot = Number(post.slot || 1) === 1 ? 2 : 1;
+            const target = posts.find(p => p.lang === post.lang && p.date === post.date && Number(p.slot || 1) === targetSlot);
+            if (!target) {
+                showToast("Sem outro slot neste dia.");
+                return;
+            }
+            const sameStory = (o) => String(o.title || "").trim().toLowerCase() === String(opt.title || "").trim().toLowerCase()
+                && String(o.year || "") === String(opt.year || "");
+            if ((target.options || []).some(sameStory)) {
+                showToast("Essa notícia já existe nas opções do outro slot.");
+                return;
+            }
+            target.options = target.options || [];
+            target.options.push(JSON.parse(JSON.stringify(opt)));
+            markDirty(true);
+            render();
+            const slotName = targetSlot === 1 ? "a manhã" : "a tarde";
+            const approvedHint = target.status === "approved" ? " (o slot está aprovado; passa-o a pendente para a escolheres)" : "";
+            showToast(`Opção copiada para ${slotName} de ${target.date}.${approvedHint}`);
+        }
+
+        // Event listeners & delegation (no inline onclick handlers)
+        document.getElementById("btn-save-direct")?.addEventListener("click", saveDirect);
+        document.getElementById("btn-download-json")?.addEventListener("click", downloadJson);
+        document.getElementById("btn-copy-json")?.addEventListener("click", copyJson);
+        document.getElementById("btn-approve-visible")?.addEventListener("click", approveAllVisible);
+
+        document.getElementById("month-filter")?.addEventListener("change", (e) => {
+            uiState.monthFilter = e.target.value;
+            uiState.currentIndex = 0;
+            render();
+        });
+        document.getElementById("search-filter")?.addEventListener("input", (e) => {
+            uiState.search = e.target.value;
+            uiState.currentIndex = 0;
+            render();
+        });
+
+        document.addEventListener("submit", (e) => {
+            if (e.target.matches("[data-slot-form]")) e.preventDefault();
+        });
+
+        document.addEventListener("click", (e) => {
+            const navBtn = e.target.closest("[data-nav]");
+            if (navBtn) {
+                if (navBtn.dataset.nav === "prev") goTo(uiState.currentIndex - 1);
+                else goTo(uiState.currentIndex + 1);
+                return;
+            }
+            const dayChip = e.target.closest(".day-chip[data-day]");
+            if (dayChip) {
+                const list = visibleList();
+                const idx = list.findIndex(({ post }) => post.date === dayChip.dataset.day);
+                if (idx >= 0) goTo(idx);
+                return;
+            }
+            const viewBtn = e.target.closest("[data-view-mode]");
+            if (viewBtn) {
+                uiState.viewMode = viewBtn.dataset.viewMode;
+                uiState.currentIndex = 0;
+                render();
+                return;
+            }
+            const actionEl = e.target.closest("[data-action]");
+            if (!actionEl) return;
+            const action = actionEl.dataset.action;
+            const postIndex = Number(actionEl.dataset.postIndex);
+
+            if (action === "quick-status" && !Number.isNaN(postIndex)) {
+                posts[postIndex].status = actionEl.dataset.status;
+                if (actionEl.dataset.status === "approved") {
+                    posts[postIndex].review_action = "";
+                }
+                markDirty(true);
+                showToast(`Slot ${posts[postIndex].id} marcado como ${actionEl.dataset.status}.`);
+                advance();
+            } else if (action === "quick-refresh" && !Number.isNaN(postIndex)) {
+                const nextAction = actionEl.dataset.refresh;
+                posts[postIndex].review_action = posts[postIndex].review_action === nextAction ? "" : nextAction;
+                if (posts[postIndex].review_action) {
+                    posts[postIndex].status = "pending";
+                }
+                markDirty(true);
+                advance();
+            } else if (action === "switch-caption-tab" && !Number.isNaN(postIndex)) {
+                uiState.captionPlatformByPost[postIndex] = actionEl.dataset.tab;
+                render();
+            } else if (action === "use-external" && !Number.isNaN(postIndex)) {
+                const sugIdx = Number(actionEl.dataset.sugIndex);
+                const post = posts[postIndex];
+                const sug = (post.external_suggestions || [])[sugIdx];
+                if (!sug) return;
+                post.review_note = `Gera opções baseadas no evento de ${sug.year}: ${sug.title} (${sug.summary})`;
+                post.review_action = "regenerate";
+                post.theme_suggestion = sug.title;
+                post.status = "pending";
+                markDirty(true);
+                showToast("Sugestão aplicada — corre o pregenerator após guardar.");
+                advance();
+            } else if (action === "move-option" && !Number.isNaN(postIndex)) {
+                moveOptionToSibling(postIndex, Number(actionEl.dataset.optionIndex));
+            } else if (action === "inject-conditional") {
+                injectConditionalPost(Number(actionEl.dataset.condIndex));
+            }
+        });
+
+        document.addEventListener("change", (e) => {
+            const target = e.target;
+            if (target.dataset.action === "select-option") {
+                const postIndex = Number(target.dataset.postIndex);
+                const post = posts[postIndex];
+                const previous = Number(post.selected_option || 0);
+                const next = Number(target.value);
+                post.selected_option = next;
+                const selected = Array.isArray(post.options) ? post.options[next] : null;
+                const hasPreview = Boolean(selected && (selected.image_url || selected.local_image_path));
+                if (next !== previous && !hasPreview) {
+                    post.review_action = "refresh_image";
+                    post.status = "pending";
+                    showToast("Opção sem capa renderizada — marcada para pedir nova imagem.");
+                }
+                markDirty(true);
+                render();
+                return;
+            }
+            if (target.dataset.field === "layout_override" || target.dataset.field === "review_action") {
+                const postIndex = Number(target.dataset.postIndex);
+                posts[postIndex][target.dataset.field] = target.value;
+                if (target.dataset.field === "review_action" && target.value) {
+                    posts[postIndex].status = "pending";
+                }
+                markDirty(true);
+                if (target.dataset.field === "review_action" && target.value) {
+                    advance();
+                } else {
+                    render();
+                }
+            }
+        });
+
+        document.addEventListener("input", (e) => {
+            const target = e.target;
+            const postIndex = Number(target.dataset.postIndex);
+            if (Number.isNaN(postIndex) || !posts[postIndex]) return;
+            if (target.dataset.field && ["theme_suggestion", "manual_background_url", "review_note"].includes(target.dataset.field)) {
+                posts[postIndex][target.dataset.field] = target.value;
+                markDirty(true);
+                refreshJsonPreview();
+            } else if (target.dataset.optField) {
+                const opt = selectedOption(posts[postIndex]);
+                if (opt) {
+                    opt[target.dataset.optField] = target.value;
+                    markDirty(true);
+                    refreshJsonPreview();
+                }
+            }
+        });
+
+        // Navegação por teclado (setas) e por deslize (swipe) no cartão
+        document.addEventListener("keydown", (e) => {
+            const tag = (e.target?.tagName || "").toLowerCase();
+            if (["input", "textarea", "select"].includes(tag)) return;
+            if (e.key === "ArrowLeft") { goTo(uiState.currentIndex - 1); e.preventDefault(); }
+            if (e.key === "ArrowRight") { goTo(uiState.currentIndex + 1); e.preventDefault(); }
+        });
+        let _touchX = null, _touchY = null;
+        document.getElementById("posts-root")?.addEventListener("touchstart", (e) => {
+            const t = e.changedTouches[0];
+            _touchX = t.clientX; _touchY = t.clientY;
+        }, { passive: true });
+        document.getElementById("posts-root")?.addEventListener("touchend", (e) => {
+            if (_touchX === null) return;
+            const t = e.changedTouches[0];
+            const dx = t.clientX - _touchX, dy = t.clientY - _touchY;
+            _touchX = null; _touchY = null;
+            if (Math.abs(dx) >= 60 && Math.abs(dy) < 80) {
+                if (dx < 0) goTo(uiState.currentIndex + 1);
+                else goTo(uiState.currentIndex - 1);
+            }
+        }, { passive: true });
 
         renderConditionalPool();
         render();
@@ -2607,6 +3418,14 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 </body>
 </html>
 """
+    html = (
+        html.replace("@@POSTS@@", embedded_posts)
+        .replace("@@POOL@@", conditional_pool_data)
+        .replace("@@MONTHS@@", month_options)
+        .replace("@@FOCUS_MONTH@@", json.dumps(initial_focus_month))
+        .replace("@@LANG_UPPER@@", lang_filter.upper())
+        .replace("@@LANG@@", lang_filter)
+    )
     with open(review_output_path, "w", encoding="utf-8") as f:
         f.write(html)
     print(f"Generated {review_output_path}")
@@ -2632,8 +3451,445 @@ def parse_cli_date(value, field_name):
         raise ValueError(f"{field_name} tem de estar no formato YYYY-MM-DD.") from exc
 
 
+def _story_tokens(text):
+    norm = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii").lower()
+    return set(re.findall(r"[a-z0-9]{4,}", norm))
+
+
+def build_selected_history(pending_posts, lang="pt"):
+    """Reconstrói o histórico acumulado de seleções PT para controlo de cadência, frescura e gosto editorial."""
+    history = []
+    for p in pending_posts:
+        if p.get("lang", "pt") != lang or p.get("status") == "skip":
+            continue
+        opts = p.get("options") or []
+        sel = int(p.get("selected_option", 0) or 0)
+        if 0 <= sel < len(opts):
+            c_opt = opts[sel]
+            try:
+                p_date = datetime.strptime(p.get("date", ""), "%Y-%m-%d").date()
+            except Exception:
+                continue
+            p_topic = extract_macro_topic(c_opt.get("title", ""), c_opt.get("summary", ""), c_opt.get("category", ""))
+            p_toks = _story_tokens(c_opt.get("title", ""))
+            history.append({
+                "date": p_date,
+                "slot": int(p.get("slot", 1) or 1),
+                "year": str(c_opt.get("year", ""))[:4],
+                "category": normalize_text(c_opt.get("category", ""), uppercase=True),
+                "topic": p_topic,
+                "tokens": p_toks,
+                "title": c_opt.get("title", ""),
+            })
+    return history
+
+
+def select_diverse_slot_options(options_list, current_date, all_selected_history, slots_to_create):
+    """Seleciona e ordena as melhores opções para Slot 1 e Slot 2 alinhadas com o gosto editorial:
+    - Prioriza impacto público concreto em Portugal (números, decisões, votos, serviços públicos, greves nacionais)
+      e marcos mundiais verdadeiramente icónicos (níveis 1–2).
+    - Privilegia a janela histórica clássica do Arquivo.pt (1996–2018) face a notícias demasiado recentes (2025).
+    - Penaliza ruído cerimonial/retórico (tomadas de posse, paradas, desafios verbais, auditorias menores, casos hiper-locais)
+      e evita fadiga pandémica (intervalo mínimo de 7 dias para Covid-19).
+    - Valoriza opções com captura verificada no Arquivo.pt (/wayback/) e diversidade de categorias/décadas entre dias consecutivos.
+    """
+    day_selected_topics = set()
+    day_selected_tokens = []
+    day_selected_years = set()
+    day_selected_decades = set()
+    day_selected_categories = set()
+
+    yesterday_categories = {
+        item.get("category")
+        for item in all_selected_history
+        if item.get("category") and abs((current_date - item["date"]).days) == 1
+    }
+    recent_years_2d = {
+        item.get("year")
+        for item in all_selected_history
+        if item.get("year") and 0 < abs((current_date - item["date"]).days) <= 2
+    }
+
+    def _evaluate_candidate(cand):
+        c_title = cand.get("title", "")
+        c_summary = cand.get("summary", "")
+        c_cat = normalize_text(cand.get("category", ""), uppercase=True)
+        c_year = str(cand.get("year", ""))[:4]
+        try:
+            year_int = int(c_year or 0)
+        except ValueError:
+            year_int = 0
+        c_decade = (year_int // 10) * 10 if year_int >= 1900 else 0
+        c_tier = str(cand.get("editorial_tier", "high")).lower()
+        c_toks = _story_tokens(c_title)
+        c_topic = extract_macro_topic(c_title, c_summary, c_cat)
+
+        c_norm = unicodedata.normalize("NFKD", f"{c_title} {c_summary}".lower()).encode("ascii", "ignore").decode("ascii")
+        if any(bad in c_norm for bad in [
+            "renova estado de emergencia", "renovacao do estado de emergencia",
+            "novas medidas anticovid", "novas restricoes contra a covid",
+            "tabela taxas", "taxas de entrega", "mefedrona", "adia extincao",
+            "adia por seis meses", "evita encerramento do governo", "orcamento parcial",
+            "orcamento provisorio", "revogacao de decretos", "edificios mais eficientes",
+            "alimentacao saudavel nas escolas", "derrame de petroleo", "inspecao do sef",
+            "falta de auxiliares na escola",
+        ]):
+            return -100, "minor_routine"
+
+        # No próprio dia:
+        if c_topic and c_topic in day_selected_topics:
+            return -50, f"topic '{c_topic}' used today"
+        for prev_toks in day_selected_tokens:
+            if len(c_toks & prev_toks) >= 2:
+                return -50, "headline overlaps with other slot today"
+
+        # Histórico recente (cadência e saturação):
+        if c_topic:
+            min_gap_days = 7 if c_topic == "covid" else 3
+            for item in all_selected_history:
+                if item.get("topic") == c_topic:
+                    diff = abs((current_date - item["date"]).days)
+                    if diff <= min_gap_days:
+                        return -100, f"topic '{c_topic}' interval <= {min_gap_days}"
+            max_30d = 4 if c_topic == "covid" else 8
+            count_30 = sum(
+                1 for item in all_selected_history
+                if item.get("topic") == c_topic and abs((current_date - item["date"]).days) <= 30
+            )
+            if count_30 >= max_30d:
+                return -100, f"topic '{c_topic}' 30d cap reached"
+
+        for item in all_selected_history:
+            if abs((current_date - item["date"]).days) <= 15:
+                ov = len(c_toks & item.get("tokens", set()))
+                if ov >= 3 or (c_year == item.get("year") and ov >= 2):
+                    return -100, f"overlap with {item['date']}"
+
+        score = 100
+        if c_tier == "high":
+            score += 45
+
+        # Relevância histórica calculada (L1–L5 + weighted_score)
+        rel = cand.get("relevance") if isinstance(cand.get("relevance"), dict) else {}
+        rel_level = int(rel.get("level") or 4)
+        rel_weighted = float(rel.get("weighted_score") or 45.0)
+        score += int(round((rel_weighted - 40.0) * 0.55))
+        score += {1: 26, 2: 16, 3: 8, 4: 0, 5: -6}.get(rel_level, 0)
+
+        # Curva de memória histórica ("Notícias de Ontem"): privilegiar arquivo clássico 1996–2018
+        if 1996 <= year_int <= 2016:
+            score += 28
+        elif 2017 <= year_int <= 2021:
+            score += 14
+        elif 0 < year_int < 1996 and rel_level <= 3:
+            score += 16
+        elif year_int == 2024:
+            score -= 12
+        elif year_int >= 2025:
+            score -= 35
+
+        # Impacto concreto, números tangíveis e decisões estruturais
+        if re.search(r"\b\d+(?:[.,]\d+)?\s*(?:%|mil|milhoes|escolas|universidades|hospitais|produtos|euros|dias|anos)\b", c_norm):
+            score += 18
+        if any(act in c_norm for act in [
+            "chumbado", "aprova", "isenta", "proibe", "extincao", "fecho de",
+            "corte de", "greve nacional", "obras urgentes", "entra em vigor",
+            "eleito", "primeira emissao", "nacionaliza", "resgate",
+        ]):
+            score += 12
+
+        # Âncora real verificada no Arquivo.pt (garante fonte preservada e elegibilidade de snapshot)
+        if "/wayback/" in str(cand.get("article_url") or "").lower():
+            score += 18
+
+        # Equilíbrio Portugal vs. Mundial: internacional só quando é marco global de topo (L1–L2)
+        if c_cat == "MUNDIAL":
+            if rel_level <= 2:
+                score += 18
+            elif rel_level >= 4:
+                score -= 40
+
+        # Penalização de protocolo cerimonial, soundbites políticos e auditorias menores
+        if any(cer in c_norm for cer in [
+            "parada militar", "centenario", "da posse", "secretarios de estado",
+            "lanca desafio", "auditoria do tribunal", "atraso na entrega",
+            "entrega proposta de orcamento", "diz que pais", "afirma que duvidas",
+        ]):
+            score -= 45
+
+        # Diversidade intra-dia e entre dias consecutivos
+        if c_year in day_selected_years:
+            score -= 35
+        elif c_year in recent_years_2d:
+            score -= 16
+        if c_decade and c_decade in day_selected_decades:
+            score -= 14
+        if c_cat and c_cat in day_selected_categories:
+            score -= 65
+        elif c_cat and c_cat in yesterday_categories:
+            score -= 24
+
+        return score, "ok"
+
+    deduped_candidates = []
+    seen_cand_titles = set()
+    for cand in options_list:
+        ct = cand.get("title", "")
+        if ct and ct not in seen_cand_titles:
+            seen_cand_titles.add(ct)
+            deduped_candidates.append(cand)
+
+    slot_options_map = {}
+    slot_primaries = {}
+    slot_scored_rest = {}
+    # 1.ª fase: escolher a opção principal de TODOS os slots primeiro para que
+    # as opções secundárias de um slot nunca esgotem as candidatas do slot seguinte.
+    for slot in slots_to_create:
+        if not deduped_candidates:
+            break
+        scored_candidates = []
+        for cand in deduped_candidates:
+            s, r = _evaluate_candidate(cand)
+            scored_candidates.append((s, cand, r))
+        scored_candidates.sort(key=lambda x: x[0], reverse=True)
+
+        # Sem fallback para o primeiro candidato: se nada passa as regras
+        # duras de cadencia (score <= -100), o slot fica sem opcao em vez
+        # de repetir uma historia recente. Violacoes suaves intra-dia
+        # (score > -100) ainda permitem escolher o melhor candidato.
+        chosen_primary = (
+            scored_candidates[0][1]
+            if scored_candidates and scored_candidates[0][0] > -100
+            else None
+        )
+        if chosen_primary:
+            cp_top = extract_macro_topic(
+                chosen_primary.get("title", ""),
+                chosen_primary.get("summary", ""),
+                chosen_primary.get("category", ""),
+            )
+            cp_toks = _story_tokens(chosen_primary.get("title", ""))
+            cp_yr = str(chosen_primary.get("year", ""))[:4]
+            cp_cat = normalize_text(chosen_primary.get("category", ""), uppercase=True)
+            try:
+                cp_dec = (int(cp_yr or 0) // 10) * 10
+            except ValueError:
+                cp_dec = 0
+            if cp_top:
+                day_selected_topics.add(cp_top)
+            if cp_cat:
+                day_selected_categories.add(cp_cat)
+            day_selected_tokens.append(cp_toks)
+            day_selected_years.add(cp_yr)
+            if cp_dec >= 1900:
+                day_selected_decades.add(cp_dec)
+            all_selected_history.append({
+                "date": current_date,
+                "slot": slot,
+                "year": cp_yr,
+                "category": cp_cat,
+                "topic": cp_top,
+                "tokens": cp_toks,
+                "title": chosen_primary.get("title", ""),
+            })
+            slot_primaries[slot] = chosen_primary
+            slot_scored_rest[slot] = [c for _, c, _ in scored_candidates if c is not chosen_primary]
+            deduped_candidates = [c for c in deduped_candidates if c is not chosen_primary]
+
+    # 2.ª fase: distribuir até 4 alternativas por slot a partir das candidatas restantes.
+    assigned_backups = set()
+    for slot in slots_to_create:
+        primary = slot_primaries.get(slot)
+        if not primary:
+            continue
+        backups = [
+            c for c in slot_scored_rest.get(slot, [])
+            if c in deduped_candidates and id(c) not in assigned_backups
+        ][:4]
+        for b in backups:
+            assigned_backups.add(id(b))
+        slot_options_map[slot] = [primary] + backups
+
+    return slot_options_map
+
+
+def sync_remote_huggingface_cdxj(start_date, end_date):
+    """Garante que os ficheiros CDXJ remotos do dataset Hugging Face
+    (MaNmAxImO/arquivo-pt-cdxj) estão disponíveis localmente na pasta arquivo_cdxj/.
+    """
+    hf_dataset = os.environ.get("HF_DATASET_ID", "MaNmAxImO/arquivo-pt-cdxj")
+    hf_token = os.environ.get("HF_TOKEN")
+    if not hf_dataset:
+        return
+    try:
+        import concurrent.futures
+        from huggingface_hub import HfApi, hf_hub_download
+
+        api = HfApi(token=hf_token)
+        repo_files = api.list_repo_files(repo_id=hf_dataset, repo_type="dataset")
+        cur = start_date
+        needed_suffixes = set()
+        while cur <= end_date:
+            needed_suffixes.add(f"{cur.month:02d}-{cur.day:02d}.cdxj")
+            cur += timedelta(days=1)
+
+        target_files = [f for f in repo_files if any(f.endswith(s) for s in needed_suffixes)]
+        missing = []
+        for f in target_files:
+            local_path = os.path.join("arquivo_cdxj", f.replace("/", os.sep))
+            if not os.path.exists(local_path) or os.path.getsize(local_path) < 100:
+                missing.append(f)
+
+        if missing:
+            print(f"[Hugging Face] A sincronizar {len(missing)} ficheiros CDXJ remotos de {hf_dataset}...")
+
+            def _dl(filename):
+                try:
+                    return hf_hub_download(
+                        repo_id=hf_dataset,
+                        repo_type="dataset",
+                        filename=filename,
+                        token=hf_token,
+                        local_dir="arquivo_cdxj",
+                    )
+                except Exception:
+                    return None
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+                list(executor.map(_dl, missing))
+            print(f"[Hugging Face] {len(missing)} ficheiros sincronizados com sucesso.")
+        else:
+            print(
+                f"[Hugging Face] Ficheiros CDXJ remotos para {start_date} a {end_date} já presentes localmente ({len(target_files)} ficheiros)."
+            )
+    except Exception as exc:
+        print(f"[Hugging Face] Aviso ao sincronizar CDXJ ({exc}).")
+
+
+def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode=""):
+    """Gera as opcoes em falta para um slot existente, sem tocar nas que
+    ja la estao. Devolve True se acrescentou alguma opcao."""
+    date_str = current_date.strftime("%Y-%m-%d")
+    slot = int(entry.get("slot", 1) or 1)
+    existing_titles = set()
+    for p in pending_posts:
+        if p.get("lang") == lang and p.get("date") == date_str:
+            for opt in p.get("options") or []:
+                title = normalize_text(opt.get("title", ""))
+                if title:
+                    existing_titles.add(title)
+    matching_news = get_news_for_generation(current_date, lang, source_mode=source_mode)
+    if not matching_news:
+        print(f"[{lang}] {date_str} slot {slot}: sem noticias para completar opcoes.")
+        return False
+    added_any = False
+    # Historico construido uma vez: as escolhas de cada ronda acumulam nele,
+    # por isso a ronda seguinte ja penaliza o tema/categoria do que foi
+    # acrescentado na ronda anterior.
+    all_selected_history = build_selected_history(pending_posts, lang=lang)
+    for round_no in range(3):
+        need = 5 - len(entry.get("options") or [])
+        if need <= 0:
+            break
+        options_list = rank_all_stories_for_day(
+            matching_news, lang, selected_history=all_selected_history, current_date=current_date
+        )
+        if not options_list:
+            print(f"[{lang}] {date_str} slot {slot}: sem candidatos (ronda {round_no + 1}).")
+            break
+        fresh = [o for o in options_list if normalize_text(o.get("title", "")) not in existing_titles]
+        if not fresh:
+            print(f"[{lang}] {date_str} slot {slot}: candidatos repetidos (ronda {round_no + 1}).")
+            continue
+        slot_map = select_diverse_slot_options(fresh, current_date, all_selected_history, [slot])
+        chosen = slot_map.get(slot, [])[:need]
+        if not chosen:
+            print(f"[{lang}] {date_str} slot {slot}: nenhuma opcao passou as regras (ronda {round_no + 1}).")
+            continue
+        # -1 nao corresponde a nenhuma opcao: nenhuma imagem e renderizada
+        # (so a opcao selecionada tem preview); as novas ficam como as
+        # restantes opcoes nao selecionadas.
+        prepared = prepare_options_for_review(
+            chosen, lang, date_str, matching_news=matching_news, selected_option_index=-1
+        )
+        for opt in prepared:
+            title = normalize_text(opt.get("title", ""))
+            if title and title not in existing_titles:
+                entry.setdefault("options", []).append(opt)
+                existing_titles.add(title)
+                added_any = True
+        print(f"[{lang}] {date_str} slot {slot}: +{len(prepared)} opcoes (ronda {round_no + 1}).")
+    return added_any
+
+
+def complete_interval_entries(pending_posts, lang, start_date, end_date, source_mode=""):
+    """Completar entradas existentes do intervalo: 5 opcoes por slot e
+    3 sugestoes externas por entrada. So toca em entradas 'pending';
+    nunca altera opcoes/sugestoes existentes nem o estado, a opcao
+    selecionada ou registos de publicacao. Devolve (alterado, incompletos),
+    onde incompletos e a lista de (post_id, motivo) que ficou por completar."""
+    os.makedirs("temp_pregen", exist_ok=True)
+    incomplete = []
+    topped_up = False
+    current_date = start_date
+    while current_date <= end_date:
+        date_str = current_date.strftime("%Y-%m-%d")
+        day_changed = False
+        for slot in (1, 2):
+            post_id = f"{lang}_{date_str}_{slot}"
+            entry = next(
+                (p for p in pending_posts if p.get("id") == post_id),
+                None,
+            )
+            if entry is None:
+                continue
+            if str(entry.get("status", "pending")).lower() != "pending":
+                continue
+            entry_changed = False
+            # --- sugestoes externas: completar ate 3 ---
+            suggestions = entry.get("external_suggestions") or []
+            if len(suggestions) < 3:
+                exclude = [s.get("title", "") for s in suggestions if isinstance(s, dict)]
+                extra = generate_external_day_suggestions(
+                    current_date, lang, entry.get("options") or [], exclude_titles=exclude
+                )
+                seen = {normalize_text(s.get("title", "")) for s in suggestions if isinstance(s, dict)}
+                for sug in extra:
+                    if len(suggestions) >= 3:
+                        break
+                    if normalize_text(sug.get("title", "")) in seen:
+                        continue
+                    suggestions.append(sug)
+                    seen.add(normalize_text(sug.get("title", "")))
+                entry["external_suggestions"] = suggestions
+                entry_changed = True
+            # --- opcoes: completar ate 5 ---
+            if len(entry.get("options") or []) < 5:
+                if _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode):
+                    entry_changed = True
+            if entry_changed:
+                # Normalizar so a entrada tocada (networks/relevance das
+                # opcoes novas, como no fluxo original); o resto ja estava
+                # normalizado no load e nao muda.
+                normalize_pending_post(entry)
+                day_changed = True
+            if len(entry.get("external_suggestions") or []) < 3:
+                incomplete.append((post_id, f"sugestoes externas {len(entry.get('external_suggestions') or [])}/3"))
+            if len(entry.get("options") or []) < 5:
+                incomplete.append((post_id, f"opcoes {len(entry.get('options') or [])}/5"))
+        if day_changed:
+            topped_up = True
+            sort_pending_posts(pending_posts)
+            save_json(PENDING_POSTS_FILE, pending_posts)
+            print(f"[{lang}] {date_str}: entradas completadas e guardadas.")
+        current_date += timedelta(days=1)
+    sort_pending_posts(pending_posts)
+    return topped_up, incomplete
+
+
 def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_date, source_mode="", save_progress=False):
     os.makedirs("temp_pregen", exist_ok=True)
+    sync_remote_huggingface_cdxj(start_date, end_date)
     existing_ids = {post["id"]: post for post in pending_posts if post.get("id")}
     new_entries_added = False
     current_date = start_date
@@ -2658,7 +3914,10 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             continue
 
         print(f"[{lang}] A enviar {len(matching_news)} noticias para a IA...")
-        options_list = rank_all_stories_for_day(matching_news, lang)
+        all_selected_history = build_selected_history(pending_posts, lang=lang)
+        options_list = rank_all_stories_for_day(
+            matching_news, lang, selected_history=all_selected_history, current_date=current_date
+        )
         if not options_list:
             print(f"[{lang}] Falha na IA.")
             current_date += timedelta(days=1)
@@ -2666,154 +3925,18 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
 
         external_suggestions = generate_external_day_suggestions(current_date, lang, options_list)
 
-        def _story_tokens(text):
-            norm = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii").lower()
-            return set(re.findall(r"[a-z0-9]{4,}", norm))
-
-        # Reconstruir historico acumulado de selecoes para controlo de cadencia e saturacao
-        all_selected_history = []
-        for p in pending_posts:
-            opts = p.get("options") or []
-            sel = int(p.get("selected_option", 0) or 0)
-            if 0 <= sel < len(opts):
-                c_opt = opts[sel]
-                try:
-                    p_date = datetime.strptime(p.get("date", ""), "%Y-%m-%d").date()
-                except Exception:
-                    continue
-                p_topic = extract_macro_topic(c_opt.get("title", ""), c_opt.get("summary", ""), c_opt.get("category", ""))
-                p_toks = _story_tokens(c_opt.get("title", ""))
-                all_selected_history.append({
-                    "date": p_date,
-                    "slot": int(p.get("slot", 1) or 1),
-                    "year": str(c_opt.get("year", ""))[:4],
-                    "topic": p_topic,
-                    "tokens": p_toks,
-                    "title": c_opt.get("title", ""),
-                })
-
-        day_selected_topics = set()
-        day_selected_tokens = []
-        day_selected_years = set()
-        day_selected_categories = set()
-
-        def _evaluate_candidate(cand, slot_num):
-            """
-            Avalia a elegibilidade de um candidato segundo os criterios:
-            1. Intervalo minimo de 3 dias entre noticias do mesmo tema (diff >= 4)
-            2. Limite maximo de 8 noticias do mesmo macro-tema por cada 30 dias
-            3. Sem repeticao de tema ou sobreposicao de tokens entre slot 1 e slot 2 no mesmo dia
-            4. Sem sobreposicao de tokens (>= 3 palavras) com noticias dos ultimos 15 dias
-            5. Rejeicao de burocracia / rotina administrativa menor
-            """
-            c_title = cand.get("title", "")
-            c_summary = cand.get("summary", "")
-            c_cat = cand.get("category", "")
-            c_year = str(cand.get("year", ""))[:4]
-            c_tier = str(cand.get("editorial_tier", "high")).lower()
-            c_toks = _story_tokens(c_title)
-            c_topic = extract_macro_topic(c_title, c_summary, c_cat)
-
-            c_norm = unicodedata.normalize("NFKD", f"{c_title} {c_summary}".lower()).encode("ascii", "ignore").decode("ascii")
-            if any(bad in c_norm for bad in [
-                "renova estado de emergencia", "renovacao do estado de emergencia",
-                "tabela taxas", "taxas de entrega", "mefedrona", "adia extincao",
-                "adia por seis meses", "evita encerramento do governo", "orcamento parcial",
-                "orcamento provisorio", "revogacao de decretos", "edificios mais eficientes",
-                "alimentacao saudavel nas escolas", "derrame de petroleo", "inspecao do sef",
-            ]):
-                return -1, "minor_routine"
-
-            # No proprio dia:
-            if c_topic and c_topic in day_selected_topics:
-                return 0, f"topic '{c_topic}' used today"
-            for prev_toks in day_selected_tokens:
-                if len(c_toks & prev_toks) >= 2:
-                    return 0, "headline overlaps with other slot today"
-            penalty_same_category = (c_cat and c_cat in day_selected_categories)
-            penalty_same_year = (c_year in day_selected_years)
-
-            # Historico recente:
-            if c_topic:
-                # 1. Cadencia: pelo menos 3 dias de intervalo (diff >= 4)
-                for item in all_selected_history:
-                    if item.get("topic") == c_topic:
-                        diff = abs((current_date - item["date"]).days)
-                        if diff <= 3:
-                            return 0, f"topic '{c_topic}' interval < 3"
-                # 2. Teto de 8 noticias por 30 dias
-                count_30 = sum(
-                    1 for item in all_selected_history
-                    if item.get("topic") == c_topic and abs((current_date - item["date"]).days) <= 30
-                )
-                if count_30 >= 8:
-                    return 0, f"topic '{c_topic}' 30d cap reached"
-
-            # 3. Sobreposicao semantica nos ultimos 15 dias
-            for item in all_selected_history:
-                if abs((current_date - item["date"]).days) <= 15:
-                    ov = len(c_toks & item.get("tokens", set()))
-                    if ov >= 3 or (c_year == item.get("year") and ov >= 2):
-                        return 0, f"overlap with {item['date']}"
-
-            score = 100
-            if c_tier == "high":
-                score += 50
-            if not penalty_same_year:
-                score += 20
-            if penalty_same_category:
-                score -= 60  # Penalizar fortemente categorias repetidas no mesmo dia
-            return score, "ok"
-
-        # Construcao inteligente das opcoes para Slot 1 e Slot 2
-        # Prioriza o melhor candidato elegivel na posicao 0
-        deduped_candidates = []
-        seen_cand_titles = set()
-        for cand in options_list:
-            ct = cand.get("title", "")
-            if ct not in seen_cand_titles:
-                seen_cand_titles.add(ct)
-                deduped_candidates.append(cand)
-
         slots_to_create = []
         if not slot1_exists:
             slots_to_create.append(1)
-        if not slot2_exists and len(deduped_candidates) >= 2:
+        if not slot2_exists and len(options_list) >= 2:
             slots_to_create.append(2)
 
-        slot_options_map = {}
-        for slot in slots_to_create:
-            scored_candidates = []
-            for cand in deduped_candidates:
-                s, r = _evaluate_candidate(cand, slot)
-                scored_candidates.append((s, cand, r))
-            scored_candidates.sort(key=lambda x: x[0], reverse=True)
-
-            chosen_primary = scored_candidates[0][1] if scored_candidates and scored_candidates[0][0] > 0 else (deduped_candidates[0] if deduped_candidates else None)
-            if chosen_primary:
-                cp_top = extract_macro_topic(chosen_primary.get("title", ""), chosen_primary.get("summary", ""), chosen_primary.get("category", ""))
-                cp_toks = _story_tokens(chosen_primary.get("title", ""))
-                cp_yr = str(chosen_primary.get("year", ""))[:4]
-                if cp_top:
-                    day_selected_topics.add(cp_top)
-                if chosen_primary.get("category"):
-                    day_selected_categories.add(chosen_primary.get("category"))
-                day_selected_tokens.append(cp_toks)
-                day_selected_years.add(cp_yr)
-                all_selected_history.append({
-                    "date": current_date,
-                    "slot": slot,
-                    "year": cp_yr,
-                    "topic": cp_top,
-                    "tokens": cp_toks,
-                    "title": chosen_primary.get("title", "")
-                })
-                # Reorganizar as opcoes do slot: primary em 0, seguido dos restantes alternativos
-                remaining_for_slot = [c for c in deduped_candidates if c is not chosen_primary]
-                slot_base = [chosen_primary] + remaining_for_slot[:4]
-                slot_options_map[slot] = slot_base
-                # Remover o primary escolhido para nao repetir no slot seguinte
-                deduped_candidates = [c for c in deduped_candidates if c is not chosen_primary]
+        slot_options_map = select_diverse_slot_options(
+            options_list,
+            current_date,
+            all_selected_history,
+            slots_to_create,
+        )
 
         for slot in slots_to_create:
             post_id = f"{lang}_{date_str}_{slot}"
@@ -2913,7 +4036,15 @@ def main():
             save_progress=True,
         )
 
-        if new_entries_added:
+        topped_up, incomplete = complete_interval_entries(
+            pending_posts,
+            interval_lang,
+            start_date,
+            end_date,
+            source_mode=args.source_mode,
+        )
+
+        if new_entries_added or topped_up:
             save_json(PENDING_POSTS_FILE, pending_posts)
             print("\npending_posts.json atualizado.")
 
@@ -2922,6 +4053,15 @@ def main():
             focus_months={interval_lang: interval_focus_month},
             langs=[interval_lang],
         )
+        # Porta de completude: o workflow nota se algum dia ficou incompleto
+        # (em vez de entregar o lote curto em silencio).
+        if incomplete:
+            print("\n[COMPLETUDE] Dias incompletos no intervalo:")
+            for post_id, reason in incomplete:
+                print(f"  - {post_id}: {reason}")
+            print("[COMPLETUDE] A sair com erro para a falha ser visivel.")
+            raise SystemExit(1)
+        print("\n[COMPLETUDE] Intervalo completo: 5 opcoes por slot e 3 sugestoes por entrada.")
         return
 
     had_refresh_targets, refresh_changed, refresh_focus_month = refresh_marked_post_images(
@@ -2992,23 +4132,36 @@ def main():
                 continue
 
             print(f"[{lang}] A enviar {len(matching_news)} noticias para a IA...")
-            options_list = rank_all_stories_for_day(matching_news, lang)
+            all_selected_history = build_selected_history(pending_posts, lang=lang)
+            options_list = rank_all_stories_for_day(
+                matching_news, lang, selected_history=all_selected_history, current_date=current_date
+            )
             if not options_list:
                 print(f"[{lang}] Falha na IA.")
                 current_date += timedelta(days=1)
                 continue
 
             external_suggestions = generate_external_day_suggestions(current_date, lang, options_list)
-            slot1_base_options = options_list[:5]
-            slot2_base_options = options_list[5:10] if len(options_list) > 5 else options_list
-            slots_to_create = [1, 2] if len(options_list) >= 2 else [1]
+            slots_to_create = []
+            if not slot1_exists:
+                slots_to_create.append(1)
+            if not slot2_exists and len(options_list) >= 2:
+                slots_to_create.append(2)
+            slot_options_map = select_diverse_slot_options(
+                options_list,
+                current_date,
+                all_selected_history,
+                slots_to_create,
+            )
 
             for slot in slots_to_create:
                 post_id = f"{lang}_{date_str}_{slot}"
                 if post_id in existing_ids:
                     continue
                 selected_option = 0
-                base_options = slot1_base_options if slot == 1 else slot2_base_options
+                base_options = slot_options_map.get(slot, [])
+                if not base_options:
+                    continue
                 slot_options = prepare_options_for_review(
                     base_options,
                     lang,
@@ -3042,8 +4195,9 @@ def main():
 
             current_date += timedelta(days=1)
 
+    en_synced = sync_approved_pt_to_en(pending_posts, pool=nvidia_pool)
     sort_pending_posts(pending_posts)
-    if new_entries_added:
+    if new_entries_added or en_synced:
         save_json(PENDING_POSTS_FILE, pending_posts)
         print("\npending_posts.json atualizado.")
 

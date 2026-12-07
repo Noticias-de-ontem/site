@@ -184,15 +184,15 @@ def _is_redundant_description(title, description):
     description_folded = _fold_text_for_compare(description)
     if not title_folded or not description_folded:
         return False
-    if description_folded in title_folded or title_folded in description_folded:
+    if description_folded == title_folded or description_folded in title_folded:
         return True
 
     title_words = {word for word in title_folded.split() if len(word) > 3}
     description_words = {word for word in description_folded.split() if len(word) > 3}
-    if not title_words or not description_words:
+    if len(description_words) < 5 or not title_words:
         return False
     overlap = len(title_words & description_words) / max(len(description_words), 1)
-    return overlap >= 0.72
+    return overlap >= 0.90
 
 
 def _build_background_search_query(title, background_query, category):
@@ -923,6 +923,28 @@ def _title_tokens(title_text, highlight_text):
             for index in range(start, start + len(normalized_highlight)):
                 tokens[index]["highlight"] = True
             break
+
+    # Garante SEMPRE pelo menos 1 a 2 palavras-chave no título destacadas a azul (TITLE_HIGHLIGHT)
+    if tokens and not any(token["highlight"] for token in tokens):
+        _stopwords = {
+            "A", "O", "AS", "OS", "UM", "UMA", "UNS", "UMAS", "DE", "DO", "DA", "DOS", "DAS",
+            "EM", "NO", "NA", "NOS", "NAS", "E", "OU", "COM", "POR", "PARA", "SE", "QUE",
+            "THE", "AN", "IN", "ON", "AT", "TO", "FOR", "OF", "WITH", "BY", "FROM", "AND", "OR", "AS", "IS"
+        }
+        highlighted_count = 0
+        started = False
+        for token in tokens:
+            norm_word = _normalize_for_match(token["text"])
+            if norm_word and norm_word not in _stopwords:
+                token["highlight"] = True
+                highlighted_count += 1
+                started = True
+                if highlighted_count >= 2:
+                    break
+            elif started:
+                break
+        if not any(token["highlight"] for token in tokens):
+            tokens[0]["highlight"] = True
 
     return tokens
 
