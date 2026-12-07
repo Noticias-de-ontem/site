@@ -56520,7 +56520,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-07_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-07_1",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
         "external_suggestions": [],
@@ -56571,7 +56571,14 @@
                 "background_source_url": "",
                 "local_background_path": "site/images/backgrounds/pt_2026-12-07_1-bg.jpg"
             }
-        ]
+        ],
+        "instagram_id": "17963187924015532",
+        "instagram_url": "https://www.instagram.com/p/DgpYqveF2WS/",
+        "published_at": "2026-12-07T12:05:31.866151",
+        "instagram_story_id": "17916164805657622",
+        "facebook_id": "1318455601360516_122117431395541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117431395541219",
+        "facebook_story_id": "1516559230403571"
     },
     {
         "id": "en_2026-12-07_2",
