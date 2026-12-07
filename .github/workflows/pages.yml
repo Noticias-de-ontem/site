@@ -15,6 +15,10 @@ on:
       - "build_arquivo_cdxj_index.py"
       - "scraper.py"
       - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["Daily Instagram Publisher"]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -28,9 +32,10 @@ concurrency:
 
 jobs:
   deploy:
+    if: (github.ref_name == 'main' || github.ref_name == 'master') && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -59,4 +64,14 @@ jobs:
 
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Aguardar a propagação do artefacto
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Repetir deploy do mesmo artefacto
+        id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5

@@ -38,6 +38,10 @@ on:
         default: false
         type: boolean
 
+concurrency:
+  group: pregenerate-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   pregenerate_interval:
     runs-on: ubuntu-latest
@@ -48,6 +52,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup WARP
         timeout-minutes: 10
@@ -94,6 +100,7 @@ jobs:
       - name: Run Pregenerator Script (interval)
         timeout-minutes: 330
         env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -108,26 +115,32 @@ jobs:
           fi
           python -u pregenerator.py --lang pt --start-date "${{ inputs.start_date }}" --end-date "$END_DATE" --source-mode "${{ inputs.source_mode }}"
 
-      - name: Build static site
-        run: python -u build_site.py
-
-      - name: Sync dynamic website
-        env:
-          SITE_API_URL: ${{ secrets.SITE_API_URL }}
-          SITE_SYNC_TOKEN: ${{ secrets.SITE_SYNC_TOKEN }}
-        run: python -u scripts/sync_dynamic_site.py
-
-      - name: Commit and Push changes
-        if: always()
+      - name: Guardar alterações editoriais
+        id: save
+        if: ${{ !cancelled() }}
         run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-
-          for f in pending_posts.json review_pt.html imgbb_uploads.json; do
-            [ -f "$f" ] && git add "$f" || true
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json arquivo_cdxj_state.json images/review; do
+            if [ -e "$path" ]; then git add -- "$path"; fi
           done
-          [ -d images/review ] && git add images/review || true
-          [ -d site ] && git add site || true
-          [ -f arquivo_cdxj_state.json ] && git add arquivo_cdxj_state.json || true
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore: update editorial review queue [skip ci]"
+          git format-patch -1 --binary --stdout > "$RUNNER_TEMP/editorial.patch"
+          # Rebase apenas o commit editorial, numa árvore limpa.
+          git worktree add --detach "$RUNNER_TEMP/editorial" HEAD
+          cd "$RUNNER_TEMP/editorial"
+          for attempt in 1 2 3; do
+            git fetch origin "$GITHUB_REF"
+            git rebase FETCH_HEAD
+            if git push origin "HEAD:$GITHUB_REF"; then exit 0; fi
+            sleep 3
+          done
+          exit 1
 
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: regenerate interval posts [skip ci]" && git pull --rebase --autostash && git push)
+      - name: Conservar o lote em caso de conflito editorial
+        if: ${{ failure() && steps.save.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: editorial-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/editorial.patch

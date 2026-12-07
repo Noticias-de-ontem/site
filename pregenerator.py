@@ -1656,187 +1656,62 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
 
 def generate_external_day_suggestions(date_obj, lang, existing_options=None, exclude_titles=None):
-    global NVIDIA_DISABLED
-
-    if NVIDIA_DISABLED or not nvidia_pool.has_keys():
+    # A data e o texto provêm da lista de acontecimentos daquele dia.
+    feed_url = f"https://{lang}.wikipedia.org/api/rest_v1/feed/onthisday/events/{date_obj:%m/%d}"
+    try:
+        response = requests.get(feed_url, headers={
+            "User-Agent": "NoticiasDeOntem/1.0 (https://github.com/Noticias-de-ontem/site)"
+        }, timeout=25)
+        response.raise_for_status()
+        events = response.json()["events"]
+    except (requests.RequestException, ValueError, KeyError) as exc:
+        print(f"[pregen] Fonte de efemérides indisponível para {date_obj}: {exc}")
         return []
 
-    existing_options = existing_options or []
-    existing_titles = [
-        normalize_text(option.get("title", ""))
-        for option in existing_options
-        if isinstance(option, dict) and normalize_text(option.get("title", ""))
-    ]
-    used_titles = _load_used_external_titles(lang)
-    recent_used_titles = used_titles[-40:]
-    used_titles_prompt = json.dumps(recent_used_titles, ensure_ascii=False) if recent_used_titles else "None yet."
-    audience_guidance = (
-        "Focus primarily on events or cultural moments from Portugal, Portuguese public life, Portuguese media, Portuguese sport, "
-        "or stories with especially strong resonance for a Portuguese audience."
-        if lang == "pt"
-        else "Focus primarily on world events, globally recognisable stories, internet culture, celebrity moments, major sport, "
-        "and internationally relevant events rather than country-specific niche items."
-    )
-    output_language = "Portuguese" if lang == "pt" else "English"
-
-    prompt = f"""
-    You are helping a delayed-news editor find 3 extra historical post ideas for a specific calendar day.
-
-    Calendar day:
-    - day: {date_obj.day}
-    - month: {date_obj.month}
-
-    Language for the output: {output_language}
-
-    CRITICAL RULES:
-    1. STRICT CALENDAR DATE MATCHING:
-       - You MUST only suggest events that actually happened on this exact day: {date_obj.day} of {date_obj.strftime('%B')}.
-       - Do NOT suggest events from other dates. For example, if today is in July, do NOT suggest the Carnation Revolution (which happened on April 25th), do NOT suggest Christmas, and do NOT suggest any other off-season events.
-    2. CATEGORY AND CONTENT LANGUAGE (STRICTLY PORTUGUESE):
-       - Since the language is {lang.upper()}, ALL fields ("title", "summary", "category") MUST be written 100% in European Portuguese!
-       - NEVER use English titles or phrasing (e.g. write 'Estreia de Morte e Vida de Fernando Pessoa', NEVER 'Premiere of...').
-       - Use categories like: POLÍTICA, DESPORTO, CULTURA, SOCIEDADE, CIÊNCIA, NACIONAL, MUNDIAL, ESTRELA, CURIOSO. Never use English words.
-    3. NO DEATHS:
-       - Do NOT suggest any events about deaths, passings, murders, violence, or violent tragedies.
-    4. HISTORICAL ACCURACY (PORTUGAL):
-       - The dictatorship in Portugal (Estado Novo) lasted from 1933 until the Carnation Revolution on April 25, 1974. Never refer to 1960 or any other year as the end of the dictatorship.
-    5. ENDURING EDITORIAL VALUE:
-       - Prefer events that remain meaningful without relying on an anniversary number, institutional greeting, or ceremonial publicity.
-       - Anniversary coverage is only suitable when it contains a substantive event or lasting cultural, social, scientific, sporting, or political consequence.
-
-    Audience guidance:
-    {audience_guidance}
-
-    Existing archive-backed titles already available in the local database:
-    {json.dumps(existing_titles, ensure_ascii=False)}
-
-    Events already suggested on other days (do NOT repeat these or near-duplicates):
-    {used_titles_prompt}
-
-    Task:
-    1. Suggest exactly 3 historical events, moments, or culturally important stories tied exactly to this calendar day and month.
-    2. These suggestions should be independent from the local archive and can come from your own general knowledge base.
-    3. Prefer high-confidence, recognisable events rather than obscure ones.
-    4. Try not to duplicate the existing archive-backed titles above.
-    5. Mix seriousness and virality well when possible.
-    6. In each suggestion, include the exact "day" and "month" of the event as numbers, matching the calendar day above (day {date_obj.day}, month {date_obj.month}).
-
-    Return strict JSON as an object with a "suggestions" array containing exactly 3 objects:
-    {{
-      "suggestions": [
-        {{
-          "year": "YYYY",
-          "day": {date_obj.day},
-          "month": {date_obj.month},
-          "category": "SHORT CATEGORY IN PORTUGUESE (e.g., CULTURA, DESPORTO)",
-          "title": "Short headline idea",
-          "summary": "1 sentence on why this matters or could work well as a post"
-        }}
-      ]
-    }}
-    """
-
-    # Acumular ate 3 sugestoes validas em varias tentativas (antes: devolvia
-    # 1-2 sem voltar a pedir). Titulos ja aceites e exclude_titles nunca voltam.
-    exclude_set = {normalize_text(t) for t in (exclude_titles or []) if normalize_text(t)}
-    accepted = []
-    accepted_titles = set()
-    max_attempts = 5
-    minute_waits = 0
-    max_minute_waits = 3
-    attempt = 0
-    while attempt < max_attempts:
-        if not nvidia_pool.has_keys():
-            break
+    excluded = set(exclude_titles or []) | set(_load_used_external_titles(lang))
+    existing = [o.get("title", "") for o in existing_options or []]
+    candidates = []
+    for event in events:
+        title = normalize_text(event.get("text", ""))
+        year = event.get("year")
+        if not title or not isinstance(year, int) or not 1 <= year < date_obj.year:
+            continue
+        if title in excluded or any(len(_story_tokens(title) & _story_tokens(s)) >= 3 for s in existing):
+            continue
+        if re.search(r"mort[eo]|morr(e|em)|assassin|massacr|atentad|homic|killed|dies|murder|bombarde", title, re.I):
+            continue
+        pages = event.get("pages") or []
+        source = next((p["content_urls"]["desktop"]["page"] for p in pages
+                       if p.get("content_urls", {}).get("desktop", {}).get("page")), feed_url)
+        candidates.append({"year": str(year), "day": date_obj.day, "month": date_obj.month,
+                           "category": infer_category_from_text(title, lang), "title": title,
+                           "summary": title, "source_url": source, "date_source_url": feed_url})
+        excluded.add(title)
+    candidates.sort(key=lambda c: score_nvidia_candidate(
+        {"title": c["title"], "caption": c["title"], "date": c["year"]}), reverse=True)
+    chosen = candidates[:3]
+    if len(candidates) > 3 and nvidia_pool.has_keys() and not NVIDIA_DISABLED:
+        titles = [item["title"] for item in candidates]
+        prompt = (
+            "Escolhe três acontecimentos distintos com interesse para o público português. "
+            "Privilegia ações concretas e impacto duradouro. Devolve apenas JSON "
+            'no formato {"indices":[0,1,2]}, com índices da lista a começar em zero. '
+            + json.dumps(titles, ensure_ascii=False)
+        )
         try:
-            response_text = nvidia_pool.chat_json(prompt, model=NVIDIA_MODEL)
-            save_key_status_to_file()
-            payload = json.loads(response_text or "{}")
-            if isinstance(payload, dict):
-                payload = payload.get("suggestions", [])
-            elif not isinstance(payload, list):
-                payload = []
-            if not isinstance(payload, list):
-                attempt += 1
-                continue
-
-            new_here = []
-            for item in payload[:3]:
-                if not isinstance(item, dict):
-                    continue
-                sug_day = _parse_day_month(item.get("day"))
-                sug_month = _parse_day_month(item.get("month"))
-                if sug_day != date_obj.day or sug_month != date_obj.month:
-                    print(f"[pregen] sugestao externa descartada (data errada): {normalize_text(item.get('title', ''))[:60]}")
-                    continue
-                sug_title = normalize_text(item.get("title", ""))
-                sug_year = normalize_text(item.get("year", ""))
-                if not sug_title or not sug_year:
-                    continue
-                if sug_title in accepted_titles or sug_title in exclude_set:
-                    print(f"[pregen] sugestao externa descartada (repetida): {sug_title[:60]}")
-                    continue
-                if sug_title in used_titles:
-                    print(f"[pregen] sugestao externa descartada (repetida): {sug_title[:60]}")
-                    continue
-                sug_toks = _story_tokens(sug_title)
-                if any(len(sug_toks & _story_tokens(used)) >= 3 for used in used_titles[-200:]):
-                    print(f"[pregen] sugestao externa descartada (quase-duplicada): {sug_title[:60]}")
-                    continue
-                new_here.append(
-                    {
-                        "year": sug_year,
-                        "day": sug_day,
-                        "month": sug_month,
-                        "category": normalize_text(item.get("category", ""), uppercase=True),
-                        "title": sug_title,
-                        "summary": normalize_text(item.get("summary", "")),
-                    }
-                )
-            for sug in new_here:
-                if len(accepted) >= 3:
-                    break
-                if sug["title"] not in accepted_titles:
-                    accepted.append(sug)
-                    accepted_titles.add(sug["title"])
-            if len(accepted) >= 3:
-                break
-            attempt += 1
-            if attempt < max_attempts:
-                print(f"[pregen] sugestoes externas incompletas ({len(accepted)}/3); nova tentativa ({attempt + 1}/{max_attempts}).")
+            indices = json.loads(nvidia_pool.chat_json(prompt, timeout=90))["indices"]
+            if (isinstance(indices, list) and len(indices) == 3
+                    and all(type(i) is int and 0 <= i < len(candidates) for i in indices)
+                    and len(set(indices)) == 3):
+                chosen = [candidates[i] for i in indices]
+        except (ValueError, KeyError, TypeError, RuntimeError, requests.RequestException) as exc:
+            print(f"[pregen] Ordenação editorial local das sugestões: {exc}")
         except Exception as exc:
-            err_msg = str(exc).lower()
-            is_quota = "429" in err_msg or "exhausted" in err_msg or "limit" in err_msg or "quota" in err_msg
-            is_minute_limit = is_quota and "minute" in err_msg and "day" not in err_msg and "daily" not in err_msg
-            if is_minute_limit:
-                # Limite de minuto: esperar ~60s e retomar o mesmo trabalho.
-                # Nao falha nem conta como tentativa.
-                if minute_waits < max_minute_waits:
-                    minute_waits += 1
-                    print(f"[NVIDIA] limite de minuto nas sugestoes; a aguardar 60s ({minute_waits}/{max_minute_waits}) e a retomar...")
-                    import time
-                    time.sleep(60)
-                    continue
-                print("[NVIDIA] limite de minuto persistente nas sugestoes; a devolver o que ha.")
-                break
-            if is_quota:
-                if ("day" in err_msg or "daily" in err_msg) and "minute" not in err_msg:
-                    print(f"\n[NVIDIA] {get_current_key_info()} atingiu limite de API nas sugestoes. A rodar...")
-                    nvidia_pool.mark_current_exhausted()
-                if rotate_nvidia_client():
-                    continue
-            print(f"[NVIDIA] Erro nas sugestoes (tentativa {attempt + 1}/{max_attempts}): {exc}")
-            attempt += 1
-            if attempt < max_attempts:
-                import time
-                time.sleep(2)
-            else:
-                if any(marker in str(exc).lower() for marker in NVIDIA_ERROR_MARKERS):
-                    NVIDIA_DISABLED = True
-                    print(f"[{lang}] NVIDIA indisponivel nas sugestoes externas: {exc}")
-    if accepted:
-        _record_used_external_titles(lang, [s.get("title", "") for s in accepted])
-    return accepted[:3]
+            # O cliente pode sinalizar especificamente o esgotamento da quota.
+            print(f"[pregen] IA indisponível para ordenar sugestões: {exc}")
+    if chosen:
+        _record_used_external_titles(lang, [item["title"] for item in chosen])
+    return chosen
 
 
 def month_key(date_obj):
@@ -1877,6 +1752,7 @@ def normalize_pending_post(post):
             continue
         external_suggestions.append(
             {
+                **{k: suggestion[k] for k in ("day", "month", "source_url", "date_source_url") if k in suggestion},
                 "year": normalize_text(suggestion.get("year", "")),
                 "category": normalize_text(suggestion.get("category", ""), uppercase=True),
                 "title": normalize_text(suggestion.get("title", "")),
@@ -3756,8 +3632,8 @@ def sync_remote_huggingface_cdxj(start_date, end_date):
                     return None
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
-                list(executor.map(_dl, missing))
-            print(f"[Hugging Face] {len(missing)} ficheiros sincronizados com sucesso.")
+                synced = sum(result is not None for result in executor.map(_dl, missing))
+            print(f"[Hugging Face] {synced}/{len(missing)} ficheiros sincronizados.")
         else:
             print(
                 f"[Hugging Face] Ficheiros CDXJ remotos para {start_date} a {end_date} já presentes localmente ({len(target_files)} ficheiros)."
@@ -3835,6 +3711,12 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
     while current_date <= end_date:
         date_str = current_date.strftime("%Y-%m-%d")
         day_changed = False
+        day_suggestions = []
+        day_entries = [p for p in pending_posts if p.get("lang") == lang and p.get("date") == date_str]
+        for sibling in day_entries:
+            for suggestion in sibling.get("external_suggestions") or []:
+                if suggestion.get("date_source_url") and suggestion not in day_suggestions:
+                    day_suggestions.append(suggestion)
         for slot in (1, 2):
             post_id = f"{lang}_{date_str}_{slot}"
             entry = next(
@@ -3842,6 +3724,7 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
                 None,
             )
             if entry is None:
+                incomplete.append((post_id, "slot em falta"))
                 continue
             if str(entry.get("status", "pending")).lower() != "pending":
                 continue
@@ -3850,9 +3733,14 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
             suggestions = entry.get("external_suggestions") or []
             if len(suggestions) < 3:
                 exclude = [s.get("title", "") for s in suggestions if isinstance(s, dict)]
-                extra = generate_external_day_suggestions(
-                    current_date, lang, entry.get("options") or [], exclude_titles=exclude
-                )
+                extra = [s for s in day_suggestions if s.get("title") not in exclude]
+                if len(extra) + len(suggestions) < 3:
+                    fresh = generate_external_day_suggestions(
+                        current_date, lang, [o for p in day_entries for o in p.get("options") or []],
+                        exclude_titles=exclude + [s["title"] for s in extra],
+                    )
+                    day_suggestions.extend(fresh)
+                    extra.extend(fresh)
                 seen = {normalize_text(s.get("title", "")) for s in suggestions if isinstance(s, dict)}
                 for sug in extra:
                     if len(suggestions) >= 3:

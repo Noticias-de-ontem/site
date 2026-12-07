@@ -27,6 +27,7 @@ on:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:
@@ -103,12 +104,9 @@ jobs:
           if ! git diff --staged --quiet; then
             git commit -m "chore: update publish state"
             for attempt in 1 2 3; do
-              git pull --rebase --autostash origin main || true
-              if git push origin main; then
-                echo "Push efetuado com sucesso."
-                break
-              fi
-              echo "Tentativa $attempt falhou ao dar push; a tentar novamente..."
+              git pull --rebase --autostash origin "$GITHUB_REF"
+              if git push origin "HEAD:$GITHUB_REF"; then exit 0; fi
               sleep 3
             done
+            exit 1
           fi

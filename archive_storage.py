@@ -58,6 +58,7 @@ class block_lock:
 ROOT_DIR = os.path.dirname(__file__)
 LANG_DIRS = {
     "pt": os.path.join(ROOT_DIR, "pt"),
+    "en": os.path.join(ROOT_DIR, "en"),
 }
 TOTAL_DAY_BLOCKS = 366
 LEAP_REFERENCE_YEAR = 2000
