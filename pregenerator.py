@@ -1633,6 +1633,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             err_msg = str(e).lower()
             is_quota = "429" in err_msg or "exhausted" in err_msg or "limit" in err_msg or "quota" in err_msg
             if is_quota:
+                if "minute" in err_msg and "day" not in err_msg and "daily" not in err_msg:
+                    # Limite de minuto: esperar ~60s e retomar; o fallback
+                    # local so entra se as tentativas se esgotarem.
+                    print("[NVIDIA] limite de minuto na pre-geracao; a aguardar 60s e a retomar...")
+                    import time
+                    time.sleep(60)
+                    continue
                 if ("day" in err_msg or "daily" in err_msg) and "minute" not in err_msg:
                     print(f"\n[NVIDIA] {get_current_key_info()} atingiu limite de API na pre-geracao. A rodar...")
                     nvidia_pool.mark_current_exhausted()
@@ -1648,7 +1655,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     return build_fallback_options(news_items, lang)
 
 
-def generate_external_day_suggestions(date_obj, lang, existing_options=None):
+def generate_external_day_suggestions(date_obj, lang, existing_options=None, exclude_titles=None):
     global NVIDIA_DISABLED
 
     if NVIDIA_DISABLED or not nvidia_pool.has_keys():
@@ -1729,8 +1736,16 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
     }}
     """
 
-    max_retries = 3
-    for attempt in range(max_retries):
+    # Acumular ate 3 sugestoes validas em varias tentativas (antes: devolvia
+    # 1-2 sem voltar a pedir). Titulos ja aceites e exclude_titles nunca voltam.
+    exclude_set = {normalize_text(t) for t in (exclude_titles or []) if normalize_text(t)}
+    accepted = []
+    accepted_titles = set()
+    max_attempts = 5
+    minute_waits = 0
+    max_minute_waits = 3
+    attempt = 0
+    while attempt < max_attempts:
         if not nvidia_pool.has_keys():
             break
         try:
@@ -1742,9 +1757,10 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
             elif not isinstance(payload, list):
                 payload = []
             if not isinstance(payload, list):
-                return []
+                attempt += 1
+                continue
 
-            suggestions = []
+            new_here = []
             for item in payload[:3]:
                 if not isinstance(item, dict):
                     continue
@@ -1757,6 +1773,9 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
                 sug_year = normalize_text(item.get("year", ""))
                 if not sug_title or not sug_year:
                     continue
+                if sug_title in accepted_titles or sug_title in exclude_set:
+                    print(f"[pregen] sugestao externa descartada (repetida): {sug_title[:60]}")
+                    continue
                 if sug_title in used_titles:
                     print(f"[pregen] sugestao externa descartada (repetida): {sug_title[:60]}")
                     continue
@@ -1764,7 +1783,7 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
                 if any(len(sug_toks & _story_tokens(used)) >= 3 for used in used_titles[-200:]):
                     print(f"[pregen] sugestao externa descartada (quase-duplicada): {sug_title[:60]}")
                     continue
-                suggestions.append(
+                new_here.append(
                     {
                         "year": sug_year,
                         "day": sug_day,
@@ -1774,31 +1793,50 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None):
                         "summary": normalize_text(item.get("summary", "")),
                     }
                 )
-            if not suggestions and attempt < max_retries - 1:
-                print(f"[pregen] sugestoes externas todas rejeitadas; nova tentativa ({attempt + 2}/{max_retries}).")
-                continue
-            if suggestions:
-                _record_used_external_titles(lang, [s.get("title", "") for s in suggestions])
-            return suggestions
+            for sug in new_here:
+                if len(accepted) >= 3:
+                    break
+                if sug["title"] not in accepted_titles:
+                    accepted.append(sug)
+                    accepted_titles.add(sug["title"])
+            if len(accepted) >= 3:
+                break
+            attempt += 1
+            if attempt < max_attempts:
+                print(f"[pregen] sugestoes externas incompletas ({len(accepted)}/3); nova tentativa ({attempt + 1}/{max_attempts}).")
         except Exception as exc:
             err_msg = str(exc).lower()
             is_quota = "429" in err_msg or "exhausted" in err_msg or "limit" in err_msg or "quota" in err_msg
+            is_minute_limit = is_quota and "minute" in err_msg and "day" not in err_msg and "daily" not in err_msg
+            if is_minute_limit:
+                # Limite de minuto: esperar ~60s e retomar o mesmo trabalho.
+                # Nao falha nem conta como tentativa.
+                if minute_waits < max_minute_waits:
+                    minute_waits += 1
+                    print(f"[NVIDIA] limite de minuto nas sugestoes; a aguardar 60s ({minute_waits}/{max_minute_waits}) e a retomar...")
+                    import time
+                    time.sleep(60)
+                    continue
+                print("[NVIDIA] limite de minuto persistente nas sugestoes; a devolver o que ha.")
+                break
             if is_quota:
                 if ("day" in err_msg or "daily" in err_msg) and "minute" not in err_msg:
                     print(f"\n[NVIDIA] {get_current_key_info()} atingiu limite de API nas sugestoes. A rodar...")
                     nvidia_pool.mark_current_exhausted()
                 if rotate_nvidia_client():
                     continue
-            print(f"[NVIDIA] Erro nas sugestoes (tentativa {attempt + 1}/{max_retries}): {exc}")
-            if attempt < max_retries - 1:
+            print(f"[NVIDIA] Erro nas sugestoes (tentativa {attempt + 1}/{max_attempts}): {exc}")
+            attempt += 1
+            if attempt < max_attempts:
                 import time
                 time.sleep(2)
             else:
                 if any(marker in str(exc).lower() for marker in NVIDIA_ERROR_MARKERS):
                     NVIDIA_DISABLED = True
                     print(f"[{lang}] NVIDIA indisponivel nas sugestoes externas: {exc}")
-                return []
-    return []
+    if accepted:
+        _record_used_external_titles(lang, [s.get("title", "") for s in accepted])
+    return accepted[:3]
 
 
 def month_key(date_obj):
@@ -3728,6 +3766,127 @@ def sync_remote_huggingface_cdxj(start_date, end_date):
         print(f"[Hugging Face] Aviso ao sincronizar CDXJ ({exc}).")
 
 
+def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode=""):
+    """Gera as opcoes em falta para um slot existente, sem tocar nas que
+    ja la estao. Devolve True se acrescentou alguma opcao."""
+    date_str = current_date.strftime("%Y-%m-%d")
+    slot = int(entry.get("slot", 1) or 1)
+    existing_titles = set()
+    for p in pending_posts:
+        if p.get("lang") == lang and p.get("date") == date_str:
+            for opt in p.get("options") or []:
+                title = normalize_text(opt.get("title", ""))
+                if title:
+                    existing_titles.add(title)
+    matching_news = get_news_for_generation(current_date, lang, source_mode=source_mode)
+    if not matching_news:
+        print(f"[{lang}] {date_str} slot {slot}: sem noticias para completar opcoes.")
+        return False
+    added_any = False
+    # Historico construido uma vez: as escolhas de cada ronda acumulam nele,
+    # por isso a ronda seguinte ja penaliza o tema/categoria do que foi
+    # acrescentado na ronda anterior.
+    all_selected_history = build_selected_history(pending_posts, lang=lang)
+    for round_no in range(3):
+        need = 5 - len(entry.get("options") or [])
+        if need <= 0:
+            break
+        options_list = rank_all_stories_for_day(
+            matching_news, lang, selected_history=all_selected_history, current_date=current_date
+        )
+        if not options_list:
+            print(f"[{lang}] {date_str} slot {slot}: sem candidatos (ronda {round_no + 1}).")
+            break
+        fresh = [o for o in options_list if normalize_text(o.get("title", "")) not in existing_titles]
+        if not fresh:
+            print(f"[{lang}] {date_str} slot {slot}: candidatos repetidos (ronda {round_no + 1}).")
+            continue
+        slot_map = select_diverse_slot_options(fresh, current_date, all_selected_history, [slot])
+        chosen = slot_map.get(slot, [])[:need]
+        if not chosen:
+            print(f"[{lang}] {date_str} slot {slot}: nenhuma opcao passou as regras (ronda {round_no + 1}).")
+            continue
+        # -1 nao corresponde a nenhuma opcao: nenhuma imagem e renderizada
+        # (so a opcao selecionada tem preview); as novas ficam como as
+        # restantes opcoes nao selecionadas.
+        prepared = prepare_options_for_review(
+            chosen, lang, date_str, matching_news=matching_news, selected_option_index=-1
+        )
+        for opt in prepared:
+            title = normalize_text(opt.get("title", ""))
+            if title and title not in existing_titles:
+                entry.setdefault("options", []).append(opt)
+                existing_titles.add(title)
+                added_any = True
+        print(f"[{lang}] {date_str} slot {slot}: +{len(prepared)} opcoes (ronda {round_no + 1}).")
+    return added_any
+
+
+def complete_interval_entries(pending_posts, lang, start_date, end_date, source_mode=""):
+    """Completar entradas existentes do intervalo: 5 opcoes por slot e
+    3 sugestoes externas por entrada. So toca em entradas 'pending';
+    nunca altera opcoes/sugestoes existentes nem o estado, a opcao
+    selecionada ou registos de publicacao. Devolve (alterado, incompletos),
+    onde incompletos e a lista de (post_id, motivo) que ficou por completar."""
+    os.makedirs("temp_pregen", exist_ok=True)
+    incomplete = []
+    topped_up = False
+    current_date = start_date
+    while current_date <= end_date:
+        date_str = current_date.strftime("%Y-%m-%d")
+        day_changed = False
+        for slot in (1, 2):
+            post_id = f"{lang}_{date_str}_{slot}"
+            entry = next(
+                (p for p in pending_posts if p.get("id") == post_id),
+                None,
+            )
+            if entry is None:
+                continue
+            if str(entry.get("status", "pending")).lower() != "pending":
+                continue
+            entry_changed = False
+            # --- sugestoes externas: completar ate 3 ---
+            suggestions = entry.get("external_suggestions") or []
+            if len(suggestions) < 3:
+                exclude = [s.get("title", "") for s in suggestions if isinstance(s, dict)]
+                extra = generate_external_day_suggestions(
+                    current_date, lang, entry.get("options") or [], exclude_titles=exclude
+                )
+                seen = {normalize_text(s.get("title", "")) for s in suggestions if isinstance(s, dict)}
+                for sug in extra:
+                    if len(suggestions) >= 3:
+                        break
+                    if normalize_text(sug.get("title", "")) in seen:
+                        continue
+                    suggestions.append(sug)
+                    seen.add(normalize_text(sug.get("title", "")))
+                entry["external_suggestions"] = suggestions
+                entry_changed = True
+            # --- opcoes: completar ate 5 ---
+            if len(entry.get("options") or []) < 5:
+                if _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode):
+                    entry_changed = True
+            if entry_changed:
+                # Normalizar so a entrada tocada (networks/relevance das
+                # opcoes novas, como no fluxo original); o resto ja estava
+                # normalizado no load e nao muda.
+                normalize_pending_post(entry)
+                day_changed = True
+            if len(entry.get("external_suggestions") or []) < 3:
+                incomplete.append((post_id, f"sugestoes externas {len(entry.get('external_suggestions') or [])}/3"))
+            if len(entry.get("options") or []) < 5:
+                incomplete.append((post_id, f"opcoes {len(entry.get('options') or [])}/5"))
+        if day_changed:
+            topped_up = True
+            sort_pending_posts(pending_posts)
+            save_json(PENDING_POSTS_FILE, pending_posts)
+            print(f"[{lang}] {date_str}: entradas completadas e guardadas.")
+        current_date += timedelta(days=1)
+    sort_pending_posts(pending_posts)
+    return topped_up, incomplete
+
+
 def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_date, source_mode="", save_progress=False):
     os.makedirs("temp_pregen", exist_ok=True)
     sync_remote_huggingface_cdxj(start_date, end_date)
@@ -3877,7 +4036,15 @@ def main():
             save_progress=True,
         )
 
-        if new_entries_added:
+        topped_up, incomplete = complete_interval_entries(
+            pending_posts,
+            interval_lang,
+            start_date,
+            end_date,
+            source_mode=args.source_mode,
+        )
+
+        if new_entries_added or topped_up:
             save_json(PENDING_POSTS_FILE, pending_posts)
             print("\npending_posts.json atualizado.")
 
@@ -3886,6 +4053,15 @@ def main():
             focus_months={interval_lang: interval_focus_month},
             langs=[interval_lang],
         )
+        # Porta de completude: o workflow nota se algum dia ficou incompleto
+        # (em vez de entregar o lote curto em silencio).
+        if incomplete:
+            print("\n[COMPLETUDE] Dias incompletos no intervalo:")
+            for post_id, reason in incomplete:
+                print(f"  - {post_id}: {reason}")
+            print("[COMPLETUDE] A sair com erro para a falha ser visivel.")
+            raise SystemExit(1)
+        print("\n[COMPLETUDE] Intervalo completo: 5 opcoes por slot e 3 sugestoes por entrada.")
         return
 
     had_refresh_targets, refresh_changed, refresh_focus_month = refresh_marked_post_images(
