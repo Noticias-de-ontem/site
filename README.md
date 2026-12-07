@@ -87,6 +87,10 @@ Modos de fonte: `local` (blocos `pt/*.json` recolhidos), `local-first`, `arquivo
 
 ## Preparar posts e revisão
 
+A fila de revisão pode ser preparada progressivamente com o workflow `Pregenerate One Review Day`, que acrescenta uma data por execução. Para criar a reserva inicial de cerca de dois meses, executa `Pregenerate PT Interval Review Queue` com um intervalo de 60 dias. A geração diária continua a partir do dia seguinte ao último dia já presente na fila.
+
+No GitHub, os workflows agendados só correm a partir da branch predefinida do repositório. O agendamento de `teste` fica ativo quando esta for a branch predefinida. Até lá, o workflow pode ser iniciado manualmente escolhendo a branch `teste`.
+
 Alternativa direta ao `popular_site`:
 
 ```cmd

@@ -2057,7 +2057,7 @@ def get_news_with_arquivo_first(date_obj, lang):
         has_cdxj = any(arquivo_cdxj_paths_for_day(y, date_obj.month, date_obj.day) for y in range(1996, 2026))
         if has_cdxj:
             print(f"[{lang}][Arquivo.pt/CDXJ] A ler notícias do dia a partir dos ficheiros CDXJ locais...")
-            arquivo_news = get_today_news_from_arquivo(lang, date_obj.month, date_obj.day, max_items=24)
+            arquivo_news = get_today_news_from_arquivo(lang, date_obj.month, date_obj.day, max_items=30)
             if arquivo_news:
                 print(f"[{lang}][Arquivo.pt/CDXJ] Obtidos {len(arquivo_news)} artigos a partir do índice CDXJ.")
         else:

@@ -364,7 +364,7 @@ def score_arquivo_candidate(item):
 
 def select_arquivo_candidate_pool(candidate_articles, max_total=ARQUIVO_AI_MAX_CANDIDATES):
     indexed = list(enumerate(candidate_articles))
-    if len(indexed) <= max_total:
+    if max_total <= 0 or len(indexed) <= max_total:
         return indexed
 
     # Group by year first so 2000-2017 get equal representation alongside 2018-2025
@@ -666,7 +666,8 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
             ).strip()
             if not url.startswith(("http://", "https://")):
                 continue
-            if url in seen_urls or url in local_seen:
+            capture_key = (str(year), url)
+            if capture_key in seen_urls or url in local_seen:
                 continue
             domain = source_domain_for_url(url, sources)
             if not domain:
@@ -727,21 +728,7 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
                 }
             )
             local_seen.add(url)
-
-    if len(candidates) > 35:
-        candidates.sort(key=score_arquivo_candidate, reverse=True)
-        # Keep top candidates while preserving domain diversity
-        diverse = []
-        domain_counts = {}
-        for c in candidates:
-            d = c.get("domain", "")
-            if domain_counts.get(d, 0) >= 6:
-                continue
-            diverse.append(c)
-            domain_counts[d] = domain_counts.get(d, 0) + 1
-            if len(diverse) >= 30:
-                break
-        candidates = diverse
+            seen_urls.add(capture_key)
 
     return candidates
 
@@ -845,7 +832,8 @@ def filter_headlines_with_ai(candidate_articles, lang, max_items=15):
 
     headlines_text = ""
     for prompt_idx, (_original_idx, art) in enumerate(candidate_pool):
-        headlines_text += f"{prompt_idx}: {art['title']} (Fonte: {art['domain']})\n"
+        context = compact_text(art.get("global_context") or art.get("snippet") or "", limit=280)
+        headlines_text += f"{prompt_idx}: {art['title']} (Fonte: {art['domain']}) Contexto: {context}\n"
 
     prompt = f"""You are the editorial director selecting archival news headlines from this calendar day across different years.
 Your task is to select up to {max_items} distinct index numbers of headlines (covering diverse years and topics) strictly following these objective editorial standards:
@@ -979,7 +967,7 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
         cdxj_candidates = load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls)
         if cdxj_candidates:
             candidate_articles.extend(cdxj_candidates)
-            seen_urls.update(item["url"] for item in cdxj_candidates)
+            seen_urls.update((str(item["year"]), item["url"]) for item in cdxj_candidates)
             print(f"[{lang}][Arquivo.pt][CDXJ] Ano {year}: {len(cdxj_candidates)} candidatos lidos do indice local.")
 
     # 2. Só recorrer a pesquisa online (textsearch/homepages) se o índice local não tiver candidatos suficientes
@@ -1096,7 +1084,8 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
                             if not matched_domain:
                                 continue
 
-                            if url not in seen_urls:
+                            capture_key = (str(year), url)
+                            if capture_key not in seen_urls:
                                 all_extracted.append({
                                     "url": url,
                                     "title": f"[{year}] {title}",
@@ -1105,7 +1094,7 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
                                     "domain": matched_domain,
                                     "year": year
                                 })
-                                seen_urls.add(url)
+                                seen_urls.add(capture_key)
 
             if not all_extracted and not homepage_disabled:
                 year_homepage_failures = 0
@@ -1147,7 +1136,8 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
                             url = urljoin(src["url"], href)
 
                         path = url.lower()
-                        if src["domain"] not in path or url in seen_urls:
+                        capture_key = (str(year), url)
+                        if src["domain"] not in path or capture_key in seen_urls:
                             continue
 
                         title_lower = title.lower()
@@ -1197,7 +1187,7 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
                             "domain": src["domain"],
                             "year": year
                         })
-                        seen_urls.add(url)
+                        seen_urls.add(capture_key)
 
             if all_extracted:
                 candidate_articles.extend(all_extracted)
@@ -1215,6 +1205,8 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
 
     print(f"[{lang}][Arquivo.pt] Encontrados {len(candidate_articles)} candidatos no total de todos os anos. A selecionar com a IA...")
 
+    # Score the complete archive list locally, then ask the model to rank a
+    # broad, year-balanced shortlist. Full page downloads happen only after it.
     selected_indices = filter_headlines_with_ai(candidate_articles, lang, max_items=max_items)
     if not selected_indices:
         selected_indices = select_arquivo_fallback_indexes(candidate_articles, max_total=max_items)
@@ -1330,6 +1322,11 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
             if item:
                 matching_news.append(item)
 
+    print(
+        f"[{lang}][Arquivo.pt] Conteúdo recuperado para {len(matching_news)}/"
+        f"{len(selected_indices)} notícias da shortlist, a partir de "
+        f"{len(candidate_articles)} candidatos analisados."
+    )
     return matching_news
 
 

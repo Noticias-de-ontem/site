@@ -1,0 +1,74 @@
+name: Pregenerate One Review Day
+
+on:
+  schedule:
+    - cron: '15 7 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: pregenerate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pregenerate:
+    if: github.ref_name == 'teste'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.6'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Choose next date
+        id: date
+        run: echo "value=$(python scripts/next_review_date.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Generate the day's review
+        timeout-minutes: 300
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PYTHONUNBUFFERED: "1"
+          IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ARQUIVO_TEXTSEARCH_TIMEOUT: "90"
+          ARQUIVO_HOMEPAGE_TIMEOUT: "60"
+          ARQUIVO_CACHE_CURL_TIMEOUT: "90"
+        run: >-
+          python -u pregenerator.py --lang pt
+          --start-date "${{ steps.date.outputs.value }}"
+          --end-date "${{ steps.date.outputs.value }}"
+          --source-mode arquivo-first
+
+      - name: Build review page
+        run: python -u build_site.py
+
+      - name: Save review queue
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json images/review; do
+            if [ -e "$path" ]; then git add -- "$path"; fi
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore: generate daily review queue [skip ci]"
+          for attempt in 1 2 3; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase "origin/$GITHUB_REF_NAME"
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            sleep 3
+          done
+          exit 1
