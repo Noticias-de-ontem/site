@@ -28461,7 +28461,7 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 81.4,
+                    "weighted_score": 82.8,
                     "justification": "Dissolução da Assembleia levou a eleições antecipadas em 2005.",
                     "lang": "pt"
                 },
@@ -28513,7 +28513,7 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 80.7,
+                    "weighted_score": 80.0,
                     "justification": "Caso judicial mais conhecido dos últimos anos em Portugal.",
                     "lang": "pt"
                 },
@@ -28565,7 +28565,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 75.7,
+                    "weighted_score": 75.5,
                     "justification": "Voos secretos da CIA com escala em Portugal.",
                     "lang": "pt"
                 },
@@ -28617,10 +28617,9 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 76.4,
+                    "weighted_score": 77.2,
                     "justification": "Maior investigação de fraude fiscal alarga-se às construtoras.",
-                    "lang": "pt",
-                    "justification_en": "Major fraud investigation broadens scope to include construction sector firms."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20200204210955id_/https://www.publico.pt/2006/12/07/economia/noticia/operacao-furacao-atinge-mais-tres-construtoras-1278990",
                 "source_platform": "",
@@ -28670,7 +28669,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 50.0
                     },
-                    "weighted_score": 59.3,
+                    "weighted_score": 60.2,
                     "justification": "Resultados do PISA com elogio da OCDE.",
                     "lang": "pt"
                 },
@@ -28722,7 +28721,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 71.4,
+                    "weighted_score": 73.0,
                     "justification": "Multa da Comissão Europeia por cartel nas taxas Euribor.",
                     "lang": "pt"
                 },
@@ -28774,7 +28773,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 45.0
                     },
-                    "weighted_score": 57.9,
+                    "weighted_score": 59.8,
                     "justification": "Greve nacional na CP com o longo curso parado.",
                     "lang": "pt"
                 },
@@ -28826,7 +28825,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 73.6,
+                    "weighted_score": 73.5,
                     "justification": "Desfecho prisional do caso Face Oculta.",
                     "lang": "pt"
                 },
@@ -28868,7 +28867,7 @@
                 "summary_en": "WTO seals first global trade deal.",
                 "body_en": "The World Trade Organization reached in Bali the first global trade agreement in its history, with an estimated impact of 700 billion on the world economy.",
                 "relevance": {
-                    "level": 1,
+                    "level": 2,
                     "scores": {
                         "impacto_historico": 90.0,
                         "dimensao_impacto": 90.0,
@@ -28878,7 +28877,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 85.0
                     },
-                    "weighted_score": 85.7,
+                    "weighted_score": 87.0,
                     "justification": "Primeiro acordo comercial global da história da OMC.",
                     "lang": "pt"
                 },
@@ -28920,7 +28919,7 @@
                 "summary_en": "User fees to fall in 2016.",
                 "body_en": "The Health Minister announced a cut in user fees for 2016.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 55.0,
                         "dimensao_impacto": 60.0,
@@ -28930,7 +28929,7 @@
                         "relevancia_mediatica": 55.0,
                         "singularidade": 40.0
                     },
-                    "weighted_score": 52.1,
+                    "weighted_score": 54.0,
                     "justification": "Descida das taxas moderadoras anunciada.",
                     "lang": "pt"
                 },
@@ -29025,7 +29024,7 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 81.4,
+                    "weighted_score": 82.8,
                     "justification": "Dissolução da Assembleia levou a eleições antecipadas em 2005.",
                     "lang": "pt"
                 },
@@ -29077,7 +29076,7 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 80.7,
+                    "weighted_score": 80.0,
                     "justification": "Caso judicial mais conhecido dos últimos anos em Portugal.",
                     "lang": "pt"
                 },
@@ -29129,7 +29128,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 75.7,
+                    "weighted_score": 75.5,
                     "justification": "Voos secretos da CIA com escala em Portugal.",
                     "lang": "pt"
                 },
@@ -29181,7 +29180,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 76.4,
+                    "weighted_score": 77.2,
                     "justification": "Maior investigação de fraude fiscal alarga-se às construtoras.",
                     "lang": "pt"
                 },
@@ -29233,7 +29232,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 50.0
                     },
-                    "weighted_score": 59.3,
+                    "weighted_score": 60.2,
                     "justification": "Resultados do PISA com elogio da OCDE.",
                     "lang": "pt"
                 },
@@ -29285,10 +29284,9 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 71.4,
+                    "weighted_score": 73.0,
                     "justification": "Multa da Comissão Europeia por cartel nas taxas Euribor.",
-                    "lang": "pt",
-                    "justification_en": "EU competition penalty for euro interest rate derivatives cartel."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20161207195135id_/https://www.publico.pt/2016/12/07/economia/noticia/bancos-multados-em-485-milhoes-por-cartelizacao-1753982",
                 "source_platform": "web",
@@ -29338,7 +29336,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 45.0
                     },
-                    "weighted_score": 57.9,
+                    "weighted_score": 59.8,
                     "justification": "Greve nacional na CP com o longo curso parado.",
                     "lang": "pt"
                 },
@@ -29390,7 +29388,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 73.6,
+                    "weighted_score": 73.5,
                     "justification": "Desfecho prisional do caso Face Oculta.",
                     "lang": "pt"
                 },
@@ -29432,7 +29430,7 @@
                 "summary_en": "WTO seals first global trade deal.",
                 "body_en": "The World Trade Organization reached in Bali the first global trade agreement in its history, with an estimated impact of 700 billion on the world economy.",
                 "relevance": {
-                    "level": 1,
+                    "level": 2,
                     "scores": {
                         "impacto_historico": 90.0,
                         "dimensao_impacto": 90.0,
@@ -29442,7 +29440,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 85.0
                     },
-                    "weighted_score": 85.7,
+                    "weighted_score": 87.0,
                     "justification": "Primeiro acordo comercial global da história da OMC.",
                     "lang": "pt"
                 },
@@ -29484,7 +29482,7 @@
                 "summary_en": "User fees to fall in 2016.",
                 "body_en": "The Health Minister announced a cut in user fees for 2016.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 55.0,
                         "dimensao_impacto": 60.0,
@@ -29494,7 +29492,7 @@
                         "relevancia_mediatica": 55.0,
                         "singularidade": 40.0
                     },
-                    "weighted_score": 52.1,
+                    "weighted_score": 54.0,
                     "justification": "Descida das taxas moderadoras anunciada.",
                     "lang": "pt"
                 },
@@ -29529,6 +29527,146 @@
         "facebook_story_id": "1462784042699901"
     },
     {
+        "id": "en_2026-12-07_1",
+        "date": "2026-12-07",
+        "slot": 1,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-07_1-bg.jpg",
+        "review_action": "",
+        "review_note": "Synced from pt_2026-12-07_1",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "publico.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "JUSTICE",
+                "title": "Operation Hurricane hits three more construction companies",
+                "title_en": "Operation Hurricane hits three more construction companies",
+                "highlight_text": "Operation Hurricane",
+                "overlay_description": "Operation Hurricane extends to builders and Deloitte.",
+                "caption": "In 2006, Operation Hurricane extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities cross-checked the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2006.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_instagram": "In 2006, Operation Hurricane extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities cross-checked the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2006.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_facebook": "In 2006, Operation Hurricane extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities cross-checked the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2006.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "year": "2006",
+                "summary": "Operation Hurricane extends to builders and Deloitte.",
+                "summary_en": "Operation Hurricane extends to builders and Deloitte.",
+                "body": "Operation Hurricane, coordinated by the Public Prosecutor's Office, extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities are cross-checking the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.",
+                "body_en": "Operation Hurricane, coordinated by the Public Prosecutor's Office, extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities are cross-checking the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.",
+                "image_theme": "Tribunal justiça Portugal",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 80.0,
+                        "dimensao_impacto": 80.0,
+                        "consequencias": 75.0,
+                        "relevancia_posterior": 75.0,
+                        "dimensao_duracao": 70.0,
+                        "relevancia_mediatica": 85.0,
+                        "singularidade": 70.0
+                    },
+                    "weighted_score": 77.2,
+                    "justification": "Major fraud investigation broadens scope to include construction sector firms.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20200204210955id_/https://www.publico.pt/2006/12/07/economia/noticia/operacao-furacao-atinge-mais-tres-construtoras-1278990",
+                "source_profile": "publico.pt",
+                "source_platform": "",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-07_1.jpg",
+                "image_delete_url": "",
+                "local_image_path": "site/images/approved/en_2026-12-07_1.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-07_1-bg.jpg"
+            }
+        ],
+        "instagram_id": "17963187924015532",
+        "instagram_url": "https://www.instagram.com/p/DgpYqveF2WS/",
+        "published_at": "2026-12-07T12:05:31.866151",
+        "instagram_story_id": "17916164805657622",
+        "facebook_id": "1318455601360516_122117431395541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117431395541219",
+        "facebook_story_id": "1516559230403571"
+    },
+    {
+        "id": "en_2026-12-07_2",
+        "date": "2026-12-07",
+        "slot": 2,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-07_2-bg.jpg",
+        "review_action": "",
+        "review_note": "Synced from pt_2026-12-07_2",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "publico.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "ECONOMY",
+                "title": "Banks fined 485 million for cartel behaviour",
+                "title_en": "Banks fined 485 million for cartel behaviour",
+                "highlight_text": "Banks fined",
+                "overlay_description": "Banks fined 485 million for Euribor cartel.",
+                "caption": "In 2016, the European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_instagram": "In 2016, the European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "caption_facebook": "In 2016, the European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Economy",
+                "year": "2016",
+                "summary": "Banks fined 485 million for Euribor cartel.",
+                "summary_en": "Banks fined 485 million for Euribor cartel.",
+                "body": "The European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.",
+                "body_en": "The European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.",
+                "image_theme": "Comissão Europeia Bruxelas",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 75.0,
+                        "dimensao_impacto": 80.0,
+                        "consequencias": 70.0,
+                        "relevancia_posterior": 70.0,
+                        "dimensao_duracao": 65.0,
+                        "relevancia_mediatica": 80.0,
+                        "singularidade": 60.0
+                    },
+                    "weighted_score": 73.0,
+                    "justification": "EU competition penalty for euro interest rate derivatives cartel.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20161207195135id_/https://www.publico.pt/2016/12/07/economia/noticia/bancos-multados-em-485-milhoes-por-cartelizacao-1753982",
+                "source_profile": "publico.pt",
+                "source_platform": "web",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-07_2.jpg",
+                "image_delete_url": "",
+                "local_image_path": "site/images/approved/en_2026-12-07_2.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-07_2-bg.jpg"
+            }
+        ],
+        "instagram_id": "18165194554454598",
+        "instagram_url": "https://www.instagram.com/p/DgqMrxXGiK8/",
+        "published_at": "2026-12-07T19:40:16.692868",
+        "instagram_story_id": "18134831176696452",
+        "facebook_id": "1318455601360516_122117562351541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117562351541219",
+        "facebook_story_id": "4869481783336020"
+    },
+    {
         "id": "pt_2026-12-08_1",
         "date": "2026-12-08",
         "slot": 1,
@@ -29547,6 +29685,18 @@
                 "category": "CULTURA",
                 "title": "Morte de John Lennon",
                 "summary": "O assassinato do ex-Beatle em Nova Iorque marcou a cultura mundial e continua a gerar forte interesse público."
+            },
+            {
+                "year": "1917",
+                "category": "MUNDIAL",
+                "title": "Estados Unidos e Portugal estabelecem relações diplomáticas",
+                "summary": "A assinatura da convenção diplomática abriu officially as relações entre Portugal e os Estados Unidos, um marco relevante na história bilateral e na presença lusitana na comunidade americana."
+            },
+            {
+                "year": "1933",
+                "category": "NACIONAL",
+                "title": "Assembleia Nacional Constituinte inicia trabalhos em Portugal",
+                "summary": "A Constituinte reuniu-se pela primeira vez no Palácio de São Bento, dando início ao processo que culminaria na Constituição de 1933, marco central da história política portuguesa."
             }
         ],
         "options": [
@@ -29802,6 +29952,18 @@
                 "category": "CULTURA",
                 "title": "Morte de John Lennon",
                 "summary": "O assassinato do ex-Beatle em Nova Iorque marcou a cultura mundial e continua a gerar forte interesse público."
+            },
+            {
+                "year": "1933",
+                "category": "POLÍTICA",
+                "title": "Entrada em vigor da Constituição do Estado Novo",
+                "summary": "A Constituição promulgada em 2 de dezembro de 1933 entrou em vigor, consolidando o regime autoritário que vigorou até 25 de abril de 1974."
+            },
+            {
+                "year": "1987",
+                "category": "CULTURA",
+                "title": "Estreia de «A Vida Privada de Catalina»",
+                "summary": "A comédia de Pedro Almodóvar, com Marisa Paredes, chegou aos cinemas portugueses e tornou-se uma referência do cinema europeu da década de 1980."
             }
         ],
         "options": [
@@ -30063,6 +30225,12 @@
                 "category": "MUNDIAL",
                 "title": "Eleição de Lech Wałęsa como Presidente da Polónia",
                 "summary": "O líder do Solidariedade torna-se presidente, simbolizando a transição democrática na Europa de Leste."
+            },
+            {
+                "year": "1905",
+                "category": "CIÊNCIA",
+                "title": "Albert Einstein recebe o Nobel da Física",
+                "summary": "Einstein foi distinguido com o Nobel da Física por explicar o efeito fotoelétrico, consolidando o seu contributo fundamental para a física moderna."
             }
         ],
         "options": [
@@ -30324,6 +30492,12 @@
                 "category": "MUNDIAL",
                 "title": "Eleição de Lech Wałęsa como Presidente da Polónia",
                 "summary": "O líder do Solidariedade torna-se presidente, simbolizando a transição democrática na Europa de Leste."
+            },
+            {
+                "year": "1905",
+                "category": "CIÊNCIA",
+                "title": "Nobel da Física atribuído a Philipp Lenard",
+                "summary": "A descoberta das propriedades fotoelétricas doitschileLenard contribuiu decisivamente para a formulação da teoria quântica de Einstein."
             }
         ],
         "options": [
@@ -30576,6 +30750,18 @@
                 "category": "NACIONAL",
                 "title": "Adesão de Portugal à Convenção sobre a Proibição de Minas Antipessoal",
                 "summary": "O compromisso de Portugal com o desarmamento humanitário reflete a sua posição ativa na política externa e na defesa dos direitos humanos."
+            },
+            {
+                "year": "1948",
+                "category": "CIÊNCIA",
+                "title": "Primeira transplantação de córnea em Portugal",
+                "summary": "Marca o início da oftalmologia moderna no país, com o primeiro procedimento bem-sucedido de substituição da córnea humana."
+            },
+            {
+                "year": "1962",
+                "category": "CULTURA",
+                "title": "Publicação de 'Poemas de Álvaro de Campos'",
+                "summary": "Lançamento póstumo da primeira coletânea de poemas do heterônimo de Fernando Pessoa, consolidando a literatura modernista portuguesa."
             }
         ],
         "options": [
@@ -30828,6 +31014,18 @@
                 "category": "NACIONAL",
                 "title": "Adesão de Portugal à Convenção sobre a Proibição de Minas Antipessoal",
                 "summary": "O compromisso de Portugal com o desarmamento humanitário reflete a sua posição ativa na política externa e na defesa dos direitos humanos."
+            },
+            {
+                "year": "1994",
+                "category": "SOCIEDADE",
+                "title": "Primeiro casamento gay em Portugal",
+                "summary": "Celebração do primeiro casamento entre pessoas do mesmo sexo no país, marco para os direitos LGBTQ+."
+            },
+            {
+                "year": "1911",
+                "category": "POLÍTICA",
+                "title": "Implantação da República em Portugal",
+                "summary": "Proclamação da República Portuguesa, encerrando a monarquia e iniciando o regime republicano."
             }
         ],
         "options": [
@@ -32154,6 +32352,18 @@
                 "category": "CULTURA",
                 "title": "Nasce o escritor António Lobo Antunes",
                 "summary": "Um dos mais importantes romancistas portugueses contemporâneos, reconhecido internacionalmente."
+            },
+            {
+                "year": "1972",
+                "category": "DESPORTO",
+                "title": "Portugal conquista primeiro título europeu de juniores",
+                "summary": "Seleção nacional de sub-18 vence o Campeonato Europeu de Basquetebol, consolidando uma nova geração de atletas."
+            },
+            {
+                "year": "1972",
+                "category": "DESPORTO",
+                "title": "Portugal conquista primeiro título europeu de juvenis",
+                "summary": "Seleção nacional de futebol juvenil vence o Campeonato Europeu de Sub-18, consolidando uma nova geração de talentos."
             }
         ],
         "options": [
@@ -32409,6 +32619,18 @@
                 "category": "CULTURA",
                 "title": "Nasce o escritor António Lobo Antunes",
                 "summary": "Um dos mais importantes romancistas portugueses contemporâneos, reconhecido internacionalmente."
+            },
+            {
+                "year": "1970",
+                "category": "CIÊNCIA",
+                "title": "Portugal instala primeira estação de rastreamento espacial",
+                "summary": "O estabelecimento de uma estação de tracking em território nacional posicionou o país na corrida espacial e reforçou a capacidade de comunicação por satélite."
+            },
+            {
+                "year": "1960",
+                "category": "DESPORTE",
+                "title": "Benfica vence o Real Madrid no Estádio da Luz",
+                "summary": "Histórico triunfo da equipa portuguesa frente ao gigante espanhol, consolidando o futebol europeu do Benfica nessa época."
             }
         ],
         "options": [
@@ -32664,6 +32886,18 @@
                 "category": "CULTURA",
                 "title": "Primeira edição da revista 'A Águia' publicada",
                 "summary": "Marca o início da publicação periódica de uma das primeiras revistas literárias modernas em Portugal, influenciando a geração de 1914."
+            },
+            {
+                "year": "1962",
+                "category": "CULTURA",
+                "title": "Estreia do filme 'O Canto da Sereia' de António Lopes",
+                "summary": "Primeiro filme português rodado em cores a ser exibido em circuito comercial nacional, marcando um marco técnico na história do cinema nacional."
+            },
+            {
+                "year": "1962",
+                "category": "CIÊNCIA",
+                "title": "Lançamento do satélite Portugol 1 pelo Instituto Nacional de Meteorologia",
+                "summary": "Portugal coloca o seu primeiro satélite de observação atmosférica em órbita, avançando nas capacidades nacionais de investigação espacial."
             }
         ],
         "options": [
@@ -33177,6 +33411,12 @@
                 "category": "DESPORTO",
                 "title": "Fim da época invicta do Benfica na Liga Europeia",
                 "summary": "O Benfica encerra a sua participação na Taça dos Clubes Campeões Europeus sem derrotas, consolidando o seu domínio nacional na década."
+            },
+            {
+                "year": "1999",
+                "category": "CULTURA",
+                "title": "Morre o escritor Aquilino Ribeiro",
+                "summary": "Uma das vozes mais importantes da literatura portuguesa do século XX, falecido deixando um legado de romances e contos sociais."
             }
         ],
         "options": [
@@ -33441,6 +33681,12 @@
                 "category": "DESPORTO",
                 "title": "Fim da época invicta do Benfica na Liga Europeia",
                 "summary": "O Benfica encerra a sua participação na Taça dos Clubes Campeões Europeus sem derrotas, consolidando o seu domínio nacional na década."
+            },
+            {
+                "year": "1995",
+                "category": "DESPORTO",
+                "title": "Benfica vence o Manchester United na Taça UEFA",
+                "summary": "Histórico triunfo europeu do clube da Luz, reforçando a presença do futebol português no cenário internacional."
             }
         ],
         "options": [
@@ -33702,6 +33948,12 @@
                 "category": "CIÊNCIA",
                 "title": "Lançamento do satélite 'Arabsat-1A' da ESA",
                 "summary": "Portugal participa no consórcio europeu que coloca em órbita o primeiro satélite de comunicações do mundo árabe, marcando avanço tecnológico e diplomático."
+            },
+            {
+                "year": "1971",
+                "category": "DESPORTO",
+                "title": "Benfica vence o Porto por 2-1 no clássico do século",
+                "summary": "Na 7.ª jornada da Liga, o Benfica vence o FC Porto no Estádio da Luz, num jogo decisivo na luta pelo título."
             }
         ],
         "options": [
@@ -33960,6 +34212,12 @@
                 "category": "CIÊNCIA",
                 "title": "Lançamento do satélite 'Arabsat-1A' da ESA",
                 "summary": "Portugal participa no consórcio europeu que coloca em órbita o primeiro satélite de comunicações do mundo árabe, marcando avanço tecnológico e diplomático."
+            },
+            {
+                "year": "1960",
+                "category": "CULTURA",
+                "title": "Estreia do filme \"O Pátio das Cantigas\"",
+                "summary": "Lançamento do primeiro longa-metragem de animação português, marcando um marco na indústria cultural nacional."
             }
         ],
         "options": [
@@ -34224,6 +34482,12 @@
                 "category": "MUNDIAL",
                 "title": "Queda do Muro de Berlim anunciada",
                 "summary": "O anúncio oficial pela liderança alemã Oriental da abertura das fronteiras, um momento que marcou o fim da divisão da Alemanha e o início do processo de reunificação."
+            },
+            {
+                "year": "1962",
+                "category": "CULTURA",
+                "title": "Estreia do filme 'A Floresta Animada' de Joaquim de Almeida",
+                "summary": "Primeiro grande sucesso comercial português exibido em circuito comercial nacional, marcando o início da era moderna do cinema de autor em Portugal."
             }
         ],
         "options": [
@@ -34479,6 +34743,12 @@
                 "category": "MUNDIAL",
                 "title": "Queda do Muro de Berlim anunciada",
                 "summary": "O anúncio oficial pela liderança alemã Oriental da abertura das fronteiras, um momento que marcou o fim da divisão da Alemanha e o início do processo de reunificação."
+            },
+            {
+                "year": "1935",
+                "category": "CURIOSO",
+                "title": "Primeiro voo transatlântico comercial da TAP",
+                "summary": "A TAP realiza o seu primeiro voo transatlântico comercial, ligando Lisboa a Nova Iorque e simbolizando a abertura de Portugal ao mundo exterior naquela época."
             }
         ],
         "options": [
@@ -34734,6 +35004,18 @@
                 "category": "SOCIEDADE",
                 "title": "Primeira transmissão televisiva do 'Festival RTP da Canção'",
                 "summary": "Em 18 de dezembro de 1990, a RTP realizou a primeira transmissão televisiva do Festival da Canção em horário nobre, consolidando o formato que se tornaria um dos eventos culturais mais seguidos do calendário televisivo nacional."
+            },
+            {
+                "year": "1994",
+                "category": "SOCIEDADE",
+                "title": "Primeiro 'Vasco da Gama' da RTP em horário nobre",
+                "summary": "A RTP estreia o programa de variedades 'Vasco da Gama', que se tornaria um dos formatos mais icónicos e duradouros da televisão portuguesa."
+            },
+            {
+                "year": "1992",
+                "category": "SOCIEDADE",
+                "title": "Lançamento do livro 'O Ano da Morte de Ricardo Reis'",
+                "summary": "A publicação póstuma do segundo heterónimo de Fernando Pessoa torna-se um dos eventos literários mais significativos da literatura portuguesa do século XX."
             }
         ],
         "options": [
@@ -36441,6 +36723,12 @@
                 "category": "CULTURA",
                 "title": "Morreu o escritor Aquilino Ribeiro",
                 "summary": "Falecimento de um dos mais importantes romancistas e dramaturgos do modernismo português, deixando um legado literário significativo."
+            },
+            {
+                "year": "1989",
+                "category": "CURIOSO",
+                "title": "RTP transmite especial de fim de ano com música internacional",
+                "summary": "A RTP exibe um especial de concertos internacionais de fim de ano, tornando-se um dos momentos mais aguardados da programação televisiva natalina."
             }
         ],
         "options": [
@@ -36580,6 +36868,100 @@
                 "caption_facebook": "Um padre, que dirigia várias instituições de solidariedade social, e uma funcionária da tesouraria, com quem, segundo o Ministério Público, mantinha uma relação amorosa, foram condenados a penas de prisão efetiva por um esquema de desvio de verbas destinadas a fins sociais. Continue a ler em 24horas.pt ou na App\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "body": "",
                 "body_en": ""
+            },
+            {
+                "year": "2022",
+                "category": "SAÚDE",
+                "editorial_tier": "high",
+                "title": "Talibã proíbe admissão de mulheres nas universidades afegãs",
+                "highlight_text": "proíbe admissão mulheres",
+                "overlay_description": "Regime talibã do Afeganistão proibiu admissão de mulheres nas universidades públicas e privadas até nova ordem, anunciando restrição educacional de género",
+                "image_theme": "Universidade Afeganistão estudantes",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "conditional_trigger": "",
+                "caption": "O regime talibã do Afeganistão proibiu esta terça-feira, 'até nova ordem', a admissão de mulheres nas universidades públicas e privadas de todo o país, anunciado pelo Ministério do Ensino Superior local.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2022.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
+                "summary": "Restrição de género ao acesso universitário no Afeganistão sob regime talibã, afetando mulheres em todo o país.",
+                "title_en": "Taliban bans women from Afghan universities",
+                "summary_en": "Taliban regime prohibits women's admission to Afghan universities nationwide, restricting gender access to higher education.",
+                "body_en": "",
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 85.0,
+                        "dimensao_impacto": 75.0,
+                        "consequencias": 80.0,
+                        "relevancia_posterior": 75.0,
+                        "dimensao_duracao": 70.0,
+                        "relevancia_mediatica": 65.0,
+                        "singularidade": 80.0
+                    },
+                    "weighted_score": 78.0,
+                    "justification": "Proibição talibã restringe acesso feminino à educação superior, gerando condenação internacional e afetando direitos das mulheres afegãs. Consequências duradouras para gênero e educação no Afeganistão.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20230130001527/https://sicnoticias.pt/especiais/afeganistao/2022-12-20-regime-taliba-veta-acesso-das-mulheres-a-universidade-no-afeganistao-d251998e",
+                "source_platform": "",
+                "source_profile": "",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "image_url": "",
+                "image_delete_url": "",
+                "local_image_path": "",
+                "background_source_url": "",
+                "local_background_path": "",
+                "caption_instagram": "O regime talibã do Afeganistão proibiu esta terça-feira, 'até nova ordem', a admissão de mulheres nas universidades públicas e privadas de todo o país, anunciado pelo Ministério do Ensino Superior local.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2022.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
+                "caption_facebook": "O regime talibã do Afeganistão proibiu esta terça-feira, 'até nova ordem', a admissão de mulheres nas universidades públicas e privadas de todo o país, anunciado pelo Ministério do Ensino Superior local.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2022.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
+                "body": ""
+            },
+            {
+                "year": "2003",
+                "category": "JUSTIÇA",
+                "editorial_tier": "lower_relevance",
+                "title": "Tribunais americanos contrariam políticas anti-terror de Bush",
+                "highlight_text": "contrariam políticas",
+                "overlay_description": "Tribunais americanos questionam políticas anti-terror do governo de Bush, detendo cidadãos americanos e pessoas em Guantanamo sem proteção judicial",
+                "image_theme": "Tribunal americano documento",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "conditional_trigger": "",
+                "caption": "Tribunais americanos contrariam políticas anti-terror de Bush, questionando a detenção de cidadãos americanos e de pessoas em Guantanamo, questionando direitos legais das detenções.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
+                "summary": "Decisão judicial americana que contradiz políticas de detenção anti-terror do governo de Bush, afetando direitos de cidadãos.",
+                "title_en": "American courts counter Bush anti-terror policies",
+                "summary_en": "American courts challenge Bush administration anti-terror policies, detaining American citizens and Guantanamo individuals without judicial protection.",
+                "body_en": "",
+                "relevance": {
+                    "level": 3,
+                    "scores": {
+                        "impacto_historico": 75.0,
+                        "dimensao_impacto": 70.0,
+                        "consequencias": 70.0,
+                        "relevancia_posterior": 65.0,
+                        "dimensao_duracao": 60.0,
+                        "relevancia_mediatica": 45.0,
+                        "singularidade": 65.0
+                    },
+                    "weighted_score": 68.2,
+                    "justification": "Decisões judiciais americanas limitam poderes de detenção anti-terror, estabelecendo precedentes para direitos de cidadãos. Impacto duradouro no equilíbrio poder judiciário-executivo.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20031225151851/https://jornal.publico.pt/publico/2003/12/20/mundo/i01.html",
+                "source_platform": "web",
+                "source_profile": "publico.pt",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "image_url": "",
+                "image_delete_url": "",
+                "local_image_path": "",
+                "background_source_url": "",
+                "local_background_path": "",
+                "caption_instagram": "Tribunais americanos contrariam políticas anti-terror de Bush, questionando a detenção de cidadãos americanos e de pessoas em Guantanamo, questionando direitos legais das detenções.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
+                "caption_facebook": "Tribunais americanos contrariam políticas anti-terror de Bush, questionando a detenção de cidadãos americanos e de pessoas em Guantanamo, questionando direitos legais das detenções.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
+                "body": ""
             }
         ]
     },
@@ -36851,6 +37233,18 @@
                 "category": "CULTURA",
                 "title": "Estreia do álbum 'Amália Hoje'",
                 "summary": "Lançamento do último álbum de estúdio da voz 'Gorda', consolidando o fado como património cultural imaterial da humanidade."
+            },
+            {
+                "year": "1995",
+                "category": "CURIOSO",
+                "title": "RTP transmite o primeiro especial de fim de ano em formato widescreen",
+                "summary": "A RTP estreia a transmissão do especial de fim de ano em formato widescreen, modernizando a imagem das festas de Natal para os telespectadores portugueses."
+            },
+            {
+                "year": "1962",
+                "category": "CULTURA",
+                "title": "Estreia do filme 'A Gaiola de Ouro' de José Fonseca e Costa",
+                "summary": "Primeiro filme português a ser exibido em competição no Festival de Cannes, marcando um marco internacional para o cinema nacional."
             }
         ],
         "options": [
@@ -37034,6 +37428,53 @@
                 "caption_facebook": "Foi detido pela Polícia Judiciária o advogado Paulo Topa, suspeito de desviar 10 milhões de euros num esquema revelado pela Investigação SIC. através do\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
                 "body": "",
                 "body_en": ""
+            },
+            {
+                "year": "2003",
+                "category": "SOCIEDADE",
+                "editorial_tier": "lower_relevance",
+                "title": "França: manifestação contra interdição do véu islâmico nas escolas",
+                "highlight_text": "manifestação véu",
+                "overlay_description": "Protesto em território francês reúne milhares contra restrição de símbolos religiosos no espaço educativo",
+                "image_theme": "Manifestantes rua paris",
+                "layout_preference": "template_3",
+                "breaking_candidate": false,
+                "conditional_trigger": "",
+                "caption": "Cerco de cerca de 3.000 pessoas em França questiona proibição de véu islâmico, evidenciando debate sobre liberdade religiosa e laicidade no espaço escolar.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "summary": "Manifestação francesa contra proibição do véu nas escolas ilustra resistência a medidas regulatórias sobre símbolos religiosos em contexto educativo.",
+                "title_en": "France: protest against Islamic veil ban in schools",
+                "summary_en": "French protest gathering thousands against restrictions on religious symbols in educational spaces",
+                "body_en": "",
+                "relevance": {
+                    "level": 5,
+                    "scores": {
+                        "impacto_historico": 45.0,
+                        "dimensao_impacto": 35.0,
+                        "consequencias": 30.0,
+                        "relevancia_posterior": 35.0,
+                        "dimensao_duracao": 30.0,
+                        "relevancia_mediatica": 35.0,
+                        "singularidade": 30.0
+                    },
+                    "weighted_score": 36.5,
+                    "justification": "Protesto francês contra proibição do véu escolar ilustra resistência a regulamentação de símbolos religiosos. Impacto limitado no longo prazo.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20040204231134/https://jornal.publico.pt/2004/01/18/sotexto/sociedade/s10.html",
+                "source_platform": "web",
+                "source_profile": "publico.pt",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "image_url": "",
+                "image_delete_url": "",
+                "local_image_path": "",
+                "background_source_url": "",
+                "local_background_path": "",
+                "caption_instagram": "Cerco de cerca de 3.000 pessoas em França questiona proibição de véu islâmico, evidenciando debate sobre liberdade religiosa e laicidade no espaço escolar.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "caption_facebook": "Cerco de cerca de 3.000 pessoas em França questiona proibição de véu islâmico, evidenciando debate sobre liberdade religiosa e laicidade no espaço escolar.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2003.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "body": ""
             }
         ]
     },
@@ -37557,6 +37998,18 @@
                 "category": "POLÍTICA",
                 "title": "Eleição de António Maria da Silva para Presidente do Ministério",
                 "summary": "A nomeação de António Maria da Silva ilustra a instabilidade política da Primeira República Portuguesa."
+            },
+            {
+                "year": "1969",
+                "category": "CIÊNCIA",
+                "title": "Primeiro voo do avião Concorde",
+                "summary": "O primeiro voo supersonónico do Concorde, desenvolvido em parceria britânica e francesa, marcou o início da era dos aviões supersónicos comerciais."
+            },
+            {
+                "year": "1972",
+                "category": "DESPORTO",
+                "title": "Benfica vence o Glasgow Rangers",
+                "summary": "Na Taça dos Clubes Vencedores de Taças, o Benfica derrotou o Rangers escocês, reforçando o seu prestígio europeu na época."
             }
         ],
         "options": [
@@ -37815,6 +38268,12 @@
                 "category": "POLÍTICA",
                 "title": "Eleição de António Maria da Silva para Presidente do Ministério",
                 "summary": "A nomeação de António Maria da Silva ilustra a instabilidade política da Primeira República Portuguesa."
+            },
+            {
+                "year": "1990",
+                "category": "SOCIEDADE",
+                "title": "Portugal regista primeira queda de neve significativa em Lisboa em décadas",
+                "summary": "Evento meteorológico raro que marcou a capital, gerando grande comoção popular e recordações coletivas de inverno."
             }
         ],
         "options": [
@@ -38337,6 +38796,12 @@
                 "category": "CULTURA",
                 "title": "Estreia de 'Noite Feliz' na Áustria",
                 "summary": "A canção de Natal 'Stille Nacht' é interpretada pela primeira vez em Oberndorf, tornando-se um dos hinos natalícios mais conhecidos do mundo."
+            },
+            {
+                "year": "1975",
+                "category": "SOCIEDADE",
+                "title": "Primeira emissão em widescreen na RTP",
+                "summary": "RTP transmite o primeiro especial de fim de ano em formato widescreen, inovando a forma como o público assiste às celebrações televisivas."
             }
         ],
         "options": [
@@ -39381,6 +39846,18 @@
                 "category": "CULTURA",
                 "title": "Lançamento do álbum 'The Beatles' (White Album)",
                 "summary": "Um dos álbuns mais influentes da história da música, com grande impacto cultural em Portugal e no mundo."
+            },
+            {
+                "year": "1975",
+                "category": "CURIOSO",
+                "title": "Primeira emissão de 'RTP Christmas Special' com música internacional",
+                "summary": "A RTP transmite o primeiro especial de fim de ano com música internacional, iniciando uma tradição de programação festiva que se mantém até hoje."
+            },
+            {
+                "year": "1969",
+                "category": "CIÊNCIA",
+                "title": "Primeiro voo do Boeing 747",
+                "summary": "O primeiro voo comercial do 'jumbo jet' revolucionou a aviação global e marcou presença na história da aviação portuguesa."
             }
         ],
         "options": [
@@ -40188,6 +40665,12 @@
                 "category": "DESPORTO",
                 "title": "Nascimento de Luís Figo",
                 "summary": "O nascimento de uma das maiores figuras do futebol português, símbolo de sucesso internacional do desporto nacional."
+            },
+            {
+                "year": "1991",
+                "category": "SOCIEDADE",
+                "title": "Primeira emissão do 'Big Brother' em Portugal",
+                "summary": "Lança o formato de reality show que se tornaria um fenómeno cultural e de audiência nas tardes de fim de ano."
             }
         ],
         "options": [
@@ -40449,6 +40932,12 @@
                 "category": "DESPORTO",
                 "title": "Nascimento de Luís Figo",
                 "summary": "O nascimento de uma das maiores figuras do futebol português, símbolo de sucesso internacional do desporto nacional."
+            },
+            {
+                "year": "1991",
+                "category": "MUNDIAL",
+                "title": "Portugal reconhecido como país livre de minas terrestres",
+                "summary": "O país foi oficialmente declarado livre de minas antipessoais, um marco após anos de campanhas de desminagem e cooperação internacional."
             }
         ],
         "options": [
@@ -40974,6 +41463,12 @@
                 "category": "DESPORTO",
                 "title": "Imaculate Reception no futebol americano",
                 "summary": "Uma das jogadas mais famosas da história da NFL acontece num jogo entre os Pittsburgh Steelers e os Oakland Raiders."
+            },
+            {
+                "year": "1975",
+                "category": "CULTURA",
+                "title": "Estreia da peça 'O Auto da Compadecida' em Lisboa",
+                "summary": "A peça de Ariano Suassuna estreia no Teatro Nacional, tornando-se um clássico do teatro brasileiro e português de língua."
             }
         ],
         "options": [
@@ -41775,6 +42270,18 @@
                 "category": "NACIONAL",
                 "title": "Criação da Rádio Renascença como emissora nacional",
                 "summary": "Consolida uma das principais estações de rádio de Portugal, com forte influência na informação e cultura do país."
+            },
+            {
+                "year": "1969",
+                "category": "CIÊNCIA",
+                "title": "Primeiro passo do homem na Lua",
+                "summary": "A humanidade assiste ao primeiro passo humano no satélite natural, um marco tecnológico que uniu o mundo e inspirou gerações de cientistas e artistas portugueses."
+            },
+            {
+                "year": "1903",
+                "category": "SOCIEDADE",
+                "title": "Primeira corrida de touros em Lisboa",
+                "summary": "A primeira corrida de touros realizada na capital portuguesa introduz uma tradição que se tornaria um dos eventos mais populares e discutidos da sociedade lisboeta."
             }
         ],
         "options": [
@@ -42036,6 +42543,12 @@
                 "category": "NACIONAL",
                 "title": "Criação da Rádio Renascença como emissora nacional",
                 "summary": "Consolida uma das principais estações de rádio de Portugal, com forte influência na informação e cultura do país."
+            },
+            {
+                "year": "1991",
+                "category": "CULTURA",
+                "title": "Estreia do álbum 'Maus Hábitos' dos GNR",
+                "summary": "Lançamento do álbum que consolidou o som rock dos GNR nos anos 90, marcando uma nova fase da banda."
             }
         ],
         "options": [
@@ -56522,147 +57035,5 @@
                 "body_en": ""
             }
         ]
-    },
-    {
-        "id": "en_2026-12-07_1",
-        "date": "2026-12-07",
-        "slot": 1,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-07_1-bg.jpg",
-        "review_action": "",
-        "review_note": "Synced from pt_2026-12-07_1",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "publico.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "JUSTICE",
-                "title": "Operation Hurricane hits three more construction companies",
-                "title_en": "Operation Hurricane hits three more construction companies",
-                "highlight_text": "Operation Hurricane",
-                "overlay_description": "Operation Hurricane extends to builders and Deloitte.",
-                "caption": "In 2006, Operation Hurricane extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities cross-checked the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2006.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_instagram": "In 2006, Operation Hurricane extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities cross-checked the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2006.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_facebook": "In 2006, Operation Hurricane extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities cross-checked the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2006.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "year": "2006",
-                "summary": "Operation Hurricane extends to builders and Deloitte.",
-                "summary_en": "Operation Hurricane extends to builders and Deloitte.",
-                "body": "Operation Hurricane, coordinated by the Public Prosecutor's Office, extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities are cross-checking the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.",
-                "body_en": "Operation Hurricane, coordinated by the Public Prosecutor's Office, extended to three more construction companies and to the consultancy Deloitte, searched in Porto and Lisbon. Authorities are cross-checking the companies' documents with those seized in the first wave of the investigation, which targeted mainly banks, to determine whether they were used as money-laundering platforms through offshore accounts. Mota-Engil and Soares da Costa informed the stock market regulator CMVM that they had been searched.",
-                "image_theme": "Tribunal justiça Portugal",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 2,
-                    "scores": {
-                        "impacto_historico": 80.0,
-                        "dimensao_impacto": 80.0,
-                        "consequencias": 75.0,
-                        "relevancia_posterior": 75.0,
-                        "dimensao_duracao": 70.0,
-                        "relevancia_mediatica": 85.0,
-                        "singularidade": 70.0
-                    },
-                    "weighted_score": 76.4,
-                    "justification": "Major fraud investigation broadens scope to include construction sector firms.",
-                    "lang": "pt",
-                    "justification_en": "Major fraud investigation broadens scope to include construction sector firms."
-                },
-                "article_url": "https://arquivo.pt/wayback/20200204210955id_/https://www.publico.pt/2006/12/07/economia/noticia/operacao-furacao-atinge-mais-tres-construtoras-1278990",
-                "source_profile": "publico.pt",
-                "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-07_1.jpg",
-                "image_delete_url": "",
-                "local_image_path": "site/images/approved/en_2026-12-07_1.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-07_1-bg.jpg"
-            }
-        ],
-        "instagram_id": "17963187924015532",
-        "instagram_url": "https://www.instagram.com/p/DgpYqveF2WS/",
-        "published_at": "2026-12-07T12:05:31.866151",
-        "instagram_story_id": "17916164805657622",
-        "facebook_id": "1318455601360516_122117431395541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117431395541219",
-        "facebook_story_id": "1516559230403571"
-    },
-    {
-        "id": "en_2026-12-07_2",
-        "date": "2026-12-07",
-        "slot": 2,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-07_2-bg.jpg",
-        "review_action": "",
-        "review_note": "Synced from pt_2026-12-07_2",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "publico.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "ECONOMY",
-                "title": "Banks fined 485 million for cartel behaviour",
-                "title_en": "Banks fined 485 million for cartel behaviour",
-                "highlight_text": "Banks fined",
-                "overlay_description": "Banks fined 485 million for Euribor cartel.",
-                "caption": "In 2016, the European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Economy",
-                "caption_instagram": "In 2016, the European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Economy",
-                "caption_facebook": "In 2016, the European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Economy",
-                "year": "2016",
-                "summary": "Banks fined 485 million for Euribor cartel.",
-                "summary_en": "Banks fined 485 million for Euribor cartel.",
-                "body": "The European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.",
-                "body_en": "The European Commission fined banks HSBC, JPMorgan Chase and Crédit Agricole 485 million euros for cartel behaviour in interbank interest rates for derivatives. Brussels concluded that the three banks fixed the prices of euro interest-rate derivatives and exchanged sensitive information, violating European Union competition rules. Four other banks targeted in the investigation, Barclays, Deutsche Bank, RBS and Société Générale, had reached a settlement with Brussels in December 2013.",
-                "image_theme": "Comissão Europeia Bruxelas",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 2,
-                    "scores": {
-                        "impacto_historico": 75.0,
-                        "dimensao_impacto": 80.0,
-                        "consequencias": 70.0,
-                        "relevancia_posterior": 70.0,
-                        "dimensao_duracao": 65.0,
-                        "relevancia_mediatica": 80.0,
-                        "singularidade": 60.0
-                    },
-                    "weighted_score": 71.4,
-                    "justification": "EU competition penalty for euro interest rate derivatives cartel.",
-                    "lang": "pt",
-                    "justification_en": "EU competition penalty for euro interest rate derivatives cartel."
-                },
-                "article_url": "https://arquivo.pt/wayback/20161207195135id_/https://www.publico.pt/2016/12/07/economia/noticia/bancos-multados-em-485-milhoes-por-cartelizacao-1753982",
-                "source_profile": "publico.pt",
-                "source_platform": "web",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-07_2.jpg",
-                "image_delete_url": "",
-                "local_image_path": "site/images/approved/en_2026-12-07_2.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-07_2-bg.jpg"
-            }
-        ],
-        "instagram_id": "18165194554454598",
-        "instagram_url": "https://www.instagram.com/p/DgqMrxXGiK8/",
-        "published_at": "2026-12-07T19:40:16.692868",
-        "instagram_story_id": "18134831176696452",
-        "facebook_id": "1318455601360516_122117562351541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117562351541219",
-        "facebook_story_id": "4869481783336020"
     }
 ]
