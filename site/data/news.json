@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T19:31:39+00:00",
+  "generated_at": "2026-12-08T20:01:39+00:00",
   "default_lang": "pt",
   "source_credit": "Dados recolhidos e contextualizados a partir do Arquivo.pt.",
   "instagram_profile_url": "https://www.instagram.com/noticiasdeontempt/",
@@ -840,7 +840,7 @@
         "relevancia_mediatica": 85.0,
         "singularidade": 70.0
       },
-      "relevance_weighted": 74.3,
+      "relevance_weighted": 74.5,
       "relevance_justification": "Greve de enfermeiros com quatro mil cirurgias adiadas em cinco hospitais.",
       "source_type": "newspaper",
       "url_path": "noticia/saude/greve-de-enfermeiros-adia-quatro-mil",
@@ -1557,7 +1557,7 @@
         "relevancia_mediatica": 85.0,
         "singularidade": 70.0
       },
-      "relevance_weighted": 74.3,
+      "relevance_weighted": 74.5,
       "relevance_justification": "Greve de enfermeiros com quatro mil cirurgias adiadas em cinco hospitais.",
       "source_type": "newspaper",
       "url_path": "noticia/saude/greve-de-enfermeiros-adia-quatro-mil",
