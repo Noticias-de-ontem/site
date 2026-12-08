@@ -1,11 +1,20 @@
 name: Pregenerate PT Review Queue
 
 on:
-  schedule:
-    # Every Sunday at 8am UTC
-    - cron: '0 8 * * 0'
-  # Permite correr manualmente
+  # A geração automática é feita por pregenerate_daily.yml, uma data por execução.
+  # Este workflow mantém apenas uma execução manual com intervalo explícito, para
+  # evitar que uma chamada acidental volte a gerar um mês inteiro.
   workflow_dispatch:
+    inputs:
+      start_date:
+        description: Data inicial (YYYY-MM-DD)
+        required: true
+        type: string
+      end_date:
+        description: Data final (YYYY-MM-DD); vazio usa a data inicial
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: pregenerate-${{ github.ref }}
@@ -40,7 +49,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Pregenerator Script (PT)
+      - name: Run Pregenerator Script (intervalo manual)
         timeout-minutes: 300
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -51,7 +60,15 @@ jobs:
           ARQUIVO_TEXTSEARCH_TIMEOUT: "90"
           ARQUIVO_HOMEPAGE_TIMEOUT: "60"
           ARQUIVO_CACHE_CURL_TIMEOUT: "90"
-        run: python -u pregenerator.py --lang pt --source-mode arquivo-first
+        run: |
+          END_DATE="${{ inputs.end_date }}"
+          if [ -z "$END_DATE" ]; then
+            END_DATE="${{ inputs.start_date }}"
+          fi
+          python -u pregenerator.py --lang pt \
+            --start-date "${{ inputs.start_date }}" \
+            --end-date "$END_DATE" \
+            --source-mode arquivo-first
 
       - name: Guardar alterações editoriais
         id: save
@@ -59,19 +76,28 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json arquivo_cdxj_state.json images/review; do
+          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json arquivo_cdxj_state.json; do
             if [ -e "$path" ]; then git add -- "$path"; fi
           done
+          if [ -d images/review ]; then git add -f -- images/review; fi
           if git diff --cached --quiet; then exit 0; fi
+          # build_site.py pode alterar ficheiros do site; só a fila editorial e
+          # as imagens da review devem entrar neste commit.
+          git restore --worktree -- .
           git commit -m "chore: update editorial review queue [skip ci]"
           git format-patch -1 --binary --stdout > "$RUNNER_TEMP/editorial.patch"
           # Rebase apenas o commit editorial, numa árvore limpa.
           git worktree add --detach "$RUNNER_TEMP/editorial" HEAD
           cd "$RUNNER_TEMP/editorial"
           for attempt in 1 2 3; do
-            git fetch origin "$GITHUB_REF"
-            git rebase FETCH_HEAD
-            if git push origin "HEAD:$GITHUB_REF"; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            git fetch origin "$GITHUB_REF_NAME"
+            if ! git rebase "origin/$GITHUB_REF_NAME"; then
+              git rebase --abort 2>/dev/null || true
+              sleep 3
+              continue
+            fi
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then exit 0; fi
             sleep 3
           done
           exit 1

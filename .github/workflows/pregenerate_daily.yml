@@ -70,8 +70,13 @@ jobs:
           git commit -m "chore: generate daily review queue [skip ci]"
           git status --short
           for attempt in 1 2 3; do
+            git rebase --abort 2>/dev/null || true
             git fetch origin "$GITHUB_REF_NAME"
-            git rebase "origin/$GITHUB_REF_NAME"
+            if ! git rebase "origin/$GITHUB_REF_NAME"; then
+              git rebase --abort 2>/dev/null || true
+              sleep 3
+              continue
+            fi
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
             sleep 3
           done

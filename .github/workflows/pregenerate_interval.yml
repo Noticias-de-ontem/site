@@ -121,19 +121,28 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json arquivo_cdxj_state.json images/review; do
+          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json arquivo_cdxj_state.json; do
             if [ -e "$path" ]; then git add -- "$path"; fi
           done
+          if [ -d images/review ]; then git add -f -- images/review; fi
           if git diff --cached --quiet; then exit 0; fi
+          # A geração da página pode alterar o site estático; o lote deve
+          # publicar apenas os artefactos editoriais da review.
+          git restore --worktree -- .
           git commit -m "chore: update editorial review queue [skip ci]"
           git format-patch -1 --binary --stdout > "$RUNNER_TEMP/editorial.patch"
           # Rebase apenas o commit editorial, numa árvore limpa.
           git worktree add --detach "$RUNNER_TEMP/editorial" HEAD
           cd "$RUNNER_TEMP/editorial"
           for attempt in 1 2 3; do
-            git fetch origin "$GITHUB_REF"
-            git rebase FETCH_HEAD
-            if git push origin "HEAD:$GITHUB_REF"; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            git fetch origin "$GITHUB_REF_NAME"
+            if ! git rebase "origin/$GITHUB_REF_NAME"; then
+              git rebase --abort 2>/dev/null || true
+              sleep 3
+              continue
+            fi
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then exit 0; fi
             sleep 3
           done
           exit 1
