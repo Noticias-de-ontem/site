@@ -87,7 +87,7 @@ Modos de fonte: `local` (blocos `pt/*.json` recolhidos), `local-first`, `arquivo
 
 ## Preparar posts e revisão
 
-A fila é preparada pelo workflow Pregenerate One Review Day, uma data por execução. Antes de acrescentar uma data nova, verifica se há dias futuros iniciados com slots ou opções por completar. O preenchimento inicial de cerca de dois meses fica adiado até a nova seleção editorial estar concluída; não executar agora um intervalo de 60 dias.
+A fila é preparada pelo workflow Pregenerate One Review Day, uma data por execução. Antes de acrescentar uma data nova, verifica se há dias futuros iniciados com slots ou opções por completar. Para validar alterações editoriais, começa por um dia e revê o resultado; se estiver alinhado, experimenta um lote curto de 3–7 dias. Só depois de confirmar a qualidade alarga para uma reserva de cerca de dois meses.
 
 Para cada data, a recolha lê os candidatos elegíveis do Arquivo.pt em todos os anos disponíveis. Uma classificação local, recalculada em cada execução, considera todos os candidatos e cria uma amostra equilibrada por ano para a análise editorial aprofundada. ARQUIVO_AI_MAX_CANDIDATES controla o tamanho dessa amostra (predefinição: 300) e ARQUIVO_REVIEW_CANDIDATES controla quantos candidatos avançam para a fase seguinte (predefinição: 30). Estes limites são etapas de trabalho; não removem nem alteram registos do Arquivo.pt ou do site.
 
