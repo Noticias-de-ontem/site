@@ -51,7 +51,7 @@ jobs:
 
       - name: Build static site data
         env:
-          SITE_INCLUDE_UNPUBLISHED: "1"
+          SITE_INCLUDE_UNPUBLISHED: "0"
         run: python -u build_site.py
 
       - name: Configure Pages

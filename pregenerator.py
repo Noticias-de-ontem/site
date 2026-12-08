@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 import requests
 
 from archive_storage import load_posts_for_date
+from editorial_calendar import FIRST_EDITION, edition_date, editorial_queue
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
 from social_networks import networks_prompt_rules, normalize_networks
 from imgbb_registry import register_imgbb_upload
@@ -2456,6 +2457,7 @@ def regenerate_marked_posts(pending_posts):
 
 
 def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
+    pending_posts = list(editorial_queue(pending_posts))
     embedded_posts = json.dumps(pending_posts, ensure_ascii=False).replace("</", "<\\/")
     month_options = json.dumps(
         sorted({post.get("date", "")[:7] for post in pending_posts if post.get("date") and post.get("lang") == lang_filter})
@@ -3559,7 +3561,7 @@ def _story_tokens(text):
 def build_selected_history(pending_posts, lang="pt"):
     """Reconstrói o histórico acumulado de seleções PT para controlo de cadência, frescura e gosto editorial."""
     history = []
-    for p in pending_posts:
+    for p in editorial_queue(pending_posts):
         if p.get("lang", "pt") != lang or p.get("status") == "skip":
             continue
         opts = p.get("options") or []
@@ -3567,7 +3569,7 @@ def build_selected_history(pending_posts, lang="pt"):
         if 0 <= sel < len(opts):
             c_opt = opts[sel]
             try:
-                p_date = datetime.strptime(p.get("date", ""), "%Y-%m-%d").date()
+                p_date = edition_date(p)
             except Exception:
                 continue
             p_topic = extract_macro_topic(c_opt.get("title", ""), c_opt.get("summary", ""), c_opt.get("category", ""))
@@ -4142,13 +4144,15 @@ def main():
         except ValueError as exc:
             parser.error(str(exc))
         if start_date and end_date:
+            if start_date < FIRST_EDITION:
+                parser.error(f"A primeira edição do projeto é de {FIRST_EDITION.isoformat()}.")
             if end_date < start_date:
                 parser.error("--end-date tem de ser igual ou posterior a --start-date.")
 
     langs_to_process = [args.lang] if args.lang else ["pt"]
 
     print("=== STARTING PREGENERATOR ===")
-    pending_posts = [normalize_pending_post(post) for post in load_json(PENDING_POSTS_FILE, [])]
+    pending_posts = [normalize_pending_post(post) for post in editorial_queue(load_json(PENDING_POSTS_FILE, []))]
 
     if interval_mode:
         print("=== STARTING PREGENERATOR INTERVAL MODE ===")

@@ -43,3 +43,4 @@ geracao_100.log
 arquivo_cache.db
 
 images/review/
+/pending_posts_backup_*.json
