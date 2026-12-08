@@ -43,22 +43,38 @@ jobs:
 
       - name: Commit and Push changes
         id: commit
-        if: always()
+        if: success()
         run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add -A
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          target_branch="$GITHUB_REF_NAME"
+          git add -A -- pending_posts.json
+          for path in site/images/approved site/images/backgrounds; do
+            if [ -e "$path" ]; then git add -A -- "$path"; fi
+          done
           if ! git diff --staged --quiet; then
-            git commit -m "chore: espelhar imagens aprovadas no site"
+            git commit -m "chore: mirror approved images [skip ci]"
+            pushed=false
             for attempt in 1 2 3; do
-              git pull --rebase --autostash origin main || true
-              if git push origin main; then
+              git fetch origin "$target_branch"
+              if ! git rebase "origin/$target_branch"; then
+                git rebase --abort || true
+                echo "Rebase falhou na tentativa $attempt."
+                sleep 3
+                continue
+              fi
+              if git push origin "HEAD:$target_branch"; then
                 echo "Push efetuado com sucesso."
+                pushed=true
                 break
               fi
               echo "Tentativa $attempt falhou ao dar push; a tentar novamente..."
               sleep 3
             done
+            if [ "$pushed" != "true" ]; then
+              echo "Não foi possível publicar os espelhos em $target_branch após 3 tentativas."
+              exit 1
+            fi
             echo "committed=true" >> "$GITHUB_OUTPUT"
           else
             echo "committed=false" >> "$GITHUB_OUTPUT"
@@ -69,7 +85,7 @@ jobs:
       # estarem servidos no site, e o publicador nao os consegue sacar.
       # O workflow_dispatch e uma excecao a regra de nao-recursao do GitHub.
       - name: Deploy site (publicar os espelhos)
-        if: steps.commit.outputs.committed == 'true'
+        if: steps.commit.outputs.committed == 'true' && github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/dispatches" -X POST -f ref=main
+        run: gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/dispatches" -X POST -f ref="$GITHUB_REF_NAME"

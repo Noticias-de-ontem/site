@@ -367,7 +367,7 @@ def select_arquivo_candidate_pool(candidate_articles, max_total=ARQUIVO_AI_MAX_C
     if max_total <= 0 or len(indexed) <= max_total:
         return indexed
 
-    # Group by year first so 2000-2017 get equal representation alongside 2018-2025
+    # Group by year first so every available archive period can be represented.
     by_year = {}
     for pair in indexed:
         _idx, item = pair
@@ -600,6 +600,7 @@ def is_probable_article_url(url):
         "/comentarios/", "/page/", "/feed/", "/wp-json/", "/wp-admin/",
         "/comments/", "/blogs/", "/opinion/", "/pesquisa", "/search",
         "/login", "/logout", "/newsletter", "/passatempos/",
+        "/publicidade/", "/comercial/", "/servico/infouteis/",
     ]
     if any(x in path for x in exclude):
         return False
@@ -839,10 +840,11 @@ def filter_headlines_with_ai(candidate_articles, lang, max_items=15):
 Your task is to select up to {max_items} distinct index numbers of headlines (covering diverse years and topics) strictly following these objective editorial standards:
 
 1. FACTUAL IMPORTANCE & COLLECTIVE SCALE (HIGHEST PRIORITY):
-   - Prioritize events of broad collective scale that directly alter, restrict, or condition daily life, public services, education, health, institutional functioning, or free movement of the population and nation.
+   - Prioritize events with clear public stakes: consequential decisions, conflict, disruption, a sharp turning point, an unexpected outcome, or substantial human consequences. Avoid bland, routine, low-impact items.
+   - Portuguese national or local stories can qualify at a smaller scale when the people, institutions, places, or consequences are familiar to the Portuguese audience. International stories need substantially greater historical, cross-border, or human impact to compete.
    - ABSOLUTE TOP PRIORITY: official executive decisions, declarations of emergency or alert states, nationwide suspensions or closures of public facilities/schools/universities/services, major judicial sentences of national significance, landmark international treaties or conflicts.
    - GEOGRAPHICAL & CIVIL FOCUS: For this Portuguese-language publication, prioritize national-scope events (Portugal/EU) and major global geopolitical milestones. STRICTLY REJECT remote domestic news of third countries (e.g. municipal/local health decrees in Liberia, smog in Beijing, provincial decrees in Latin America/Asia/Africa) whenever Portuguese or European events exist.
-   - STRICTLY DOWNGRADE/REJECT: minor sectoral curiosities, incremental scientific studies without immediate civil consequence, instrument calibrations, archaeological discoveries (fossils, bones, ancient tombs/cellars), celebrity leisure, routine administrative notices.
+   - STRICTLY DOWNGRADE/REJECT: minor sectoral curiosities, incremental studies without meaningful consequences, instrument calibrations, archaeological curiosities, celebrity leisure, and routine administrative notices.
 
 2. TEMPORAL PLAUSIBILITY (NO ANACHRONISMS WHEN READ TODAY):
    - When the archival year is not shown, the headline should read like a factual event happening today.
@@ -854,13 +856,13 @@ Your task is to select up to {max_items} distinct index numbers of headlines (co
    - REJECT routine administrative/procedural items: periodic decree renewals (e.g. routine 15-day renewals of states of emergency), procedural deadline extensions (e.g. postponing agency extinctions by six months), minor platform/delivery fee caps, technical drug schedule updates, foreign government budget shutdown avoidance votes, routine EU directives (building energy efficiency, fruit/milk distribution in schools), administrative revocation of obsolete laws, or remote minor local environmental incidents.
    - REJECT internal organic politics: party conventions, leadership races, list dispute dramas, or electoral polling projections.
    - REJECT personal/family life of celebrities or public figures.
-   - REJECT entertainment, cinema, music awards, concerts, festivals, commercial promotions, and tragic deaths/funerals.
+   - REJECT routine entertainment coverage, commercial promotions, and private celebrity/family events. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
    - In tournament sports, reject preliminary or intermediate stages (qualifications, quarter-finals, semi-finals, third-place matches); only final championship title victories are eligible.
 
 4. THEMATIC CADENCE & SATURATION LIMITS:
    - Strictly avoid topic saturation: At least 3 days of interval between news of the same macro-theme (e.g. Covid-19/pandemia, repeated judicial cases, recurring disputes).
    - Maximum 8 stories on the same macro-theme per 30-day window. Even during high-intensity years (like 2020-2021 with the pandemic), do not oversaturate the feed with repetitive pandemic news; diversify into other historical milestones of the era.
-   - Maximize chronological diversity across all available years (from 1996 to 2025). Do not cluster around a single year or a single theme.
+   - Maximize chronological diversity across all years available in the records. Do not cluster around a single year or a single theme.
    - Do not select multiple headlines about the same entity or topic on the same day.
 
 Return a JSON object with exactly this key:
@@ -954,11 +956,10 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
     if _domain_filter:
         sources = [source for source in sources if str(source.get("domain", "")).lower() in _domain_filter]
 
-    # Intervalo de anos configurável (ARQUIVO_SEARCH_YEAR_START/END) para
-    # acelerar runs locais e permitir foco em épocas com índice pesquisável.
+    # Intervalo inclusivo de anos configurável. O ano final inclui o ano atual.
     year_start = int(os.environ.get("ARQUIVO_SEARCH_YEAR_START", "1996"))
-    year_end = int(os.environ.get("ARQUIVO_SEARCH_YEAR_END", "2026"))
-    years = list(range(year_start, year_end))
+    year_end = int(os.environ.get("ARQUIVO_SEARCH_YEAR_END", str(datetime.now().year)))
+    years = list(range(year_start, year_end + 1))
     candidate_articles = []
     seen_urls = set()
 
@@ -1035,17 +1036,6 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
                         timestamp = item.get("tstamp", "").strip()
 
                         if not title or len(title) < 15:
-                            continue
-
-                        title_lower = title.lower()
-                        heavy_words = [
-                            "morre", "morto", "morte", "rapto", "raptado", "abuso", "abusa", "viola", 
-                            "violada", "violador", "assassina", "homicídio", "crime", "suicídio", 
-                            "tragédia", "pedofilia", "falece", "falecimento", "assassina",
-                            "dies", "died", "death", "kidnap", "kidnapped", "abuse", "rape", "murder", 
-                            "murdered", "homicide", "suicide", "tragedy", "pedophilia", "fatal"
-                        ]
-                        if any(w in title_lower for w in heavy_words):
                             continue
 
                         path = url.lower()
@@ -1138,17 +1128,6 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
                         path = url.lower()
                         capture_key = (str(year), url)
                         if src["domain"] not in path or capture_key in seen_urls:
-                            continue
-
-                        title_lower = title.lower()
-                        heavy_words = [
-                            "morre", "morto", "morte", "rapto", "raptado", "abuso", "abusa", "viola",
-                            "violada", "violador", "assassina", "homicídio", "crime", "suicídio",
-                            "tragédia", "pedofilia", "falece", "falecimento",
-                            "dies", "died", "death", "kidnap", "kidnapped", "abuse", "rape", "murder",
-                            "murdered", "homicide", "suicide", "tragedy", "pedophilia", "fatal"
-                        ]
-                        if any(w in title_lower for w in heavy_words):
                             continue
 
                         exclude = [
@@ -1448,15 +1427,16 @@ def process_daily_news_with_ai(news_items, lang, custom_prompt_instructions=None
         prompt = f"""You are an expert news editor and social media manager managing a high-engagement Instagram page dedicated to nostalgic look-backs, historical ironies, and curious news.
 Look at the following raw news publications from exactly this day/event in the past. Your task is to:
 1. Identify the most relevant story that aligns with our GLOBAL EDITORIAL PHILOSOPHY:
-   - NOSTALGIA & RECOGNITION: The story MUST refer to personalities, brands, organizations, political parties, or concepts that are still highly famous, active, or widely recognized by the general public TODAY (e.g., major political parties like PS/PSD, globally famous athletes or celebrities, active major politicians).
+   - NOSTALGIA & RECOGNITION: Prefer stories whose people, institutions, places, or consequences are familiar to the Portuguese audience. A national or local story can be compelling at a smaller scale; an international story needs markedly greater historical, cross-border, or human impact.
      * PRIORITIZE: Global pandemics, finals of major international sports competitions, general election victories of major political parties, opening of high-profile judicial investigations against political leaders, landmark controversial laws, and major cultural/technological milestones that remain widely discussed today.
-     * TITLE-ONLY OFFICE HOOK: If a past political/social scandal or law is highly interesting/controversial but the person involved is NO LONGER widely famous or popular today, refer to them ONLY by their official title/office instead of their name, creating a hook where it looks like the current title-holder did it!
+     * HISTORICAL ATTRIBUTION: If the person no longer holds the office, attribute the act to the person who held it at the time or clearly identify the institution and historical context. Never imply that a current officeholder performed a past act.
+   - PORTUGUESE AUDIENCE: A national or local Portuguese story can qualify at a smaller scale when its people, institutions, places, or consequences are familiar to the audience. International stories need markedly greater historical, cross-border, or human impact. Prefer clear stakes, conflict, disruption, consequential decisions, or unexpected turns over routine information; keep every claim accurate and proportionate.
    - HISTORICAL IRONIES & POLITICAL/SOCIAL MILESTONES: Choose major milestones that shaped the political or social landscape, or controversial laws and election results that remain highly discussable, ironic, or interesting when looked back at from a modern perspective.
-   - CURIOUS & BIZARRE NEWS: Select human-interest stories, funny occurrences, local oddities, or bizarre happenings that are universally amusing, strange, or relatable. Avoid obscure historical records or dry trivia.
-   - STRICT EXCLUSIONS: Absolutely NO routine administrative bureaucracy, NO minor sports transactions (loans, transfers, or line-ups of ordinary players/coaches who are no longer relevant today), and absolutely NO heavy, tragic, or depressing stories (deaths, fatal accidents, violence, kidnappings, crimes, abuse).
+   - CONCRETE STAKES: Prefer a consequential decision, conflict, disruption, reversal, or unexpected outcome with clear effects. Ordinary curiosities and routine information are secondary, even when unusual.
+   - EXCLUDE routine administrative bureaucracy and minor sports transactions involving people no longer relevant today. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
    - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
 2. Determine a short category in uppercase (max 2 words, category should be related to the event, e.g. "MUNDIAL", "FESTIVAL", "CHAMPIONS").
-3. Write a short, punchy title for the image overlay. (Use the TITLE-ONLY OFFICE HOOK if applicable).
+3. Write a short, punchy title for the image overlay. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
 4. Choose highlight_text as either an empty string or 1 to 3 words from the title. Prefer just 1 word. Only choose highlight_text when it improves the design and editorial emphasis.
 5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
 6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
@@ -1464,7 +1444,7 @@ Look at the following raw news publications from exactly this day/event in the p
 8. Set breaking_candidate to true or false.
 9. Write the post caption based on the following instructions:
    {custom_prompt_instructions}
-   Write a well-written, engaging post for social media in {lang.upper()}. (Use the TITLE-ONLY OFFICE HOOK if applicable).
+   Write a well-written, engaging post for social media in {lang.upper()}. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
 10. Remove any calls to action and original hashtags.
 
 Write your response in Portuguese.
@@ -1477,15 +1457,16 @@ News Items:
         prompt = f"""You are an expert news editor and journalist managing a high-engagement Instagram page dedicated to nostalgic look-backs, historical ironies, and curious news.
 Look at the following raw news publications from exactly this day in the past. Your task is to:
 1. Identify the single story that best aligns with our GLOBAL EDITORIAL PHILOSOPHY:
-   - NOSTALGIA & RECOGNITION: The story MUST refer to personalities, brands, organizations, political parties, or concepts that are still highly famous, active, or widely recognized by the general public TODAY (e.g., major political parties like PS/PSD, globally famous athletes or celebrities, active major politicians).
+   - NOSTALGIA & RECOGNITION: Prefer stories whose people, institutions, places, or consequences are familiar to the Portuguese audience. A national or local story can be compelling at a smaller scale; an international story needs markedly greater historical, cross-border, or human impact.
      * PRIORITIZE: Global pandemics, finals of major international sports competitions, general election victories of major political parties, opening of high-profile judicial investigations against political leaders, landmark controversial laws, and major cultural/technological milestones that remain widely discussed today.
-     * TITLE-ONLY OFFICE HOOK: If a past political/social scandal or law is highly interesting/controversial but the person involved is NO LONGER widely famous or popular today, refer to them ONLY by their official title/office instead of their name, creating a hook where it looks like the current title-holder did it!
+     * HISTORICAL ATTRIBUTION: If the person no longer holds the office, attribute the act to the person who held it at the time or clearly identify the institution and historical context. Never imply that a current officeholder performed a past act.
+   - PORTUGUESE AUDIENCE: A national or local Portuguese story can qualify at a smaller scale when its people, institutions, places, or consequences are familiar to the audience. International stories need markedly greater historical, cross-border, or human impact. Prefer clear stakes, conflict, disruption, consequential decisions, or unexpected turns over routine information; keep every claim accurate and proportionate.
    - HISTORICAL IRONIES & POLITICAL/SOCIAL MILESTONES: Choose major milestones that shaped the political or social landscape, or controversial laws and election results that remain highly discussable, ironic, or interesting when looked back at from a modern perspective.
-   - CURIOUS & BIZARRE NEWS: Select human-interest stories, funny occurrences, local oddities, or bizarre happenings that are universally amusing, strange, or relatable. Avoid obscure historical records or dry trivia.
-   - STRICT EXCLUSIONS: Absolutely NO routine administrative bureaucracy, NO minor sports transactions (loans, transfers, or line-ups of ordinary players/coaches who are no longer relevant today), and absolutely NO heavy, tragic, or depressing stories (deaths, fatal accidents, violence, kidnappings, crimes, abuse).
+   - CONCRETE STAKES: Prefer a consequential decision, conflict, disruption, reversal, or unexpected outcome with clear effects. Ordinary curiosities and routine information are secondary, even when unusual.
+   - EXCLUDE routine administrative bureaucracy and minor sports transactions involving people no longer relevant today. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
    - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
 2. Determine a short category in uppercase (max 2 words, examples: "ATUALIDADE", "POLITICA", "MUNDO", "DESPORTO", "ECONOMIA", "CIENCIA", "TECNOLOGIA", "CULTURA").
-3. Write a short, punchy title for the image overlay. (Use the TITLE-ONLY OFFICE HOOK if applicable).
+3. Write a short, punchy title for the image overlay. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
 4. Choose highlight_text as 1 to 3 key words that appear verbatim in the title (MANDATORY: NEVER leave empty, a phrase is required to be highlighted in blue).
 5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
 6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
@@ -1499,8 +1480,8 @@ Look at the following raw news publications from exactly this day in the past. Y
    - Instagram: visual, nostalgic, desporto, cultura, estrelas, curiosidades.
    - Facebook: política, sociedade, economia, marcos nacionais, discussão geral (público maduro 35-65+).
    - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use both only for historic landmark / major event stories (level 1-2).
-10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use the TITLE-ONLY OFFICE HOOK if applicable).
-11. Write like a strong social editor, not a formal newspaper archive. It can feel lively and culturally aware, focusing on nostalgia and recognition, while staying accurate.
+10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use accurate historical attribution; never imply a current officeholder performed a past act.)
+11. Write like a strong social editor, not a formal newspaper archive. Make the real stakes, conflict, or consequence clear and engaging, while keeping every claim accurate and proportionate. Do not invent drama.
 12. Pretend you are publishing this news ON THE VERY DAY IT HAPPENED. NEVER say things like "hoje faz X anos", "neste dia", or "noticia antiga".
 13. VERY IMPORTANT: Remove any calls to action such as 'link na bio', 'lê mais', 'subscreve', and remove original hashtags.
 14. PLATFORM-SPECIFIC CAPTIONS:
@@ -1519,15 +1500,16 @@ News Items:
         prompt = f"""You are an expert news editor and journalist managing a high-engagement Instagram page dedicated to nostalgic look-backs, historical ironies, and curious news.
 Look at the following raw news publications from exactly this day in the past. Your task is to:
 1. Identify the single story that best aligns with our GLOBAL EDITORIAL PHILOSOPHY:
-   - NOSTALGIA & RECOGNITION: The story MUST refer to personalities, brands, organizations, political parties, or concepts that are still highly famous, active, or widely recognized by the general public TODAY (e.g., major political parties like PS/PSD, globally famous athletes or celebrities, active major politicians).
+   - NOSTALGIA & RECOGNITION: Prefer stories whose people, institutions, places, or consequences are familiar to the Portuguese audience. A national or local story can be compelling at a smaller scale; an international story needs markedly greater historical, cross-border, or human impact.
      * PRIORITIZE: Global pandemics, finals of major international sports competitions, general election victories of major political parties, opening of high-profile judicial investigations against political leaders, landmark controversial laws, and major cultural/technological milestones that remain widely discussed today.
-     * TITLE-ONLY OFFICE HOOK: If a past political/social scandal or law is highly interesting/controversial but the person involved is NO LONGER widely famous or popular today, refer to them ONLY by their official title/office instead of their name, creating a hook where it looks like the current title-holder did it!
+     * HISTORICAL ATTRIBUTION: If the person no longer holds the office, attribute the act to the person who held it at the time or clearly identify the institution and historical context. Never imply that a current officeholder performed a past act.
+   - PORTUGUESE AUDIENCE: A national or local Portuguese story can qualify at a smaller scale when its people, institutions, places, or consequences are familiar to the audience. International stories need markedly greater historical, cross-border, or human impact. Prefer clear stakes, conflict, disruption, consequential decisions, or unexpected turns over routine information; keep every claim accurate and proportionate.
    - HISTORICAL IRONIES & POLITICAL/SOCIAL MILESTONES: Choose major milestones that shaped the political or social landscape, or controversial laws and election results that remain highly discussable, ironic, or interesting when looked back at from a modern perspective.
-   - CURIOUS & BIZARRE NEWS: Select human-interest stories, funny occurrences, local oddities, or bizarre happenings that are universally amusing, strange, or relatable. Avoid obscure historical records or dry trivia.
-   - STRICT EXCLUSIONS: Absolutely NO routine administrative bureaucracy, NO minor sports transactions (loans, transfers, or line-ups of ordinary players/coaches who are no longer relevant today), and absolutely NO heavy, tragic, or depressing stories (deaths, fatal accidents, violence, kidnappings, crimes, abuse).
+   - CONCRETE STAKES: Prefer a consequential decision, conflict, disruption, reversal, or unexpected outcome with clear effects. Ordinary curiosities and routine information are secondary, even when unusual.
+   - EXCLUDE routine administrative bureaucracy and minor sports transactions involving people no longer relevant today. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
    - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
 2. Determine a short category in uppercase (max 2 words, examples: "NEWS", "POLITICS", "WORLD", "SPORTS", "ECONOMY", "SCIENCE", "TECHNOLOGY", "CULTURE").
-3. Write a short, punchy title for the image overlay. (Use the TITLE-ONLY OFFICE HOOK if applicable).
+3. Write a short, punchy title for the image overlay. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
 4. Choose highlight_text as 1 to 3 key words that appear verbatim in the title (MANDATORY: NEVER leave empty, a phrase is required to be highlighted in blue).
 5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
 6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
@@ -1541,8 +1523,8 @@ Look at the following raw news publications from exactly this day in the past. Y
    - Instagram: visual, nostalgic, sports, culture, celebrities, curiosities.
    - Facebook: politics, society, economy, national milestones, general discussion (mature audience 35-65+).
    - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use both only for historic landmark / major event stories (level 1-2).
-10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use the TITLE-ONLY OFFICE HOOK if applicable).
-11. Write like a strong social editor, not a formal newspaper archive. It can feel lively and culturally aware, focusing on nostalgia and recognition, while staying accurate.
+10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use accurate historical attribution; never imply a current officeholder performed a past act.)
+11. Write like a strong social editor, not a formal newspaper archive. Make the real stakes, conflict, or consequence clear and engaging, while keeping every claim accurate and proportionate. Do not invent drama.
 12. Pretend you are publishing this news ON THE VERY DAY IT HAPPENED. NEVER say things like "X years ago today", "on this day", or "old news".
 13. VERY IMPORTANT: Remove any calls to action and original hashtags.
 14. PLATFORM-SPECIFIC CAPTIONS:

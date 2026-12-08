@@ -8,18 +8,34 @@ from pathlib import Path
 def main():
     pending_path = Path(__file__).resolve().parents[1] / "pending_posts.json"
     posts = json.loads(pending_path.read_text(encoding="utf-8"))
-    queued_dates = []
+    by_date = {}
     for post in posts:
-        if not isinstance(post, dict) or post.get("status") == "skip":
-            continue
-        if not post.get("options"):
+        if not isinstance(post, dict):
             continue
         try:
-            queued_dates.append(date.fromisoformat(post.get("date", "")))
+            post_date = date.fromisoformat(post.get("date", ""))
         except ValueError:
             continue
+        by_date.setdefault(post_date, []).append(post)
 
-    next_date = max(queued_dates) + timedelta(days=1) if queued_dates else date.today()
+    # Reparar primeiro dias futuros já iniciados que ficaram com um slot ou
+    # opções em falta. Datas passadas não devem bloquear a fila editorial atual.
+    today = date.today()
+    for post_date in sorted(d for d in by_date if d >= today):
+        day_posts = by_date[post_date]
+        active = [post for post in day_posts if str(post.get("status", "pending")).lower() == "pending"]
+        if not active:
+            continue
+        present_slots = {int(post.get("slot", 0) or 0) for post in day_posts}
+        if present_slots != {1, 2}:
+            next_date = post_date
+            break
+        if any(len(post.get("options") or []) < 5 for post in active):
+            next_date = post_date
+            break
+    else:
+        next_date = max(max(by_date) + timedelta(days=1), today) if by_date else today
+
     print(next_date.isoformat())
 
 

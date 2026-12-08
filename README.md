@@ -87,9 +87,15 @@ Modos de fonte: `local` (blocos `pt/*.json` recolhidos), `local-first`, `arquivo
 
 ## Preparar posts e revisão
 
-A fila de revisão pode ser preparada progressivamente com o workflow `Pregenerate One Review Day`, que acrescenta uma data por execução. Para criar a reserva inicial de cerca de dois meses, executa `Pregenerate PT Interval Review Queue` com um intervalo de 60 dias. A geração diária continua a partir do dia seguinte ao último dia já presente na fila.
+A fila é preparada pelo workflow Pregenerate One Review Day, uma data por execução. Antes de acrescentar uma data nova, verifica se há dias futuros iniciados com slots ou opções por completar. O preenchimento inicial de cerca de dois meses fica adiado até a nova seleção editorial estar concluída; não executar agora um intervalo de 60 dias.
 
-No GitHub, os workflows agendados só correm a partir da branch predefinida do repositório. O agendamento de `teste` fica ativo quando esta for a branch predefinida. Até lá, o workflow pode ser iniciado manualmente escolhendo a branch `teste`.
+Para cada data, a recolha lê os candidatos elegíveis do Arquivo.pt em todos os anos disponíveis. Uma classificação local, recalculada em cada execução, considera todos os candidatos e cria uma amostra equilibrada por ano para a análise editorial aprofundada. ARQUIVO_AI_MAX_CANDIDATES controla o tamanho dessa amostra (predefinição: 300) e ARQUIVO_REVIEW_CANDIDATES controla quantos candidatos avançam para a fase seguinte (predefinição: 30). Estes limites são etapas de trabalho; não removem nem alteram registos do Arquivo.pt ou do site.
+
+A seleção dá prioridade a impacto coletivo em Portugal e a histórias com consequências claras. Notícias nacionais ou locais podem entrar com uma dimensão menor quando forem reconhecíveis para o público português; as internacionais precisam de relevo substancialmente superior. Pontuações históricas pré-calculadas e bónus fixos por ano não são reutilizados nesta seleção. Títulos e legendas continuam factuais e proporcionais.
+
+As sugestões externas incluem efemérides verificadas no dia exato e, quando há ligação concreta, notícias históricas da bolsa associadas a acontecimentos atuais. O contexto recente é obtido sem chave pela API DOC do GDELT; a IA tem de explicar a ligação. Ambas aparecem na mesma lista de sugestões por dia. As versões em inglês continuam a ser criadas depois da aprovação da versão portuguesa. A geração usa as chaves NVIDIA configuradas e a análise visual usa Gemini; as quotas gratuitas variam. O workflow não introduz um fornecedor pago alternativo nem inicia a geração de um lote de dois meses.
+
+No GitHub, os workflows agendados só correm a partir da branch predefinida. O workflow diário está configurado para main; durante o desenvolvimento em teste, as alterações não geram uma fila nova automaticamente.
 
 Alternativa direta ao `popular_site`:
 

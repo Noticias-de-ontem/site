@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   pregenerate:
-    if: github.ref_name == 'teste'
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
