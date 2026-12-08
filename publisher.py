@@ -31,6 +31,9 @@ from imgbb_registry import register_imgbb_upload
 from nvidia_client import DEFAULT_NVIDIA_MODEL, NvidiaKeyPool, load_nvidia_api_keys
 from post_templates import create_image_with_text as render_post_image
 from http_cache import cached_get
+
+EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_pt.txt").read_text(encoding="utf-8").strip()
+
 _SOCIAL_CTA = {
     ("instagram", "pt"): "\U0001f517 L\u00ea a not\u00edcia completa no link da bio.",
     ("instagram", "en"): "\U0001f517 Read the full story at the link in bio.",
@@ -837,6 +840,7 @@ def filter_headlines_with_ai(candidate_articles, lang, max_items=15):
         headlines_text += f"{prompt_idx}: {art['title']} (Fonte: {art['domain']}) Contexto: {context}\n"
 
     prompt = f"""You are the editorial director selecting archival news headlines from this calendar day across different years.
+{EDITORIAL_PROFILE}
 Your task is to select up to {max_items} distinct index numbers of headlines (covering diverse years and topics) strictly following these objective editorial standards:
 
 1. FACTUAL IMPORTANCE & COLLECTIVE SCALE (HIGHEST PRIORITY):
