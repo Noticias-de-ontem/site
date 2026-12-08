@@ -51,7 +51,7 @@ jobs:
             {
               echo "## Hugging Face deployment skipped"
               echo
-              echo "Configure the repository secrets `HF_SPACE_ID` and `HF_TOKEN` to publish the static Space."
+              echo 'Configure the repository secrets HF_SPACE_ID and HF_TOKEN to publish the static Space.'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
