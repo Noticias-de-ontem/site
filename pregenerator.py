@@ -2458,7 +2458,9 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             color-scheme: light;
             --brand: #00c7d6;
             --brand-deep: #0d9ba8;
+            --brand-bright: #22c8d2;
             --brand-soft: #e2f7f9;
+            --brand-faint: #c1f1f4;
             --ink: #15181d;
             --ink-deep: #0e1417;
             --muted: #5a6a71;
@@ -2467,21 +2469,23 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             --paper: #ffffff;
             --canvas: #f5f8f9;
             --soft: #edf3f4;
+            --coral: #c85d4b;
             --warning: #8a5a00;
             --warning-bg: #fdf3e0;
             --danger: #9b3f38;
             --success: #1e7d4f;
             --success-bg: #e4f4ec;
             --shadow-low: 0 6px 22px rgba(14, 27, 33, 0.08);
-            --radius: 12px;
+            --shadow-mid: 0 18px 44px rgba(14, 27, 33, 0.14);
+            --radius: 14px;
         }
         * { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; }
         body {
             margin: 0;
-            font-family: Montserrat, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            font-family: Montserrat, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             color: var(--ink);
-            background: var(--canvas);
+            background: linear-gradient(180deg, #eef8f9 0, var(--canvas) 300px, var(--canvas) 100%);
             line-height: 1.5;
         }
         a { color: var(--brand-deep); }
@@ -2490,13 +2494,15 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
         .top-bar {
-            position: sticky; top: 0; z-index: 20;
-            background: rgba(255, 255, 255, 0.97);
-            border-bottom: 1px solid var(--line);
+            position: relative; z-index: 1;
+            background: transparent;
+            border: 0;
         }
         .top-bar-inner {
-            max-width: 780px; margin: 0 auto; padding: 0.6rem 1rem;
-            display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
+            max-width: 1180px; margin: 1.1rem auto 0; padding: 1rem 1.25rem;
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.9rem 1.25rem; align-items: center;
+            background: rgba(255,255,255,0.94); border: 1px solid rgba(219,228,231,0.95);
+            border-radius: 18px; box-shadow: var(--shadow-low);
         }
         .brand-cluster { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
         .brand-mark {
@@ -2506,7 +2512,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
         .brand-title { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 800; }
         .brand-sub { font-size: 0.75rem; color: var(--muted); }
-        .summary-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-left: auto; }
+        .summary-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; margin-left: auto; }
         .stat-chip {
             font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px;
             background: var(--soft); border: 1px solid var(--line); white-space: nowrap;
@@ -2515,7 +2521,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .stat-chip.accent { background: var(--brand-soft); border-color: var(--brand); }
         .stat-chip.success { background: var(--success-bg); border-color: #bfe3d2; }
         .stat-chip.warn { background: var(--warning-bg); border-color: #f0d9a8; }
-        .top-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+        .top-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; align-items: center; padding-top: 0.75rem; border-top: 1px solid var(--line); }
         .dirty-indicator { font-size: 0.78rem; color: var(--warning); font-weight: 700; }
 
         .primary, .secondary {
@@ -2528,9 +2534,14 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .secondary:hover { border-color: var(--brand-deep); color: var(--brand-deep); }
         .secondary.is-active { background: var(--brand-soft); border-color: var(--brand-deep); color: var(--brand-deep); }
 
-        .page { max-width: 780px; margin: 0 auto; padding: 1rem 1rem 3rem; }
-        .control-strip { display: grid; gap: 0.6rem; margin-bottom: 0.75rem; }
-        .filter-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+        .page { max-width: 1180px; margin: 0 auto; padding: 1.1rem 1.25rem 3.5rem; }
+        .review-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 0.45fr); gap: 1rem 2rem; align-items: end; padding: 1.2rem 0 1rem; }
+        .review-intro .eyebrow { margin: 0 0 0.45rem; color: var(--brand-deep); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+        .review-intro h2 { margin: 0; color: var(--ink-deep); font-size: clamp(1.7rem, 3.5vw, 2.45rem); line-height: 1.07; letter-spacing: -0.035em; }
+        .review-intro p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+        .review-intro-note { justify-self: end; max-width: 330px; padding: 0.75rem 0.9rem; border-left: 3px solid var(--brand); background: rgba(255,255,255,0.68); border-radius: 0 10px 10px 0; }
+        .control-strip { display: grid; gap: 0.8rem; margin-bottom: 0.9rem; padding: 1rem; background: rgba(255,255,255,0.92); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-low); }
+        .filter-row { display: grid; grid-template-columns: auto auto minmax(220px, 1fr) auto; gap: 0.75rem; align-items: end; }
         .form-field { display: grid; gap: 0.25rem; min-width: 0; }
         .form-field label { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
         .form-field input, .form-field select, .form-field textarea {
@@ -2548,7 +2559,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
         .view-tab[aria-pressed="true"] { background: var(--ink-deep); color: #fff; border-color: var(--ink-deep); }
 
-        .day-jump-bar { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.2rem; scrollbar-width: thin; }
+        .day-jump-bar { display: flex; gap: 0.35rem; overflow-x: auto; padding: 0.2rem 0 0.1rem; scrollbar-width: thin; }
         .day-chip {
             flex: none; font-size: 0.78rem; font-weight: 700; padding: 0.3rem 0.6rem; border-radius: 999px;
             background: #fff; border: 1px solid var(--line-strong); color: var(--ink); text-decoration: none;
@@ -2561,7 +2572,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .disclosure p { margin: 0.5rem 0 0; }
 
         .nav-bar {
-            display: flex; align-items: center; gap: 0.6rem; margin: 0.25rem 0 0.8rem;
+            display: flex; align-items: center; gap: 0.6rem; margin: 0.45rem 0 0.8rem; padding: 0.45rem 0.55rem;
+            border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.7);
         }
         .nav-bar .nav-btn { flex: 1; min-height: 46px; font-size: 0.95rem; }
         .nav-counter { flex: none; font-weight: 800; font-size: 0.9rem; white-space: nowrap; }
@@ -2569,13 +2581,13 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
         .post-card {
             background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
-            box-shadow: var(--shadow-low); overflow: hidden;
+            box-shadow: var(--shadow-mid); overflow: hidden;
         }
         .post-card.status-approved { border-color: #9fd6b8; }
         .post-card.needs-refresh { border-color: #f0d9a8; }
         .post-header {
             display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between;
-            padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); background: var(--soft);
+            padding: 0.85rem 1.15rem; border-bottom: 1px solid var(--line); background: linear-gradient(135deg, #f8fcfc, var(--soft));
         }
         .post-slot-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
         .slot-date-badge { font-weight: 800; font-size: 0.9rem; }
@@ -2591,8 +2603,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .quick-status-group { display: flex; flex-wrap: wrap; gap: 0.35rem; }
         .quick-status-group .secondary { min-height: 36px; font-size: 0.8rem; padding: 0.35rem 0.6rem; }
 
-        .post-body { padding: 1rem; display: grid; gap: 1rem; }
-        .image-wrap { max-width: 460px; margin: 0 auto; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--ink-deep); }
+        .post-body { padding: 1.2rem; display: grid; gap: 1rem; }
+        .image-wrap { max-width: 510px; margin: 0 auto; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--ink-deep); box-shadow: 0 12px 30px rgba(14,27,33,0.16); }
         .image-wrap img { display: block; width: 100%; height: auto; }
         .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
         .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
@@ -2608,7 +2620,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
         .pill.warning { background: var(--warning-bg); border-color: #f0d9a8; color: var(--warning); }
         .pill.rel-1, .pill.rel-2 { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); }
-        .headline { margin: 0.55rem 0 0.2rem; font-size: 1.45rem; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; }
+        .headline { margin: 0.55rem 0 0.2rem; font-size: clamp(1.45rem, 3vw, 2.05rem); line-height: 1.13; font-weight: 800; letter-spacing: -0.025em; }
         .overlay-lead { margin: 0; color: var(--muted); font-size: 0.95rem; }
         .en-preview-box {
             margin-top: 0.6rem; border: 1px dashed var(--line-strong); border-radius: 10px;
@@ -2642,10 +2654,22 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .empty { color: var(--muted); text-align: center; padding: 2rem 1rem; }
         .controls-grid { display: grid; gap: 0.6rem; grid-template-columns: 1fr 1fr; }
         .controls-stack { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
-        @media (max-width: 640px) {
+        @media (max-width: 760px) {
+            .top-bar-inner { grid-template-columns: 1fr; margin-top: 0.65rem; padding: 0.85rem; border-radius: 14px; }
+            .summary-pills { justify-content: flex-start; margin-left: 0; }
+            .top-actions { justify-content: flex-start; }
+            .review-intro { grid-template-columns: 1fr; padding-top: 0.5rem; }
+            .review-intro-note { justify-self: stretch; max-width: none; }
+            .filter-row { grid-template-columns: 1fr 1fr; }
+            .filter-row .form-field:nth-child(3), .filter-row .form-field:nth-child(4) { grid-column: 1 / -1; }
+        }
+        @media (max-width: 520px) {
             .controls-grid { grid-template-columns: 1fr; }
             .headline { font-size: 1.25rem; }
             .page { padding: 0.75rem 0.75rem 2.5rem; }
+            .filter-row { grid-template-columns: 1fr; }
+            .filter-row .form-field:nth-child(3), .filter-row .form-field:nth-child(4) { grid-column: auto; }
+            .post-header, .post-body { padding: 0.8rem; }
         }
         .toast {
             position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%) translateY(140%);
@@ -2678,6 +2702,13 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     </header>
 
     <main class="page" id="app-main">
+        <section class="review-intro" aria-labelledby="review-intro-title">
+            <div>
+                <p class="eyebrow">Memória da imprensa · revisão editorial</p>
+                <h2 id="review-intro-title">Escolhe a história que merece ficar.</h2>
+            </div>
+            <p class="review-intro-note">Uma ficha de cada vez, com a fonte preservada no Arquivo.pt e espaço para comparar as opções antes de aprovar.</p>
+        </section>
         <section class="control-strip" aria-label="Filtros e navegação">
             <div class="filter-row">
                 <div class="form-field">
@@ -2692,7 +2723,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                     <label for="month-filter">Mês</label>
                     <select id="month-filter" name="month_filter"></select>
                 </div>
-                <div class="form-field" style="flex:1; min-width:180px;">
+                <div class="form-field search-field">
                     <label for="search-filter">Pesquisar notícia, ano, categoria ou nota</label>
                     <input type="search" id="search-filter" name="search_filter" placeholder="Ex.: 2008, educação, orçamento, Arquivo.pt..." autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
                 </div>
@@ -2731,7 +2762,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             <button type="button" class="secondary nav-btn" data-nav="next">Seguinte ›</button>
         </div>
 
-        <details class="disclosure" style="margin-block-top:1rem;">
+        <details class="disclosure" id="json-disclosure" style="margin-block-top:1rem;">
             <summary>Inspecionar JSON bruto atualizado (pending_posts.json)</summary>
             <div class="form-field">
                 <label for="json-preview">Conteúdo completo do ficheiro</label>
@@ -2916,7 +2947,15 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
         function refreshJsonPreview() {
             const preview = document.getElementById("json-preview");
-            if (preview) preview.value = JSON.stringify(posts, null, 2);
+            const disclosure = document.getElementById("json-disclosure");
+            if (!preview) return;
+            // O JSON completo pode ser muito grande. Só o materializamos quando
+            // o utilizador abre o painel, mantendo a revisão leve e responsiva.
+            if (!disclosure || !disclosure.open) {
+                preview.value = "Abre esta secção para inspecionar o JSON completo.";
+                return;
+            }
+            preview.value = JSON.stringify(posts, null, 2);
         }
 
         function fillMonthFilter() {
@@ -3304,6 +3343,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         document.getElementById("btn-download-json")?.addEventListener("click", downloadJson);
         document.getElementById("btn-copy-json")?.addEventListener("click", copyJson);
         document.getElementById("btn-approve-visible")?.addEventListener("click", approveAllVisible);
+        document.getElementById("json-disclosure")?.addEventListener("toggle", refreshJsonPreview);
 
         document.getElementById("month-filter")?.addEventListener("change", (e) => {
             uiState.monthFilter = e.target.value;
