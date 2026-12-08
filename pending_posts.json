@@ -28311,7 +28311,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 66.4,
+                    "weighted_score": 67.2,
                     "justification": "Inundações em Lisboa com uma morte e centenas de ocorrências.",
                     "lang": "pt"
                 },
@@ -28353,7 +28353,7 @@
                 "summary_en": "First Pfizer vaccine given to a 90-year-old Briton.",
                 "body_en": "Margaret Keenan, a 90-year-old grandmother, became the first person in the world to receive the Pfizer Covid-19 vaccine outside clinical trials, at Coventry University Hospital, at 06:31. The United Kingdom was the first Western country to start a general vaccination campaign, on a day dubbed 'V-Day'.",
                 "relevance": {
-                    "level": 1,
+                    "level": 2,
                     "scores": {
                         "impacto_historico": 95.0,
                         "dimensao_impacto": 95.0,
@@ -28363,7 +28363,7 @@
                         "relevancia_mediatica": 95.0,
                         "singularidade": 90.0
                     },
-                    "weighted_score": 92.9,
+                    "weighted_score": 93.5,
                     "justification": "Primeira vacinação contra a covid-19 no mundo ocidental.",
                     "lang": "pt"
                 },
@@ -28415,7 +28415,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 76.4,
+                    "weighted_score": 77.0,
                     "justification": "Socorro tardio do INEM no acidente mortal da A6.",
                     "lang": "pt"
                 },
@@ -28467,7 +28467,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 62.1,
+                    "weighted_score": 62.0,
                     "justification": "Nova liderança da Iniciativa Liberal com 96% dos votos.",
                     "lang": "pt"
                 },
@@ -28519,10 +28519,9 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 74.3,
+                    "weighted_score": 74.5,
                     "justification": "Greve de enfermeiros com quatro mil cirurgias adiadas em cinco hospitais.",
-                    "lang": "pt",
-                    "justification_en": "Nurse strike delayed over four thousand surgeries across five hospitals in 2018."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20181208190409id_/https://www.publico.pt/2018/12/08/sociedade/noticia/greve-adia-quatro-mil-cirurgias-doentes-serao-operados-privado-1854030",
                 "source_platform": "web",
@@ -28572,7 +28571,7 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 85.0
                     },
-                    "weighted_score": 82.9,
+                    "weighted_score": 82.2,
                     "justification": "Morte do primeiro americano a entrar em órbita.",
                     "lang": "pt"
                 },
@@ -28624,7 +28623,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 75.0,
+                    "weighted_score": 75.5,
                     "justification": "Preços da habitação duplicaram em oito anos.",
                     "lang": "pt"
                 },
@@ -28676,7 +28675,7 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 68.6,
+                    "weighted_score": 66.2,
                     "justification": "Quinta Bola de Ouro de Cristiano Ronaldo.",
                     "lang": "pt"
                 },
@@ -28728,7 +28727,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 72.9,
+                    "weighted_score": 74.2,
                     "justification": "Fim das autoestradas gratuitas em Portugal.",
                     "lang": "pt"
                 },
@@ -28780,7 +28779,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 64.3,
+                    "weighted_score": 64.5,
                     "justification": "3000 polícias feridos e quatro mortos em serviço.",
                     "lang": "pt"
                 },
@@ -28829,37 +28828,37 @@
         "generated_month": "2026-12",
         "external_suggestions": [
             {
+                "day": 8,
+                "month": 12,
+                "source_url": "https://digitallibrary.un.org/record/90788",
+                "date_source_url": "https://digitallibrary.un.org/record/90788",
+                "suggestion_type": "anniversary",
                 "year": "1970",
                 "category": "POLÍTICA",
                 "title": "Conselho de Segurança da ONU condena Portugal pelo ataque à Guiné",
-                "summary": "A Guiné levou o ataque ao Conselho de Segurança. A 8 de dezembro, a resolução 290 condenou a ação militar portuguesa contra um Estado independente.",
-                "source_url": "https://digitallibrary.un.org/record/90788",
-                "day": 8,
-                "month": 12,
-                "suggestion_type": "anniversary",
-                "date_source_url": "https://digitallibrary.un.org/record/90788"
+                "summary": "A Guiné levou o ataque ao Conselho de Segurança. A 8 de dezembro, a resolução 290 condenou a ação militar portuguesa contra um Estado independente."
             },
             {
+                "day": 8,
+                "month": 12,
+                "source_url": "https://memoriaglobo.globo.com/jornalismo/coberturas/morte-de-john-lennon/noticia/morte-de-john-lennon.ghtml",
+                "date_source_url": "https://memoriaglobo.globo.com/jornalismo/coberturas/morte-de-john-lennon/noticia/morte-de-john-lennon.ghtml",
+                "suggestion_type": "anniversary",
                 "year": "1980",
                 "category": "CULTURA",
                 "title": "John Lennon é assassinado à porta de casa em Nova Iorque",
-                "summary": "O músico dos Beatles foi morto a 8 de dezembro à entrada do edifício Dakota, onde vivia. Os fãs juntaram-se no local e as rádios passaram a sua música.",
-                "source_url": "https://memoriaglobo.globo.com/jornalismo/coberturas/morte-de-john-lennon/noticia/morte-de-john-lennon.ghtml",
-                "day": 8,
-                "month": 12,
-                "suggestion_type": "anniversary",
-                "date_source_url": "https://memoriaglobo.globo.com/jornalismo/coberturas/morte-de-john-lennon/noticia/morte-de-john-lennon.ghtml"
+                "summary": "O músico dos Beatles foi morto a 8 de dezembro à entrada do edifício Dakota, onde vivia. Os fãs juntaram-se no local e as rádios passaram a sua música."
             },
             {
+                "day": 8,
+                "month": 12,
+                "source_url": "https://historiadapolicia.fcsh.unl.pt/inweb/ta_lista_ficha.aspx?lang=pt&ns=101463",
+                "date_source_url": "https://historiadapolicia.fcsh.unl.pt/inweb/ta_lista_ficha.aspx?lang=pt&ns=101463",
+                "suggestion_type": "anniversary",
                 "year": "1917",
                 "category": "POLÍTICA",
                 "title": "Golpe de Sidónio Pais derruba o Governo de Afonso Costa",
-                "summary": "A revolta militar iniciada em Lisboa a 5 de dezembro saiu vitoriosa a 8, após três dias de confrontos.",
-                "source_url": "https://historiadapolicia.fcsh.unl.pt/inweb/ta_lista_ficha.aspx?lang=pt&ns=101463",
-                "day": 8,
-                "month": 12,
-                "suggestion_type": "anniversary",
-                "date_source_url": "https://historiadapolicia.fcsh.unl.pt/inweb/ta_lista_ficha.aspx?lang=pt&ns=101463"
+                "summary": "A revolta militar iniciada em Lisboa a 5 de dezembro saiu vitoriosa a 8, após três dias de confrontos."
             }
         ],
         "options": [
@@ -28891,7 +28890,24 @@
                 "image_url": "images/review/2026-12-08/pt_slot2_26.jpg",
                 "local_image_path": "images/review/2026-12-08/pt_slot2_26.jpg",
                 "local_background_path": "images/backgrounds/pt_slot2_26-fundo.jpg",
-                "background_source_url": ""
+                "background_source_url": "",
+                "breaking_candidate": false,
+                "image_delete_url": "",
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 45.0,
+                        "dimensao_impacto": 40.0,
+                        "consequencias": 40.0,
+                        "relevancia_posterior": 40.0,
+                        "dimensao_duracao": 30.0,
+                        "relevancia_mediatica": 35.0,
+                        "singularidade": 35.0
+                    },
+                    "weighted_score": 40.0,
+                    "justification": "Acontecimento de interesse público documentado na época.",
+                    "lang": "pt"
+                }
             },
             {
                 "category": "MUNDIAL",
@@ -28921,7 +28937,24 @@
                 "image_url": "images/review/2026-12-08/pt_slot2_1230.jpg",
                 "local_image_path": "images/review/2026-12-08/pt_slot2_1230.jpg",
                 "local_background_path": "images/backgrounds/pt_slot2_1230-fundo.jpg",
-                "background_source_url": "https://images.trustinnews.pt/uploads/sites/5/2024/12/241208_DOC.20241208.44044155.11764161_wm.jpg"
+                "background_source_url": "https://images.trustinnews.pt/uploads/sites/5/2024/12/241208_DOC.20241208.44044155.11764161_wm.jpg",
+                "breaking_candidate": false,
+                "image_delete_url": "",
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 45.0,
+                        "dimensao_impacto": 40.0,
+                        "consequencias": 40.0,
+                        "relevancia_posterior": 40.0,
+                        "dimensao_duracao": 30.0,
+                        "relevancia_mediatica": 35.0,
+                        "singularidade": 35.0
+                    },
+                    "weighted_score": 40.0,
+                    "justification": "Acontecimento de interesse público documentado na época.",
+                    "lang": "pt"
+                }
             },
             {
                 "category": "JUSTIÇA",
@@ -28951,7 +28984,24 @@
                 "image_url": "images/review/2026-12-08/pt_slot2_68.jpg",
                 "local_image_path": "images/review/2026-12-08/pt_slot2_68.jpg",
                 "local_background_path": "images/backgrounds/pt_slot2_68-fundo.jpg",
-                "background_source_url": "https://www.circuito-estoril.pt/wp-content/uploads/2024/06/C24A8374-Capa.png"
+                "background_source_url": "https://www.circuito-estoril.pt/wp-content/uploads/2024/06/C24A8374-Capa.png",
+                "breaking_candidate": false,
+                "image_delete_url": "",
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 45.0,
+                        "dimensao_impacto": 40.0,
+                        "consequencias": 40.0,
+                        "relevancia_posterior": 40.0,
+                        "dimensao_duracao": 30.0,
+                        "relevancia_mediatica": 35.0,
+                        "singularidade": 35.0
+                    },
+                    "weighted_score": 40.0,
+                    "justification": "Acontecimento de interesse público documentado na época.",
+                    "lang": "pt"
+                }
             },
             {
                 "category": "CULTURA",
@@ -28981,7 +29031,24 @@
                 "image_url": "images/review/2026-12-08/pt_slot2_247.jpg",
                 "local_image_path": "images/review/2026-12-08/pt_slot2_247.jpg",
                 "local_background_path": "images/backgrounds/pt_slot2_247-fundo.jpg",
-                "background_source_url": "https://imagens.publicocdn.com/imagens.aspx/1312570?tp=UH&db=IMAGENS&type=JPG&share=1&o=BarraFacebook_Ipsilon.png"
+                "background_source_url": "https://imagens.publicocdn.com/imagens.aspx/1312570?tp=UH&db=IMAGENS&type=JPG&share=1&o=BarraFacebook_Ipsilon.png",
+                "breaking_candidate": false,
+                "image_delete_url": "",
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 45.0,
+                        "dimensao_impacto": 40.0,
+                        "consequencias": 40.0,
+                        "relevancia_posterior": 40.0,
+                        "dimensao_duracao": 30.0,
+                        "relevancia_mediatica": 35.0,
+                        "singularidade": 35.0
+                    },
+                    "weighted_score": 40.0,
+                    "justification": "Acontecimento de interesse público documentado na época.",
+                    "lang": "pt"
+                }
             },
             {
                 "category": "MUNDIAL",
@@ -29011,9 +29078,96 @@
                 "image_url": "images/review/2026-12-08/pt_slot2_192.jpg",
                 "local_image_path": "images/review/2026-12-08/pt_slot2_192.jpg",
                 "local_background_path": "images/backgrounds/pt_slot2_192-fundo.jpg",
-                "background_source_url": ""
+                "background_source_url": "",
+                "breaking_candidate": false,
+                "image_delete_url": "",
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 45.0,
+                        "dimensao_impacto": 40.0,
+                        "consequencias": 40.0,
+                        "relevancia_posterior": 40.0,
+                        "dimensao_duracao": 30.0,
+                        "relevancia_mediatica": 35.0,
+                        "singularidade": 35.0
+                    },
+                    "weighted_score": 40.0,
+                    "justification": "Acontecimento de interesse público documentado na época.",
+                    "lang": "pt"
+                }
             }
         ]
+    },
+    {
+        "id": "en_2026-12-08_1",
+        "date": "2026-12-08",
+        "slot": 1,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-08_1-bg.jpg",
+        "review_action": "",
+        "review_note": "Synced from pt_2026-12-08_1",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "publico.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "HEALTH",
+                "title": "Nurses' strike postpones four thousand surgeries. Some patients will be operated on in private hospitals",
+                "title_en": "Nurses' strike postpones four thousand surgeries. Some patients will be operated on in private hospitals",
+                "highlight_text": "four thousand surgeries",
+                "overlay_description": "Nurses' strike postpones four thousand surgeries.",
+                "caption": "In 2018, around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2018.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
+                "caption_instagram": "In 2018, around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2018.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
+                "caption_facebook": "In 2018, around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2018.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
+                "year": "2018",
+                "summary": "Nurses' strike postpones four thousand surgeries.",
+                "summary_en": "Nurses' strike postpones four thousand surgeries.",
+                "body": "Around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".",
+                "body_en": "Around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".",
+                "image_theme": "Hospital enfermeiros greve",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 75.0,
+                        "dimensao_impacto": 80.0,
+                        "consequencias": 75.0,
+                        "relevancia_posterior": 70.0,
+                        "dimensao_duracao": 65.0,
+                        "relevancia_mediatica": 85.0,
+                        "singularidade": 70.0
+                    },
+                    "weighted_score": 74.5,
+                    "justification": "Nurse strike delayed over four thousand surgeries across five hospitals in 2018.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20181208190409id_/https://www.publico.pt/2018/12/08/sociedade/noticia/greve-adia-quatro-mil-cirurgias-doentes-serao-operados-privado-1854030",
+                "source_profile": "publico.pt",
+                "source_platform": "web",
+                "image_url": "https://i.ibb.co/wN6rZHtr/post-en.jpg",
+                "image_delete_url": "https://ibb.co/5WcxXDZx/d2d13a625e8204e7a45a5895e4b58ded",
+                "local_image_path": "site/images/approved/en_2026-12-08_1.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-08_1-bg.jpg"
+            }
+        ],
+        "instagram_id": "17964063195259883",
+        "instagram_url": "https://www.instagram.com/p/DgsEP9uHGib/",
+        "published_at": "2026-12-08T13:03:52.253731",
+        "instagram_story_id": "18152295283568425",
+        "facebook_id": "1318455601360516_122117760405541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117760405541219",
+        "facebook_story_id": "2369959807162663"
     },
     {
         "id": "pt_2026-12-09_1",
@@ -44365,7 +44519,41 @@
         "review_note": "",
         "status": "pending",
         "generated_month": "2027-01",
-        "external_suggestions": [],
+        "external_suggestions": [
+            {
+                "day": 9,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/VII_Governo_Constitucional_de_Portugal",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/09",
+                "suggestion_type": "anniversary",
+                "year": "1981",
+                "category": "DESPORTO",
+                "title": "Toma posse em Portugal o VII Governo Constitucional, um governo da coligação Aliança Democrática (PPD/PSD, CDS e PPM) chefiado pelo primeiro-ministro Francisco Pinto Balsemão.",
+                "summary": "Toma posse em Portugal o VII Governo Constitucional, um governo da coligação Aliança Democrática (PPD/PSD, CDS e PPM) chefiado pelo primeiro-ministro Francisco Pinto Balsemão."
+            },
+            {
+                "day": 9,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Primeiro-ministro_do_Reino_Unido",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/09",
+                "suggestion_type": "anniversary",
+                "year": "1957",
+                "category": "SOCIEDADE",
+                "title": "Primeiro-ministro britânico, Anthony Eden, renuncia ao cargo após seu fracasso em retomar o Canal de Suez da soberania egípcia.",
+                "summary": "Primeiro-ministro britânico, Anthony Eden, renuncia ao cargo após seu fracasso em retomar o Canal de Suez da soberania egípcia."
+            },
+            {
+                "day": 9,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Almirante",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/09",
+                "suggestion_type": "anniversary",
+                "year": "1806",
+                "category": "SOCIEDADE",
+                "title": "O almirante Horatio Nelson recebe um funeral de Estado e é enterrado na Catedral de São Paulo.",
+                "summary": "O almirante Horatio Nelson recebe um funeral de Estado e é enterrado na Catedral de São Paulo."
+            }
+        ],
         "options": [
             {
                 "article_url": "https://arquivo.pt/wayback/20050124180030/https://dn.sapo.pt/2005/01/09/ultimas/portas_considera_que_cds_um.html",
@@ -44613,7 +44801,41 @@
         "review_note": "",
         "status": "pending",
         "generated_month": "2027-01",
-        "external_suggestions": [],
+        "external_suggestions": [
+            {
+                "day": 9,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/VII_Governo_Constitucional_de_Portugal",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/09",
+                "suggestion_type": "anniversary",
+                "year": "1981",
+                "category": "DESPORTO",
+                "title": "Toma posse em Portugal o VII Governo Constitucional, um governo da coligação Aliança Democrática (PPD/PSD, CDS e PPM) chefiado pelo primeiro-ministro Francisco Pinto Balsemão.",
+                "summary": "Toma posse em Portugal o VII Governo Constitucional, um governo da coligação Aliança Democrática (PPD/PSD, CDS e PPM) chefiado pelo primeiro-ministro Francisco Pinto Balsemão."
+            },
+            {
+                "day": 9,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Primeiro-ministro_do_Reino_Unido",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/09",
+                "suggestion_type": "anniversary",
+                "year": "1957",
+                "category": "SOCIEDADE",
+                "title": "Primeiro-ministro britânico, Anthony Eden, renuncia ao cargo após seu fracasso em retomar o Canal de Suez da soberania egípcia.",
+                "summary": "Primeiro-ministro britânico, Anthony Eden, renuncia ao cargo após seu fracasso em retomar o Canal de Suez da soberania egípcia."
+            },
+            {
+                "day": 9,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Almirante",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/09",
+                "suggestion_type": "anniversary",
+                "year": "1806",
+                "category": "SOCIEDADE",
+                "title": "O almirante Horatio Nelson recebe um funeral de Estado e é enterrado na Catedral de São Paulo.",
+                "summary": "O almirante Horatio Nelson recebe um funeral de Estado e é enterrado na Catedral de São Paulo."
+            }
+        ],
         "options": [
             {
                 "year": "2025",
@@ -44754,6 +44976,97 @@
                 "caption_instagram": "Intenção de eliminar publicidade da emissora pública choca com resistência parlamentar\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "caption_facebook": "Intenção de eliminar publicidade da emissora pública choca com resistência parlamentar\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
                 "body": ""
+            },
+            {
+                "year": "2005",
+                "category": "MUNDIAL",
+                "editorial_tier": "high",
+                "title": "Acordo de paz assinado no Sudão para pôr fim a conflito de 21 anos",
+                "highlight_text": "Acordo de paz",
+                "overlay_description": "Conflito que durou 21 anos e resultou em 1,5 milhões de mortos e quatro milhões de deslocados",
+                "image_theme": "Cartas de paz Sudão",
+                "layout_preference": "template_3",
+                "breaking_candidate": false,
+                "conditional_trigger": "",
+                "caption": "O Sudão assinou um acordo de paz que põe fim a um conflito que durou 21 anos e resultou em 1,5 milhões de mortos e quatro milhões de deslocados.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2005.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Mundo",
+                "summary": "Um acordo de paz foi assinado no Sudão, marcando o fim de um conflito de duas décadas que causou milhões de vítimas e deslocados.",
+                "title_en": "Peace agreement signed in Sudan to end 21-year conflict",
+                "summary_en": "A peace agreement was signed in Sudan, marking the end of a two-decade conflict that caused millions of victims and displacements.",
+                "body_en": "",
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 85.0,
+                        "dimensao_impacto": 75.0,
+                        "consequencias": 70.0,
+                        "relevancia_posterior": 65.0,
+                        "dimensao_duracao": 80.0,
+                        "relevancia_mediatica": 40.0,
+                        "singularidade": 60.0
+                    },
+                    "weighted_score": 73.8,
+                    "justification": "Acordo encerrou conflito de 21 anos com 1,5 milhão de mortos e 4 milhões deslocados, estabelecendo precedente para resoluções futuras. Impacto duradouro nas relações regionais e direitos humanos.",
+                    "lang": "pt"
+                },
+                "article_url": "",
+                "source_platform": "web",
+                "source_profile": "publico.pt",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "image_url": "",
+                "image_delete_url": "",
+                "local_image_path": "",
+                "background_source_url": "",
+                "local_background_path": "",
+                "caption_instagram": "O Sudão assinou um acordo de paz que põe fim a um conflito que durou 21 anos e resultou em 1,5 milhões de mortos e quatro milhões de deslocados.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2005.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Mundo",
+                "caption_facebook": "O Sudão assinou um acordo de paz que põe fim a um conflito que durou 21 anos e resultou em 1,5 milhões de mortos e quatro milhões de deslocados.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2005.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Mundo",
+                "body": ""
+            },
+            {
+                "article_url": "",
+                "year": "2025",
+                "category": "POLÍTICA",
+                "title": "O Governo tinha a intenção de pôr fim à publicidade comercial",
+                "highlight_text": "",
+                "overlay_description": "O Governo tinha a intenção de pôr fim à publicidade comercial na RTP1, medida que foi travada no Parlamento p...",
+                "image_theme": "O Governo tinha a intenção de pôr fim à publicidade comercial",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "caption": "O Governo tinha a intenção de pôr fim à publicidade comercial na RTP1, medida que foi travada no Parlamento por toda a oposição. Passa agora a ser apenas uma 'recomendação' presente no novo contrato. \"Fomos, em certo sentido, obrigados a desistir dessa ideia original\", diz o ministro dos Assuntos Parlamentares, assumindo que o Governo alterou a medida \"contrariado.\" \"Temos um parlamento que se esquece qual é a sua função no nosso sistema político\", referiu Pedro Duarte, atirando que esta ação pelos partidos do Parlamento \"não é uma democracia.\" Leia mais através do do jornalexpresso. 📸 Antóni...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
+                "summary": "O Governo tinha a intenção de pôr fim à publicidade comercial na RTP1, medida que foi travada no Parlamento por toda a oposição. Passa agora a ser apenas uma 'recomendação' presen...",
+                "title_en": "Government abandons plan to end commercial advertising on RTP1",
+                "summary_en": "The government intended to end commercial ads on RTP1 but the measure was halted by opposition, now only a recommendation.",
+                "relevance": {
+                    "level": 5,
+                    "scores": {
+                        "impacto_historico": 25.0,
+                        "dimensao_impacto": 20.0,
+                        "consequencias": 20.0,
+                        "relevancia_posterior": 20.0,
+                        "dimensao_duracao": 15.0,
+                        "relevancia_mediatica": 15.0,
+                        "singularidade": 15.0
+                    },
+                    "weighted_score": 20.5,
+                    "justification": "Medida política travada, mudança de rumo para recomendação sem efeito prático imediato.",
+                    "lang": "pt"
+                },
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "conditional_trigger": "",
+                "image_url": "",
+                "image_delete_url": "",
+                "local_image_path": "",
+                "background_source_url": "",
+                "local_background_path": "",
+                "caption_instagram": "O Governo tinha a intenção de pôr fim à publicidade comercial na RTP1, medida que foi travada no Parlamento por toda a oposição. Passa agora a ser apenas uma 'recomendação' presente no novo contrato. \"Fomos, em certo sentido, obrigados a desistir dessa ideia original\", diz o ministro dos Assuntos Parlamentares, assumindo que o Governo alterou a medida \"contrariado.\" \"Temos um parlamento que se esquece qual é a sua função no nosso sistema político\", referiu Pedro Duarte, atirando que esta ação pelos partidos do Parlamento \"não é uma democracia.\" Leia mais através do do jornalexpresso. 📸 Antóni...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
+                "caption_facebook": "O Governo tinha a intenção de pôr fim à publicidade comercial na RTP1, medida que foi travada no Parlamento por toda a oposição. Passa agora a ser apenas uma 'recomendação' presente no novo contrato. \"Fomos, em certo sentido, obrigados a desistir dessa ideia original\", diz o ministro dos Assuntos Parlamentares, assumindo que o Governo alterou a medida \"contrariado.\" \"Temos um parlamento que se esquece qual é a sua função no nosso sistema político\", referiu Pedro Duarte, atirando que esta ação pelos partidos do Parlamento \"não é uma democracia.\" Leia mais através do do jornalexpresso. 📸 Antóni...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
+                "body": "",
+                "body_en": ""
             }
         ]
     },
@@ -54798,76 +55111,5 @@
                 "body_en": ""
             }
         ]
-    },
-    {
-        "id": "en_2026-12-08_1",
-        "date": "2026-12-08",
-        "slot": 1,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-08_1-bg.jpg",
-        "review_action": "",
-        "review_note": "Synced from pt_2026-12-08_1",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "publico.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "HEALTH",
-                "title": "Nurses' strike postpones four thousand surgeries. Some patients will be operated on in private hospitals",
-                "title_en": "Nurses' strike postpones four thousand surgeries. Some patients will be operated on in private hospitals",
-                "highlight_text": "four thousand surgeries",
-                "overlay_description": "Nurses' strike postpones four thousand surgeries.",
-                "caption": "In 2018, around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2018.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
-                "caption_instagram": "In 2018, around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2018.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
-                "caption_facebook": "In 2018, around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2018.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
-                "year": "2018",
-                "summary": "Nurses' strike postpones four thousand surgeries.",
-                "summary_en": "Nurses' strike postpones four thousand surgeries.",
-                "body": "Around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".",
-                "body_en": "Around four thousand patients saw their surgeries cancelled due to the nurses' strike in five hospitals, with rescheduling \"preferably\" from 1 January and possible referral to private hospitals. The strike, set to run until 31 December, was cancelling 400 to 500 surgeries a day, and Health Minister Marta Temido acknowledged that four thousand is \"a significant number\".",
-                "image_theme": "Hospital enfermeiros greve",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 2,
-                    "scores": {
-                        "impacto_historico": 75.0,
-                        "dimensao_impacto": 80.0,
-                        "consequencias": 75.0,
-                        "relevancia_posterior": 70.0,
-                        "dimensao_duracao": 65.0,
-                        "relevancia_mediatica": 85.0,
-                        "singularidade": 70.0
-                    },
-                    "weighted_score": 74.3,
-                    "justification": "Nurse strike delayed over four thousand surgeries across five hospitals in 2018.",
-                    "lang": "pt",
-                    "justification_en": "Nurse strike delayed over four thousand surgeries across five hospitals in 2018."
-                },
-                "article_url": "https://arquivo.pt/wayback/20181208190409id_/https://www.publico.pt/2018/12/08/sociedade/noticia/greve-adia-quatro-mil-cirurgias-doentes-serao-operados-privado-1854030",
-                "source_profile": "publico.pt",
-                "source_platform": "web",
-                "image_url": "https://i.ibb.co/wN6rZHtr/post-en.jpg",
-                "image_delete_url": "https://ibb.co/5WcxXDZx/d2d13a625e8204e7a45a5895e4b58ded",
-                "local_image_path": "site/images/approved/en_2026-12-08_1.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-08_1-bg.jpg"
-            }
-        ],
-        "instagram_id": "17964063195259883",
-        "instagram_url": "https://www.instagram.com/p/DgsEP9uHGib/",
-        "published_at": "2026-12-08T13:03:52.253731",
-        "instagram_story_id": "18152295283568425",
-        "facebook_id": "1318455601360516_122117760405541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122117760405541219",
-        "facebook_story_id": "2369959807162663"
     }
 ]
