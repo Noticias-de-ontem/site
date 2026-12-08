@@ -60,12 +60,12 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json; do
-            if [ -e "$path" ]; then git add -- "$path"; fi
-          done
+          git add -A
           if [ -d images/review ]; then git add -f -- images/review; fi
           if git diff --cached --quiet; then exit 0; fi
+          git status --short
           git commit -m "chore: generate daily review queue [skip ci]"
+          git status --short
           for attempt in 1 2 3; do
             git fetch origin "$GITHUB_REF_NAME"
             git rebase "origin/$GITHUB_REF_NAME"
