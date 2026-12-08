@@ -13538,5 +13538,21 @@
         "created_at": "2026-12-08T13:03:52+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "published_post",
+        "lang": "pt",
+        "date": "2026-12-08",
+        "slot": "evening",
+        "platform": "facebook",
+        "post_id": "pt_2026-12-08_2",
+        "image_url": "https://i.ibb.co/Q7bgXx1D/post-pt.jpg",
+        "delete_url": "https://ibb.co/0pD7Qzds/b1c3831c1050ec12ebc653d01d58ac0e",
+        "platform_post_id": "1030669413467151_122141861720824703",
+        "platform_post_url": "https://www.facebook.com/122136509126824703/posts/122141861720824703",
+        "published_at": "2026-12-08T20:24:55.311679",
+        "created_at": "2026-12-08T20:24:55+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
