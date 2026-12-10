@@ -24,7 +24,6 @@ if hasattr(sys.stdout, "reconfigure"):
 from archive_storage import (
     block_id_for_month_day,
     load_block,
-    load_posts_for_date,
     save_block,
 )
 from imgbb_registry import register_imgbb_upload
@@ -157,7 +156,6 @@ def site_preview_matches_repo(public_url, timeout=30):
     except Exception:
         return False
 
-MAX_NVIDIA_INPUT_ITEMS = int(os.environ.get("PUBLISHER_NVIDIA_MAX_INPUT_ITEMS", "8"))
 ARQUIVO_AI_MAX_CANDIDATES = int(os.environ.get("ARQUIVO_AI_MAX_CANDIDATES", "300"))
 ARQUIVO_TEXTSEARCH_TIMEOUT = int(os.environ.get("ARQUIVO_TEXTSEARCH_TIMEOUT", "90"))
 ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR", "999"))
@@ -169,65 +167,6 @@ ARQUIVO_DEGRADED_MIN_CANDIDATES = int(os.environ.get("ARQUIVO_DEGRADED_MIN_CANDI
 ARQUIVO_CDXJ_DIR = os.environ.get("ARQUIVO_CDXJ_DIR", "arquivo_cdxj")
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PUBLISHER_NVIDIA_MAX_CONTEXT_CHARS", "320"))
 NVIDIA_DISABLED = False
-NVIDIA_ERROR_MARKERS = ("429", "503", "401", "403", "resource_exhausted", "unavailable", "quota exceeded", "rate limit", "invalid", "unauthorized", "forbidden")
-CTA_PATTERNS = [
-    r"\blink na bio\b",
-    r"\bna bio\b",
-    r"\bread more\b",
-    r"\bsee more\b",
-    r"\bsaiba mais\b",
-    r"\bveja mais\b",
-    r"\bacompanhe\b",
-    r"\bstories\b",
-    r"\bswipe\b",
-    r"\barraste\b",
-]
-NVIDIA_HINT_KEYWORDS = [
-    "meme",
-    "viral",
-    "celebr",
-    "cantor",
-    "atriz",
-    "actor",
-    "futebol",
-    "football",
-    "sport",
-    "desporto",
-    "polit",
-    "elei",
-    "govern",
-    "partido",
-    "voto",
-    "lei",
-    "aprovad",
-    "reforma",
-    "psd",
-    "ps",
-    "cds",
-    "coliga",
-    "famos",
-    "bizarro",
-    "curioso",
-    "insólit",
-    "polemic",
-    "tesla",
-    "spacex",
-    "iphone",
-    "apple",
-    "google",
-    "beyonc",
-    "rihanna",
-    "swift",
-    "kardashian",
-    "gaga",
-    "ronaldo",
-    "messi",
-    "festival",
-    "music",
-    "cultura",
-    "internet",
-    "met gala",
-]
 
 
 def normalize_text(value, uppercase=False):
@@ -242,36 +181,6 @@ def compact_text(value, limit=MAX_NVIDIA_CONTEXT_CHARS):
     if len(text) <= limit:
         return text
     return text[: max(limit - 1, 0)].rstrip() + "..."
-
-
-def strip_publicity_text(value):
-    text = re.sub(r"\s+", " ", normalize_text(value)).strip()
-    if not text:
-        return ""
-    text = re.sub(r"#\w+", "", text)
-    for pattern in CTA_PATTERNS:
-        text = re.sub(pattern, "", text, flags=re.IGNORECASE)
-    return re.sub(r"\s+", " ", text).strip(" -:;,.!")
-
-
-def score_news_item(item):
-    text = normalize_text(build_editorial_context(item)).lower()
-    score = 0
-    for keyword in NVIDIA_HINT_KEYWORDS:
-        if keyword in text:
-            score += 1
-    if len(text) < 180:
-        score += 1
-    return score
-
-
-def select_nvidia_news_items(news_items, max_total=MAX_NVIDIA_INPUT_ITEMS):
-    ranked = sorted(
-        news_items,
-        key=lambda item: (score_news_item(item), item.get("date", "")),
-        reverse=True,
-    )
-    return ranked[:max_total]
 
 
 def fold_for_search(value):
@@ -760,73 +669,6 @@ def infer_category_from_text(text, lang):
     return "ATUALIDADE" if lang == "pt" else "NEWS"
 
 
-def build_fallback_title(text, lang):
-    cleaned = strip_publicity_text(text)
-    if not cleaned:
-        return "Atualidade" if lang == "pt" else "News"
-    words = cleaned.split()
-    if len(words) > 12:
-        cleaned = " ".join(words[:12])
-    return compact_text(cleaned, limit=84)
-
-
-def build_fallback_publication(news_items, lang):
-    if not news_items:
-        return None, None, None, None, None, None, None, None, None, None, None, None, None
-
-    selected_item = select_nvidia_news_items(news_items, max_total=1)[0]
-    source_text = selected_item.get("global_context") or selected_item.get("caption") or selected_item.get("raw_caption") or ""
-    cleaned_text = strip_publicity_text(source_text) or normalize_text(source_text)
-    title = build_fallback_title(cleaned_text, lang)
-    caption = compact_text(cleaned_text or title, limit=600)
-    category = infer_category_from_text(cleaned_text or title, lang)
-    overlay_description = compact_text(title, limit=120)
-    image_theme = title
-
-    return (
-        category,
-        title,
-        caption,
-        selected_item.get("date", ""),
-        "",
-        overlay_description,
-        image_theme,
-        "template_1",
-        False,
-        ["instagram"],
-        caption,
-        caption,
-        caption,
-    )
-
-
-def build_editorial_context(item):
-    primary_context = normalize_text(
-        item.get("enriched_context")
-        or item.get("global_context")
-        or item.get("caption")
-        or item.get("raw_caption")
-        or ""
-    )
-    source_profile = normalize_text(item.get("source_profile", ""))
-    content_mode = normalize_text(item.get("content_mode", ""))
-    media_count = int(item.get("media_count") or 1)
-    flags = [str(flag) for flag in item.get("content_flags", []) if str(flag)]
-
-    parts = []
-    if source_profile:
-        parts.append(f"Source profile: {source_profile}")
-    if content_mode:
-        parts.append(f"Content mode: {content_mode}")
-    if media_count > 1:
-        parts.append(f"Media count: {media_count}")
-    if flags:
-        parts.append(f"Signals: {', '.join(flags)}")
-    parts.append("Metadata richness warning: Do not treat richer metadata as evidence that this story is better.")
-    if primary_context:
-        parts.append(f"Context: {primary_context}")
-
-    return "\n".join(parts).strip()
 
 
 def filter_headlines_with_ai(candidate_articles, lang, max_items=15):
@@ -1309,34 +1151,6 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
     return matching_news
 
 
-def get_today_news(lang):
-    today = datetime.now()
-
-
-    try:
-        arquivo_news = get_today_news_from_arquivo(lang, today.month, today.day)
-        if arquivo_news:
-            print(f"[{lang}] Obtidos {len(arquivo_news)} artigos com sucesso do Arquivo.pt.")
-            return arquivo_news
-    except Exception as e:
-        print(f"[{lang}] Falha ao buscar no Arquivo.pt ({e}). A usar base de dados local como fallback...")
-
-
-    posts = load_posts_for_date(lang, today.month, today.day)
-
-    matching = []
-    for item in posts:
-        if item.get("published", False):
-            continue
-        try:
-            item_date = datetime.strptime(item["date"], "%Y-%m-%d %H:%M:%S")
-            if item_date.day == today.day and item_date.year < today.year:
-                matching.append(item)
-        except ValueError:
-            continue
-    return matching
-
-
 def get_event_historical_news(lang, search_keywords):
     from archive_storage import load_all_posts
     try:
@@ -1398,208 +1212,6 @@ def mark_items_as_published(lang, items_to_mark):
         save_block(lang, block_id, posts)
 
     print(f"[{lang}] Noticia(s) marcadas como 'published'.")
-
-
-def process_daily_news_with_ai(news_items, lang, custom_prompt_instructions=None):
-    global NVIDIA_DISABLED
-
-    if not news_items:
-        return None, None, None, None, None, None, None, None, None, None, None, None, None
-
-    if NVIDIA_DISABLED or not nvidia_pool.has_keys():
-        return build_fallback_publication(news_items, lang)
-
-    selected_news_items = select_nvidia_news_items(news_items)
-    if not selected_news_items:
-        return build_fallback_publication(news_items, lang)
-
-    if len(selected_news_items) < len(news_items):
-        print(f"[{lang}] A reduzir o input para {len(selected_news_items)} de {len(news_items)} publicacoes antes de chamar a IA...")
-
-    print(f"[{lang}] A enviar {len(selected_news_items)} publicacoes para a NVIDIA ({NVIDIA_MODEL})...")
-    context_list = ""
-
-    for idx, item in enumerate(selected_news_items):
-        text = compact_text(build_editorial_context(item))
-        context_list += f"\n--- PUBLICACAO {idx + 1} ---\n{text}\n"
-
-    if custom_prompt_instructions:
-        prompt = f"""You are an expert news editor and social media manager managing a high-engagement Instagram page dedicated to nostalgic look-backs, historical ironies, and curious news.
-Look at the following raw news publications from exactly this day/event in the past. Your task is to:
-1. Identify the most relevant story that aligns with our GLOBAL EDITORIAL PHILOSOPHY:
-   - NOSTALGIA & RECOGNITION: Prefer stories whose people, institutions, places, or consequences are familiar to the Portuguese audience. A national or local story can be compelling at a smaller scale; an international story needs markedly greater historical, cross-border, or human impact.
-     * PRIORITIZE: Global pandemics, finals of major international sports competitions, general election victories of major political parties, opening of high-profile judicial investigations against political leaders, landmark controversial laws, and major cultural/technological milestones that remain widely discussed today.
-     * HISTORICAL ATTRIBUTION: If the person no longer holds the office, attribute the act to the person who held it at the time or clearly identify the institution and historical context. Never imply that a current officeholder performed a past act.
-   - PORTUGUESE AUDIENCE: A national or local Portuguese story can qualify at a smaller scale when its people, institutions, places, or consequences are familiar to the audience. International stories need markedly greater historical, cross-border, or human impact. Prefer clear stakes, conflict, disruption, consequential decisions, or unexpected turns over routine information; keep every claim accurate and proportionate.
-   - HISTORICAL IRONIES & POLITICAL/SOCIAL MILESTONES: Choose major milestones that shaped the political or social landscape, or controversial laws and election results that remain highly discussable, ironic, or interesting when looked back at from a modern perspective.
-   - CONCRETE STAKES: Prefer a consequential decision, conflict, disruption, reversal, or unexpected outcome with clear effects. Ordinary curiosities and routine information are secondary, even when unusual.
-   - EXCLUDE routine administrative bureaucracy and minor sports transactions involving people no longer relevant today. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
-   - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
-2. Determine a short category in uppercase (max 2 words, category should be related to the event, e.g. "MUNDIAL", "FESTIVAL", "CHAMPIONS").
-3. Write a short, punchy title for the image overlay. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
-4. Choose highlight_text as either an empty string or 1 to 3 words from the title. Prefer just 1 word. Only choose highlight_text when it improves the design and editorial emphasis.
-5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
-6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
-7. Choose layout_preference from: "template_1", "template_2", "template_3", "template_4".
-8. Set breaking_candidate to true or false.
-9. Write the post caption based on the following instructions:
-   {custom_prompt_instructions}
-   Write a well-written, engaging post for social media in {lang.upper()}. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
-10. Remove any calls to action and original hashtags.
-
-Write your response in Portuguese.
-Return a JSON object with exactly these keys:
-category, title, highlight_text, overlay_description, image_theme, layout_preference, breaking_candidate, caption
-
-News Items:
-{context_list}"""
-    elif lang == "pt":
-        prompt = f"""You are an expert news editor and journalist managing a high-engagement Instagram page dedicated to nostalgic look-backs, historical ironies, and curious news.
-Look at the following raw news publications from exactly this day in the past. Your task is to:
-1. Identify the single story that best aligns with our GLOBAL EDITORIAL PHILOSOPHY:
-   - NOSTALGIA & RECOGNITION: Prefer stories whose people, institutions, places, or consequences are familiar to the Portuguese audience. A national or local story can be compelling at a smaller scale; an international story needs markedly greater historical, cross-border, or human impact.
-     * PRIORITIZE: Global pandemics, finals of major international sports competitions, general election victories of major political parties, opening of high-profile judicial investigations against political leaders, landmark controversial laws, and major cultural/technological milestones that remain widely discussed today.
-     * HISTORICAL ATTRIBUTION: If the person no longer holds the office, attribute the act to the person who held it at the time or clearly identify the institution and historical context. Never imply that a current officeholder performed a past act.
-   - PORTUGUESE AUDIENCE: A national or local Portuguese story can qualify at a smaller scale when its people, institutions, places, or consequences are familiar to the audience. International stories need markedly greater historical, cross-border, or human impact. Prefer clear stakes, conflict, disruption, consequential decisions, or unexpected turns over routine information; keep every claim accurate and proportionate.
-   - HISTORICAL IRONIES & POLITICAL/SOCIAL MILESTONES: Choose major milestones that shaped the political or social landscape, or controversial laws and election results that remain highly discussable, ironic, or interesting when looked back at from a modern perspective.
-   - CONCRETE STAKES: Prefer a consequential decision, conflict, disruption, reversal, or unexpected outcome with clear effects. Ordinary curiosities and routine information are secondary, even when unusual.
-   - EXCLUDE routine administrative bureaucracy and minor sports transactions involving people no longer relevant today. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
-   - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
-2. Determine a short category in uppercase (max 2 words, examples: "ATUALIDADE", "POLITICA", "MUNDO", "DESPORTO", "ECONOMIA", "CIENCIA", "TECNOLOGIA", "CULTURA").
-3. Write a short, punchy title for the image overlay. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
-4. Choose highlight_text as 1 to 3 key words that appear verbatim in the title (MANDATORY: NEVER leave empty, a phrase is required to be highlighted in blue).
-5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
-6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
-7. If this is not breaking news, choose layout_preference from: "template_1", "template_2", "template_3", "template_4".
-   - template_1: strongest default for longer titles and text placed lower left with description
-   - template_2: cleaner centered composition near the top half
-   - template_3: photo-led composition with centered lower title
-   - template_4: same as template_1 but cleaner, with no shadow, only when the text area can stay simple
-8. Set breaking_candidate to true only if this clearly deserves the special breaking layout. Otherwise false.
-9. Add "networks": a JSON array choosing which of our social networks this story fits: "instagram", "facebook".
-   - Instagram: visual, nostalgic, desporto, cultura, estrelas, curiosidades.
-   - Facebook: política, sociedade, economia, marcos nacionais, discussão geral (público maduro 35-65+).
-   - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use both only for historic landmark / major event stories (level 1-2).
-10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use accurate historical attribution; never imply a current officeholder performed a past act.)
-11. Write like a strong social editor, not a formal newspaper archive. Make the real stakes, conflict, or consequence clear and engaging, while keeping every claim accurate and proportionate. Do not invent drama.
-12. Pretend you are publishing this news ON THE VERY DAY IT HAPPENED. NEVER say things like "hoje faz X anos", "neste dia", or "noticia antiga".
-13. VERY IMPORTANT: Remove any calls to action such as 'link na bio', 'lê mais', 'subscreve', and remove original hashtags.
-14. PLATFORM-SPECIFIC CAPTIONS:
-- Do NOT start the caption with the year (e.g. NEVER start with "Em 2015," or "No ano de 2021,"). Integrate the year naturally inside or towards the end of the narrative phrase (e.g. "A Assembleia da República viveu um momento inédito na democracia em 2021: ...").
-- Standard disclaimer MUST follow: "Este post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de [ANO]."
-- For "caption_instagram": include link phrase "🔗 Lê a notícia completa no link da bio." and hashtags "#NoticiasDeOntem #ArquivoPT #[Category]" (e.g. #Politica, #Mundo, #Sociedade). NEVER use #atualidade.
-- For "caption_facebook": include link phrase "🔗 Lê a notícia completa no site no sobre do perfil." and hashtags "#NoticiasDeOntem #ArquivoPT #[Category]". NEVER use #atualidade.
-
-Write your response in Portuguese.
-Return a JSON object with exactly these keys:
-category, title, highlight_text, overlay_description, image_theme, layout_preference, breaking_candidate, networks, caption_instagram, caption_facebook
-
-News Items:
-{context_list}"""
-    else:
-        prompt = f"""You are an expert news editor and journalist managing a high-engagement Instagram page dedicated to nostalgic look-backs, historical ironies, and curious news.
-Look at the following raw news publications from exactly this day in the past. Your task is to:
-1. Identify the single story that best aligns with our GLOBAL EDITORIAL PHILOSOPHY:
-   - NOSTALGIA & RECOGNITION: Prefer stories whose people, institutions, places, or consequences are familiar to the Portuguese audience. A national or local story can be compelling at a smaller scale; an international story needs markedly greater historical, cross-border, or human impact.
-     * PRIORITIZE: Global pandemics, finals of major international sports competitions, general election victories of major political parties, opening of high-profile judicial investigations against political leaders, landmark controversial laws, and major cultural/technological milestones that remain widely discussed today.
-     * HISTORICAL ATTRIBUTION: If the person no longer holds the office, attribute the act to the person who held it at the time or clearly identify the institution and historical context. Never imply that a current officeholder performed a past act.
-   - PORTUGUESE AUDIENCE: A national or local Portuguese story can qualify at a smaller scale when its people, institutions, places, or consequences are familiar to the audience. International stories need markedly greater historical, cross-border, or human impact. Prefer clear stakes, conflict, disruption, consequential decisions, or unexpected turns over routine information; keep every claim accurate and proportionate.
-   - HISTORICAL IRONIES & POLITICAL/SOCIAL MILESTONES: Choose major milestones that shaped the political or social landscape, or controversial laws and election results that remain highly discussable, ironic, or interesting when looked back at from a modern perspective.
-   - CONCRETE STAKES: Prefer a consequential decision, conflict, disruption, reversal, or unexpected outcome with clear effects. Ordinary curiosities and routine information are secondary, even when unusual.
-   - EXCLUDE routine administrative bureaucracy and minor sports transactions involving people no longer relevant today. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
-   - ENDURING VALUE: Routine institutional birthdays, age-count announcements, congratulatory ceremonies, and publicity-led anniversaries are low-value. Only choose anniversary coverage when it contains a substantive event that remains worth reading without the anniversary number.
-2. Determine a short category in uppercase (max 2 words, examples: "NEWS", "POLITICS", "WORLD", "SPORTS", "ECONOMY", "SCIENCE", "TECHNOLOGY", "CULTURE").
-3. Write a short, punchy title for the image overlay. (Use accurate historical attribution; never imply a current officeholder performed a past act.)
-4. Choose highlight_text as 1 to 3 key words that appear verbatim in the title (MANDATORY: NEVER leave empty, a phrase is required to be highlighted in blue).
-5. Write overlay_description as a short sentence for the image overlay, ideally 8 to 16 words, with no hashtags and no call to action.
-6. Write image_theme as a short visual search query, ideally 2 to 5 words, that would help find a fitting background image.
-7. If this is not breaking news, choose layout_preference from: "template_1", "template_2", "template_3", "template_4".
-   - template_1: strongest default for longer titles and text placed lower left with description
-   - template_2: cleaner centered composition near the top half
-   - template_3: photo-led composition with centered lower title
-   - template_4: same as template_1 but cleaner, with no shadow, only when the text area can stay simple
-8. Set breaking_candidate to true only if this clearly deserves the special breaking layout. Otherwise false.
-9. Add "networks": a JSON array choosing which of our social networks this story fits: "instagram", "facebook".
-   - Instagram: visual, nostalgic, sports, culture, celebrities, curiosities.
-   - Facebook: politics, society, economy, national milestones, general discussion (mature audience 35-65+).
-   - Most stories belong to ONE network. Use two only when the story genuinely fits both audiences. Use both only for historic landmark / major event stories (level 1-2).
-10. Rewrite the story of that specific event into an expanded, well-written mini-summary for the post caption. You must completely use your own words (to avoid copyright issues). (Use accurate historical attribution; never imply a current officeholder performed a past act.)
-11. Write like a strong social editor, not a formal newspaper archive. Make the real stakes, conflict, or consequence clear and engaging, while keeping every claim accurate and proportionate. Do not invent drama.
-12. Pretend you are publishing this news ON THE VERY DAY IT HAPPENED. NEVER say things like "X years ago today", "on this day", or "old news".
-13. VERY IMPORTANT: Remove any calls to action and original hashtags.
-14. PLATFORM-SPECIFIC CAPTIONS:
-- Standard disclaimer MUST follow: "This post is intended solely to recall past events in history, never representing current events. This story is from [YEAR]."
-- For "caption_instagram": include link phrase "🔗 Read the full story at the link in bio." and hashtags "#YesterdaysNews #ArquivoPT #[Category]".
-- For "caption_facebook": include link phrase "🔗 Read the full story on the website in the profile's About section." and hashtags "#YesterdaysNews #ArquivoPT #[Category]".
-
-Write your response in English.
-Return a JSON object with exactly these keys:
-category, title, highlight_text, overlay_description, image_theme, layout_preference, breaking_candidate, networks, caption_instagram, caption_facebook
-
-News Items:
-{context_list}"""
-
-    max_retries = 3
-    for attempt in range(max_retries):
-        if not nvidia_pool.has_keys():
-            break
-        try:
-            response_text = nvidia_pool.chat_json(prompt, model=NVIDIA_MODEL)
-            save_key_status_to_file()
-            payload = json.loads(response_text or "{}")
-            category = normalize_text(payload.get("category", "ATUALIDADE" if lang == "pt" else "NEWS"), uppercase=True)
-            title = normalize_text(payload.get("title", ""))
-            highlight_text = normalize_text(payload.get("highlight_text", ""))
-            overlay_description = normalize_text(payload.get("overlay_description", ""))
-            image_theme = normalize_text(payload.get("image_theme", ""))
-            layout_preference = str(payload.get("layout_preference", "template_1")).strip().lower().replace("-", "_")
-            breaking_candidate = bool(payload.get("breaking_candidate", False))
-            networks = payload.get("networks", ["instagram"])
-            if not isinstance(networks, list):
-                networks = ["instagram"]
-            networks = [str(n).strip().lower() for n in networks if str(n).strip().lower() in ("instagram", "facebook")]
-            if not networks:
-                networks = ["instagram"]
-            caption_instagram = normalize_text(payload.get("caption_instagram", "") or payload.get("caption", ""))
-            caption_facebook = normalize_text(payload.get("caption_facebook", "") or payload.get("caption", ""))
-            new_caption = normalize_text(payload.get("caption", ""))
-
-            if not title or not new_caption:
-                return None, None, None, None, None, None, None, None, None, None, None, None, None
-
-            return (
-                category,
-                title,
-                new_caption,
-                selected_news_items[0]["date"],
-                highlight_text,
-                overlay_description,
-                image_theme,
-                layout_preference,
-                breaking_candidate,
-                networks,
-                caption_instagram,
-                caption_facebook,
-            )
-        except Exception as e:
-            err_msg = str(e).lower()
-            is_quota = "429" in err_msg or "exhausted" in err_msg or "limit" in err_msg or "quota" in err_msg
-            if is_quota:
-                if ("day" in err_msg or "daily" in err_msg) and "minute" not in err_msg:
-                    print(f"\n[{lang}][NVIDIA] {get_current_key_info()} atingiu limite de API. A rodar...")
-                    nvidia_pool.mark_current_exhausted()
-                if rotate_nvidia_client():
-                    continue
-            print(f"[{lang}][NVIDIA] Erro na publicacao (tentativa {attempt + 1}/{max_retries}): {e}")
-            if attempt < max_retries - 1:
-                import time
-                time.sleep(2)
-            else:
-                if any(marker in str(e).lower() for marker in NVIDIA_ERROR_MARKERS):
-                    NVIDIA_DISABLED = True
-                    print(f"[{lang}] NVIDIA indisponivel na publicacao: {e}")
-                return build_fallback_publication(selected_news_items, lang)
-    return build_fallback_publication(selected_news_items, lang)
 
 
 def is_within_posting_hours(lang):
@@ -2150,10 +1762,6 @@ def main():
                     caption_facebook = normalize_text(option.get("caption_facebook", "") or option.get("caption", ""))
                     year = option.get("year")
                     # Post aprovado ja traz tudo (legenda, titulo, ano, imagem):
-                    # nao ir buscar candidatos ao Arquivo aqui. O get_today_news
-                    # e lento no runner (sem indice local, pesquisas online) e
-                    # so servia para marcar itens como publicados, o que nao e
-                    # preciso no caminho do post aprovado.
 
                     category = normalize_text(option.get("category", "ATUALIDADE" if lang == "pt" else "NEWS"), uppercase=True)
                     short_title = normalize_text(option.get("title", ""))
@@ -2222,7 +1830,7 @@ def main():
                             if copy_image_reference_to_path(img_url, output_image_path):
                                 used_approved_post = True
                         except Exception as e:
-                            print(f"[{lang}] Erro imagem pre-aprovada: {e}. Fallback Live AI.")
+                            print(f"[{lang}] Erro ao descarregar a imagem pré-aprovada: {e}.")
                 break
 
         if approved_entry_found and not used_approved_post:
@@ -2234,11 +1842,7 @@ def main():
 
         if not used_approved_post:
             # Sem post aprovado utilizavel para este slot: abortar sem
-            # fallback para IA. A aprovacao manual e obrigatoria e o
-            # caminho da IA listava candidatos de todos os anos no
-            # Arquivo.pt (lento, e publicaria um post nao aprovado).
-            # As funcoes get_today_news / process_daily_news_with_ai
-            # continuam no ficheiro, mas ja nao sao chamadas daqui.
+            # fallback para IA. A aprovacao manual e obrigatoria.
             print(f"[{lang}] ERRO: sem post aprovado utilizavel para este slot. A abortar sem fallback para IA (sem listagem de candidatos).")
             continue
 
