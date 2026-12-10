@@ -256,7 +256,7 @@ def ensure_option_en_fields(option, pool=None, need_caption_en=False):
     has_title_en = bool(cur_title_en) and not _WEEKDAY_RE.search(cur_title_en)
     has_summary_en = bool(str(option.get("summary_en") or "").strip()) and not _WEEKDAY_RE.search(str(option.get("summary_en") or ""))
     cur_body_en = str(option.get("body_en") or "").strip()
-    has_body_en = len(cur_body_en.split()) >= 120 and not _has_weekday_or_incomplete(cur_body_en) and not _CJK_RE.search(cur_body_en)
+    has_body_en = len(cur_body_en.split()) >= 180 and not _has_weekday_or_incomplete(cur_body_en) and not _CJK_RE.search(cur_body_en)
     has_just_en = bool(str(relevance.get("justification_en") or "").strip())
     has_caption_en = bool(str(option.get("caption_narrative_en") or "").strip()) and not _WEEKDAY_RE.search(str(option.get("caption_narrative_en") or ""))
 
@@ -328,7 +328,7 @@ Return ONLY valid JSON with these exact keys:
                 option["relevance"] = relevance
                 changed = True
             body_en = _strip_cjk(data.get("body_en") or "")
-            min_words = 120 if attempt < 2 else 80
+            min_words = 180
             if not has_body_en and len(body_en.split()) >= min_words and not _has_weekday_or_incomplete(body_en):
                 option["body_en"] = body_en
                 changed = True

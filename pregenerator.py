@@ -806,7 +806,7 @@ def generate_option_body_with_ai(option):
     if not option or not option.get("title") or not nvidia_pool.has_keys():
         return ""
     existing_body = normalize_text(option.get("body", ""))
-    if len(existing_body.split()) < 180:
+    if len(existing_body.split()) < 200:
         level = (option.get("relevance") or {}).get("level") or 4
         word_target = {1: "600-800", 2: "600-800", 3: "400-500", 4: "250-350", 5: "200-250"}.get(level, "250-350")
         consequences_rule = (
@@ -833,7 +833,7 @@ Responde APENAS JSON válido: {{"body": "artigo completo"}}"""
                 payload = json.loads(response or "{}")
                 body_text = normalize_text(payload.get("body") or "")
                 if (
-                    len(body_text.split()) >= 160
+                    len(body_text.split()) >= 200
                     and not _WEEKDAY_RE.search(body_text)
                     and body_text[-1] in '.!?"»”\')'
                 ):
