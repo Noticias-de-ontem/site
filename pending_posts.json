@@ -30292,7 +30292,7 @@
         "manual_background_url": "",
         "review_action": "",
         "review_note": "",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [
             {
@@ -30588,8 +30588,8 @@
                     "facebook"
                 ],
                 "conditional_trigger": "",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/pBhLMqv0/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/jPJrQtv6/46fdb77787024b8c6e4ff75f9c3582f9",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -30598,7 +30598,14 @@
             }
         ],
         "last_regenerated_at": "2026-12-10T22:50:57.991353",
-        "regeneration_count": 1
+        "regeneration_count": 1,
+        "instagram_id": "18226889611356137",
+        "instagram_url": "https://www.instagram.com/p/DgyTWNFj2ag/",
+        "published_at": "2026-12-10T23:10:53.321613",
+        "instagram_story_id": "18107276510638937",
+        "facebook_id": "1030669413467151_122142130772824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122142130772824703",
+        "facebook_story_id": "1476268534694424"
     },
     {
         "id": "pt_2026-12-10_2",
