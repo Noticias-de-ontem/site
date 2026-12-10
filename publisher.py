@@ -33,6 +33,12 @@ from post_templates import create_image_with_text as render_post_image
 from http_cache import cached_get
 
 EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_pt.txt").read_text(encoding="utf-8").strip()
+EDITORIAL_PROFILE_EN = Path(__file__).with_name("perfil_editorial_en.txt").read_text(encoding="utf-8").strip()
+CONDITIONAL_EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_condicional_pt.txt").read_text(encoding="utf-8").strip()
+
+
+def get_editorial_profile(lang="pt"):
+    return EDITORIAL_PROFILE_EN if str(lang).lower() == "en" else EDITORIAL_PROFILE
 
 _SOCIAL_CTA = {
     ("instagram", "pt"): "\U0001f517 L\u00ea a not\u00edcia completa no link da bio.",
@@ -839,40 +845,30 @@ def filter_headlines_with_ai(candidate_articles, lang, max_items=15):
         context = compact_text(art.get("global_context") or art.get("snippet") or "", limit=280)
         headlines_text += f"{prompt_idx}: {art['title']} (Fonte: {art['domain']}) Contexto: {context}\n"
 
-    prompt = f"""You are the editorial director selecting archival news headlines from this calendar day across different years.
-{EDITORIAL_PROFILE}
-Your task is to select up to {max_items} distinct index numbers of headlines (covering diverse years and topics) strictly following these objective editorial standards:
+    prompt = f"""You are an editorial director selecting and proposing historical news and landmark events that occurred on this exact calendar day and month in previous years.
+{get_editorial_profile(lang)}
+Select up to {max_items} distinct headline indexes, covering a range of years and subjects, and follow these editorial standards:
 
-1. FACTUAL IMPORTANCE & COLLECTIVE SCALE (HIGHEST PRIORITY):
-   - Prioritize events with clear public stakes: consequential decisions, conflict, disruption, a sharp turning point, an unexpected outcome, or substantial human consequences. Avoid bland, routine, low-impact items.
-   - Portuguese national or local stories can qualify at a smaller scale when the people, institutions, places, or consequences are familiar to the Portuguese audience. International stories need substantially greater historical, cross-border, or human impact to compete.
-   - ABSOLUTE TOP PRIORITY: official executive decisions, declarations of emergency or alert states, nationwide suspensions or closures of public facilities/schools/universities/services, major judicial sentences of national significance, landmark international treaties or conflicts.
-   - GEOGRAPHICAL & CIVIL FOCUS: For this Portuguese-language publication, prioritize national-scope events (Portugal/EU) and major global geopolitical milestones. STRICTLY REJECT remote domestic news of third countries (e.g. municipal/local health decrees in Liberia, smog in Beijing, provincial decrees in Latin America/Asia/Africa) whenever Portuguese or European events exist.
-   - STRICTLY DOWNGRADE/REJECT: minor sectoral curiosities, incremental studies without meaningful consequences, instrument calibrations, archaeological curiosities, celebrity leisure, and routine administrative notices.
+1. FACTUAL IMPORTANCE AND COLLECTIVE IMPACT (HIGHEST PRIORITY):
+   - Prioritize events with clear public consequences: significant decisions and political, economic, social, cultural, or historical events that directly affect people in Portugal or form part of the country's collective memory.
+   - Portuguese national or local stories may qualify at a smaller scale when their people, institutions, places, or consequences are familiar to the Portuguese audience. International stories must be an unavoidable historical landmark or a large-scale geopolitical event.
+   - Strictly reject remote, routine, or niche foreign local news with no general interest for people in Portugal; studies without meaningful consequences; celebrity leisure; minor sector curiosities; deaths or accidents that are not indisputable historical landmarks; opinions; warnings; low-importance legislative processes; party disputes that do not involve people currently active and running for office or holding the office named in the story; private or family life of public figures; intermediate competition stages unless the team sets a record and is still competing in that tournament; commercial promotions; and private celebrity events.
+   - Also reject stories that report a once-novel reality that has since become commonplace, such as a major brand announcing its arrival in Portugal when that brand is already established in the country and the story no longer creates public surprise.
+   - Reference themes include major national or international government crises; structural legislation that prompts strong public debate; highly scrutinized judicial cases; decisions and changes concerning Portugal's economy; exceptionally disruptive strikes; major collective events of national scope; foundational milestones in Portuguese history; decisive moments in systems of government; major moments involving highly significant Portuguese figures; and historic sporting achievements.
 
-2. TEMPORAL PLAUSIBILITY (NO ANACHRONISMS WHEN READ TODAY):
-   - When the archival year is not shown, the headline should read like a factual event happening today.
-   - INSTITUTIONAL ROLE PRINCIPLE: If a past formal action was carried out by someone who no longer holds that office today, the headline must be framed around the institutional office/entity rather than the former officeholder's personal name.
-   - Exclude stories centered on personal statements, candidacies, or political maneuvers by retired, inactive, or detained individuals whose situation today contradicts the news.
+2. TEMPORAL PLAUSIBILITY:
+   - The headline must read like a factual event happening today, without overstating what the source says.
+   - If a past formal action was carried out by someone who no longer holds that office, frame the headline around the office or institution rather than the former officeholder's personal name.
+   - Exclude stories centered on personal statements, candidacies, or political maneuvers by retired, inactive, or detained people when their current situation contradicts the story.
 
-3. STRICT NEGATIVE EXCLUSIONS:
-   - REJECT declarative noise: personal opinions, mutual verbal accusations, praise, warnings, hypothetical musings, or demands for clarification between public figures.
-   - REJECT routine administrative/procedural items: periodic decree renewals (e.g. routine 15-day renewals of states of emergency), procedural deadline extensions (e.g. postponing agency extinctions by six months), minor platform/delivery fee caps, technical drug schedule updates, foreign government budget shutdown avoidance votes, routine EU directives (building energy efficiency, fruit/milk distribution in schools), administrative revocation of obsolete laws, or remote minor local environmental incidents.
-   - REJECT internal organic politics: party conventions, leadership races, list dispute dramas, or electoral polling projections.
-   - REJECT personal/family life of celebrities or public figures.
-   - REJECT routine entertainment coverage, commercial promotions, and private celebrity/family events. Major public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial; never use graphic detail or overstate the source.
-   - In tournament sports, reject preliminary or intermediate stages (qualifications, quarter-finals, semi-finals, third-place matches); only final championship title victories are eligible.
-
-4. THEMATIC CADENCE & SATURATION LIMITS:
-   - Strictly avoid topic saturation: At least 3 days of interval between news of the same macro-theme (e.g. Covid-19/pandemia, repeated judicial cases, recurring disputes).
-   - Maximum 8 stories on the same macro-theme per 30-day window. Even during high-intensity years (like 2020-2021 with the pandemic), do not oversaturate the feed with repetitive pandemic news; diversify into other historical milestones of the era.
-   - Maximize chronological diversity across all years available in the records. Do not cluster around a single year or a single theme.
-   - Do not select multiple headlines about the same entity or topic on the same day.
+3. THEMATIC AND CHRONOLOGICAL DIVERSITY:
+   - Maximize chronological diversity across all available years. Do not concentrate on one year or subject, but do not require every selected item to come from a different year.
+   - Do not select multiple headlines about the same entity or subject on the same day.
 
 Return a JSON object with exactly this key:
-selected_indexes (a list of integers representing the chosen indexes, maximum {max_items} items)
+selected_indexes (a list of integer indexes, with no more than {max_items} entries)
 
-Headlines list:
+Headlines:
 {headlines_text}"""
 
     try:
