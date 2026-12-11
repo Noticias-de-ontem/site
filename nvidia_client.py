@@ -242,10 +242,10 @@ class NvidiaKeyPool:
                         try:
                             request_cooldown = max(
                                 0.0,
-                                float(os.environ.get("NVIDIA_REQUEST_COOLDOWN_SECONDS", "15")),
+                                float(os.environ.get("NVIDIA_REQUEST_COOLDOWN_SECONDS", "30")),
                             )
                         except ValueError:
-                            request_cooldown = 15.0
+                            request_cooldown = 30.0
                         with _NVIDIA_REQUEST_LOCK:
                             elapsed = time.monotonic() - _NVIDIA_LAST_REQUEST_STARTED
                             wait_seconds = max(0.0, request_cooldown - elapsed)
@@ -276,20 +276,28 @@ class NvidiaKeyPool:
                         err_msg = ""
                         try:
                             err_json = response.json()
-                            err_msg = err_json.get("error", {}).get("message", "").lower()
+                            err_msg = err_json.get("error", {}).get("message", "")
                         except Exception:
-                            err_msg = response.text.lower()
+                            err_msg = response.text
+                        err_msg_lower = err_msg.lower()
                         
-                        is_daily = any(marker in err_msg for marker in ("requests per day", "tokens per day", "rpd", "tpd", "daily", "quota", "credit"))
+                        is_daily = any(marker in err_msg_lower for marker in ("requests per day", "tokens per day", "rpd", "tpd", "daily", "quota", "credit"))
                         if is_daily:
                             raise NvidiaQuotaExceeded(f"NVIDIA API quota exceeded: {err_msg}")
 
                         import random
-                        jitter = random.uniform(3.0, 8.0)
-                        sleep_seconds = backoff + jitter
-                        print(f"\n[NVIDIA] Limite de 40 RPM atingido para {model_to_use}. A aguardar {sleep_seconds:.1f}s antes da tentativa {attempt + 1}/{max_retries}...")
+                        if attempt >= 1:
+                            raise NvidiaModelError(
+                                f"HTTP 429 repeatedly for {model_to_use}: {err_msg[:240]}"
+                            )
+                        jitter = random.uniform(1.0, 5.0)
+                        sleep_seconds = max(backoff, request_cooldown, 30.0) + jitter
+                        print(
+                            f"\n[NVIDIA] HTTP 429 em {model_to_use}: {err_msg[:180]}. "
+                            f"A aguardar {sleep_seconds:.1f}s e a tentar mais uma vez antes de rodar o modelo."
+                        )
                         time.sleep(sleep_seconds)
-                        backoff = min(backoff * 2.0, 60.0)
+                        backoff = min(max(backoff * 2.0, sleep_seconds), 60.0)
                         continue
 
                     if response.status_code in (404, 422):

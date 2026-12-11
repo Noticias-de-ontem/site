@@ -158,6 +158,7 @@ def site_preview_matches_repo(public_url, timeout=30):
         return False
 
 ARQUIVO_AI_MAX_CANDIDATES = int(os.environ.get("ARQUIVO_AI_MAX_CANDIDATES", "600"))
+ARQUIVO_REPLAY_HTML_MAX_BYTES = int(os.environ.get("ARQUIVO_REPLAY_HTML_MAX_BYTES", str(2 * 1024 * 1024)))
 ARQUIVO_TEXTSEARCH_TIMEOUT = int(os.environ.get("ARQUIVO_TEXTSEARCH_TIMEOUT", "90"))
 ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR", "999"))
 ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT", "9999"))
@@ -1150,7 +1151,11 @@ def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=Non
         try:
             art_res = cached_get(replay_url, timeout=6)
             if art_res.status_code == 200:
-                art_soup = BeautifulSoup(art_res.content, "html.parser")
+                # libxml2 parses archived pages much faster than Python's
+                # html.parser. The title, date metadata, and article lead are
+                # near the start of the response; cap pathological captures.
+                replay_html = art_res.content[:ARQUIVO_REPLAY_HTML_MAX_BYTES]
+                art_soup = BeautifulSoup(replay_html, "lxml")
                 source_published_at, source_url_date = _extract_source_date_metadata(art_soup, art["url"])
 
                 for s in art_soup(["script", "style", "nav", "footer", "header", "aside"]):
