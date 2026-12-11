@@ -190,12 +190,16 @@ def fold_for_search(value):
 
 
 def score_arquivo_candidate(item):
+    # A pré-seleção precisa de títulos e contexto curto; alguns snippets podem
+    # conter o artigo inteiro. O artigo completo continua disponível para a
+    # validação posterior dos candidatos que avançam no processo.
+    snippet = str(item.get("snippet", ""))[:600]
     text = fold_for_search(
         " ".join(
             [
                 item.get("title", ""),
-                item.get("snippet", ""),
-                item.get("url", ""),
+                snippet,
+                str(item.get("url", ""))[:500],
                 item.get("domain", ""),
             ]
         )
@@ -726,16 +730,35 @@ def filter_headlines_with_ai(candidate_articles, lang, max_items=300, target_dat
     print(f"[{lang}] A filtrar {len(candidate_articles)} cabeçalhos usando a NVIDIA...")
 
 
-    candidate_pool = select_arquivo_candidate_pool(candidate_articles)
-    print(f"[{lang}][Arquivo.pt] Pool editorial para IA: {len(candidate_pool)} de {len(candidate_articles)} candidatos.")
+    pool_limit = max(max_items, ARQUIVO_AI_MAX_CANDIDATES)
+    if len(candidate_articles) > pool_limit:
+        # A pool maior já contém a mesma sequência inicial de candidatos e
+        # também pode servir para o preenchimento posterior.
+        selected_pool = select_arquivo_candidate_pool(candidate_articles, max_total=pool_limit)
+        candidate_pool = selected_pool[:ARQUIVO_AI_MAX_CANDIDATES]
+    else:
+        # Quando há menos candidatos que o limite de recurso, conserva-se a
+        # seleção editorial dos primeiros 600 e mantém todos os restantes
+        # disponíveis como fallback.
+        selected_pool = list(enumerate(candidate_articles))
+        candidate_pool = select_arquivo_candidate_pool(candidate_articles)
+    print(
+        f"[{lang}][Arquivo.pt] Pool editorial para IA: {len(candidate_pool)} de "
+        f"{len(candidate_articles)} candidatos; pool total de recurso: {len(selected_pool)}."
+    )
 
     headlines_text = ""
     for prompt_idx, (_original_idx, art) in enumerate(candidate_pool):
-        context = compact_text(art.get("global_context") or art.get("snippet") or "", limit=280)
+        # compact_text normaliza todo o texto antes de o encurtar. Os registos
+        # podem conter artigos integrais; só os primeiros caracteres podem
+        # chegar ao contexto de 280 caracteres enviado à IA.
+        context_source = str(art.get("global_context") or art.get("snippet") or "")[:1200]
+        context = compact_text(context_source, limit=280)
         capture_at = str(art.get("timestamp") or "")[:14]
         headlines_text += (
-            f"{prompt_idx}: {art['title']} (Fonte: {art['domain']}; captura Arquivo.pt: {capture_at}; "
-            f"URL original: {art.get('url', '')}) Contexto: {context}\n"
+            f"{prompt_idx}: {compact_text(art.get('title', ''), limit=220)} "
+            f"(Fonte: {art['domain']}; captura Arquivo.pt: {capture_at}; "
+            f"URL original: {str(art.get('url', ''))[:500]}) Contexto: {context}\n"
         )
 
     target_context = (
@@ -802,7 +825,7 @@ Headlines:
         # editorial final acontecem depois de ler o artigo completo. Repor a
         # shortlist até ao limite configurado permite substituir candidatos
         # cujo corpo revele outra data, sem reduzir silenciosamente a cobertura.
-        for fallback_idx in select_arquivo_fallback_indexes(candidate_articles, max_total=max_items):
+        for fallback_idx, _fallback_item in selected_pool:
             if fallback_idx not in selected:
                 selected.append(fallback_idx)
             if len(selected) >= max_items:
@@ -810,7 +833,7 @@ Headlines:
         return selected[:max_items]
     except Exception as e:
         print(f"[{lang}] Erro na filtragem de cabecalhos: {e}")
-    return select_arquivo_fallback_indexes(candidate_articles, max_total=max_items)
+    return [idx for idx, _item in selected_pool[:max_items]]
 
 
 def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=None):
