@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T23:13:32+00:00",
+  "generated_at": "2026-12-11T08:01:35+00:00",
   "default_lang": "pt",
   "source_credit": "Dados recolhidos e contextualizados a partir do Arquivo.pt.",
   "instagram_profile_url": "https://www.instagram.com/noticiasdeontempt/",
@@ -74,7 +74,7 @@
     "instagram_id_en": "17905622907599722",
     "facebook_url_en": "",
     "facebook_id_en": "1030669413467151_122137176890824703",
-    "relevance_justification_en": "The omission had a direct impact on public finances and intensified scrutiny of the government’s budget reporting."
+    "relevance_justification_en": "Impacto orçamental direto nas contas públicas e escrutínio governativo."
   },
   "carousel": [
     {
@@ -792,7 +792,7 @@
       "instagram_id_en": "17905622907599722",
       "facebook_url_en": "",
       "facebook_id_en": "1030669413467151_122137176890824703",
-      "relevance_justification_en": "The omission had a direct impact on public finances and intensified scrutiny of the government’s budget reporting."
+      "relevance_justification_en": "Impacto orçamental direto nas contas públicas e escrutínio governativo."
     },
     {
       "id": "pt_2026-12-10_2",
@@ -968,7 +968,7 @@
         "relevancia_mediatica": 90.0,
         "singularidade": 80.0
       },
-      "relevance_weighted": 82.1,
+      "relevance_weighted": 82.2,
       "relevance_justification": "Detenção da vice-presidente do Parlamento Europeu no Qatargate.",
       "source_type": "newspaper",
       "url_path": "noticia/mundial/detida-vice-presidente-do-parlamento-europeu",
@@ -1033,7 +1033,7 @@
         "relevancia_mediatica": 80.0,
         "singularidade": 60.0
       },
-      "relevance_weighted": 70.0,
+      "relevance_weighted": 70.5,
       "relevance_justification": "Estudo do ISPUP: 60% dos portugueses obesos ou pré-obesos.",
       "source_type": "newspaper",
       "url_path": "noticia/saude/cerca-de-60-dos-portugueses-sao",
@@ -1507,7 +1507,7 @@
       "instagram_id_en": "17905622907599722",
       "facebook_url_en": "",
       "facebook_id_en": "1030669413467151_122137176890824703",
-      "relevance_justification_en": "The omission had a direct impact on public finances and intensified scrutiny of the government’s budget reporting."
+      "relevance_justification_en": "Impacto orçamental direto nas contas públicas e escrutínio governativo."
     },
     {
       "id": "pt_2026-12-10_2",
@@ -1683,7 +1683,7 @@
         "relevancia_mediatica": 90.0,
         "singularidade": 80.0
       },
-      "relevance_weighted": 82.1,
+      "relevance_weighted": 82.2,
       "relevance_justification": "Detenção da vice-presidente do Parlamento Europeu no Qatargate.",
       "source_type": "newspaper",
       "url_path": "noticia/mundial/detida-vice-presidente-do-parlamento-europeu",
@@ -1748,7 +1748,7 @@
         "relevancia_mediatica": 80.0,
         "singularidade": 60.0
       },
-      "relevance_weighted": 70.0,
+      "relevance_weighted": 70.5,
       "relevance_justification": "Estudo do ISPUP: 60% dos portugueses obesos ou pré-obesos.",
       "source_type": "newspaper",
       "url_path": "noticia/saude/cerca-de-60-dos-portugueses-sao",
@@ -5398,7 +5398,7 @@
       "instagram_id_en": "18102049427381392",
       "facebook_url_en": "",
       "facebook_id_en": "1030669413467151_122136978242824703",
-      "relevance_justification_en": "Political crisis and military agitation precipitated a rupture in the First Republic."
+      "relevance_justification_en": "Crise política e agitação militar precipitam rutura na Primeira República."
     },
     {
       "id": "pt_2026-10-31_1",
@@ -5463,7 +5463,7 @@
       "instagram_id_en": "18092318021236997",
       "facebook_url_en": "",
       "facebook_id_en": "1030669413467151_122136852272824703",
-      "relevance_justification_en": "The tax cut lowers food costs for low-income families, providing immediate relief for household budgets and food inflation."
+      "relevance_justification_en": "Reduz custos alimentares para famílias de baixa renda; efeito imediato no orçamento doméstico e inflação alimentar."
     },
     {
       "id": "pt_2026-10-30_2",
@@ -5528,7 +5528,7 @@
       "instagram_id_en": "18016785536977391",
       "facebook_url_en": "",
       "facebook_id_en": "1030669413467151_122136784382824703",
-      "relevance_justification_en": "Funding cuts threaten universities’ positions in international rankings, keeping the debate over higher education financing in focus."
+      "relevance_justification_en": "Corte de verbas coloca em risco posições em rankings internacionais; debate sobre financiamento universitário continua."
     },
     {
       "id": "pt_2026-10-28_1",
@@ -5788,7 +5788,7 @@
       "instagram_id_en": "18100578146561141",
       "facebook_url_en": "",
       "facebook_id_en": "1030669413467151_122136604340824703",
-      "relevance_justification_en": "The strike disrupted essential services and daily routines, but the Portuguese text points to no deep, long-term structural consequences."
+      "relevance_justification_en": "Paralisação nacional afeta serviços essenciais e rotina diária da população. Impacto disruptivo mas sem consequências estruturais profundas a longo prazo."
     },
     {
       "id": "pt_2026-11-09_1",
@@ -6436,7 +6436,7 @@
       "instagram_id_en": "18096851696149000",
       "facebook_url_en": "",
       "facebook_id_en": "crosspost_18096851696149000",
-      "relevance_justification_en": "Municipal protests over school closures highlighted the effects on local education. The closures were later revised in several districts."
+      "relevance_justification_en": "Protestos municipais contra encerramentos afetam educação local; medidas posteriormente revisadas em vários distritos."
     },
     {
       "id": "pt_2026-11-20_2",
