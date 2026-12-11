@@ -242,10 +242,10 @@ class NvidiaKeyPool:
                         try:
                             request_cooldown = max(
                                 0.0,
-                                float(os.environ.get("NVIDIA_REQUEST_COOLDOWN_SECONDS", "8")),
+                                float(os.environ.get("NVIDIA_REQUEST_COOLDOWN_SECONDS", "15")),
                             )
                         except ValueError:
-                            request_cooldown = 8.0
+                            request_cooldown = 15.0
                         with _NVIDIA_REQUEST_LOCK:
                             elapsed = time.monotonic() - _NVIDIA_LAST_REQUEST_STARTED
                             wait_seconds = max(0.0, request_cooldown - elapsed)
