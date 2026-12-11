@@ -2981,8 +2981,7 @@
                     },
                     "weighted_score": 39.5,
                     "justification": "Protestos municipais contra encerramentos afetam educação local; medidas posteriormente revisadas em vários distritos.",
-                    "lang": "pt",
-                    "justification_en": "Municipal protests over school closures highlighted the effects on local education. The closures were later revised in several districts."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20141030024907/http://www.publico.pt/sociedade/noticia/providencias-cautelares-poderao-travar-fecho-de-escolas-em-pelo-menos-dez-municipios-1661414",
                 "source_platform": "arquivo.pt",
@@ -6702,8 +6701,7 @@
                     },
                     "weighted_score": 50.5,
                     "justification": "Paralisação nacional afeta serviços essenciais e rotina diária da população. Impacto disruptivo mas sem consequências estruturais profundas a longo prazo.",
-                    "lang": "pt",
-                    "justification_en": "The strike disrupted essential services and daily routines, but the Portuguese text points to no deep, long-term structural consequences."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20251101014724/https://observador.pt/2025/10/24/greve-da-administracao-publica-ja-afetou-recolha-do-lixo-em-varios-concelhos/",
                 "source_platform": "arquivo.pt",
@@ -7738,8 +7736,7 @@
                     },
                     "weighted_score": 33.8,
                     "justification": "Corte de verbas coloca em risco posições em rankings internacionais; debate sobre financiamento universitário continua.",
-                    "lang": "pt",
-                    "justification_en": "Funding cuts threaten universities’ positions in international rankings, keeping the debate over higher education financing in focus."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20131030111903/http://www.publico.pt/sociedade/noticia/cortes-propostos-no-orcamento-de-estado-vao-tiraruniversidades-portuguesas-dos-rankings-internacionais-1609573",
                 "source_platform": "arquivo.pt",
@@ -7934,8 +7931,7 @@
                     },
                     "weighted_score": 42.5,
                     "justification": "Reduz custos alimentares para famílias de baixa renda; efeito imediato no orçamento doméstico e inflação alimentar.",
-                    "lang": "pt",
-                    "justification_en": "The tax cut lowers food costs for low-income families, providing immediate relief for household budgets and food inflation."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20241031003448/https://madeira.rtp.pt/economia/parlamento-aprova-isencao-de-iva-no-cabaz-de-alimentos/",
                 "source_platform": "arquivo.pt",
@@ -8268,8 +8264,7 @@
                     },
                     "weighted_score": 72.2,
                     "justification": "Crise política e agitação militar precipitam rutura na Primeira República.",
-                    "lang": "pt",
-                    "justification_en": "Political crisis and military agitation precipitated a rupture in the First Republic."
+                    "lang": "pt"
                 },
                 "networks": [
                     "instagram",
@@ -29233,7 +29228,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 72.9,
+                    "weighted_score": 74.0,
                     "justification": "Venda do BPN nacionalizado ao BIC Portugal.",
                     "lang": "pt"
                 },
@@ -29285,7 +29280,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 60.8,
                     "justification": "Entrada da Mercadona em Portugal antecipada.",
                     "lang": "pt"
                 },
@@ -29337,10 +29332,9 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 70.0,
+                    "weighted_score": 70.5,
                     "justification": "Estudo do ISPUP: 60% dos portugueses obesos ou pré-obesos.",
-                    "lang": "pt",
-                    "justification_en": "The ISPUP study estimates that 60% of Portuguese adults are obese or pre-obese."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20180928185913id_/https://www.publico.pt/2017/12/09/sociedade/noticia/cerca-de-60-dos-portugueses-tem-obesidade-ou-risco-de-desenvolver-a-condicao-1795437",
                 "source_platform": "web",
@@ -29390,7 +29384,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 50.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 59.5,
                     "justification": "Amianto por remover em mais de mil edifícios públicos.",
                     "lang": "pt"
                 },
@@ -29442,7 +29436,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 64.3,
+                    "weighted_score": 65.2,
                     "justification": "BCE quintuplicou compras de dívida portuguesa na pandemia.",
                     "lang": "pt"
                 },
@@ -29494,7 +29488,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 80.0
                     },
-                    "weighted_score": 76.4,
+                    "weighted_score": 75.0,
                     "justification": "Portuguesa identificou a variante Ómicron na África do Sul.",
                     "lang": "pt"
                 },
@@ -29546,7 +29540,7 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 80.0
                     },
-                    "weighted_score": 82.1,
+                    "weighted_score": 82.2,
                     "justification": "Detenção da vice-presidente do Parlamento Europeu no Qatargate.",
                     "lang": "pt"
                 },
@@ -29598,7 +29592,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 63.6,
+                    "weighted_score": 64.2,
                     "justification": "Fim do IVA zero e maratona dos supermercados.",
                     "lang": "pt"
                 },
@@ -29650,7 +29644,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 61.4,
+                    "weighted_score": 60.5,
                     "justification": "Fim da carreira de Telma Monteiro.",
                     "lang": "pt"
                 },
@@ -29702,7 +29696,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 63.6,
+                    "weighted_score": 61.2,
                     "justification": "Fernando Santos defende Ronaldo antes do Marrocos.",
                     "lang": "pt"
                 },
@@ -29778,7 +29772,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 72.9,
+                    "weighted_score": 74.0,
                     "justification": "Venda do BPN nacionalizado ao BIC Portugal.",
                     "lang": "pt"
                 },
@@ -29830,7 +29824,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 60.8,
                     "justification": "Entrada da Mercadona em Portugal antecipada.",
                     "lang": "pt"
                 },
@@ -29882,7 +29876,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 70.0,
+                    "weighted_score": 70.5,
                     "justification": "Estudo do ISPUP: 60% dos portugueses obesos ou pré-obesos.",
                     "lang": "pt"
                 },
@@ -29934,7 +29928,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 50.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 59.5,
                     "justification": "Amianto por remover em mais de mil edifícios públicos.",
                     "lang": "pt"
                 },
@@ -29986,7 +29980,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 64.3,
+                    "weighted_score": 65.2,
                     "justification": "BCE quintuplicou compras de dívida portuguesa na pandemia.",
                     "lang": "pt"
                 },
@@ -30038,7 +30032,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 80.0
                     },
-                    "weighted_score": 76.4,
+                    "weighted_score": 75.0,
                     "justification": "Portuguesa identificou a variante Ómicron na África do Sul.",
                     "lang": "pt"
                 },
@@ -30090,10 +30084,9 @@
                         "relevancia_mediatica": 90.0,
                         "singularidade": 80.0
                     },
-                    "weighted_score": 82.1,
+                    "weighted_score": 82.2,
                     "justification": "Detenção da vice-presidente do Parlamento Europeu no Qatargate.",
-                    "lang": "pt",
-                    "justification_en": "Detention of a European Parliament vice president in the Qatargate scandal."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20221210205417id_/https://www.publico.pt/2022/12/09/mundo/noticia/detida-vicepresidente-parlamento-europeu-investigacao-lobi-ilegal-qatar-2030900",
                 "source_platform": "",
@@ -30143,7 +30136,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 63.6,
+                    "weighted_score": 64.2,
                     "justification": "Fim do IVA zero e maratona dos supermercados.",
                     "lang": "pt"
                 },
@@ -30195,7 +30188,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 61.4,
+                    "weighted_score": 60.5,
                     "justification": "Fim da carreira de Telma Monteiro.",
                     "lang": "pt"
                 },
@@ -30247,7 +30240,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 63.6,
+                    "weighted_score": 61.2,
                     "justification": "Fernando Santos defende Ronaldo antes do Marrocos.",
                     "lang": "pt"
                 },
@@ -30282,6 +30275,148 @@
         "facebook_story_id": "1201790496135655"
     },
     {
+        "id": "en_2026-12-09_1",
+        "date": "2026-12-09",
+        "slot": 1,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-09_1-bg.jpg",
+        "review_action": "",
+        "review_note": "Synced from pt_2026-12-09_1",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "publico.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "HEALTH",
+                "title": "Around 60% of Portuguese are obese or at risk of obesity",
+                "title_en": "Around 60% of Portuguese are obese or at risk of obesity",
+                "highlight_text": "60% of Portuguese",
+                "overlay_description": "60% of Portuguese are obese or pre-obese.",
+                "caption": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
+                "caption_instagram": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
+                "caption_facebook": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
+                "year": "2017",
+                "summary": "60% of Portuguese are obese or pre-obese.",
+                "summary_en": "60% of Portuguese are obese or pre-obese.",
+                "body": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.",
+                "body_en": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.",
+                "image_theme": "Hospital São João Porto",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 70.0,
+                        "dimensao_impacto": 75.0,
+                        "consequencias": 70.0,
+                        "relevancia_posterior": 70.0,
+                        "dimensao_duracao": 65.0,
+                        "relevancia_mediatica": 80.0,
+                        "singularidade": 60.0
+                    },
+                    "weighted_score": 70.5,
+                    "justification": "The ISPUP study estimates that 60% of Portuguese adults are obese or pre-obese.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20180928185913id_/https://www.publico.pt/2017/12/09/sociedade/noticia/cerca-de-60-dos-portugueses-tem-obesidade-ou-risco-de-desenvolver-a-condicao-1795437",
+                "source_profile": "publico.pt",
+                "source_platform": "web",
+                "image_url": "https://i.ibb.co/q3PVFnd2/post-en.jpg",
+                "image_delete_url": "https://ibb.co/Hfk3p2V9/d817bfd0b8ecb80ad89296faa3fe64d7",
+                "local_image_path": "site/images/approved/en_2026-12-09_1.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-09_1-bg.jpg",
+                "caption_en": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health"
+            }
+        ],
+        "instagram_id": "18381591334243414",
+        "instagram_url": "https://www.instagram.com/p/Dgvpn_NDIT2/",
+        "published_at": "2026-12-09T22:27:53.520664",
+        "instagram_story_id": "17903082273611345",
+        "facebook_id": "1318455601360516_122118156249541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118156249541219",
+        "facebook_story_id": "1713261903725535"
+    },
+    {
+        "id": "en_2026-12-09_2",
+        "date": "2026-12-09",
+        "slot": 2,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-09_2-bg.jpg",
+        "review_action": "",
+        "review_note": "Synced from pt_2026-12-09_2",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "publico.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "WORLD",
+                "title": "European Parliament vice-president detained in Qatar illegal lobbying investigation",
+                "title_en": "European Parliament vice-president detained in Qatar illegal lobbying investigation",
+                "highlight_text": "European Parliament vice-president",
+                "overlay_description": "EP vice-president detained in Qatargate.",
+                "caption": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World",
+                "caption_instagram": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World",
+                "caption_facebook": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World",
+                "year": "2022",
+                "summary": "EP vice-president detained in Qatargate.",
+                "summary_en": "EP vice-president detained in Qatargate.",
+                "body": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.",
+                "body_en": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.",
+                "image_theme": "Parlamento Europeu Bruxelas",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 85.0,
+                        "dimensao_impacto": 80.0,
+                        "consequencias": 80.0,
+                        "relevancia_posterior": 85.0,
+                        "dimensao_duracao": 75.0,
+                        "relevancia_mediatica": 90.0,
+                        "singularidade": 80.0
+                    },
+                    "weighted_score": 82.2,
+                    "justification": "Detention of a European Parliament vice president in the Qatargate scandal.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20221210205417id_/https://www.publico.pt/2022/12/09/mundo/noticia/detida-vicepresidente-parlamento-europeu-investigacao-lobi-ilegal-qatar-2030900",
+                "source_profile": "publico.pt",
+                "source_platform": "",
+                "image_url": "https://i.ibb.co/1tkBMbfF/post-en.jpg",
+                "image_delete_url": "https://ibb.co/rRVq3vGD/c67a5870572a2f0a5651b5e0fd90e21b",
+                "local_image_path": "site/images/approved/en_2026-12-09_2.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-09_2-bg.jpg",
+                "caption_en": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World"
+            }
+        ],
+        "instagram_id": "18076779059782747",
+        "instagram_url": "https://www.instagram.com/p/DgvtQXImjQO/",
+        "published_at": "2026-12-09T22:59:36.618754",
+        "instagram_story_id": "18362804551171143",
+        "facebook_id": "1318455601360516_122118161931541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118161931541219",
+        "facebook_story_id": "1146913751427026"
+    },
+    {
         "id": "pt_2026-12-10_1",
         "date": "2026-12-10",
         "slot": 1,
@@ -30296,85 +30431,85 @@
         "generated_month": "2026-12",
         "external_suggestions": [
             {
-                "suggestion_type": "anniversary",
-                "source_type": "wikipedia_onthisday",
-                "year": "1963",
                 "day": 10,
                 "month": 12,
+                "source_url": "https://pt.wikipedia.org/wiki/Zanzibar",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10",
                 "historical_date": "1963-12-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1963",
                 "category": "POLÍTICA",
                 "title": "Zanzibar ganha a independência do Reino Unido como uma monarquia constitucional, sob o governo do sultão Janxide ibne Abedalá.",
-                "summary": "Zanzibar ganha a independência do Reino Unido como uma monarquia constitucional, sob o governo do sultão Janxide ibne Abedalá.",
-                "source_url": "https://pt.wikipedia.org/wiki/Zanzibar",
-                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10"
+                "summary": "Zanzibar ganha a independência do Reino Unido como uma monarquia constitucional, sob o governo do sultão Janxide ibne Abedalá."
             },
             {
-                "suggestion_type": "anniversary",
-                "source_type": "wikipedia_onthisday",
-                "year": "1949",
                 "day": 10,
                 "month": 12,
+                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Civil_Chinesa",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10",
                 "historical_date": "1949-12-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1949",
                 "category": "POLÍTICA",
                 "title": "Guerra Civil Chinesa: o Exército de Libertação Popular inicia seu cerco a Chengdu, a última cidade do Partido Nacionalista na China continental, forçando o Presidente da República da China, Chiang Kai-shek e seu governo, a recuar para Taiwan.",
-                "summary": "Guerra Civil Chinesa: o Exército de Libertação Popular inicia seu cerco a Chengdu, a última cidade do Partido Nacionalista na China continental, forçando o Presidente da República da China, Chiang Kai-shek e seu governo, a recuar para Taiwan.",
-                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Civil_Chinesa",
-                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10"
+                "summary": "Guerra Civil Chinesa: o Exército de Libertação Popular inicia seu cerco a Chengdu, a última cidade do Partido Nacionalista na China continental, forçando o Presidente da República da China, Chiang Kai-shek e seu governo, a recuar para Taiwan."
             },
             {
-                "suggestion_type": "anniversary",
-                "source_type": "wikipedia_onthisday",
-                "year": "1877",
                 "day": 10,
                 "month": 12,
+                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Russo-Turca_(1877%E2%80%931878)",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10",
                 "historical_date": "1877-12-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1877",
                 "category": "ECONOMIA",
                 "title": "Guerra Russo-Turca: o exército russo captura Plevna após um cerco de 5 meses. A guarnição de 25 000 turcos sobreviventes se rende. A vitória russa é decisiva para o desfecho da guerra e da Libertação da Bulgária.",
-                "summary": "Guerra Russo-Turca: o exército russo captura Plevna após um cerco de 5 meses. A guarnição de 25 000 turcos sobreviventes se rende. A vitória russa é decisiva para o desfecho da guerra e da Libertação da Bulgária.",
-                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Russo-Turca_(1877%E2%80%931878)",
-                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10"
+                "summary": "Guerra Russo-Turca: o exército russo captura Plevna após um cerco de 5 meses. A guarnição de 25 000 turcos sobreviventes se rende. A vitória russa é decisiva para o desfecho da guerra e da Libertação da Bulgária."
             },
             {
-                "suggestion_type": "contextual",
-                "year": "2003",
+                "source_url": "https://www.publico.pt/2003/11/03/sociedade/noticia/euro-2004-governo-cria-comissao-de-acompanhamento-para-as-questoes-de-saude-1173770",
                 "historical_date": "2003",
-                "category": "POLÍTICA",
-                "title": "Governo cria comissão de saúde para o Euro 2004",
-                "summary": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho.",
-                "trigger": "campeonato da europa de futebol euro 2004",
-                "relevance_reason": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho.",
                 "current_event_title": "Paulo Fontes defende legislao capaz de eliminar bloqueios ao desenvolvimento da Região",
                 "current_event_url": "https://www.jm-madeira.pt/not%C3%ADcias/in-cio/30011109/paulo-fontes-defende-legislacao-capaz-de-eliminar-bloqueios-ao-desenvolvimento-da-regiao.html",
                 "current_context_seen_date": "2026-12-10",
-                "source_url": "https://www.publico.pt/2003/11/03/sociedade/noticia/euro-2004-governo-cria-comissao-de-acompanhamento-para-as-questoes-de-saude-1173770"
+                "trigger": "campeonato da europa de futebol euro 2004",
+                "relevance_reason": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho.",
+                "suggestion_type": "contextual",
+                "year": "2003",
+                "category": "POLÍTICA",
+                "title": "Governo cria comissão de saúde para o Euro 2004",
+                "summary": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho."
             },
             {
-                "suggestion_type": "contextual",
-                "year": "2019",
+                "source_url": "",
                 "historical_date": "2019",
-                "category": "DESPORTO",
-                "title": "Lewis Hamilton conquista o sexto título mundial de Fórmula 1",
-                "summary": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros.",
-                "trigger": "final do campeonato mundial de fórmula 1",
-                "relevance_reason": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros.",
                 "current_event_title": "OE2027 : Presidente da República reitera que está à espera do decreto para tomar decisão",
                 "current_event_url": "https://www.jm-madeira.pt/not%C3%ADcias/nacional/30011079/oe2027-presidente-da-republica-reitera-que-esta-a-espera-do-decreto-para-tomar-decisao.html",
                 "current_context_seen_date": "2026-12-10",
-                "source_url": ""
+                "trigger": "final do campeonato mundial de fórmula 1",
+                "relevance_reason": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros.",
+                "suggestion_type": "contextual",
+                "year": "2019",
+                "category": "DESPORTO",
+                "title": "Lewis Hamilton conquista o sexto título mundial de Fórmula 1",
+                "summary": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros."
             },
             {
-                "suggestion_type": "contextual",
-                "year": "2014",
+                "source_url": "https://pt.wikipedia.org/wiki/11_03",
                 "historical_date": "2014",
-                "category": "MUNDIAL",
-                "title": "One World Trade Center é inaugurado oficialmente em Nova Iorque",
-                "summary": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal.",
-                "trigger": "inauguração oficial do one world trade center",
-                "relevance_reason": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal.",
                 "current_event_title": "EuroMillions player in Portugal wins more than €121 , 000",
                 "current_event_url": "https://www.theportugalnews.com/news/2026-12-10/euromillions-player-in-portugal-wins-more-than-121000/1128782",
                 "current_context_seen_date": "2026-12-10",
-                "source_url": "https://pt.wikipedia.org/wiki/11_03"
+                "trigger": "inauguração oficial do one world trade center",
+                "relevance_reason": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal.",
+                "suggestion_type": "contextual",
+                "year": "2014",
+                "category": "MUNDIAL",
+                "title": "One World Trade Center é inaugurado oficialmente em Nova Iorque",
+                "summary": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal."
             }
         ],
         "options": [
@@ -30407,8 +30542,7 @@
                     },
                     "weighted_score": 46.5,
                     "justification": "Ensino obrigatório até 18 anos implementado; escolas relatam adaptação sem alterações significativas no funcionamento pedagógico.",
-                    "lang": "pt",
-                    "justification_en": "Extended compulsory schooling reduces early school leaving and improves population qualification."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20121210174859/http://jornal.publico.pt/noticia/09-12-2012/a-escola-ate-aos-18-anos-antecipouse-a-lei-do-ensino-obrigatorio-25723838.htm",
                 "source_platform": "arquivo.pt",
@@ -30468,7 +30602,9 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "O Parlamento Europeu (PE) e o Conselho da União Europeia chegaram a acordo em relação ao orçamento comunitário para 2015, com um cabimento de 141,2 mil milhões de euros para pagamentos e 145,3 mil milhões em autorizações. O acordo foi conseguido após meses de negociações e a rejeição de uma primeira versão do orçamento, tendo a Comissão Europeia avançado com uma segunda proposta no dia 28 de Novembro, com cortes e de 800 milhões nas dotações de pagamentos e de 400 milhões nas dotações de autorização. Em relação aos rectificativos para este ano, há uma verba de quatro mil milhões de verbas adi...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2014.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_facebook": "O Parlamento Europeu (PE) e o Conselho da União Europeia chegaram a acordo em relação ao orçamento comunitário para 2015, com um cabimento de 141,2 mil milhões de euros para pagamentos e 145,3 mil milhões em autorizações. O acordo foi conseguido após meses de negociações e a rejeição de uma primeira versão do orçamento, tendo a Comissão Europeia avançado com uma segunda proposta no dia 28 de Novembro, com cortes e de 800 milhões nas dotações de pagamentos e de 400 milhões nas dotações de autorização. Em relação aos rectificativos para este ano, há uma verba de quatro mil milhões de verbas adi...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2014.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia"
+                "caption_facebook": "O Parlamento Europeu (PE) e o Conselho da União Europeia chegaram a acordo em relação ao orçamento comunitário para 2015, com um cabimento de 141,2 mil milhões de euros para pagamentos e 145,3 mil milhões em autorizações. O acordo foi conseguido após meses de negociações e a rejeição de uma primeira versão do orçamento, tendo a Comissão Europeia avançado com uma segunda proposta no dia 28 de Novembro, com cortes e de 800 milhões nas dotações de pagamentos e de 400 milhões nas dotações de autorização. Em relação aos rectificativos para este ano, há uma verba de quatro mil milhões de verbas adi...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2014.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "body": "",
+                "body_en": ""
             },
             {
                 "article_url": "https://arquivo.pt/wayback/20101210204316/http://www.publico.pt/Local/neve-leva-a-corte-de-estradas-e-fecho-de-escolas_1468678",
@@ -30510,7 +30646,9 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "Em Castelo Branco, Guarda, Vila Real e Viseu 29.11.2010 - 16:49 Por Lusa, PÚBLICO “No maciço central da Serra da Estrela, todas as estradas estão encerradas”, entre as quais a Estrada Nacional 339 entre a Covilhã e Piornos, referiu o Comando Distrital de Operações de Socorro (CDOS). Ainda no concelho da Covilhã, a Estrada Municipal 512 está encerrada entre Barroca Grande e São Jorge da Beira e também na Portela de Unhais. No concelho de Oleiros, a EN 351 está cortada ao trânsito no Alto da Isna e entre Isna e Fórneas. Na região da Guarda, o cenário é semelhante. Segundo fonte do CDOS, devido...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2010.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Educacao",
-                "caption_facebook": "Em Castelo Branco, Guarda, Vila Real e Viseu 29.11.2010 - 16:49 Por Lusa, PÚBLICO “No maciço central da Serra da Estrela, todas as estradas estão encerradas”, entre as quais a Estrada Nacional 339 entre a Covilhã e Piornos, referiu o Comando Distrital de Operações de Socorro (CDOS). Ainda no concelho da Covilhã, a Estrada Municipal 512 está encerrada entre Barroca Grande e São Jorge da Beira e também na Portela de Unhais. No concelho de Oleiros, a EN 351 está cortada ao trânsito no Alto da Isna e entre Isna e Fórneas. Na região da Guarda, o cenário é semelhante. Segundo fonte do CDOS, devido...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2010.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Educacao"
+                "caption_facebook": "Em Castelo Branco, Guarda, Vila Real e Viseu 29.11.2010 - 16:49 Por Lusa, PÚBLICO “No maciço central da Serra da Estrela, todas as estradas estão encerradas”, entre as quais a Estrada Nacional 339 entre a Covilhã e Piornos, referiu o Comando Distrital de Operações de Socorro (CDOS). Ainda no concelho da Covilhã, a Estrada Municipal 512 está encerrada entre Barroca Grande e São Jorge da Beira e também na Portela de Unhais. No concelho de Oleiros, a EN 351 está cortada ao trânsito no Alto da Isna e entre Isna e Fórneas. Na região da Guarda, o cenário é semelhante. Segundo fonte do CDOS, devido...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2010.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Educacao",
+                "body": "",
+                "body_en": ""
             },
             {
                 "year": "2023",
@@ -30552,7 +30690,12 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "Medida vigorou entre janeiro de 2023 para conter custos das plataformas digitais\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2023.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
-                "caption_facebook": "Medida vigorou entre janeiro de 2023 para conter custos das plataformas digitais\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2023.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Saude"
+                "caption_facebook": "Medida vigorou entre janeiro de 2023 para conter custos das plataformas digitais\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2023.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
+                "body": "",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ]
             },
             {
                 "article_url": "https://arquivo.pt/wayback/20121210211208/http://www.publico.pt/politica/noticia/jeronimo-exige-demissao-do-governo-e-eleicoes-antecipadas-1575615",
@@ -30594,7 +30737,9 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "Jerónimo de Sousa exigiu esta sexta-feira, na abertura do XIX Congresso do PCP, em Almada, a “derrota definitiva” do actual Governo com a sua demissão e a realização de eleições antecipadas. Na intervenção de abertura do congresso comunista, a decorrer até domingo no Complexo Desportivo Municipal Cidade de Almada, em Almada, o secretário-geral do PCP expôs a proposta política do partido e definiu “seis direcções essenciais”. Jerónimo de Sousa defendeu a rejeição do “pacto de agressão”, como qualifica o memorando da troika , e a consequente renegociação da dívida, a valorização do emprego e da...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2012.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_facebook": "Jerónimo de Sousa exigiu esta sexta-feira, na abertura do XIX Congresso do PCP, em Almada, a “derrota definitiva” do actual Governo com a sua demissão e a realização de eleições antecipadas. Na intervenção de abertura do congresso comunista, a decorrer até domingo no Complexo Desportivo Municipal Cidade de Almada, em Almada, o secretário-geral do PCP expôs a proposta política do partido e definiu “seis direcções essenciais”. Jerónimo de Sousa defendeu a rejeição do “pacto de agressão”, como qualifica o memorando da troika , e a consequente renegociação da dívida, a valorização do emprego e da...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2012.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia"
+                "caption_facebook": "Jerónimo de Sousa exigiu esta sexta-feira, na abertura do XIX Congresso do PCP, em Almada, a “derrota definitiva” do actual Governo com a sua demissão e a realização de eleições antecipadas. Na intervenção de abertura do congresso comunista, a decorrer até domingo no Complexo Desportivo Municipal Cidade de Almada, em Almada, o secretário-geral do PCP expôs a proposta política do partido e definiu “seis direcções essenciais”. Jerónimo de Sousa defendeu a rejeição do “pacto de agressão”, como qualifica o memorando da troika , e a consequente renegociação da dívida, a valorização do emprego e da...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2012.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "body": "",
+                "body_en": ""
             }
         ],
         "last_regenerated_at": "2026-12-10T22:50:57.991353",
@@ -30622,85 +30767,85 @@
         "generated_month": "2026-12",
         "external_suggestions": [
             {
-                "suggestion_type": "anniversary",
-                "source_type": "wikipedia_onthisday",
-                "year": "1963",
                 "day": 10,
                 "month": 12,
+                "source_url": "https://pt.wikipedia.org/wiki/Zanzibar",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10",
                 "historical_date": "1963-12-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1963",
                 "category": "POLÍTICA",
                 "title": "Zanzibar ganha a independência do Reino Unido como uma monarquia constitucional, sob o governo do sultão Janxide ibne Abedalá.",
-                "summary": "Zanzibar ganha a independência do Reino Unido como uma monarquia constitucional, sob o governo do sultão Janxide ibne Abedalá.",
-                "source_url": "https://pt.wikipedia.org/wiki/Zanzibar",
-                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10"
+                "summary": "Zanzibar ganha a independência do Reino Unido como uma monarquia constitucional, sob o governo do sultão Janxide ibne Abedalá."
             },
             {
-                "suggestion_type": "anniversary",
-                "source_type": "wikipedia_onthisday",
-                "year": "1949",
                 "day": 10,
                 "month": 12,
+                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Civil_Chinesa",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10",
                 "historical_date": "1949-12-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1949",
                 "category": "POLÍTICA",
                 "title": "Guerra Civil Chinesa: o Exército de Libertação Popular inicia seu cerco a Chengdu, a última cidade do Partido Nacionalista na China continental, forçando o Presidente da República da China, Chiang Kai-shek e seu governo, a recuar para Taiwan.",
-                "summary": "Guerra Civil Chinesa: o Exército de Libertação Popular inicia seu cerco a Chengdu, a última cidade do Partido Nacionalista na China continental, forçando o Presidente da República da China, Chiang Kai-shek e seu governo, a recuar para Taiwan.",
-                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Civil_Chinesa",
-                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10"
+                "summary": "Guerra Civil Chinesa: o Exército de Libertação Popular inicia seu cerco a Chengdu, a última cidade do Partido Nacionalista na China continental, forçando o Presidente da República da China, Chiang Kai-shek e seu governo, a recuar para Taiwan."
             },
             {
-                "suggestion_type": "anniversary",
-                "source_type": "wikipedia_onthisday",
-                "year": "1877",
                 "day": 10,
                 "month": 12,
+                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Russo-Turca_(1877%E2%80%931878)",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10",
                 "historical_date": "1877-12-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1877",
                 "category": "ECONOMIA",
                 "title": "Guerra Russo-Turca: o exército russo captura Plevna após um cerco de 5 meses. A guarnição de 25 000 turcos sobreviventes se rende. A vitória russa é decisiva para o desfecho da guerra e da Libertação da Bulgária.",
-                "summary": "Guerra Russo-Turca: o exército russo captura Plevna após um cerco de 5 meses. A guarnição de 25 000 turcos sobreviventes se rende. A vitória russa é decisiva para o desfecho da guerra e da Libertação da Bulgária.",
-                "source_url": "https://pt.wikipedia.org/wiki/Guerra_Russo-Turca_(1877%E2%80%931878)",
-                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/10"
+                "summary": "Guerra Russo-Turca: o exército russo captura Plevna após um cerco de 5 meses. A guarnição de 25 000 turcos sobreviventes se rende. A vitória russa é decisiva para o desfecho da guerra e da Libertação da Bulgária."
             },
             {
-                "suggestion_type": "contextual",
-                "year": "2003",
+                "source_url": "https://www.publico.pt/2003/11/03/sociedade/noticia/euro-2004-governo-cria-comissao-de-acompanhamento-para-as-questoes-de-saude-1173770",
                 "historical_date": "2003",
-                "category": "POLÍTICA",
-                "title": "Governo cria comissão de saúde para o Euro 2004",
-                "summary": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho.",
-                "trigger": "campeonato da europa de futebol euro 2004",
-                "relevance_reason": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho.",
                 "current_event_title": "Paulo Fontes defende legislao capaz de eliminar bloqueios ao desenvolvimento da Região",
                 "current_event_url": "https://www.jm-madeira.pt/not%C3%ADcias/in-cio/30011109/paulo-fontes-defende-legislacao-capaz-de-eliminar-bloqueios-ao-desenvolvimento-da-regiao.html",
                 "current_context_seen_date": "2026-12-10",
-                "source_url": "https://www.publico.pt/2003/11/03/sociedade/noticia/euro-2004-governo-cria-comissao-de-acompanhamento-para-as-questoes-de-saude-1173770"
+                "trigger": "campeonato da europa de futebol euro 2004",
+                "relevance_reason": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho.",
+                "suggestion_type": "contextual",
+                "year": "2003",
+                "category": "POLÍTICA",
+                "title": "Governo cria comissão de saúde para o Euro 2004",
+                "summary": "Greve de professores histórica ligada a preparação de Euro 2004 com reivindicações atuais de aumento salarial e condições de trabalho."
             },
             {
-                "suggestion_type": "contextual",
-                "year": "2019",
+                "source_url": "",
                 "historical_date": "2019",
-                "category": "DESPORTO",
-                "title": "Lewis Hamilton conquista o sexto título mundial de Fórmula 1",
-                "summary": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros.",
-                "trigger": "final do campeonato mundial de fórmula 1",
-                "relevance_reason": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros.",
                 "current_event_title": "OE2027 : Presidente da República reitera que está à espera do decreto para tomar decisão",
                 "current_event_url": "https://www.jm-madeira.pt/not%C3%ADcias/nacional/30011079/oe2027-presidente-da-republica-reitera-que-esta-a-espera-do-decreto-para-tomar-decisao.html",
                 "current_context_seen_date": "2026-12-10",
-                "source_url": ""
+                "trigger": "final do campeonato mundial de fórmula 1",
+                "relevance_reason": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros.",
+                "suggestion_type": "contextual",
+                "year": "2019",
+                "category": "DESPORTO",
+                "title": "Lewis Hamilton conquista o sexto título mundial de Fórmula 1",
+                "summary": "Conquista desportiva de Hamilton em 2019 conecta com discussão atual sobre OE2027 e decisão presidencial sobre decretos financeiros."
             },
             {
-                "suggestion_type": "contextual",
-                "year": "2014",
+                "source_url": "https://pt.wikipedia.org/wiki/11_03",
                 "historical_date": "2014",
-                "category": "MUNDIAL",
-                "title": "One World Trade Center é inaugurado oficialmente em Nova Iorque",
-                "summary": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal.",
-                "trigger": "inauguração oficial do one world trade center",
-                "relevance_reason": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal.",
                 "current_event_title": "EuroMillions player in Portugal wins more than €121 , 000",
                 "current_event_url": "https://www.theportugalnews.com/news/2026-12-10/euromillions-player-in-portugal-wins-more-than-121000/1128782",
                 "current_context_seen_date": "2026-12-10",
-                "source_url": "https://pt.wikipedia.org/wiki/11_03"
+                "trigger": "inauguração oficial do one world trade center",
+                "relevance_reason": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal.",
+                "suggestion_type": "contextual",
+                "year": "2014",
+                "category": "MUNDIAL",
+                "title": "One World Trade Center é inaugurado oficialmente em Nova Iorque",
+                "summary": "Inauguração de One World Trade Center em 2014 refere-se a estrutura de segurança que conecta com grande prémio financeiro EuroMillions ganho em Portugal."
             }
         ],
         "options": [
@@ -30744,7 +30889,9 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "O Adicional de Solidariedade sobre o Setor Bancário (ASSB), criado em 2020 por Mário Centeno, então ministro das Finanças, foi declarado inconstitucional pelo Tribunal Constitucional (TC), devido à violação dos princípios da proibição da retroatividade fiscal, da igualdade tributária e da capacidade contributiva. Após várias ações judiciais, o atual Governo terá de pagar cerca de 200 milhões de euros aos bancos, incluindo juros indemnizatórios à taxa legal de 4%, apurou o DN. Entre o início de 2020 e maio de 2025, foram liquidados cerca de 179 milhões de euros a título de ASSB, tendo a quase...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
-                "caption_facebook": "O Adicional de Solidariedade sobre o Setor Bancário (ASSB), criado em 2020 por Mário Centeno, então ministro das Finanças, foi declarado inconstitucional pelo Tribunal Constitucional (TC), devido à violação dos princípios da proibição da retroatividade fiscal, da igualdade tributária e da capacidade contributiva. Após várias ações judiciais, o atual Governo terá de pagar cerca de 200 milhões de euros aos bancos, incluindo juros indemnizatórios à taxa legal de 4%, apurou o DN. Entre o início de 2020 e maio de 2025, foram liquidados cerca de 179 milhões de euros a título de ASSB, tendo a quase...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia"
+                "caption_facebook": "O Adicional de Solidariedade sobre o Setor Bancário (ASSB), criado em 2020 por Mário Centeno, então ministro das Finanças, foi declarado inconstitucional pelo Tribunal Constitucional (TC), devido à violação dos princípios da proibição da retroatividade fiscal, da igualdade tributária e da capacidade contributiva. Após várias ações judiciais, o atual Governo terá de pagar cerca de 200 milhões de euros aos bancos, incluindo juros indemnizatórios à taxa legal de 4%, apurou o DN. Entre o início de 2020 e maio de 2025, foram liquidados cerca de 179 milhões de euros a título de ASSB, tendo a quase...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2025.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Economia",
+                "body": "",
+                "body_en": ""
             },
             {
                 "year": "2021",
@@ -30775,8 +30922,7 @@
                     },
                     "weighted_score": 40.0,
                     "justification": "Acontecimento de interesse público documentado na época.",
-                    "lang": "pt",
-                    "justification_en": "This is a matter of public interest documented at the time."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20211210224648/https://expresso.pt/sociedade/2021-12-10-Caso-das-PPP-Ministerio-Publico-acusa-dois-ex-secretarios-de-Estado-de-Governo-de-Jose-Socrates-63b66d1e",
                 "source_platform": "arquivo.pt",
@@ -30789,7 +30935,12 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "Ex-secretários de Estado acusados de irregularidades em contratos públicos\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2021.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
-                "caption_facebook": "Ex-secretários de Estado acusados de irregularidades em contratos públicos\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2021.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Justica"
+                "caption_facebook": "Ex-secretários de Estado acusados de irregularidades em contratos públicos\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2021.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Justica",
+                "body": "",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ]
             },
             {
                 "year": "2018",
@@ -30831,7 +30982,12 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "Homenagem parlamentar divide opiniões entre deputados\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2018.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
-                "caption_facebook": "Homenagem parlamentar divide opiniões entre deputados\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2018.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade"
+                "caption_facebook": "Homenagem parlamentar divide opiniões entre deputados\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2018.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "body": "",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ]
             },
             {
                 "article_url": "https://arquivo.pt/wayback/20111210182253/http://www.publico.pt/Sociedade/mais-de-70-de-alunos-homossexuais-vitimas-de-bullying-nas-escolas-1524317",
@@ -30873,7 +31029,9 @@
                 "background_source_url": "",
                 "local_background_path": "",
                 "caption_instagram": "08.12.2011 - 21:14 Por Lusa À frente dos esforços da ONU está a Agência para a Educação e Cultura (UNESCO), cujo director em Nova Iorque, Philippe Kridelka, afirmou nesta quinta-feira que as vítimas de assédio homofóbico apresentam maiores taxas de abandono escolar e que este é “um dos maiores factores que levam ao suicídio entre os jovens”. “Por isso, a UNESCO acelerou recentemente os seus esforços para lidar com o assédio homofóbico nas escolas”, disse Kridelka, numa conferência nas Nações Unidas sobre o “bullying”, organizado por organizações de Direitos Humanos e alguns estados membros, c...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2011.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Educacao",
-                "caption_facebook": "08.12.2011 - 21:14 Por Lusa À frente dos esforços da ONU está a Agência para a Educação e Cultura (UNESCO), cujo director em Nova Iorque, Philippe Kridelka, afirmou nesta quinta-feira que as vítimas de assédio homofóbico apresentam maiores taxas de abandono escolar e que este é “um dos maiores factores que levam ao suicídio entre os jovens”. “Por isso, a UNESCO acelerou recentemente os seus esforços para lidar com o assédio homofóbico nas escolas”, disse Kridelka, numa conferência nas Nações Unidas sobre o “bullying”, organizado por organizações de Direitos Humanos e alguns estados membros, c...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2011.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Educacao"
+                "caption_facebook": "08.12.2011 - 21:14 Por Lusa À frente dos esforços da ONU está a Agência para a Educação e Cultura (UNESCO), cujo director em Nova Iorque, Philippe Kridelka, afirmou nesta quinta-feira que as vítimas de assédio homofóbico apresentam maiores taxas de abandono escolar e que este é “um dos maiores factores que levam ao suicídio entre os jovens”. “Por isso, a UNESCO acelerou recentemente os seus esforços para lidar com o assédio homofóbico nas escolas”, disse Kridelka, numa conferência nas Nações Unidas sobre o “bullying”, organizado por organizações de Direitos Humanos e alguns estados membros, c...\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2011.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Educacao",
+                "body": "",
+                "body_en": ""
             }
         ],
         "last_regenerated_at": "2026-12-10T22:52:34.226043",
@@ -34651,8 +34809,7 @@
                     },
                     "weighted_score": 73.2,
                     "justification": "Impacto orçamental direto nas contas públicas e escrutínio governativo.",
-                    "lang": "pt",
-                    "justification_en": "The omission had a direct impact on public finances and intensified scrutiny of the government’s budget reporting."
+                    "lang": "pt"
                 },
                 "article_url": "http://www.dn.pt/economia/dinheiro-vivo/interior/governo-omitiu-500-milhoes-de-euros-em-beneficios-fiscais-4304057.html",
                 "source_platform": "dn.pt",
@@ -45817,7 +45974,47 @@
         "review_note": "",
         "status": "pending",
         "generated_month": "2027-01",
-        "external_suggestions": [],
+        "external_suggestions": [
+            {
+                "day": 10,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Torre_de_Bel%C3%A9m",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/10",
+                "historical_date": "1907-01-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1907",
+                "category": "MUNDIAL",
+                "title": "Classificação da Torre de Belém como Monumento Nacional em Portugal.",
+                "summary": "Classificação da Torre de Belém como Monumento Nacional em Portugal."
+            },
+            {
+                "day": 10,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Partido_Socialista_Portugu%C3%AAs",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/10",
+                "historical_date": "1875-01-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1875",
+                "category": "CULTURA",
+                "title": "Fundação do Partido Socialista Português.",
+                "summary": "Fundação do Partido Socialista Português."
+            },
+            {
+                "day": 10,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Paddington",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/10",
+                "historical_date": "1863-01-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1863",
+                "category": "POLÍTICA",
+                "title": "Inauguração do trecho entre Paddington e Farringdon da Metropolitan Railway, a ferrovia mais antiga do mundo, marcando o início do metropolitano de Londres.",
+                "summary": "Inauguração do trecho entre Paddington e Farringdon da Metropolitan Railway, a ferrovia mais antiga do mundo, marcando o início do metropolitano de Londres."
+            }
+        ],
         "options": [
             {
                 "article_url": "https://arquivo.pt/wayback/20050120160910/https://jornal.publico.pt/2005/01/10/sociedade/s26.html",
@@ -46059,7 +46256,47 @@
         "review_note": "",
         "status": "pending",
         "generated_month": "2027-01",
-        "external_suggestions": [],
+        "external_suggestions": [
+            {
+                "day": 10,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Torre_de_Bel%C3%A9m",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/10",
+                "historical_date": "1907-01-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1907",
+                "category": "MUNDIAL",
+                "title": "Classificação da Torre de Belém como Monumento Nacional em Portugal.",
+                "summary": "Classificação da Torre de Belém como Monumento Nacional em Portugal."
+            },
+            {
+                "day": 10,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Partido_Socialista_Portugu%C3%AAs",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/10",
+                "historical_date": "1875-01-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1875",
+                "category": "CULTURA",
+                "title": "Fundação do Partido Socialista Português.",
+                "summary": "Fundação do Partido Socialista Português."
+            },
+            {
+                "day": 10,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Paddington",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/10",
+                "historical_date": "1863-01-10",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1863",
+                "category": "POLÍTICA",
+                "title": "Inauguração do trecho entre Paddington e Farringdon da Metropolitan Railway, a ferrovia mais antiga do mundo, marcando o início do metropolitano de Londres.",
+                "summary": "Inauguração do trecho entre Paddington e Farringdon da Metropolitan Railway, a ferrovia mais antiga do mundo, marcando o início do metropolitano de Londres."
+            }
+        ],
         "options": [
             {
                 "year": "2023",
@@ -46243,6 +46480,53 @@
                 "local_background_path": "",
                 "caption_instagram": "Sindicalistas protestam por direitos dos trabalhadores da comunicação social\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2024.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
                 "caption_facebook": "Sindicalistas protestam por direitos dos trabalhadores da comunicação social\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2024.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Sociedade",
+                "body": ""
+            },
+            {
+                "year": "2005",
+                "category": "SAÚDE",
+                "editorial_tier": "high",
+                "title": "Sindicato dos hospitais privados exige negociação salarial",
+                "highlight_text": "Negociação salarial",
+                "overlay_description": "O sindicato acusa o patronato dos hospitais e clínicas privadas de recusar uma negociação salarial para mais de 20 mil trabalhadores.",
+                "image_theme": "Profissionais saúde hospital Portugal",
+                "layout_preference": "template_2",
+                "breaking_candidate": false,
+                "conditional_trigger": "",
+                "caption": "Mais de 20 mil trabalhadores de hospitais e clínicas privadas estavam em risco de entrar em greve perante a recusa do patronato em negociar salários.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2005.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
+                "summary": "A recusa da negociação atingiu um setor com mais de 20 mil trabalhadores e poderá conduzir a formas de luta com impacto nos cuidados de saúde.",
+                "title_en": "Private Hospital Union Demands Salary Negotiations",
+                "summary_en": "The union accused private hospital and clinic employers of refusing wage negotiations affecting more than 20,000 workers, raising the prospect of industrial action.",
+                "body_en": "",
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 38.0,
+                        "dimensao_impacto": 52.0,
+                        "consequencias": 45.0,
+                        "relevancia_posterior": 38.0,
+                        "dimensao_duracao": 40.0,
+                        "relevancia_mediatica": 50.0,
+                        "singularidade": 45.0
+                    },
+                    "weighted_score": 43.0,
+                    "justification": "O conflito alcançava mais de 20 mil trabalhadores e ameaçava os cuidados de saúde, mas ainda não registava uma mudança efetiva.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20050617184925/https://jn.sapo.pt/tools/imprimir.html?file=/2005/01/13/sociedade/hospitais_privados_abertos_a_revisao.html",
+                "source_platform": "web",
+                "source_profile": "publico.pt",
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "image_url": "",
+                "image_delete_url": "",
+                "local_image_path": "",
+                "background_source_url": "",
+                "local_background_path": "",
+                "caption_instagram": "Mais de 20 mil trabalhadores de hospitais e clínicas privadas estavam em risco de entrar em greve perante a recusa do patronato em negociar salários.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2005.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
+                "caption_facebook": "Mais de 20 mil trabalhadores de hospitais e clínicas privadas estavam em risco de entrar em greve perante a recusa do patronato em negociar salários.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2005.\n\n🔗 Lê a notícia completa no site no sobre do perfil.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
                 "body": ""
             }
         ]
@@ -55845,149 +56129,5 @@
                 "body_en": ""
             }
         ]
-    },
-    {
-        "id": "en_2026-12-09_1",
-        "date": "2026-12-09",
-        "slot": 1,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-09_1-bg.jpg",
-        "review_action": "",
-        "review_note": "Synced from pt_2026-12-09_1",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "publico.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "HEALTH",
-                "title": "Around 60% of Portuguese are obese or at risk of obesity",
-                "title_en": "Around 60% of Portuguese are obese or at risk of obesity",
-                "highlight_text": "60% of Portuguese",
-                "overlay_description": "60% of Portuguese are obese or pre-obese.",
-                "caption": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
-                "caption_instagram": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
-                "caption_facebook": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health",
-                "year": "2017",
-                "summary": "60% of Portuguese are obese or pre-obese.",
-                "summary_en": "60% of Portuguese are obese or pre-obese.",
-                "body": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.",
-                "body_en": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.",
-                "image_theme": "Hospital São João Porto",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 2,
-                    "scores": {
-                        "impacto_historico": 70.0,
-                        "dimensao_impacto": 75.0,
-                        "consequencias": 70.0,
-                        "relevancia_posterior": 70.0,
-                        "dimensao_duracao": 65.0,
-                        "relevancia_mediatica": 80.0,
-                        "singularidade": 60.0
-                    },
-                    "weighted_score": 70.0,
-                    "justification": "The ISPUP study estimates that 60% of Portuguese adults are obese or pre-obese.",
-                    "lang": "pt",
-                    "justification_en": "The ISPUP study estimates that 60% of Portuguese adults are obese or pre-obese."
-                },
-                "article_url": "https://arquivo.pt/wayback/20180928185913id_/https://www.publico.pt/2017/12/09/sociedade/noticia/cerca-de-60-dos-portugueses-tem-obesidade-ou-risco-de-desenvolver-a-condicao-1795437",
-                "source_profile": "publico.pt",
-                "source_platform": "web",
-                "image_url": "https://i.ibb.co/q3PVFnd2/post-en.jpg",
-                "image_delete_url": "https://ibb.co/Hfk3p2V9/d817bfd0b8ecb80ad89296faa3fe64d7",
-                "local_image_path": "site/images/approved/en_2026-12-09_1.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-09_1-bg.jpg",
-                "caption_en": "Around 60% of Portuguese people are obese or at risk of developing the condition, according to a study by the Institute of Public Health of the University of Porto. The study estimated that 22% of Portuguese people are obese and 34% are pre-obese.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2017.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #Health"
-            }
-        ],
-        "instagram_id": "18381591334243414",
-        "instagram_url": "https://www.instagram.com/p/Dgvpn_NDIT2/",
-        "published_at": "2026-12-09T22:27:53.520664",
-        "instagram_story_id": "17903082273611345",
-        "facebook_id": "1318455601360516_122118156249541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118156249541219",
-        "facebook_story_id": "1713261903725535"
-    },
-    {
-        "id": "en_2026-12-09_2",
-        "date": "2026-12-09",
-        "slot": 2,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-09_2-bg.jpg",
-        "review_action": "",
-        "review_note": "Synced from pt_2026-12-09_2",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "publico.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "WORLD",
-                "title": "European Parliament vice-president detained in Qatar illegal lobbying investigation",
-                "title_en": "European Parliament vice-president detained in Qatar illegal lobbying investigation",
-                "highlight_text": "European Parliament vice-president",
-                "overlay_description": "EP vice-president detained in Qatargate.",
-                "caption": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World",
-                "caption_instagram": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World",
-                "caption_facebook": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World",
-                "year": "2022",
-                "summary": "EP vice-president detained in Qatargate.",
-                "summary_en": "EP vice-president detained in Qatargate.",
-                "body": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.",
-                "body_en": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.",
-                "image_theme": "Parlamento Europeu Bruxelas",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 2,
-                    "scores": {
-                        "impacto_historico": 85.0,
-                        "dimensao_impacto": 80.0,
-                        "consequencias": 80.0,
-                        "relevancia_posterior": 85.0,
-                        "dimensao_duracao": 75.0,
-                        "relevancia_mediatica": 90.0,
-                        "singularidade": 80.0
-                    },
-                    "weighted_score": 82.1,
-                    "justification": "Detention of a European Parliament vice president in the Qatargate scandal.",
-                    "lang": "pt",
-                    "justification_en": "Detention of a European Parliament vice president in the Qatargate scandal."
-                },
-                "article_url": "https://arquivo.pt/wayback/20221210205417id_/https://www.publico.pt/2022/12/09/mundo/noticia/detida-vicepresidente-parlamento-europeu-investigacao-lobi-ilegal-qatar-2030900",
-                "source_profile": "publico.pt",
-                "source_platform": "",
-                "image_url": "https://i.ibb.co/1tkBMbfF/post-en.jpg",
-                "image_delete_url": "https://ibb.co/rRVq3vGD/c67a5870572a2f0a5651b5e0fd90e21b",
-                "local_image_path": "site/images/approved/en_2026-12-09_2.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-09_2-bg.jpg",
-                "caption_en": "European Parliament vice-president Eva Kaili, a Greek social democrat, is among five people detained in Belgium as part of an investigation into alleged illegal lobbying by Qatar to influence political decisions in Strasbourg. Brussels police carried out 16 house searches.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2022.\n\n🔗 Read the full story at the link in bio\n\n#YesterdaysNews #ArquivoPT #World"
-            }
-        ],
-        "instagram_id": "18076779059782747",
-        "instagram_url": "https://www.instagram.com/p/DgvtQXImjQO/",
-        "published_at": "2026-12-09T22:59:36.618754",
-        "instagram_story_id": "18362804551171143",
-        "facebook_id": "1318455601360516_122118161931541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118161931541219",
-        "facebook_story_id": "1146913751427026"
     }
 ]
