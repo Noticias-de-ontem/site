@@ -1,6 +1,9 @@
 name: temp-sync-en-8dez
 on:
   workflow_dispatch:
+concurrency:
+  group: editorial-state-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

@@ -61,9 +61,10 @@ def rotate_nvidia_client():
 
 IMGBB_API_KEY = os.environ.get("IMGBB_API_KEY")
 PREGENERATOR_SOURCE_MODE = os.environ.get("PREGENERATOR_SOURCE_MODE", "arquivo-first")
-MAX_NVIDIA_INPUT_ITEMS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_INPUT_ITEMS", "32"))
+MAX_NVIDIA_INPUT_ITEMS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_INPUT_ITEMS", "120"))
+MAX_NVIDIA_CANDIDATES_PER_YEAR = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CANDIDATES_PER_YEAR", "8"))
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CONTEXT_CHARS", "320"))
-ARQUIVO_REVIEW_CANDIDATES = int(os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "30"))
+ARQUIVO_REVIEW_CANDIDATES = int(os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "300"))
 NVIDIA_DISABLED = False
 _CURRENT_CONTEXT_HEADLINES = None
 NVIDIA_ERROR_MARKERS = ("429", "503", "401", "403", "resource_exhausted", "unavailable", "quota exceeded", "rate limit", "invalid", "unauthorized", "forbidden")
@@ -435,7 +436,7 @@ def score_nvidia_candidate(item):
     return score
 
 
-def select_nvidia_candidates(news_items, max_total=MAX_NVIDIA_INPUT_ITEMS, max_per_year=3):
+def select_nvidia_candidates(news_items, max_total=MAX_NVIDIA_INPUT_ITEMS, max_per_year=MAX_NVIDIA_CANDIDATES_PER_YEAR):
     """Seleciona candidatos priorizando notícias reais de jornais/media.
 
     Evita que os ~40 anos distintos da Wikipédia ocupem os slots todos e impeçam
@@ -447,7 +448,7 @@ def select_nvidia_candidates(news_items, max_total=MAX_NVIDIA_INPUT_ITEMS, max_p
         if is_low_value_anniversary(item):
             continue
         platform = normalize_text(item.get("source_platform", "")).lower()
-        year = str(item.get("date", ""))[:4] or "0000"
+        year = str(item.get("year") or item.get("date", ""))[:4] or "0000"
         if platform == "wikipedia":
             if is_iconic_historical_milestone(item):
                 wiki_milestones.append(item)
@@ -570,7 +571,9 @@ def build_fallback_title(text, lang, item=None):
 
 
 def build_fallback_options(news_items, lang, limit=12):
-    fallback_items = select_nvidia_candidates(news_items, max_total=limit)
+    fallback_items = select_nvidia_candidates(
+        news_items, max_total=limit, max_per_year=MAX_NVIDIA_CANDIDATES_PER_YEAR
+    )
     if not fallback_items:
         fallback_items = list(news_items[:limit])
 
@@ -580,7 +583,7 @@ def build_fallback_options(news_items, lang, limit=12):
         cleaned_text = strip_publicity_text(source_text) or normalize_text(source_text)
         title = build_fallback_title(cleaned_text, lang, item=item)
         caption = compact_text(cleaned_text or title, limit=600)
-        year_val = normalize_text(item.get("date", "")[:4])
+        year_val = normalize_text(str(item.get("year") or item.get("date", ""))[:4])
         raw_url = normalize_text(item.get("source_url") or item.get("url") or "")
         options.append(
             {
@@ -595,6 +598,10 @@ def build_fallback_options(news_items, lang, limit=12):
                 "breaking_candidate": False,
                 "caption": caption,
                 "summary": compact_text(cleaned_text or title, limit=180),
+                "_source_context": normalize_text(item.get("global_context") or item.get("caption") or item.get("raw_caption") or ""),
+                "_archive_capture_at": normalize_text(item.get("archive_capture_at", "")),
+                "_source_published_at": normalize_text(item.get("source_published_at", "")),
+                "_source_url_date": normalize_text(item.get("source_url_date", "")),
             }
         )
     return options
@@ -613,12 +620,21 @@ def build_editorial_context(item):
     )
     source_profile = normalize_text(item.get("source_profile", ""))
     content_mode = normalize_text(item.get("content_mode", ""))
+    archive_capture_at = normalize_text(item.get("archive_capture_at", ""))
+    source_published_at = normalize_text(item.get("source_published_at", ""))
+    source_url_date = normalize_text(item.get("source_url_date", ""))
     media_count = int(item.get("media_count") or 1)
     flags = [str(flag) for flag in item.get("content_flags", []) if str(flag)]
 
     parts = []
     if source_profile:
         parts.append(f"Source profile: {source_profile}")
+    if archive_capture_at:
+        parts.append(f"Arquivo.pt capture timestamp (not the event date): {archive_capture_at}")
+    if source_published_at:
+        parts.append(f"Original page publication metadata (not proof of the event date): {source_published_at}")
+    if source_url_date:
+        parts.append(f"Date encoded in source URL (not proof of the event date): {source_url_date}")
     if content_mode:
         parts.append(f"Content mode: {content_mode}")
     if media_count > 1:
@@ -633,6 +649,53 @@ def build_editorial_context(item):
         parts.append(f"Context: {primary_context}")
 
     return "\n".join(parts).strip()
+
+
+def _event_date_evidence_matches(option, response_item, current_date):
+    """Require a verbatim source excerpt supporting the target event date."""
+    if not current_date:
+        return False
+    try:
+        event_date = datetime.strptime(str(response_item.get("event_date", ""))[:10], "%Y-%m-%d").date()
+        option_year = int(str(option.get("year", "0"))[:4])
+    except (TypeError, ValueError):
+        return False
+    if (event_date.year, event_date.month, event_date.day) != (
+        option_year, current_date.month, current_date.day
+    ):
+        return False
+
+    evidence = normalize_text(response_item.get("event_date_evidence", ""))
+    source = normalize_text(option.get("_source_context", ""))
+    def fold(value):
+        decomposed = unicodedata.normalize("NFKD", str(value or "").casefold())
+        return re.sub(r"\s+", " ", "".join(ch for ch in decomposed if not unicodedata.combining(ch)))
+
+    if len(evidence) < 8 or not source or fold(evidence) not in fold(source):
+        return False
+
+    quoted = fold(evidence)
+    month_names = {
+        1: ("janeiro", "january"), 2: ("fevereiro", "february"), 3: ("marco", "march"),
+        4: ("abril", "april"), 5: ("maio", "may"), 6: ("junho", "june"),
+        7: ("julho", "july"), 8: ("agosto", "august"), 9: ("setembro", "september"),
+        10: ("outubro", "october"), 11: ("novembro", "november"), 12: ("dezembro", "december"),
+    }
+    month_pattern = "|".join(re.escape(name) for name in month_names[current_date.month])
+    day_month_present = bool(
+        re.search(
+            rf"(?<!\d)(?:dia\s+)?0?{current_date.day}\s+(?:de\s+)?(?:{month_pattern})\b|"
+            rf"\b(?:{month_pattern})\s+(?:the\s+)?0?{current_date.day}(?!\d)",
+            quoted,
+        )
+    )
+    numeric_date_present = bool(re.search(
+        rf"(?<!\d)(?:{event_date.year}[-/.]0?{current_date.month}[-/.]0?{current_date.day}|"
+        rf"0?{current_date.day}[-/.]0?{current_date.month}[-/.]{event_date.year})(?!\d)", quoted
+    ))
+    # A weekday is ambiguous ("na quinta-feira" may refer to another week);
+    # require the source quote to state the calendar date explicitly.
+    return bool(day_month_present or numeric_date_present)
 
 
 # Filtro opcional de fontes (definido por popular_site.py / ARQUIVO_SOURCE_DOMAINS).
@@ -846,18 +909,44 @@ Responde APENAS JSON válido: {{"body": "artigo completo"}}"""
     return existing_body
 
 
-def enrich_options_with_ai(options, lang):
+def editorial_target_date_prompt(target_date, lang):
+    if not target_date:
+        return "TARGET EDITION DATE: NOT PROVIDED. Do not infer it from today's date, archive timestamps, or the records. Date eligibility cannot be confirmed."
+    month_names = {
+        "pt": ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+        "en": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    }
+    month = month_names.get(lang, month_names["pt"])[target_date.month - 1]
+    day_month_pt = f"{target_date.day} de {month_names['pt'][target_date.month - 1]}"
+    day_month_en = f"{target_date.day} {month_names['en'][target_date.month - 1]}"
+    return (
+        f"TARGET EDITION DATE (requested, regardless of execution date): {target_date.isoformat()}. "
+        f"The exact target calendar day and month are {day_month_pt} ({day_month_en}). "
+        "Use this target date explicitly when checking every record."
+    )
+
+
+def enrich_options_with_ai(options, lang, current_date=None):
     """2.ª chamada: revê elegibilidade editorial, inglês, relevância e redes."""
-    if not options or not nvidia_pool.has_keys():
-        return options
+    if not options:
+        return []
+    if not nvidia_pool.has_keys():
+        # Without the source-date audit, do not treat archived captures as
+        # verified events for a target day.
+        return [] if current_date else options
     compact = [
         {
             "idx": index,
+            "target_edition_date": current_date.isoformat() if current_date else "",
             "year": option.get("year", ""),
             "category": option.get("category", ""),
             "title": option.get("title", ""),
             "overlay": (option.get("overlay_description") or "")[:200],
             "summary": (option.get("summary") or "")[:200],
+            "archive_capture_at": option.get("_archive_capture_at", ""),
+            "source_published_at": option.get("_source_published_at", ""),
+            "source_date_in_url": option.get("_source_url_date", ""),
+            "original_source_excerpt": (option.get("_source_context") or "")[:2400],
         }
         for index, option in enumerate(options)
     ]
@@ -867,6 +956,9 @@ def enrich_options_with_ai(options, lang):
     {{
       "idx": 0,
       "editorial_eligible": true,
+      "event_date_verified": true,
+      "event_date": "YYYY-MM-DD",
+      "event_date_evidence": "Short exact quote copied from the original source text",
       "editorial_tier": "high or lower_relevance",
       "editorial_review": "Brief reason for the eligibility decision, in Portuguese",
       "title_en": "The headline in natural United States English (not a literal translation)",
@@ -887,7 +979,9 @@ def enrich_options_with_ai(options, lang):
   ]
 }}
 
-Apply the editorial profile and minimum quality standards below to every item, including fallback candidates. Mark `editorial_eligible` false when the item is routine, lacks a concrete public impact, has a doubtful or mismatched event date, describes an obsolete institution or expired regime as current, or is too vague to understand from its title and summary. Do not treat archive capture/update dates as event dates. Do not invent missing context. `editorial_tier` must be lower_relevance when current public relevance is uncertain or the story only qualifies as a secondary alternative; missing or incomplete fields are not evidence of high relevance.
+{editorial_target_date_prompt(current_date, lang)}
+
+Apply the editorial profile and minimum quality standards below to every item, including fallback candidates. Mark `editorial_eligible` false when the item is routine, lacks a concrete public impact, has a doubtful or mismatched event date, describes an obsolete institution or expired regime as current, or is too vague to understand from its title and source excerpt. Verify the date the event happened against the original source excerpt. Return that full event date as ISO `YYYY-MM-DD` and copy a short exact quote that supports it into `event_date_evidence`. The quote must appear verbatim in `original_source_excerpt` and must explicitly identify the target calendar day and month, by name or as a numeric date; a weekday alone is not sufficient. If you cannot support the exact target date from the source text, set `event_date_verified` false. Publication metadata, URL dates, and archive capture timestamps are context only and never prove the event date. Do not infer the target from the execution day or from the records. Do not invent missing context. `editorial_tier` must be lower_relevance when current public relevance is uncertain or the story only qualifies as a secondary alternative; missing or incomplete fields are not evidence of high relevance.
 
 Editorial profile: {get_editorial_profile(lang)}
 
@@ -912,6 +1006,19 @@ Options:
             if not (0 <= index < len(options)):
                 continue
             option = options[index]
+            date_verified = (
+                item.get("event_date_verified") is True
+                and _event_date_evidence_matches(option, item, current_date)
+            )
+            option["source_event_date_verified"] = date_verified
+            option["source_event_date"] = normalize_text(item.get("event_date", ""))[:10] if date_verified else ""
+            option["source_event_date_evidence"] = normalize_text(item.get("event_date_evidence", "")) if date_verified else ""
+            if not date_verified:
+                print(
+                    f"[pregen] data do acontecimento não comprovada na fonte: "
+                    f"{option.get('title', '')[:72]} ({option.get('year', '')}; "
+                    f"data proposta={item.get('event_date', 'ausente')})"
+                )
             if "editorial_eligible" in item:
                 eligibility = item.get("editorial_eligible")
                 option["editorial_eligible"] = (
@@ -944,12 +1051,16 @@ Options:
     for option in options:
         eligible = option.pop("editorial_eligible", None)
         option.pop("editorial_review", None)
-        if eligible is True:
+        option.pop("_source_context", None)
+        option.pop("_archive_capture_at", None)
+        option.pop("_source_published_at", None)
+        option.pop("_source_url_date", None)
+        if eligible is True and option.get("source_event_date_verified") is True:
             reviewed_options.append(option)
     return reviewed_options
 
 
-def prepare_fallback_options(news_items, lang, limit=12):
+def prepare_fallback_options(news_items, lang, limit=12, current_date=None):
     """Keep fallback candidates subject to the same basic editorial review."""
     options = [
         option for option in build_fallback_options(news_items, lang, limit=limit)
@@ -958,7 +1069,7 @@ def prepare_fallback_options(news_items, lang, limit=12):
     if not options:
         return []
     if nvidia_pool.has_keys():
-        options = enrich_options_with_ai(options, lang)
+        options = enrich_options_with_ai(options, lang, current_date=current_date)
         options = [option for option in options if option.get("editorial_eligible") is not False]
     else:
         # A local fallback without editorial review must never be treated as high relevance.
@@ -1396,14 +1507,18 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     global NVIDIA_DISABLED
 
     if NVIDIA_DISABLED or not nvidia_pool.has_keys() or not news_items:
-        return prepare_fallback_options(news_items, lang)
+        return prepare_fallback_options(news_items, lang, current_date=current_date)
 
-    filtered_items = select_nvidia_candidates(news_items, max_total=MAX_NVIDIA_INPUT_ITEMS, max_per_year=3)
+    filtered_items = select_nvidia_candidates(
+        news_items, max_total=MAX_NVIDIA_INPUT_ITEMS,
+        max_per_year=MAX_NVIDIA_CANDIDATES_PER_YEAR,
+    )
 
     payload_items = [
         {
             "idx": i,
-            "year": item.get("date", "")[:4],
+            "target_edition_date": current_date.isoformat() if current_date else "",
+            "year": str(item.get("year") or item.get("date", ""))[:4],
             "context": build_editorial_context(item),
         }
         for i, item in enumerate(filtered_items)
@@ -1428,7 +1543,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             + json.dumps(examples, ensure_ascii=False) + "\n"
         )
     prompt = f"""You are the editorial director of a historical news publication.
-I will provide historical news records from previous years that occurred on this exact calendar day and month.
+{editorial_target_date_prompt(current_date, lang)}
+I will provide historical news records from previous years that occurred on the exact target calendar day and month stated above. This target date remains the same even if this generation runs on another day.
 
 Required response language: {lang.upper()}
 
@@ -1519,7 +1635,7 @@ RAW DATA:
             if isinstance(options, list):
                 candidates_by_year = {}
                 for item in filtered_items:
-                    candidates_by_year.setdefault(str(item.get("date", ""))[:4], []).append(item)
+                    candidates_by_year.setdefault(str(item.get("year") or item.get("date", ""))[:4], []).append(item)
 
                 def _option_tokens(text):
                     return set(re.findall(r"[a-záâãéêíóôõúç]{4,}", normalize_text(text).lower()))
@@ -1596,10 +1712,14 @@ RAW DATA:
                         # Proveniência do candidato (chip Jornal/Perfil/Wikipédia).
                         option["source_platform"] = normalize_text(best.get("source_platform"))
                         option["source_profile"] = normalize_text(best.get("source_profile"))
+                        option["_source_context"] = normalize_text(best.get("global_context") or best.get("snippet") or "")
+                        option["_archive_capture_at"] = normalize_text(best.get("archive_capture_at", ""))
+                        option["_source_published_at"] = normalize_text(best.get("source_published_at", ""))
+                        option["_source_url_date"] = normalize_text(best.get("source_url_date", ""))
                         grounded_options.append(option)
                     else:
                         print(f"[pregen] opção desancorada descartada: {option['title'][:60]} ({option['year']})")
-                options = enrich_options_with_ai(grounded_options, lang) if grounded_options else []
+                options = enrich_options_with_ai(grounded_options, lang, current_date=current_date) if grounded_options else []
                 if options:
                     kept_options = []
                     for opt in options:
@@ -1625,26 +1745,38 @@ RAW DATA:
                     if len(regular_options) < 10:
                         existing_titles = {normalize_text(o.get("title", "")) for o in regular_options}
                         existing_token_sets = [_option_tokens(o.get("title", "")) for o in regular_options]
-                        fallback_batch = build_fallback_options(news_items, lang, limit=12)
-                        fallback_batch = [
-                            o for o in fallback_batch
-                            if normalize_text(o.get("title", "")) not in existing_titles
-                            and _is_valid_option_title(o.get("title", ""))
-                            and not _history_collides(o, selected_history, current_date)
-                            and not any(len(_option_tokens(o.get("title", "")) & toks) >= 3 for toks in existing_token_sets)
-                        ]
-                        if fallback_batch:
-                            fallback_batch = enrich_options_with_ai(fallback_batch, lang)
-                            fallback_batch = [o for o in fallback_batch if o.get("editorial_eligible") is not False]
+                        fallback_pool = build_fallback_options(
+                            news_items, lang, limit=MAX_NVIDIA_INPUT_ITEMS
+                        )
+                        for offset in range(0, len(fallback_pool), 12):
+                            fallback_batch = [
+                                o for o in fallback_pool[offset:offset + 12]
+                                if normalize_text(o.get("title", "")) not in existing_titles
+                                and _is_valid_option_title(o.get("title", ""))
+                                and not _history_collides(o, selected_history, current_date)
+                                and not any(len(_option_tokens(o.get("title", "")) & toks) >= 3 for toks in existing_token_sets)
+                            ]
+                            if not fallback_batch:
+                                continue
+                            fallback_batch = enrich_options_with_ai(
+                                fallback_batch, lang, current_date=current_date
+                            )
                             for o in fallback_batch:
                                 if len(regular_options) >= 10:
                                     break
-                                if normalize_text(o.get("title", "")) in existing_titles:
+                                title_key = normalize_text(o.get("title", ""))
+                                option_tokens = _option_tokens(o.get("title", ""))
+                                if title_key in existing_titles:
+                                    continue
+                                if any(len(option_tokens & toks) >= 3 for toks in existing_token_sets):
                                     continue
                                 o["conditional_trigger"] = ""
                                 o.setdefault("networks", ["instagram", "facebook"])
                                 regular_options.append(o)
-                                existing_titles.add(normalize_text(o.get("title", "")))
+                                existing_titles.add(title_key)
+                                existing_token_sets.append(option_tokens)
+                            if len(regular_options) >= 10:
+                                break
                     if regular_options:
                         regular_options.sort(
                             key=lambda o: 0 if str(o.get("editorial_tier", "lower_relevance")).lower() == "high" else 1
@@ -1674,8 +1806,8 @@ RAW DATA:
                 time.sleep(2)
             else:
                 print(f"[{lang}] Falha na pre-geracao apos {max_retries} tentativas: {e}")
-                return prepare_fallback_options(news_items, lang)
-    return prepare_fallback_options(news_items, lang)
+                return prepare_fallback_options(news_items, lang, current_date=current_date)
+    return prepare_fallback_options(news_items, lang, current_date=current_date)
 
 
 def _event_date_is_in_evidence(evidence, event_date):
@@ -1825,7 +1957,7 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
         for idx, item in enumerate(candidates[:100])
     ]
     prompt = f"""You are an editorial curator for a Portuguese historical news review.
-Editorial calendar date: {date_obj:%m-%d}. Find historical events from any earlier year that occurred on this exact month and day.
+TARGET EDITION DATE (requested, regardless of execution date): {date_obj.isoformat()} ({date_obj.day} de {['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][date_obj.month - 1]}). Find historical events from any earlier year that occurred on this exact target day and month.
 {get_editorial_profile(lang)}
 
 The candidate list below comes from Wikipedia's On this day feed. Use it as a useful complementary source, not as the only possible source.
@@ -2306,7 +2438,7 @@ def match_option_to_article(option, articles):
     opt_year = option.get("year", "")
     opt_title = (option.get("title") or "").lower()
     
-    same_year_articles = [art for art in articles if str(art.get("date", ""))[:4] == opt_year]
+    same_year_articles = [art for art in articles if str(art.get("year") or art.get("date", ""))[:4] == opt_year]
     if not same_year_articles:
         return None
         
@@ -2506,7 +2638,8 @@ def get_news_with_arquivo_first(date_obj, lang):
         if has_cdxj:
             print(f"[{lang}][Arquivo.pt/CDXJ] A ler notícias do dia a partir dos ficheiros CDXJ locais...")
             arquivo_news = get_today_news_from_arquivo(
-                lang, date_obj.month, date_obj.day, max_items=ARQUIVO_REVIEW_CANDIDATES
+                lang, date_obj.month, date_obj.day, max_items=ARQUIVO_REVIEW_CANDIDATES,
+                target_date=date_obj,
             )
             if arquivo_news:
                 print(f"[{lang}][Arquivo.pt/CDXJ] Obtidos {len(arquivo_news)} artigos a partir do índice CDXJ.")
@@ -2556,7 +2689,9 @@ def get_news_for_generation(date_obj, lang, source_mode=""):
         try:
             from publisher import get_today_news_from_arquivo
             print(f"[{lang}][Arquivo.pt] A procurar noticias do dia no Arquivo.pt...")
-            return tag_source_origin(get_today_news_from_arquivo(lang, date_obj.month, date_obj.day), "arquivo.pt")
+            return tag_source_origin(get_today_news_from_arquivo(
+                lang, date_obj.month, date_obj.day, target_date=date_obj
+            ), "arquivo.pt")
         except Exception as exc:
             print(f"[{lang}][Arquivo.pt] Erro ao aceder ao Arquivo.pt ({exc}).")
             return []
@@ -3987,6 +4122,11 @@ def sync_remote_huggingface_cdxj(start_date, end_date):
     hf_token = os.environ.get("HF_TOKEN")
     if not hf_dataset:
         return
+    if not hf_token:
+        raise RuntimeError(
+            "HF_TOKEN não está configurado. O dataset CDXJ do Hugging Face é privado; "
+            "configure o segredo HF_TOKEN nas GitHub Actions para usar Arquivo.pt."
+        )
     try:
         import concurrent.futures
         from huggingface_hub import HfApi, hf_hub_download
@@ -4000,6 +4140,11 @@ def sync_remote_huggingface_cdxj(start_date, end_date):
             cur += timedelta(days=1)
 
         target_files = [f for f in repo_files if any(f.endswith(s) for s in needed_suffixes)]
+        if not target_files:
+            raise RuntimeError(
+                f"Não encontrei índices CDXJ do dataset {hf_dataset} para o intervalo "
+                f"{start_date} a {end_date}."
+            )
         missing = []
         for f in target_files:
             local_path = os.path.join("arquivo_cdxj", f.replace("/", os.sep))
@@ -4024,12 +4169,20 @@ def sync_remote_huggingface_cdxj(start_date, end_date):
             with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
                 synced = sum(result is not None for result in executor.map(_dl, missing))
             print(f"[Hugging Face] {synced}/{len(missing)} ficheiros sincronizados.")
+            if synced != len(missing):
+                raise RuntimeError(
+                    f"Só sincronizei {synced}/{len(missing)} ficheiros CDXJ; "
+                    "não vou continuar com um conjunto local incompleto."
+                )
         else:
             print(
                 f"[Hugging Face] Ficheiros CDXJ remotos para {start_date} a {end_date} já presentes localmente ({len(target_files)} ficheiros)."
             )
     except Exception as exc:
-        print(f"[Hugging Face] Aviso ao sincronizar CDXJ ({exc}).")
+        raise RuntimeError(
+            f"Falha ao sincronizar o índice CDXJ privado do Hugging Face ({exc}). "
+            "A geração foi interrompida para não recorrer silenciosamente a um arquivo local antigo."
+        ) from exc
 
 
 def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode=""):
@@ -4207,7 +4360,9 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
 
 def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_date, source_mode="", save_progress=False):
     os.makedirs("temp_pregen", exist_ok=True)
-    sync_remote_huggingface_cdxj(start_date, end_date)
+    normalized_mode = normalize_source_mode(source_mode)
+    if normalized_mode in {"arquivo-first", "arquivo-only"}:
+        sync_remote_huggingface_cdxj(start_date, end_date)
     existing_ids = {post["id"]: post for post in pending_posts if post.get("id")}
     new_entries_added = False
     current_date = start_date
@@ -4240,13 +4395,20 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             print(f"[{lang}] Falha na IA.")
             current_date += timedelta(days=1)
             continue
+        if len(options_list) < 10:
+            print(
+                f"[{lang}] Apenas {len(options_list)}/10 opções passaram a validação de data e elegibilidade. "
+                "A manter a fila atual sem gravar uma lista incompleta."
+            )
+            current_date += timedelta(days=1)
+            continue
 
         external_suggestions = generate_day_suggestions(current_date, lang, options_list)
 
         slots_to_create = []
         if not slot1_exists:
             slots_to_create.append(1)
-        if not slot2_exists and len(options_list) >= 2:
+        if not slot2_exists:
             slots_to_create.append(2)
 
         slot_options_map = select_diverse_slot_options(
@@ -4255,6 +4417,14 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             all_selected_history,
             slots_to_create,
         )
+        short_slots = [slot for slot in slots_to_create if len(slot_options_map.get(slot, [])) < 5]
+        if short_slots:
+            print(
+                f"[{lang}] Distribuição incompleta nos slots {short_slots}; "
+                "a manter a fila atual sem gravar menos de cinco opções por slot."
+            )
+            current_date += timedelta(days=1)
+            continue
 
         for slot in slots_to_create:
             post_id = f"{lang}_{date_str}_{slot}"

@@ -23,6 +23,10 @@ on:
           - "false"
           - "true"
 
+concurrency:
+  group: editorial-state-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   cleanup_imgbb:
     runs-on: ubuntu-latest

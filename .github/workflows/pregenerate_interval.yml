@@ -39,7 +39,7 @@ on:
         type: boolean
 
 concurrency:
-  group: pregenerate-${{ github.ref }}
+  group: editorial-state-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

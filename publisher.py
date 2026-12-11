@@ -7,6 +7,7 @@ import sys
 import unicodedata
 import gzip
 import hashlib
+import html
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -413,7 +414,7 @@ def clean_headline_text(title):
     """
     if not title:
         return ""
-    text = normalize_text(title).strip()
+    text = html.unescape(normalize_text(title)).strip()
     # Remove prefixo de ano como "[2010] "
     text = re.sub(r"^\[\d{3,4}\]\s*", "", text).strip()
 
@@ -560,10 +561,10 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
                 or ""
             )
             timestamp = re.sub(r"\D", "", timestamp)
-            if timestamp and not timestamp.startswith(date_compact):
+            # CDXJ timestamps describe when the archive captured the page.
+            # Missing timestamps are not evidence of capture on the requested day.
+            if not timestamp or not timestamp.startswith(date_compact):
                 continue
-            if not timestamp:
-                timestamp = f"{date_compact}120000"
             if len(timestamp) == 8:
                 timestamp = f"{timestamp}120000"
             if len(timestamp) < 14:
@@ -652,6 +653,52 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
     return candidates
 
 
+def _extract_source_date_metadata(soup, url):
+    """Return source publication metadata separately from the CDX capture date."""
+    published_at = ""
+    for selector, attr in (
+        ({"property": re.compile(r"^(?:article:published_time|og:published_time)$", re.I)}, "content"),
+        ({"name": re.compile(r"^(?:datePublished|pubdate|publishdate|dc\.date|sailthru\.date|parsely-pub-date)$", re.I)}, "content"),
+    ):
+        tag = soup.find("meta", attrs=selector)
+        if tag and tag.get(attr):
+            published_at = str(tag.get(attr)).strip()
+            break
+
+    if not published_at:
+        for script in soup.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)}):
+            try:
+                payload = json.loads(script.string or script.get_text() or "")
+            except Exception:
+                continue
+            stack = payload if isinstance(payload, list) else [payload]
+            while stack:
+                item = stack.pop()
+                if isinstance(item, list):
+                    stack.extend(item)
+                elif isinstance(item, dict):
+                    if item.get("datePublished"):
+                        published_at = str(item["datePublished"]).strip()
+                        break
+                    stack.extend(value for value in item.values() if isinstance(value, (dict, list)))
+            if published_at:
+                break
+
+    if not published_at:
+        time_tag = soup.find("time", attrs={"datetime": True})
+        if time_tag:
+            published_at = str(time_tag.get("datetime") or "").strip()
+
+    url_date = ""
+    match = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/](\d{1,2})(?:[-_/]|$)", url)
+    if match:
+        try:
+            url_date = datetime(int(match.group(1)), int(match.group(2)), int(match.group(3))).date().isoformat()
+        except ValueError:
+            pass
+    return published_at, url_date
+
+
 def infer_category_from_text(text, lang):
     normalized = normalize_text(text).lower()
     category_rules = [
@@ -671,7 +718,7 @@ def infer_category_from_text(text, lang):
 
 
 
-def filter_headlines_with_ai(candidate_articles, lang, max_items=15):
+def filter_headlines_with_ai(candidate_articles, lang, max_items=300, target_date_label=""):
     global nvidia_pool
     if not nvidia_pool.has_keys():
         return select_arquivo_fallback_indexes(candidate_articles, max_total=max_items)
@@ -685,9 +732,21 @@ def filter_headlines_with_ai(candidate_articles, lang, max_items=15):
     headlines_text = ""
     for prompt_idx, (_original_idx, art) in enumerate(candidate_pool):
         context = compact_text(art.get("global_context") or art.get("snippet") or "", limit=280)
-        headlines_text += f"{prompt_idx}: {art['title']} (Fonte: {art['domain']}) Contexto: {context}\n"
+        capture_at = str(art.get("timestamp") or "")[:14]
+        headlines_text += (
+            f"{prompt_idx}: {art['title']} (Fonte: {art['domain']}; captura Arquivo.pt: {capture_at}; "
+            f"URL original: {art.get('url', '')}) Contexto: {context}\n"
+        )
 
-    prompt = f"""You are an editorial director selecting and proposing historical news and landmark events that occurred on this exact calendar day and month in previous years.
+    target_context = (
+        f"TARGET EDITION DATE (requested, regardless of execution date): {target_date_label}. "
+        "Use this exact target day and month throughout; do not infer it from the computer's current date or an archive timestamp."
+        if target_date_label else
+        "TARGET EDITION DATE: NOT PROVIDED. Do not infer the requested date from the execution day or an archive timestamp."
+    )
+    prompt = f"""You are an editorial director selecting and proposing historical news and landmark events.
+{target_context}
+Select stories for the exact target calendar day and month stated above. Treat the year as the edition year, and each archived story's actual event date as a separate fact to verify.
 {get_editorial_profile(lang)}
 Select up to {max_items} distinct headline indexes, covering a range of years and subjects, and follow these editorial standards:
 
@@ -739,19 +798,22 @@ Headlines:
                     pre2020_selected.append(orig_idx)
                     if len(pre2020_selected) >= 6:
                         break
-        if len(selected) < min(12, max_items):
-            for fallback_idx in select_arquivo_fallback_indexes(candidate_articles, max_total=max_items):
-                if fallback_idx not in selected:
-                    selected.append(fallback_idx)
-                if len(selected) >= max_items:
-                    break
+        # A primeira IA dá uma pré-seleção; a verificação de data e a escolha
+        # editorial final acontecem depois de ler o artigo completo. Repor a
+        # shortlist até ao limite configurado permite substituir candidatos
+        # cujo corpo revele outra data, sem reduzir silenciosamente a cobertura.
+        for fallback_idx in select_arquivo_fallback_indexes(candidate_articles, max_total=max_items):
+            if fallback_idx not in selected:
+                selected.append(fallback_idx)
+            if len(selected) >= max_items:
+                break
         return selected[:max_items]
     except Exception as e:
         print(f"[{lang}] Erro na filtragem de cabecalhos: {e}")
     return select_arquivo_fallback_indexes(candidate_articles, max_total=max_items)
 
 
-def get_today_news_from_arquivo(lang, month, day, max_items=15):
+def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=None):
     import requests
     import json
     import re
@@ -1028,7 +1090,13 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
 
     # Score the complete archive list locally, then ask the model to rank a
     # broad, year-balanced shortlist. Full page downloads happen only after it.
-    selected_indices = filter_headlines_with_ai(candidate_articles, lang, max_items=max_items)
+    target_date_label = (
+        target_date.isoformat() if hasattr(target_date, "isoformat")
+        else f"{datetime.now().year:04d}-{int(month):02d}-{int(day):02d}"
+    )
+    selected_indices = filter_headlines_with_ai(
+        candidate_articles, lang, max_items=max_items, target_date_label=target_date_label
+    )
     if not selected_indices:
         selected_indices = select_arquivo_fallback_indexes(candidate_articles, max_total=max_items)
 
@@ -1054,10 +1122,13 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
         wayback_url = f"https://arquivo.pt/wayback/{art['timestamp']}/{art['url']}"
         body_text = ""
         page_title = ""
+        source_published_at = ""
+        source_url_date = ""
         try:
             art_res = cached_get(replay_url, timeout=6)
             if art_res.status_code == 200:
                 art_soup = BeautifulSoup(art_res.content, "html.parser")
+                source_published_at, source_url_date = _extract_source_date_metadata(art_soup, art["url"])
 
                 for s in art_soup(["script", "style", "nav", "footer", "header", "aside"]):
                     s.decompose()
@@ -1083,22 +1154,12 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
                 ]
                 body_text = " ".join(paragraphs[:8])
 
-                # Extrair ano real de publicacao original a partir dos metadados HTML
-                # (evita atribuir o ano do crawl do Arquivo.pt a uma noticia de ano anterior)
+                # O ano publicado ajuda a identificar o registo, mas não confirma
+                # que o acontecimento ocorreu na data da captura do Arquivo.pt.
                 real_year = None
-                for meta_prop in [
-                    "article:published_time", "article:modified_time", "datePublished",
-                    "pubdate", "publishdate", "dc.date", "sailthru.date", "parsely-pub-date"
-                ]:
-                    m_tag = art_soup.find("meta", attrs={"property": re.compile(meta_prop, re.I)}) or art_soup.find(
-                        "meta", attrs={"name": re.compile(meta_prop, re.I)}
-                    )
-                    if m_tag and m_tag.get("content"):
-                        m_val = m_tag.get("content").strip()
-                        m_match = re.search(r"(19\d\d|20\d\d)", m_val)
-                        if m_match:
-                            real_year = int(m_match.group(1))
-                            break
+                m_match = re.search(r"(19\d\d|20\d\d)", source_published_at)
+                if m_match:
+                    real_year = int(m_match.group(1))
                 if not real_year:
                     t_tag = art_soup.find("time")
                     if t_tag:
@@ -1114,6 +1175,9 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
         article_title = art["title"].replace(f"[{art['year']}] ", "")
         if page_title and len(page_title) >= 12 and not any(m in page_title.lower() for m in boilerplate_markers):
             article_title = page_title
+        if "\ufffd" in article_title:
+            print(f"[{lang}][Arquivo.pt] Título com caracteres corrompidos descartado: {art.get('url', '')}")
+            return None
         fallback_context = " ".join(
             value.strip()
             for value in [
@@ -1124,12 +1188,22 @@ def get_today_news_from_arquivo(lang, month, day, max_items=15):
         )
         context = body_text if len(body_text) > 100 else fallback_context
         if len(context) > 30:
+            capture_stamp = str(art.get("timestamp") or "")[:14]
+            capture_date = f"{capture_stamp[:4]}-{capture_stamp[4:6]}-{capture_stamp[6:8]}" if len(capture_stamp) >= 8 else ""
             return {
                 "url": art["url"],
                 "source_url": wayback_url,
-                "date": f"{art['year']}-{month:02d}-{day:02d} 12:00:00",
+                # Keep dates semantically explicit. Neither is an event date.
+                "year": str(art["year"]),
                 "title": article_title,
                 "global_context": context,
+                "archive_capture_at": str(art.get("timestamp") or "")[:14],
+                "archive_capture_date": capture_date,
+                "source_published_at": source_published_at,
+                "source_url_date": source_url_date,
+                "source_date_status": "metadata_available" if source_published_at else (
+                    "url_date_available" if source_url_date else "date_not_found"
+                ),
                 "source_profile": art["domain"],
                 "domain": art["domain"],
                 "source_platform": "arquivo.pt",

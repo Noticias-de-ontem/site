@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: pregenerate-${{ github.ref }}
+  group: editorial-state-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -65,10 +65,15 @@ jobs:
           done
           if [ -d images/review ]; then git add -f -- images/review; fi
           if git diff --cached --quiet; then exit 0; fi
+          # Only queue/editorial files belong in this commit; build_site.py may
+          # also have changed tracked site output in the checkout.
           git restore --worktree -- .
-          git status --short
           git commit -m "chore: generate daily review queue [skip ci]"
-          git status --short
+          git format-patch -1 --binary --stdout > "$RUNNER_TEMP/editorial.patch"
+          # Rebase from a clean detached worktree so leftover local output
+          # cannot make the push retry fail with an unstaged-tree error.
+          git worktree add --detach "$RUNNER_TEMP/editorial" HEAD
+          cd "$RUNNER_TEMP/editorial"
           for attempt in 1 2 3; do
             git rebase --abort 2>/dev/null || true
             git fetch origin "$GITHUB_REF_NAME"
@@ -81,3 +86,11 @@ jobs:
             sleep 3
           done
           exit 1
+
+      - name: Preserve generated review patch if save fails
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/editorial.patch
+          if-no-files-found: ignore
