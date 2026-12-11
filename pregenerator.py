@@ -2763,8 +2763,31 @@ def regenerate_marked_posts(pending_posts):
             print(f"[{lang}] Falha da IA em {date_str}.")
             continue
 
+        if len(options_list) < 10:
+            print(
+                f"[{lang}] Apenas {len(options_list)}/10 opções passaram a validação de data e elegibilidade. "
+                "A manter as opções atuais sem gravar uma lista incompleta."
+            )
+            continue
+
+        replaceable_siblings = [
+            sibling for sibling in siblings
+            if str(sibling.get("status") or "").strip().lower() not in protected_statuses
+            or sibling.get("review_action") == "regenerate"
+        ]
+        replaceable_slots = sorted({int(sibling.get("slot", 1)) for sibling in replaceable_siblings})
+        slot_options_map = select_diverse_slot_options(
+            options_list, post_date, all_selected_history, replaceable_slots
+        )
+        short_slots = [slot for slot in replaceable_slots if len(slot_options_map.get(slot, [])) < 5]
+        if short_slots:
+            print(
+                f"[{lang}] Distribuição incompleta nos slots {short_slots}; "
+                "a manter as opções atuais sem gravar menos de cinco opções por slot."
+            )
+            continue
+
         external_suggestions = generate_day_suggestions(post_date, lang, options_list)
-        slot_options_map = select_diverse_slot_options(options_list, post_date, all_selected_history, [1, 2])
 
         for sibling in siblings:
             if (
