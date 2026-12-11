@@ -1,9 +1,25 @@
-Choose events that a young reader in Portugal will recognize and care about. Give preference to events that shaped Portuguese society and collective memory.
+Choose events that readers in Portugal can recognize and whose consequences they can understand. Prioritize concrete actions and decisions affecting rights, income, services, safety, institutions, or collective memory. Portuguese stories may have local scope when the people, institutions, places, or consequences are familiar to the audience. International stories need clearly greater scale, consequences, or historical significance.
 
-An international story needs broader consequences or protagonists who remain recognizable to the audience. Describe the facts in their historical context with rigor and prioritize accuracy.
+Assess whether an event still has editorial value. A one-time, definitive, settled decision should not be selected solely because it mattered when it occurred; require lasting consequences, later developments, substantive controversy, reversal, or other relevance that remains meaningful to readers. Exclude already-settled conditions when the story adds no meaningful development.
 
-Exclude opinion pieces, contests, and headlines that merely invite readers to click or watch something. Require complete titles and summaries supported by the source.
+Exclude opinion pieces, invitations to watch interviews, lists without a clear individual story, clickbait headlines, and merely ceremonial or symbolic acts. A ceremonial act may be considered only when it is tied to substantial public controversy, a concrete institutional consequence, or lasting historical significance. Require complete titles, summaries, and captions that agree with one another and are all supported by the same source story.
 
-Events that do not have a fixed annual date and recur several times should be directed to the conditional suggestions.
+Verify the event, participants, concrete action, and any legal status or regime in the source. Do not infer official declarations, measures, or legal regimes from the broader context; exclude the story if the source does not confirm its central claim.
 
-Apply the same interest criteria to external suggestions and verify the date of the event.
+Confirm that the event date matches the editorial day and month for which the story is proposed. Distinguish the date of the story or event from the page's capture, update, or archive date. If the source does not establish the correct day, do not use the record as a story for that day.
+
+An annual or routine approval is not a story by itself: identify the concrete measure, who it affects, and its impact; if the source confirms only the formal approval, exclude it. Also verify whether the institutions, offices, and regimes described still exist or remain in force in the publication context. Do not present an extension or postponement as current when the regime has ended or the institution no longer exists, unless there is a concrete later consequence that remains relevant.
+
+Past severity or notoriety alone does not make a person or event relevant to today's audience. Require lasting consequences, broad historical significance, an important precedent, or demonstrable continuing relevance. Apply the same standard to technical or professional rules affecting a narrow group: select them only when there is clearly explained broad public impact, substantial controversy, or a lasting consequence.
+
+International stories must identify the participants and concrete substance of the event in the headline and summary. An old international agreement or meeting presented vaguely is not enough; require lasting global significance or current consequences the audience can understand.
+
+When a person's identity matters to understanding the story, use a public form of their name that identifies them unambiguously, normally including a given name and surname(s); do not reduce the identification to a first name unless that is the established and unambiguous public name. Use the same name form in every field.
+
+Use the correct spelling for the required response language. For Portuguese, use European Portuguese spelling and preserve accents, cedillas, and other diacritics; in every language, preserve diacritics in proper names. Do not reproduce encoding errors. Correct degraded spelling only when the intended form is unambiguous; otherwise, verify the source or exclude the uncertain wording.
+
+Headlines must be complete, clear, and faithful to the source, with no words or ideas cut off. If the character limit requires concision, rewrite the headline while preserving the necessary person or institution, the action, and its object; never truncate it mechanically or use an ellipsis to conceal an omission.
+
+Do not choose only medium-relevance stories to fill alternatives when stronger stories are available. A fallback option still needs clear audience interest, concrete consequences, or historical meaning; do not label it high just to complete the list. A shortage of eligible candidates should trigger another search or an incomplete-list signal, never invented facts.
+
+Recurring events without a fixed date should be considered for conditional suggestions. Apply the same standards for interest, evidence, and quality to external suggestions, and verify the event date.

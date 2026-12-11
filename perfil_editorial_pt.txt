@@ -1,9 +1,25 @@
-Escolhe acontecimentos que um leitor jovem em Portugal reconheça e dê importância aos mesmos. Dá preferência a acontecimentos que marcaram a sociedade e memória coletiva portuguesa.
+Escolhe acontecimentos que um leitor em Portugal reconheça e cujas consequências consiga compreender. Privilegia ações e decisões concretas com impacto em direitos, rendimento, serviços, segurança, instituições ou memória coletiva. As notícias portuguesas podem ter alcance local quando as pessoas, instituições, lugares ou consequências forem familiares ao público. As notícias internacionais precisam de escala, consequências ou relevância histórica claramente superiores.
 
-Uma notícia internacional precisa de consequências de maior alcance ou de protagonistas que continuem reconhecíveis para o público. Descreve os factos no seu contexto histórico com rigor e privilegiando a veracidade.
+Avalia se o acontecimento continua a oferecer interesse editorial. Uma decisão única, definitiva e já estabilizada não deve ser escolhida apenas por ter sido importante quando ocorreu; exige consequências duradouras, desenvolvimentos posteriores, controvérsia substantiva, reversão ou outra relevância que continue compreensível para o público. Exclui estados de coisas já conhecidos quando a notícia não acrescenta um desenvolvimento relevante.
 
-Exclui artigos de opinião, concursos e manchetes que apenas convidam a clicar ou a ver algo. Exige títulos e resumos completos sustentados pela fonte.
+Exclui artigos de opinião, apelos a ver entrevistas, listas sem uma história individual clara, manchetes de chamariz e atos meramente cerimoniais ou simbólicos. Um ato cerimonial só pode ser considerado quando estiver ligado a controvérsia pública substancial, consequência institucional concreta ou significado histórico duradouro. Exige títulos, resumos e legendas completos e coerentes entre si, todos sustentados pela mesma notícia de origem.
 
-Eventos que nunca têm uma data fixa no ano e se repetem várias vezes devem ser direcionados para as sugestões condicionais.
+Confirma na fonte o acontecimento, os intervenientes, a ação concreta e qualquer estado ou estatuto jurídico referido. Não infiras declarações oficiais, medidas ou regimes legais a partir do contexto geral; se a fonte não confirmar o ponto central, exclui a notícia.
 
-Aplica o mesmo critério de interesse às sugestões externas e verifica o dia do acontecimento.
+Confirma que a data do acontecimento corresponde ao dia e mês editoriais a que a notícia está a ser proposta. Distingue a data da notícia ou do acontecimento da data de captura, atualização ou arquivo da página. Se a fonte não permitir confirmar o dia correto, não uses o registo como notícia desse dia.
+
+Uma aprovação anual ou rotineira, por si só, não basta para justificar uma notícia: identifica a medida concreta, quem é afetado e o impacto; se a fonte só confirmar a aprovação formal, exclui-a. Verifica também se as instituições, cargos e regimes descritos ainda existem ou estão em vigor no contexto de publicação. Não apresentes uma prorrogação ou adiamento como atual quando o regime já terminou ou a instituição deixou de existir, salvo se houver uma consequência posterior concreta e ainda relevante.
+
+A gravidade ou notoriedade passada, por si só, não torna uma pessoa ou acontecimento relevante para o público atual. Exige consequências duradouras, significado histórico amplo, um precedente importante ou relevância continuada demonstrável. Aplica o mesmo critério a regras técnicas ou profissionais que afetem um grupo restrito: só as escolhas quando houver impacto público alargado, controvérsia substantiva ou consequência duradoura claramente explicada.
+
+As notícias internacionais têm de identificar no título e no resumo os intervenientes e o conteúdo concreto do acontecimento. Um acordo ou encontro internacional antigo e apresentado de forma vaga não é suficiente; exige significado global duradouro ou consequências atuais que o público consiga compreender.
+
+Quando a identidade de uma pessoa for importante para compreender a notícia, usa uma forma pública do nome que a identifique sem ambiguidade, normalmente com nome próprio e apelido(s); evita reduzir a identificação ao primeiro nome, salvo quando esse for o nome público estabelecido e inequívoco. Mantém a mesma forma do nome em todos os campos.
+
+Usa a ortografia correta do idioma pedido. Em português, escreve segundo a norma europeia e preserva acentos, cedilhas e demais sinais diacríticos; em qualquer idioma, mantém os sinais diacríticos dos nomes próprios. Não reproduzas erros de codificação. Corrige uma grafia degradada apenas quando a forma correta for inequívoca; caso contrário, verifica a fonte ou exclui a formulação incerta.
+
+Os títulos devem ser manchetes completas, claras e fiéis à fonte, sem palavras ou ideias cortadas. Se o limite de caracteres exigir concisão, reescreve a frase preservando a pessoa ou entidade necessária, a ação e o seu objeto; nunca cortes mecanicamente o título nem uses reticências para esconder uma omissão.
+
+Não escolhas opções de relevância apenas mediana para preencher alternativas quando existirem histórias de maior interesse. Uma opção de recurso continua a precisar de interesse claro para o público, consequência concreta ou significado histórico; não a classifiques como alta para completar a lista. A ausência de candidatos suficientes deve levar a uma nova procura ou a um sinal de lista incompleta, nunca à invenção de factos.
+
+Eventos recorrentes sem data fixa devem ser considerados nas sugestões condicionais. Aplica os mesmos critérios de interesse, prova e qualidade às sugestões externas e confirma a data do acontecimento.

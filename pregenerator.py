@@ -847,7 +847,7 @@ Responde APENAS JSON válido: {{"body": "artigo completo"}}"""
 
 
 def enrich_options_with_ai(options, lang):
-    """2.ª chamada leve: inglês americano (título + resumo + justificação) + relevância + redes."""
+    """2.ª chamada: revê elegibilidade editorial, inglês, relevância e redes."""
     if not options or not nvidia_pool.has_keys():
         return options
     compact = [
@@ -866,6 +866,9 @@ def enrich_options_with_ai(options, lang):
   "items": [
     {{
       "idx": 0,
+      "editorial_eligible": true,
+      "editorial_tier": "high or lower_relevance",
+      "editorial_review": "Brief reason for the eligibility decision, in Portuguese",
       "title_en": "The headline in natural United States English (not a literal translation)",
       "summary_en": "The overlay/summary in natural United States English",
       "networks": ["instagram" ou "facebook" — ver regras],
@@ -883,6 +886,10 @@ def enrich_options_with_ai(options, lang):
     }}
   ]
 }}
+
+Apply the editorial profile and minimum quality standards below to every item, including fallback candidates. Mark `editorial_eligible` false when the item is routine, lacks a concrete public impact, has a doubtful or mismatched event date, describes an obsolete institution or expired regime as current, or is too vague to understand from its title and summary. Do not treat archive capture/update dates as event dates. Do not invent missing context. `editorial_tier` must be lower_relevance when current public relevance is uncertain or the story only qualifies as a secondary alternative; missing or incomplete fields are not evidence of high relevance.
+
+Editorial profile: {get_editorial_profile(lang)}
 
 Scoring rules: {relevance_prompt_rules()}
 
@@ -905,6 +912,16 @@ Options:
             if not (0 <= index < len(options)):
                 continue
             option = options[index]
+            if "editorial_eligible" in item:
+                eligibility = item.get("editorial_eligible")
+                option["editorial_eligible"] = (
+                    eligibility if isinstance(eligibility, bool)
+                    else str(eligibility).strip().lower() in {"true", "yes", "1", "eligible"}
+                )
+            if item.get("editorial_tier") in {"high", "lower_relevance"}:
+                option["editorial_tier"] = item["editorial_tier"]
+            if item.get("editorial_review"):
+                option["editorial_review"] = normalize_text(item.get("editorial_review"))
             if item.get("title_en"):
                 option["title_en"] = normalize_text(item.get("title_en"))
             if item.get("summary_en"):
@@ -923,6 +940,33 @@ Options:
             )
     except Exception as exc:
         print(f"[pregen] enriquecimento falhou (segue com backfill): {exc}")
+    reviewed_options = []
+    for option in options:
+        eligible = option.pop("editorial_eligible", None)
+        option.pop("editorial_review", None)
+        if eligible is True:
+            reviewed_options.append(option)
+    return reviewed_options
+
+
+def prepare_fallback_options(news_items, lang, limit=12):
+    """Keep fallback candidates subject to the same basic editorial review."""
+    options = [
+        option for option in build_fallback_options(news_items, lang, limit=limit)
+        if _is_valid_option_title(option.get("title", ""))
+    ]
+    if not options:
+        return []
+    if nvidia_pool.has_keys():
+        options = enrich_options_with_ai(options, lang)
+        options = [option for option in options if option.get("editorial_eligible") is not False]
+    else:
+        # A local fallback without editorial review must never be treated as high relevance.
+        for option in options:
+            option["editorial_tier"] = "lower_relevance"
+    for option in options:
+        option.pop("editorial_eligible", None)
+        option.pop("editorial_review", None)
     return options
 
 
@@ -1314,7 +1358,7 @@ def _is_valid_option_title(title):
         return False
     if len(words) < 3:
         return False
-    if re.search(r"\b(19|20)\d{2}\b", text):
+    if re.search(r"(?:19|20)\d{2}", text):
         return False
     last = words[-1].lower().strip(",;:.!?'\"“”")
     if last in _DANGLING_FALLBACK_WORDS:
@@ -1352,7 +1396,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     global NVIDIA_DISABLED
 
     if NVIDIA_DISABLED or not nvidia_pool.has_keys() or not news_items:
-        return build_fallback_options(news_items, lang)
+        return prepare_fallback_options(news_items, lang)
 
     filtered_items = select_nvidia_candidates(news_items, max_total=MAX_NVIDIA_INPUT_ITEMS, max_per_year=3)
 
@@ -1396,6 +1440,7 @@ EDITORIAL CRITERIA:
    - NEVER include a year, month, day, or weekday in the title, overlay_description, caption, or summary, even if it is part of the full name of the event or occasion. Write each story timelessly for later historical publication.
    - Avoid unsupported historical absolutes and claims widely known to have been repeated since the source year. Do not call something the first occurrence if it has happened several times since the event in the source.
    - CURRENT AUDIENCE RECOGNITION: Do not assume that past fame still creates interest today. A story about a person must remain recognizable or have strong consequences of its own; institutional decisions and documented effects can matter without relying on the current fame of a former officeholder.
+   - Verify that the event itself occurred on the target calendar day. Distinguish the story/event date from an archive capture, page update, or indexing date; reject a record when its actual event date is unclear or does not match.
    - If a story concerns an official institutional act by someone who no longer holds that office, refer to the institution or office in title, overlay_description, and caption instead of attributing the act to the former officeholder by name.
    - Strictly reject stories centered on personal opinions, diplomatic tours, speeches, warnings, challenges, or political statements by people who are retired, no longer active, or detained/incapacitated.
    - For sports transfers or club membership, reject descriptions that place an athlete at a club they no longer represent, unless the story concerns a lasting rule or market transaction.
@@ -1404,19 +1449,28 @@ EDITORIAL CRITERIA:
    - Select only events involving a concrete action, official decision, structural change, historical turning point, or meaningful impact.
    - Strictly reject opinions, praise, accusations, criticism, warnings, challenges, or hypothetical speculation between public figures; internal party disputes, leadership races, conventions, list controversies, or polling; private or family life, relationships, and personal milestones of public figures; routine statistics or administrative reports without a final decision; intermediate competition stages; routine entertainment coverage, commercial promotions, and private celebrity events; and routine administrative or procedural matters such as periodic decree renewals, deadline extensions, minor fee caps, technical updates, routine directives, or distant minor local incidents.
    - Public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial. Do not use graphic details or overstate the source.
+   - An annual or routine approval is not enough on its own: identify the specific measure, who it affects, and its concrete impact. If the record supports only the formal approval, reject it.
+   - Verify that any institution, office, or legal regime described still exists or remains in force in the publication context. Do not present an extension or postponement as current when the regime has ended or the institution no longer exists, unless a concrete later consequence remains relevant.
+   - Past severity or notoriety alone does not establish current audience relevance. Require lasting consequences, broad historical significance, an important precedent, or demonstrable continuing relevance. Apply the same standard to technical or professional rules affecting a narrow group: they need clearly explained broad public impact, substantial controversy, or a lasting consequence.
+   - International stories must identify the participants and concrete substance in the title and summary. Vague references to an old agreement or meeting do not qualify without lasting global significance or current consequences the audience can understand.
 
 3. TWO-LEVEL RELEVANCE HIERARCHY (`editorial_tier`):
    - Classify each option as `high` or `lower_relevance`.
    - `high` (highest priority): events with broad collective consequences in Portugal, or national/regional Portuguese stories involving familiar people, institutions, places, or disputes and clear public stakes. International stories require substantially greater scale, historical importance, or cross-border effects, such as major geopolitical changes, landmark agreements, or important global turning points.
    - Keep the writing rigorous and measured; do not invent drama.
-   - `lower_relevance` (fallback only): obscure or routine stories with little public recognition or consequence. Never choose an obscure lower-relevance story if valid high-impact or audience-familiar stories are available.
+   - `lower_relevance` (fallback only): stories below the high tier that still have clear audience interest, concrete consequences, or historical meaning. Never use a merely medium or obscure story to fill alternatives when valid high-impact or audience-familiar stories are available, and never label a story high solely to complete the list.
    - Always rank `high` options ahead of `lower_relevance` options.
 
 4. FORMAT AND DIVERSITY:
    - Valid Portuguese categories: EDUCAÇÃO, ECONOMIA, POLÍTICA, SAÚDE, JUSTIÇA, SOCIEDADE, CULTURA, DESPORTO, CIÊNCIA, TECNOLOGIA, MUNDIAL.
    - STRICT CATEGORIZATION: schools, teachers, universities, and exams are EDUCAÇÃO; the State Budget, taxes, public debt, and tax benefits are ECONOMIA; hospitals, doctors, and epidemics are SAÚDE; courts and sentences are JUSTIÇA.
    - NEVER include a year, month, or day in `title` or `overlay_description`.
-   - `title` must be a complete, self-contained journalistic headline of no more than 70 characters and must not end in an ellipsis.
+   - `title` must be a complete, self-contained journalistic headline of no more than 70 characters and must not end in an ellipsis. Never truncate a title mechanically: if it is too long, rewrite it more concisely while preserving the necessary person or institution, the action, and its object.
+   - Use correct spelling in the required response language. For Portuguese, use European Portuguese spelling and preserve accents, cedillas, and other diacritics; in every language, preserve diacritics in proper names. Do not reproduce encoding damage; correct a degraded form only when the source context makes the intended spelling unambiguous.
+   - When a person's identity is important to the story, use a public name form that identifies them unambiguously, normally including a given name and surname(s). Do not use only a first name unless that is the established and unambiguous public form. Use the same name form consistently in the title, overlay, and caption.
+   - Check that the title, overlay_description, caption, and summary all describe the same event and agree with the source. Confirm the reported action, people or institutions, and any legal status from the source itself. If a headline is incomplete, conflicts with the article, or cannot be completed confidently from the source, reject the candidate.
+   - Do not select a one-time, definitive, settled decision merely because it was important when first announced. Require lasting consequences, a meaningful later development, substantive controversy, a reversal, or another clear continuing significance.
+   - Treat ceremonial or symbolic acts as low-value by default. Select one only when the source establishes substantial public controversy, a concrete institutional consequence, or lasting historical significance.
    - Maximize chronological diversity across all years in the records: select the best options from different eras, with no more than 3 options from one year.
    - Ground each option strictly in one provided RAW DATA item, matching its exact year. Never invent facts.
    - Do not select multiple headlines about the same entity, sector, or category on the same day.
@@ -1440,6 +1494,8 @@ Return a JSON object with an `options` array containing exactly 10 options, each
     }}
   ]
 }}
+
+Before returning, verify that there are 10 distinct, eligible options, with enough quality and topic diversity for the application to distribute five alternatives to each of the two daily slots. Replace any incomplete, unsupported, duplicated, mismatched, or below-threshold option with another valid record from RAW DATA. Do not invent or misstate facts to reach the count; if the source set truly cannot support 10 eligible options, return only supported options so the completeness check can flag the shortage.
 
 Editorial review feedback:
 {normalized_feedback or "No extra feedback provided."}
@@ -1579,6 +1635,7 @@ RAW DATA:
                         ]
                         if fallback_batch:
                             fallback_batch = enrich_options_with_ai(fallback_batch, lang)
+                            fallback_batch = [o for o in fallback_batch if o.get("editorial_eligible") is not False]
                             for o in fallback_batch:
                                 if len(regular_options) >= 10:
                                     break
@@ -1590,7 +1647,7 @@ RAW DATA:
                                 existing_titles.add(normalize_text(o.get("title", "")))
                     if regular_options:
                         regular_options.sort(
-                            key=lambda o: 0 if str(o.get("editorial_tier", "high")).lower() == "high" else 1
+                            key=lambda o: 0 if str(o.get("editorial_tier", "lower_relevance")).lower() == "high" else 1
                         )
                         regular_options = regular_options[:10]
                     options = regular_options
@@ -1617,8 +1674,8 @@ RAW DATA:
                 time.sleep(2)
             else:
                 print(f"[{lang}] Falha na pre-geracao apos {max_retries} tentativas: {e}")
-                return build_fallback_options(news_items, lang)
-    return build_fallback_options(news_items, lang)
+                return prepare_fallback_options(news_items, lang)
+    return prepare_fallback_options(news_items, lang)
 
 
 def _event_date_is_in_evidence(evidence, event_date):
@@ -3770,7 +3827,7 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         except ValueError:
             year_int = 0
         c_decade = (year_int // 10) * 10 if year_int >= 1900 else 0
-        c_tier = str(cand.get("editorial_tier", "high")).lower()
+        c_tier = str(cand.get("editorial_tier", "lower_relevance")).lower()
         c_toks = _story_tokens(c_title)
         c_topic = extract_macro_topic(c_title, c_summary, c_cat)
 
@@ -4000,8 +4057,13 @@ def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode="
         need = 5 - len(entry.get("options") or [])
         if need <= 0:
             break
+        top_up_feedback = (
+            f"Top up this slot with {need} additional eligible options. "
+            "Maintain the full editorial quality threshold; do not use weak filler merely to reach five options."
+        )
         options_list = rank_all_stories_for_day(
-            matching_news, lang, selected_history=all_selected_history, current_date=current_date
+            matching_news, lang, feedback_note=top_up_feedback,
+            selected_history=all_selected_history, current_date=current_date
         )
         if not options_list:
             print(f"[{lang}] {date_str} slot {slot}: sem candidatos (ronda {round_no + 1}).")
