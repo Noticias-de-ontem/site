@@ -157,7 +157,7 @@ def site_preview_matches_repo(public_url, timeout=30):
     except Exception:
         return False
 
-ARQUIVO_AI_MAX_CANDIDATES = int(os.environ.get("ARQUIVO_AI_MAX_CANDIDATES", "300"))
+ARQUIVO_AI_MAX_CANDIDATES = int(os.environ.get("ARQUIVO_AI_MAX_CANDIDATES", "600"))
 ARQUIVO_TEXTSEARCH_TIMEOUT = int(os.environ.get("ARQUIVO_TEXTSEARCH_TIMEOUT", "90"))
 ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR", "999"))
 ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT", "9999"))

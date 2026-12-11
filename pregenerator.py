@@ -61,10 +61,10 @@ def rotate_nvidia_client():
 
 IMGBB_API_KEY = os.environ.get("IMGBB_API_KEY")
 PREGENERATOR_SOURCE_MODE = os.environ.get("PREGENERATOR_SOURCE_MODE", "arquivo-first")
-MAX_NVIDIA_INPUT_ITEMS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_INPUT_ITEMS", "120"))
+MAX_NVIDIA_INPUT_ITEMS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_INPUT_ITEMS", "240"))
 MAX_NVIDIA_CANDIDATES_PER_YEAR = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CANDIDATES_PER_YEAR", "8"))
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CONTEXT_CHARS", "320"))
-ARQUIVO_REVIEW_CANDIDATES = int(os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "300"))
+ARQUIVO_REVIEW_CANDIDATES = int(os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "1200"))
 NVIDIA_DISABLED = False
 _CURRENT_CONTEXT_HEADLINES = None
 NVIDIA_ERROR_MARKERS = ("429", "503", "401", "403", "resource_exhausted", "unavailable", "quota exceeded", "rate limit", "invalid", "unauthorized", "forbidden")
@@ -698,6 +698,25 @@ def _event_date_evidence_matches(option, response_item, current_date):
     return bool(day_month_present or numeric_date_present)
 
 
+def _source_publication_date_matches(option, current_date):
+    """Use the publisher's original publication date as the news date, never CDXJ capture time."""
+    if not current_date:
+        return ""
+    raw_date = normalize_text(
+        option.get("_source_published_at") or option.get("source_published_at", "")
+    )
+    try:
+        published = datetime.fromisoformat(raw_date.replace("Z", "+00:00")).date()
+        option_year = int(str(option.get("year", "0"))[:4])
+    except (TypeError, ValueError):
+        return ""
+    if published.year != option_year or (published.month, published.day) != (
+        current_date.month, current_date.day
+    ):
+        return ""
+    return published.isoformat()
+
+
 # Filtro opcional de fontes (definido por popular_site.py / ARQUIVO_SOURCE_DOMAINS).
 SOURCE_DOMAIN_FILTER = set()
 
@@ -1006,16 +1025,19 @@ Options:
             if not (0 <= index < len(options)):
                 continue
             option = options[index]
-            date_verified = (
+            event_date_verified = (
                 item.get("event_date_verified") is True
                 and _event_date_evidence_matches(option, item, current_date)
             )
-            option["source_event_date_verified"] = date_verified
-            option["source_event_date"] = normalize_text(item.get("event_date", ""))[:10] if date_verified else ""
-            option["source_event_date_evidence"] = normalize_text(item.get("event_date_evidence", "")) if date_verified else ""
-            if not date_verified:
+            source_news_date = _source_publication_date_matches(option, current_date)
+            option["source_event_date_verified"] = event_date_verified
+            option["source_event_date"] = normalize_text(item.get("event_date", ""))[:10] if event_date_verified else ""
+            option["source_event_date_evidence"] = normalize_text(item.get("event_date_evidence", "")) if event_date_verified else ""
+            option["source_news_date_verified"] = bool(source_news_date)
+            option["source_news_date"] = source_news_date
+            if not event_date_verified and not source_news_date:
                 print(
-                    f"[pregen] data do acontecimento não comprovada na fonte: "
+                    f"[pregen] data da notícia não comprovada na fonte: "
                     f"{option.get('title', '')[:72]} ({option.get('year', '')}; "
                     f"data proposta={item.get('event_date', 'ausente')})"
                 )
@@ -1055,7 +1077,10 @@ Options:
         option.pop("_archive_capture_at", None)
         option.pop("_source_published_at", None)
         option.pop("_source_url_date", None)
-        if eligible is True and option.get("source_event_date_verified") is True:
+        if eligible is True and (
+            option.get("source_event_date_verified") is True
+            or option.get("source_news_date_verified") is True
+        ):
             reviewed_options.append(option)
     return reviewed_options
 
@@ -1506,6 +1531,23 @@ def _history_collides(option, selected_history, current_date=None):
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None):
     global NVIDIA_DISABLED
 
+    if current_date:
+        publication_dated_items = [
+            item for item in news_items
+            if _source_publication_date_matches(item, current_date)
+        ]
+        if len(publication_dated_items) >= 10:
+            print(
+                f"[{lang}][Data da notícia] {len(publication_dated_items)}/"
+                f"{len(news_items)} artigos têm data original de publicação confirmada "
+                f"em {current_date.month:02d}-{current_date.day:02d}; "
+                "a seleção e o fallback ficam limitados a esse conjunto."
+            )
+            # Grounding and fallback must use the same dated articles. Otherwise
+            # a title can be anchored to a different same-year page and inherit
+            # that page's unrelated capture/publication date.
+            news_items = publication_dated_items
+
     if NVIDIA_DISABLED or not nvidia_pool.has_keys() or not news_items:
         return prepare_fallback_options(news_items, lang, current_date=current_date)
 
@@ -1730,6 +1772,8 @@ RAW DATA:
                     options = kept_options
                     regular_options = []
                     cond_options = []
+                    regular_topics = set()
+                    regular_token_sets = []
                     for opt in options:
                         trig = normalize_text(opt.get("conditional_trigger", "")).lower()
                         if _planned_campaign_spending(opt):
@@ -1738,13 +1782,27 @@ RAW DATA:
                             opt["conditional_trigger"] = trig
                             cond_options.append(opt)
                         else:
+                            topic = extract_macro_topic(
+                                opt.get("title", ""), opt.get("summary", ""), opt.get("category", "")
+                            )
+                            tokens = _option_tokens(opt.get("title", ""))
+                            if topic and topic in regular_topics:
+                                print(f"[pregen] tema repetido descartado: {opt.get('title', '')[:72]} ({topic})")
+                                continue
+                            if any(len(tokens & existing) >= 3 for existing in regular_token_sets):
+                                print(f"[pregen] notícia repetida descartada: {opt.get('title', '')[:72]}")
+                                continue
                             opt["conditional_trigger"] = ""
                             regular_options.append(opt)
+                            if topic:
+                                regular_topics.add(topic)
+                            regular_token_sets.append(tokens)
                     if cond_options:
                         save_new_conditional_options(cond_options, lang, current_date)
                     if len(regular_options) < 10:
                         existing_titles = {normalize_text(o.get("title", "")) for o in regular_options}
-                        existing_token_sets = [_option_tokens(o.get("title", "")) for o in regular_options]
+                        existing_token_sets = list(regular_token_sets)
+                        existing_topics = set(regular_topics)
                         fallback_pool = build_fallback_options(
                             news_items, lang, limit=MAX_NVIDIA_INPUT_ITEMS
                         )
@@ -1766,7 +1824,12 @@ RAW DATA:
                                     break
                                 title_key = normalize_text(o.get("title", ""))
                                 option_tokens = _option_tokens(o.get("title", ""))
+                                option_topic = extract_macro_topic(
+                                    o.get("title", ""), o.get("summary", ""), o.get("category", "")
+                                )
                                 if title_key in existing_titles:
+                                    continue
+                                if option_topic and option_topic in existing_topics:
                                     continue
                                 if any(len(option_tokens & toks) >= 3 for toks in existing_token_sets):
                                     continue
@@ -1775,6 +1838,8 @@ RAW DATA:
                                 regular_options.append(o)
                                 existing_titles.add(title_key)
                                 existing_token_sets.append(option_tokens)
+                                if option_topic:
+                                    existing_topics.add(option_topic)
                             if len(regular_options) >= 10:
                                 break
                     if regular_options:
@@ -2690,7 +2755,9 @@ def get_news_for_generation(date_obj, lang, source_mode=""):
             from publisher import get_today_news_from_arquivo
             print(f"[{lang}][Arquivo.pt] A procurar noticias do dia no Arquivo.pt...")
             return tag_source_origin(get_today_news_from_arquivo(
-                lang, date_obj.month, date_obj.day, target_date=date_obj
+                lang, date_obj.month, date_obj.day,
+                max_items=ARQUIVO_REVIEW_CANDIDATES,
+                target_date=date_obj,
             ), "arquivo.pt")
         except Exception as exc:
             print(f"[{lang}][Arquivo.pt] Erro ao aceder ao Arquivo.pt ({exc}).")

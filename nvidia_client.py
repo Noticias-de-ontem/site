@@ -2,6 +2,11 @@ import os
 import re
 import json
 import requests
+import threading
+
+
+_NVIDIA_REQUEST_LOCK = threading.Lock()
+_NVIDIA_LAST_REQUEST_STARTED = 0.0
 
 
 def _try_parse_json(text):
@@ -198,6 +203,7 @@ class NvidiaKeyPool:
         return True
 
     def chat_json(self, prompt, model=None, timeout=120):
+        global _NVIDIA_LAST_REQUEST_STARTED
         if not self.api_keys:
             return ""
 
@@ -233,6 +239,19 @@ class NvidiaKeyPool:
                             req_json["chat_template_kwargs"] = {"enable_thinking": False}
                         elif model_to_use.startswith("openai/"):
                             req_json["reasoning_effort"] = "low"
+                        try:
+                            request_cooldown = max(
+                                0.0,
+                                float(os.environ.get("NVIDIA_REQUEST_COOLDOWN_SECONDS", "8")),
+                            )
+                        except ValueError:
+                            request_cooldown = 8.0
+                        with _NVIDIA_REQUEST_LOCK:
+                            elapsed = time.monotonic() - _NVIDIA_LAST_REQUEST_STARTED
+                            wait_seconds = max(0.0, request_cooldown - elapsed)
+                            if wait_seconds:
+                                time.sleep(wait_seconds)
+                            _NVIDIA_LAST_REQUEST_STARTED = time.monotonic()
                         response = requests.post(
                             NVIDIA_API_URL,
                             headers={
