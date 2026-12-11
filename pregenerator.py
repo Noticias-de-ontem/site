@@ -1551,7 +1551,9 @@ def _record_used_external_titles(lang, titles):
 
 def _is_valid_option_title(title):
     text = normalize_text(title)
-    if not text or len(text) > 60:
+    # Prompts prefer up to 60 characters; the technical ceiling remains 70.
+    # Complete 61–70 character headlines must not be discarded as truncated.
+    if not text or len(text) > 70:
         return False
     words = text.split()
     if any(len(word.strip("“”\"'.,;:!?()[]{}")) == 1 and word.lower().strip("“”\"'.,;:!?()[]{}") not in {"a", "e", "o", "à", "á", "é", "ó"} for word in words):
