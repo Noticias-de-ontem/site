@@ -770,7 +770,7 @@ def filter_headlines_with_ai(candidate_articles, lang, max_items=300, target_dat
     )
     prompt = f"""You are an editorial director selecting and proposing historical news and landmark events.
 {target_context}
-Select stories for the exact target calendar day and month stated above. Treat the year as the edition year, and each archived story's actual event date as a separate fact to verify.
+Select candidate stories for the exact target day and month stated above. An archived capture timestamp is not the article's publication date, and the event described may have happened on another day; publication-date verification follows after page retrieval. Do not exclude a record merely because the event date is not stated in its headline.
 {get_editorial_profile(lang)}
 Select up to {max_items} distinct headline indexes, covering a range of years and subjects, and follow these editorial standards:
 
@@ -779,15 +779,19 @@ Select up to {max_items} distinct headline indexes, covering a range of years an
    - Portuguese national or local stories may qualify at a smaller scale when their people, institutions, places, or consequences are familiar to the Portuguese audience. International stories must be an unavoidable historical landmark or a large-scale geopolitical event.
    - Strictly reject remote, routine, or niche foreign local news with no general interest for people in Portugal; studies without meaningful consequences; celebrity leisure; minor sector curiosities; deaths or accidents that are not indisputable historical landmarks; opinions; warnings; low-importance legislative processes; party disputes that do not involve people currently active and running for office or holding the office named in the story; private or family life of public figures; intermediate competition stages unless the team sets a record and is still competing in that tournament; commercial promotions; and private celebrity events.
    - Also reject stories that report a once-novel reality that has since become commonplace, such as a major brand announcing its arrival in Portugal when that brand is already established in the country and the story no longer creates public surprise.
-   - Reference themes include major national or international government crises; structural legislation that prompts strong public debate; highly scrutinized judicial cases; decisions and changes concerning Portugal's economy; exceptionally disruptive strikes; major collective events of national scope; foundational milestones in Portuguese history; decisive moments in systems of government; major moments involving highly significant Portuguese figures; and historic sporting achievements.
+   - Consider the full range of public-interest subjects, but do not treat any recurring subject as an automatic priority. Judge each specific event by its distinct public impact, current audience interest, and relative strength against the other candidates; avoid selecting several routine or broadly consequential events of the same kind while stronger, more varied stories are available.
 
 2. TEMPORAL PLAUSIBILITY:
-   - The headline must read like a factual event happening today, without overstating what the source says.
+   - The headline must describe a historical fact accurately and must not imply that a past event is happening now.
    - If a past formal action was carried out by someone who no longer holds that office, frame the headline around the office or institution rather than the former officeholder's personal name.
    - Exclude stories centered on personal statements, candidacies, or political maneuvers by retired, inactive, or detained people when their current situation contradicts the story.
+   - A completed process must not be presented as if an upcoming stage were still open. A standalone vote, announcement, or final decision in a concluded process is insufficient without new information, meaningful continuing consequences, substantial controversy, a reversal, or a later development.
+   - When a person no longer holds the office associated with an event, do not rely on their name or former title alone for relevance. Frame an institutional act through the responsible institution or office without implying current occupancy; reject personal remarks by former officeholders unless they have an independent, substantial public impact. Do not describe abolished institutions or expired legal regimes as current.
+   - For an international story centered on a person, require clear recognition among the Portuguese audience or sufficiently broad international consequences; past prominence or title alone is insufficient.
 
 3. THEMATIC AND CHRONOLOGICAL DIVERSITY:
    - Maximize chronological diversity across all available years. Do not concentrate on one year or subject, but do not require every selected item to come from a different year.
+   - Evaluate the selected set as a whole. Do not let an always-relevant or frequently recurring subject dominate the options or serve as filler. Prefer distinct kinds of concrete public impact, without enforcing a fixed quota by category.
    - Do not select multiple headlines about the same entity or subject on the same day.
 
 Return a JSON object with exactly this key:

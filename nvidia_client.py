@@ -100,8 +100,6 @@ class NvidiaModelError(Exception):
 DEFAULT_NVIDIA_MODEL = "minimaxai/minimax-m3.1-flash"
 LEGACY_NVIDIA_MODELS = {
     "nvidia/nemotron-3-super-120b-a12b",
-    "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    "nvidia/nemotron-3.5-lightning-30b-a3b",
     "openai/gpt-oss-20b",
 }
 NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
@@ -134,6 +132,8 @@ def load_nvidia_api_keys(key_file=NVIDIA_KEY_FILE):
 
 class NvidiaKeyPool:
     def __init__(self, api_keys, starting_model=None, starting_key_index=0):
+        if starting_model is None:
+            starting_model = os.environ.get("NVIDIA_MODEL")
         raw_keys = list(api_keys)
         if starting_key_index > 0 and starting_key_index < len(raw_keys):
             self.api_keys = raw_keys[starting_key_index:] + raw_keys[:starting_key_index]
@@ -210,6 +210,8 @@ class NvidiaKeyPool:
         import time
         max_retries = 12
         
+        # Rotate only when the caller asks for the default pool. Explicitly
+        # selected current models must be honored as-is.
         use_pool_models = (model is None or model == DEFAULT_NVIDIA_MODEL or model in LEGACY_NVIDIA_MODELS)
         
         while True:
@@ -233,7 +235,7 @@ class NvidiaKeyPool:
                             ],
                             "temperature": 0.35,
                             "response_format": {"type": "json_object"},
-                            "max_tokens": 4500,
+                            "max_tokens": max(1000, int(os.environ.get("NVIDIA_MAX_OUTPUT_TOKENS", "6500"))),
                         }
                         if model_to_use.startswith("nvidia/"):
                             req_json["chat_template_kwargs"] = {"enable_thinking": False}
@@ -242,7 +244,7 @@ class NvidiaKeyPool:
                         try:
                             request_cooldown = max(
                                 0.0,
-                                float(os.environ.get("NVIDIA_REQUEST_COOLDOWN_SECONDS", "30")),
+                                float(os.environ.get("NVIDIA_REQUEST_COOLDOWN_SECONDS", "90")),
                             )
                         except ValueError:
                             request_cooldown = 30.0
@@ -259,7 +261,13 @@ class NvidiaKeyPool:
                                 "Content-Type": "application/json",
                             },
                             json=req_json,
-                            timeout=min(timeout, 45),
+                            timeout=(
+                                min(20.0, max(5.0, float(timeout))),
+                                min(
+                                    max(15.0, float(timeout)),
+                                    max(30.0, float(os.environ.get("NVIDIA_MAX_REQUEST_TIMEOUT_SECONDS", "120"))),
+                                ),
+                            ),
                         )
                     except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as net_err:
                         print(f"\n[NVIDIA] Erro de rede/timeout ({net_err}) para {model_to_use} na chave #{self.current_index + 1}.")
@@ -290,8 +298,13 @@ class NvidiaKeyPool:
                             raise NvidiaModelError(
                                 f"HTTP 429 repeatedly for {model_to_use}: {err_msg[:240]}"
                             )
-                        jitter = random.uniform(1.0, 5.0)
-                        sleep_seconds = max(backoff, request_cooldown, 30.0) + jitter
+                        retry_after = 0.0
+                        try:
+                            retry_after = max(0.0, float(response.headers.get("Retry-After", "0")))
+                        except (TypeError, ValueError):
+                            pass
+                        jitter = random.uniform(2.0, 6.0)
+                        sleep_seconds = max(backoff, request_cooldown, retry_after, 60.0) + jitter
                         print(
                             f"\n[NVIDIA] HTTP 429 em {model_to_use}: {err_msg[:180]}. "
                             f"A aguardar {sleep_seconds:.1f}s e a tentar mais uma vez antes de rodar o modelo."

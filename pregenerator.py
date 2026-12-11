@@ -1,5 +1,6 @@
 import calendar
 import argparse
+import hashlib
 import html
 import ipaddress
 import json
@@ -64,10 +65,44 @@ PREGENERATOR_SOURCE_MODE = os.environ.get("PREGENERATOR_SOURCE_MODE", "arquivo-f
 MAX_NVIDIA_INPUT_ITEMS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_INPUT_ITEMS", "240"))
 MAX_NVIDIA_CANDIDATES_PER_YEAR = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CANDIDATES_PER_YEAR", "8"))
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CONTEXT_CHARS", "320"))
-ARQUIVO_REVIEW_CANDIDATES = int(os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "1200"))
+# A pesquisa percorre todo o índice local; esta é a quantidade de páginas
+# completas recuperadas para confirmar a data e fazer triagem, não um limite
+# de registos exibidos pelo site.
+ARQUIVO_REVIEW_CANDIDATES = int(os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "2400"))
 NVIDIA_DISABLED = False
 _CURRENT_CONTEXT_HEADLINES = None
 NVIDIA_ERROR_MARKERS = ("429", "503", "401", "403", "resource_exhausted", "unavailable", "quota exceeded", "rate limit", "invalid", "unauthorized", "forbidden")
+
+
+def _cached_editorial_payload(prompt, lang, target_date, stage, batch_number, call):
+    """Persist a successful editorial batch so retries resume without new API calls."""
+    prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:20]
+    cache_dir = os.path.join("temp_pregen", "editorial_batches")
+    os.makedirs(cache_dir, exist_ok=True)
+    safe_stage = re.sub(r"[^a-z0-9_-]+", "_", str(stage).lower())
+    date_stamp = target_date.strftime("%Y%m%d") if hasattr(target_date, "strftime") else "undated"
+    cache_path = os.path.join(
+        cache_dir,
+        f"{lang}_{date_stamp}_{safe_stage}_{batch_number}_{prompt_hash}.json",
+    )
+    try:
+        with open(cache_path, "r", encoding="utf-8") as cache_file:
+            cached = json.load(cache_file)
+        if cached.get("prompt_hash") == prompt_hash and isinstance(cached.get("payload"), dict):
+            print(f"[{lang}][Cache editorial] A reutilizar {stage} lote {batch_number}.")
+            return cached["payload"]
+    except (OSError, ValueError, AttributeError):
+        pass
+
+    response_text = call()
+    payload = json.loads(response_text or "{}")
+    if not isinstance(payload, dict):
+        raise ValueError(f"Resposta inválida na etapa editorial {stage}.")
+    temporary_path = cache_path + ".tmp"
+    with open(temporary_path, "w", encoding="utf-8") as cache_file:
+        json.dump({"prompt_hash": prompt_hash, "payload": payload}, cache_file, ensure_ascii=False)
+    os.replace(temporary_path, cache_path)
+    return payload
 CTA_PATTERNS = [
     r"\blink na bio\b",
     r"\bna bio\b",
@@ -514,7 +549,7 @@ def infer_category_from_text(text, lang):
         ("SAÚDE" if lang == "pt" else "HEALTH", ["hospital", "hospitais", "médico", "medico", "médicos", "medicos", "médica", "medica", "enfermeiro", "enfermeiros", "sns", "serviço nacional de saúde", "vacinação", "vacinacao", "epidemia", "pandemia", "surto"]),
         ("JUSTIÇA" if lang == "pt" else "JUSTICE", ["tribunal", "juiz", "juízes", "juizes", "magistrado", "magistrados", "ministério público", "ministerio publico", "polícia judiciária", "policia judiciaria", "condenação", "condenacao", "julgamento", "acórdão", "acordao"]),
         ("DESPORTO" if lang == "pt" else "SPORTS", ["futebol", "football", "sport", "desporto", "ronaldo", "messi", "benfica", "sporting", "fc porto", "mourinho", "gyökeres", "campeonato", "taça", "liga"]),
-        ("POLÍTICA" if lang == "pt" else "POLITICS", ["polit", "elei", "govern", "parliament", "presid", "prime minister", "assembleia da república", "são bento", "palácio de belém", "palacio de belem", "montenegro", "costa", "ventura", "chega", "ps ", "psd", "pcp", "cds", "bloco de esquerda", "sánchez", "trump", "lula"]),
+        ("POLÍTICA" if lang == "pt" else "POLITICS", ["polit", "elei", "govern", "parliament", "presid", "prime minister", "assembleia da república", "são bento", "palácio de belém", "palacio de belem", "montenegro", "costa", "ventura", "chega", "ps ", "psd", "pcp", "cds", "parlamento", "bloco de esquerda", "sánchez", "trump", "lula"]),
         ("MUNDIAL" if lang == "pt" else "WORLD", ["war", "guerra", "ukraine", "ucrani", "russia", "israel", "palestin", "gaza", "nato", "onu", "estados unidos", "união europeia", "uniao europeia", "casa branca", "vaticano", "papa"]),
         ("TECNOLOGIA" if lang == "pt" else "TECHNOLOGY", ["tech", "tecnolog", "iphone", "apple", "google", "inteligência artificial", "cibersegurança", "smartphone"]),
         ("CULTURA" if lang == "pt" else "CULTURE", ["cultura", "book", "livr", "art", "museum", "teatro", "cinema", "literatura", "rádio", "radio", "música", "musica"]),
@@ -660,11 +695,6 @@ def _event_date_evidence_matches(option, response_item, current_date):
         option_year = int(str(option.get("year", "0"))[:4])
     except (TypeError, ValueError):
         return False
-    if (event_date.year, event_date.month, event_date.day) != (
-        option_year, current_date.month, current_date.day
-    ):
-        return False
-
     evidence = normalize_text(response_item.get("event_date_evidence", ""))
     source = normalize_text(option.get("_source_context", ""))
     def fold(value):
@@ -672,6 +702,11 @@ def _event_date_evidence_matches(option, response_item, current_date):
         return re.sub(r"\s+", " ", "".join(ch for ch in decomposed if not unicodedata.combining(ch)))
 
     if len(evidence) < 8 or not source or fold(evidence) not in fold(source):
+        return False
+    # The event's date is independent of the original publication date. This
+    # evidence validates only the event date the model reports; publication-day
+    # eligibility is checked separately from source metadata below.
+    if not _event_date_is_in_evidence(evidence, event_date):
         return False
 
     quoted = fold(evidence)
@@ -941,7 +976,7 @@ def editorial_target_date_prompt(target_date, lang):
     return (
         f"TARGET EDITION DATE (requested, regardless of execution date): {target_date.isoformat()}. "
         f"The exact target calendar day and month are {day_month_pt} ({day_month_en}). "
-        "Use this target date explicitly when checking every record."
+        "Use this exact day and month to verify the article's original publication date. The date of the event described is a separate fact and may differ. Never use an archive capture timestamp as the publication date."
     )
 
 
@@ -957,6 +992,7 @@ def enrich_options_with_ai(options, lang, current_date=None):
         {
             "idx": index,
             "target_edition_date": current_date.isoformat() if current_date else "",
+            "original_publication_date_matches_target": bool(_source_publication_date_matches(option, current_date)) if current_date else False,
             "year": option.get("year", ""),
             "category": option.get("category", ""),
             "title": option.get("title", ""),
@@ -975,10 +1011,13 @@ def enrich_options_with_ai(options, lang, current_date=None):
     {{
       "idx": 0,
       "editorial_eligible": true,
-      "event_date_verified": true,
-      "event_date": "YYYY-MM-DD",
-      "event_date_evidence": "Short exact quote copied from the original source text",
+      "event_date_verified": true or false,
+      "event_date": "YYYY-MM-DD if explicitly stated, otherwise an empty string",
+      "event_date_evidence": "Short exact quote supporting that event date, otherwise an empty string",
       "editorial_tier": "high or lower_relevance",
+      "audience_scope": "portugal or international",
+      "audience_interest_score": "integer 0-100 for current interest to a general audience in Portugal, assessed independently of historical importance",
+      "audience_interest_rationale": "one concise, source-grounded sentence explaining the distinct current audience interest",
       "editorial_review": "Brief reason for the eligibility decision, in Portuguese",
       "title_en": "The headline in natural United States English (not a literal translation)",
       "summary_en": "The overlay/summary in natural United States English",
@@ -1000,7 +1039,7 @@ def enrich_options_with_ai(options, lang, current_date=None):
 
 {editorial_target_date_prompt(current_date, lang)}
 
-Apply the editorial profile and minimum quality standards below to every item, including fallback candidates. Mark `editorial_eligible` false when the item is routine, lacks a concrete public impact, has a doubtful or mismatched event date, describes an obsolete institution or expired regime as current, or is too vague to understand from its title and source excerpt. Verify the date the event happened against the original source excerpt. Return that full event date as ISO `YYYY-MM-DD` and copy a short exact quote that supports it into `event_date_evidence`. The quote must appear verbatim in `original_source_excerpt` and must explicitly identify the target calendar day and month, by name or as a numeric date; a weekday alone is not sufficient. If you cannot support the exact target date from the source text, set `event_date_verified` false. Publication metadata, URL dates, and archive capture timestamps are context only and never prove the event date. Do not infer the target from the execution day or from the records. Do not invent missing context. `editorial_tier` must be lower_relevance when current public relevance is uncertain or the story only qualifies as a secondary alternative; missing or incomplete fields are not evidence of high relevance.
+Apply the editorial profile and minimum quality standards below to every item, including fallback candidates. Assess historical relevance and current audience interest as separate dimensions. Return `audience_interest_score` and a short `audience_interest_rationale` grounded in the source; a formal or historically important action does not automatically make a story compelling to readers today. Mark `editorial_eligible` false when the article's original publication date cannot be verified for the target day and month, the story is routine, lacks a concrete public impact, misstates when its event happened, describes an obsolete institution or expired regime as current, is too vague to understand from its title and source excerpt, or depends on a former officeholder's name/title or an internationally obscure person's past prominence without independent relevance. The target day applies to the original publication date, not necessarily to the date of the event described. Event-date evidence is optional unless the source explicitly states that date; do not reject an otherwise date-confirmed article because its event happened on another day. Treat each item in relation to the other candidates: recurring subject matter is not a reason to promote it, and routine stories must not crowd out stronger, distinct events. Do not present a concluded process as upcoming or a one-off settled decision as newly pending. Ensure all generated Portuguese fields use coherent European Portuguese; reject incomplete or mechanically truncated titles, fragments, accidental language mixing, raw page metadata, internal identifiers, instructions, or references to other candidates, and unclosed punctuation. Assign `audience_scope` as `portugal` only when the story has a clear audience connection to Portugal; otherwise use `international`. International stories need substantially higher relevance and current audience interest than national stories: use `high` only for `portugal` items scoring at least 55 with relevance level 1–3 and audience-interest score at least 76, or `international` items scoring at least 80 with relevance level 1–2 and audience-interest score at least 86. Mark every other item `lower_relevance`; never weaken this floor to fill the list. Verify the original publication date against source metadata and use the exact target day and month. Archive capture timestamps are never publication-date evidence. Record an event date and supporting verbatim quote only if the original source explicitly provides them; the event date may differ from the article publication date. Do not infer either date from the execution day or archive capture. Do not invent missing context. `editorial_tier` must be lower_relevance when current public relevance is uncertain or the story only qualifies as a secondary alternative; missing or incomplete fields are not evidence of high relevance.
 
 Editorial profile: {get_editorial_profile(lang)}
 
@@ -1012,8 +1051,14 @@ Options:
 {json.dumps(compact, ensure_ascii=False)}
 """
     try:
-        response = nvidia_pool.chat_json(prompt, timeout=150)
-        payload = json.loads(response or "{}")
+        payload = _cached_editorial_payload(
+            prompt,
+            lang,
+            current_date,
+            "enrichment",
+            batch_number=0,
+            call=lambda: nvidia_pool.chat_json(prompt, timeout=150),
+        )
         items = payload.get("items") if isinstance(payload, dict) else payload
         for item in items if isinstance(items, list) else []:
             if not isinstance(item, dict):
@@ -1049,6 +1094,17 @@ Options:
                 )
             if item.get("editorial_tier") in {"high", "lower_relevance"}:
                 option["editorial_tier"] = item["editorial_tier"]
+            if item.get("audience_scope") in {"portugal", "international"}:
+                option["audience_scope"] = item["audience_scope"]
+            try:
+                option["audience_interest_score"] = max(
+                    0, min(100, int(item.get("audience_interest_score")))
+                )
+            except (TypeError, ValueError):
+                option["audience_interest_score"] = 0
+            option["audience_interest_rationale"] = normalize_text(
+                item.get("audience_interest_rationale", "")
+            )[:300]
             if item.get("editorial_review"):
                 option["editorial_review"] = normalize_text(item.get("editorial_review"))
             if item.get("title_en"):
@@ -1073,13 +1129,23 @@ Options:
     for option in options:
         eligible = option.pop("editorial_eligible", None)
         option.pop("editorial_review", None)
+        source_text = option.get("_source_context", "")
+        for field in ("title", "overlay_description", "caption", "summary", "body"):
+            if option.get(field):
+                option[field] = _restore_source_diacritics(option[field], source_text)
         option.pop("_source_context", None)
         option.pop("_archive_capture_at", None)
         option.pop("_source_published_at", None)
         option.pop("_source_url_date", None)
-        if eligible is True and (
+        if (
+            eligible is True
+            and _is_valid_option_title(option.get("title", ""))
+            and not _has_accidental_english_in_portuguese(option, lang)
+            and not _has_internal_editorial_artifact(option)
+            and (
             option.get("source_event_date_verified") is True
             or option.get("source_news_date_verified") is True
+            )
         ):
             reviewed_options.append(option)
     return reviewed_options
@@ -1485,9 +1551,16 @@ def _record_used_external_titles(lang, titles):
 
 def _is_valid_option_title(title):
     text = normalize_text(title)
-    if not text or len(text) > 70:
+    if not text or len(text) > 60:
         return False
     words = text.split()
+    if any(len(word.strip("“”\"'.,;:!?()[]{}")) == 1 and word.lower().strip("“”\"'.,;:!?()[]{}") not in {"a", "e", "o", "à", "á", "é", "ó"} for word in words):
+        return False
+    # Reject unmatched quotation marks left by a partial or malformed headline.
+    if text.count('"') % 2 or text.count("“") != text.count("”"):
+        return False
+    if text.endswith((",", ";", ":", "? e", "? ou", " e", " ou", " de", " do", " da", " dos", " das")):
+        return False
     if re.search(r"…|\.\.\.|^lista (?:d[aeo]s? |com )|^(?:veja|leia|confira)\b|^(?:opinião|editorial|crónica)\s*[:|]", text, flags=re.I):
         return False
     if re.search(r",\s*(?:se|quando|porque)\s+(?:o|a|os|as)\s+[\w-]+$", text, flags=re.I):
@@ -1500,6 +1573,161 @@ def _is_valid_option_title(title):
     if last in _DANGLING_FALLBACK_WORDS:
         return False
     return True
+
+
+def _has_internal_editorial_artifact(option):
+    """Reject pipeline identifiers or instructions leaked into public-facing fields."""
+    fields = ("title", "overlay_description", "caption", "summary", "body", "image_theme")
+    text = _fold_search_token(" ".join(str(option.get(key) or "") for key in fields))
+    patterns = (
+        r"\bsource[_ ]?idx\b",
+        r"\braw data\b",
+        r"\bcandidate[_ ]?(?:id|idx)\b",
+        r"\b(?:source|indice|indice da noticia)\s*#?\s*\d+\b",
+        r"\bmensagem identica a do\b",
+        r"\b(?:triagem|lote)\s*\d+\b",
+        r"\beditorial_(?:eligible|tier|review)\b",
+    )
+    return any(re.search(pattern, text) for pattern in patterns)
+
+
+def _is_high_quality_candidate(option):
+    """Apply a deterministic floor after the model's editorial classification."""
+    if str(option.get("editorial_tier", "")).strip().lower() != "high":
+        return False
+    relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else {}
+    try:
+        score = float(relevance.get("weighted_score", 0))
+        level = int(relevance.get("level", 5))
+    except (TypeError, ValueError):
+        return False
+    audience_scope = normalize_text(option.get("audience_scope", "")).lower()
+    if audience_scope not in {"portugal", "international"}:
+        return False
+    try:
+        audience_interest = float(option.get("audience_interest_score", 0))
+    except (TypeError, ValueError):
+        return False
+    # Keep a material gap between national and international stories. A broad
+    # historical score or an official action does not by itself establish
+    # current editorial interest for readers in Portugal.
+    threshold = 80 if audience_scope == "international" else 55
+    max_level = 2 if audience_scope == "international" else 3
+    audience_threshold = 86 if audience_scope == "international" else 76
+    return (
+        score >= threshold
+        and level <= max_level
+        and audience_interest >= audience_threshold
+    )
+
+
+def _has_accidental_english_in_portuguese(option, lang):
+    if lang != "pt":
+        return False
+    texts = [option.get(key, "") for key in ("title", "overlay_description", "caption", "summary", "body")]
+    normalized = " ".join(_fold_search_token(value) for value in texts if value)
+    # Non-Latin text is almost always an encoding/model-language leak in a
+    # Portuguese social post. Preserve Latin-script names and diacritics.
+    if re.search(r"[\u0400-\u052f\u2e80-\u9fff\uac00-\ud7af]", normalized):
+        return True
+    distinctive_markers = (
+        "relevance", "strengthen", "partners", "member", "introduce",
+        "former", "government", "parliament", "according to", "announces",
+        "approved", "could lead", "would become", "was set to", "vote on",
+        "potentially", "indefinitely", "deployment", "however", "although",
+        "nevertheless", "a first of its kind", "worlds first",
+    )
+    if any(marker in normalized for marker in distinctive_markers):
+        return True
+    english_function_words = re.findall(
+        r"\b(?:the|and|with|from|into|through|was|were|has|have|their|which|whose|"
+        r"after|before|could|would|should|will|while|where|when|that|this|these|those|"
+        r"because|although|between|under|over|against|following|announced|approved|"
+        r"government|parliament|minister|president|calls for|set to|according to)\b",
+        normalized,
+    )
+    return len(english_function_words) >= 2
+
+
+def _restore_source_diacritics(text, source_text):
+    source_words = re.findall(r"[^\W\d_]+(?:['\u2019-][^\W\d_]+)*", str(source_text or ""), flags=re.UNICODE)
+    source_variants = {}
+    for word in source_words:
+        folded = _fold_search_token(word)
+        has_diacritic = any(unicodedata.combining(ch) for ch in unicodedata.normalize("NFD", word))
+        if folded and len(folded) >= 4 and has_diacritic:
+            source_variants.setdefault(folded, set()).add(word)
+    source_by_fold = {
+        folded: next(iter(variants))
+        for folded, variants in source_variants.items()
+        if len(variants) == 1
+    }
+    token_re = re.compile(r"[^\W\d_]+(?:['\u2019-][^\W\d_]+)*", flags=re.UNICODE)
+
+    def replace(match):
+        word = match.group(0)
+        source_word = source_by_fold.get(_fold_search_token(word))
+        if not source_word:
+            return word
+        if word.isupper():
+            return source_word.upper()
+        if word[:1].isupper():
+            return source_word[:1].upper() + source_word[1:]
+        return source_word.lower()
+
+    return token_re.sub(replace, str(text or ""))
+
+
+def _is_stale_or_non_action_story(option, current_date=None):
+    # Judge the headline and summary. Full captions often quote source text
+    # that describes an action that was only planned at the time.
+    title = _fold_search_token(option.get("title", ""))
+    text = _fold_search_token(" ".join(str(option.get(key) or "") for key in ("title", "summary", "overlay_description")))
+    year_match = re.search(r"\b(19|20)\d{2}\b", str(option.get("year") or ""))
+    old_story = bool(current_date and year_match and int(year_match.group(0)) < current_date.year)
+    future_markers = re.search(r"\b(?:vai|vao|ira|irao|devera|deverao|previsto|prevista|previstos|previstas|votara|votarao|votar|votacao|expected|will)\b", title)
+    pending_actions = re.search(r"\b(?:vot|eleic|referend|acordo|aprova|decis|prazo|extinc|encerr|saida|adhes|ades)\w*\b", title)
+    if old_story and future_markers and pending_actions:
+        return True
+    statement_only = re.search(
+        r"\b(?:critica|criticou|acusa|acusou|diz que|disse que|afirma|afirmou|defende|defendeu|"
+        r"alerta|avisou|considera|considerou|pede|pediu|exige|exigiu|solicita|solicitou|"
+        r"propoe|propos|sugere|sugeriu|admite|admitiu|pretende|quer|promete|prev[eê])\b",
+        title,
+    )
+    concrete_action = re.search(
+        r"\b(?:aprov|chumb|conden|proib|decid|rejeit|criou|fech|orden|det|suspend|demit|"
+        r"exoner|agrav|elev|aument|reduz|acion|evacu|interdit|reabert|cort|declara ilegal|"
+        r"implement|aplic|regulament|entrou em vigor|pagou|pagaram|transferiu|transferiram)\w*\b",
+        title,
+    )
+    proposed_action = re.search(
+        r"\b(?:propoe|propos|sugere|sugeriu|pede|pediu|exige|exigiu|solicita|solicitou|"
+        r"pretende|admite|admitiu|quer|promete|prev[eê]|plano|proposta|chama|convoca|"
+        r"convid)\w*\b",
+        title,
+    )
+    concluded_action = re.search(
+        r"\b(?:aprov|chumb|conden|proib|decid|rejeit|implement|aplic|regulament|"
+        r"entrou em vigor|pagou|pagaram|transferiu|transferiram|suspend|fech|revog|"
+        r"criou|determinou|ordenou|interditou|concluiu|nomeou|nomeia|indicou|indica)\w*\b",
+        title,
+    )
+    unrealized_status = re.search(
+        r"\b(?:ainda nao (?:tinha )?(?:sido )?(?:foi )?(?:aplicad|regulamentad|implementad|"
+        r"executad|conclu|aprov)|nao entrou em vigor|nao tinha regulament|nao foi regulament|"
+        r"continua (?:por|sem)|por aplicar|aguarda|pendente|sem regulamentacao)\w*\b",
+        text,
+    )
+    if unrealized_status or (proposed_action and not concluded_action):
+        return True
+    if statement_only and not concrete_action:
+        return True
+    generic_study = re.search(r"\b(?:estudo|relatorio|inquerito)\b", title)
+    recommendation = re.search(r"\b(?:defende|recomenda|sugere|propoe|aconselha)\w*\b", title)
+    if generic_study and recommendation and not concrete_action:
+        return True
+    return False
 
 
 def _planned_campaign_spending(option):
@@ -1528,7 +1756,10 @@ def _history_collides(option, selected_history, current_date=None):
     return False
 
 
-def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None):
+def _rank_all_stories_for_day_single_batch(
+    news_items, lang, feedback_note="", selected_history=None, current_date=None,
+    allow_fallback=True,
+):
     global NVIDIA_DISABLED
 
     if current_date:
@@ -1549,12 +1780,15 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             news_items = publication_dated_items
 
     if NVIDIA_DISABLED or not nvidia_pool.has_keys() or not news_items:
+        if not allow_fallback and current_date:
+            return []
         return prepare_fallback_options(news_items, lang, current_date=current_date)
 
     filtered_items = select_nvidia_candidates(
         news_items, max_total=MAX_NVIDIA_INPUT_ITEMS,
         max_per_year=MAX_NVIDIA_CANDIDATES_PER_YEAR,
     )
+    max_options_for_batch = min(10, len(filtered_items))
 
     payload_items = [
         {
@@ -1586,7 +1820,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         )
     prompt = f"""You are the editorial director of a historical news publication.
 {editorial_target_date_prompt(current_date, lang)}
-I will provide historical news records from previous years that occurred on the exact target calendar day and month stated above. This target date remains the same even if this generation runs on another day.
+I will provide historical news records from previous years that were originally published on the exact target calendar day and month stated above. The event described may have taken place on another date. This target date remains the same even if this generation runs on another day.
 
 Required response language: {lang.upper()}
 
@@ -1594,53 +1828,66 @@ EDITORIAL CRITERIA:
 {get_editorial_profile(lang)}
 
 1. TEMPORAL COHERENCE AND PLAUSIBILITY:
-   - The post must read like a factual news story happening today.
+   - Write a concise, factual historical post. Do not imply that a past event is happening now; the target edition date selects the article's original publication date, not necessarily the event date.
    - NEVER include a year, month, day, or weekday in the title, overlay_description, caption, or summary, even if it is part of the full name of the event or occasion. Write each story timelessly for later historical publication.
    - Avoid unsupported historical absolutes and claims widely known to have been repeated since the source year. Do not call something the first occurrence if it has happened several times since the event in the source.
    - CURRENT AUDIENCE RECOGNITION: Do not assume that past fame still creates interest today. A story about a person must remain recognizable or have strong consequences of its own; institutional decisions and documented effects can matter without relying on the current fame of a former officeholder.
-   - Verify that the event itself occurred on the target calendar day. Distinguish the story/event date from an archive capture, page update, or indexing date; reject a record when its actual event date is unclear or does not match.
-   - If a story concerns an official institutional act by someone who no longer holds that office, refer to the institution or office in title, overlay_description, and caption instead of attributing the act to the former officeholder by name.
+   - Verify that the original article publication date matches the exact target calendar day and month using source metadata or reliable date information. The event described can have a different date; report it accurately when known. Distinguish publication date from archive capture, page update, and indexing date, and reject a record when its original publication date cannot be verified.
+   - If a story concerns an official institutional act by a former officeholder, frame the title around the institution or the office held at that time; do not imply current occupancy or use the person's name alone as the source of relevance.
    - Strictly reject stories centered on personal opinions, diplomatic tours, speeches, warnings, challenges, or political statements by people who are retired, no longer active, or detained/incapacitated.
    - For sports transfers or club membership, reject descriptions that place an athlete at a club they no longer represent, unless the story concerns a lasting rule or market transaction.
 
 2. FACTUAL ACTIONS AND DECLARATIVE OR EPHEMERAL NOISE:
    - Select only events involving a concrete action, official decision, structural change, historical turning point, or meaningful impact.
-   - Strictly reject opinions, praise, accusations, criticism, warnings, challenges, or hypothetical speculation between public figures; internal party disputes, leadership races, conventions, list controversies, or polling; private or family life, relationships, and personal milestones of public figures; routine statistics or administrative reports without a final decision; intermediate competition stages; routine entertainment coverage, commercial promotions, and private celebrity events; and routine administrative or procedural matters such as periodic decree renewals, deadline extensions, minor fee caps, technical updates, routine directives, or distant minor local incidents.
+   - Strictly reject opinions, praise, accusations, criticism, warnings, challenges, hypothetical speculation, requests, demands, protests, appeals, promises, or unimplemented proposals unless the source documents a completed action or a verifiable public consequence that remains relevant; internal party disputes, leadership races, conventions, list controversies, or polling; private or family life, relationships, and personal milestones of public figures; routine statistics or administrative reports without a final decision; intermediate competition stages; routine entertainment coverage, commercial promotions, and private celebrity events; and routine administrative or procedural matters such as periodic decree renewals, deadline extensions, minor fee caps, technical updates, routine directives, or distant minor local incidents.
    - Public crises, disasters, crimes, or deaths may qualify when their collective or historical impact is substantial. Do not use graphic details or overstate the source.
    - An annual or routine approval is not enough on its own: identify the specific measure, who it affects, and its concrete impact. If the record supports only the formal approval, reject it.
    - Verify that any institution, office, or legal regime described still exists or remains in force in the publication context. Do not present an extension or postponement as current when the regime has ended or the institution no longer exists, unless a concrete later consequence remains relevant.
    - Past severity or notoriety alone does not establish current audience relevance. Require lasting consequences, broad historical significance, an important precedent, or demonstrable continuing relevance. Apply the same standard to technical or professional rules affecting a narrow group: they need clearly explained broad public impact, substantial controversy, or a lasting consequence.
    - International stories must identify the participants and concrete substance in the title and summary. Vague references to an old agreement or meeting do not qualify without lasting global significance or current consequences the audience can understand.
 
-3. TWO-LEVEL RELEVANCE HIERARCHY (`editorial_tier`):
+3. CURRENT EDITORIAL INTEREST FOR READERS IN PORTUGAL (SEPARATE FROM HISTORICAL IMPORTANCE):
+   - For every candidate, independently assess how compelling and understandable this specific story is to a present-day general audience in Portugal. A formal decision, an objectively important subject, or a high historical-relevance score does not by itself establish current editorial interest.
+   - Require a concrete, distinctive reason to choose the item over routine coverage: recognizable Portuguese stakes, a meaningful change in people's lives, a consequential institutional outcome, exceptional public impact, a continuing legacy that readers can understand, or a clearly explained unusual development. State that reason in the score rationale and ground it in the supplied source.
+   - Apply a higher bar to international stories. They must have major cross-border consequences, substantial continuing global significance, or unusually strong recognition and relevance for readers in Portugal. An international person's former or current title, past prominence, or importance in their own country is not sufficient by itself.
+   - Apply a recurrence penalty to subjects that regularly recur in the news. Select a recurring subject only when this occurrence has an exceptional, clearly distinct consequence or development; do not let routine public impact, wide coverage, or the general importance of the subject substitute for that distinction. Assess each event on its own merits and keep diversity across the full set.
+   - Exclude a story if its only appeal is that it was once announced, formally approved, once controversial, or important at the time, and the source does not establish a meaningful consequence or development that remains relevant to today's audience.
+   - To be classified as `high`, a Portuguese-audience story must score at least 76/100 for current audience interest; an international story must score at least 86/100. Score conservatively and reject items that do not clear both the historical-relevance and audience-interest floors.
+
+4. TWO-LEVEL RELEVANCE HIERARCHY (`editorial_tier`):
    - Classify each option as `high` or `lower_relevance`.
    - `high` (highest priority): events with broad collective consequences in Portugal, or national/regional Portuguese stories involving familiar people, institutions, places, or disputes and clear public stakes. International stories require substantially greater scale, historical importance, or cross-border effects, such as major geopolitical changes, landmark agreements, or important global turning points.
    - Keep the writing rigorous and measured; do not invent drama.
    - `lower_relevance` (fallback only): stories below the high tier that still have clear audience interest, concrete consequences, or historical meaning. Never use a merely medium or obscure story to fill alternatives when valid high-impact or audience-familiar stories are available, and never label a story high solely to complete the list.
    - Always rank `high` options ahead of `lower_relevance` options.
 
-4. FORMAT AND DIVERSITY:
+5. FORMAT AND DIVERSITY:
    - Valid Portuguese categories: EDUCAÇÃO, ECONOMIA, POLÍTICA, SAÚDE, JUSTIÇA, SOCIEDADE, CULTURA, DESPORTO, CIÊNCIA, TECNOLOGIA, MUNDIAL.
    - STRICT CATEGORIZATION: schools, teachers, universities, and exams are EDUCAÇÃO; the State Budget, taxes, public debt, and tax benefits are ECONOMIA; hospitals, doctors, and epidemics are SAÚDE; courts and sentences are JUSTIÇA.
    - NEVER include a year, month, or day in `title` or `overlay_description`.
-   - `title` must be a complete, self-contained journalistic headline of no more than 70 characters and must not end in an ellipsis. Never truncate a title mechanically: if it is too long, rewrite it more concisely while preserving the necessary person or institution, the action, and its object.
+   - `title` must be a complete, grammatical, self-contained journalistic headline of no more than 60 characters and must not end in an ellipsis. Leave a margin below the technical 70-character ceiling. Proofread the entire title against the full source headline. Never truncate a title mechanically: rewrite it concisely while preserving the necessary person or institution, the action, and its object; reject it if a complete, faithful headline cannot fit.
    - Use correct spelling in the required response language. For Portuguese, use European Portuguese spelling and preserve accents, cedillas, and other diacritics; in every language, preserve diacritics in proper names. Do not reproduce encoding damage; correct a degraded form only when the source context makes the intended spelling unambiguous.
    - When a person's identity is important to the story, use a public name form that identifies them unambiguously, normally including a given name and surname(s). Do not use only a first name unless that is the established and unambiguous public form. Use the same name form consistently in the title, overlay, and caption.
    - Check that the title, overlay_description, caption, and summary all describe the same event and agree with the source. Confirm the reported action, people or institutions, and any legal status from the source itself. If a headline is incomplete, conflicts with the article, or cannot be completed confidently from the source, reject the candidate.
    - Do not select a one-time, definitive, settled decision merely because it was important when first announced. Require lasting consequences, a meaningful later development, substantive controversy, a reversal, or another clear continuing significance.
+   - For a historical anniversary post, do not repeat forecasts, plans, deadlines, or pending stages from the old article as if they are still pending. Establish whether the announced step later occurred, was cancelled, or was superseded; exclude the old preview unless the post is about a substantive later development or continuing consequence.
    - Treat ceremonial or symbolic acts as low-value by default. Select one only when the source establishes substantial public controversy, a concrete institutional consequence, or lasting historical significance.
    - Maximize chronological diversity across all years in the records: select the best options from different eras, with no more than 3 options from one year.
    - Ground each option strictly in one provided RAW DATA item, matching its exact year. Never invent facts.
    - Do not select multiple headlines about the same entity, sector, or category on the same day.
 
-Return a JSON object with an `options` array containing exactly 10 options, each with these keys:
+Return a JSON object with an `options` array containing at most {max_options_for_batch} candidates. This is a competitive selection: do not create an option for every input record. Return only the strongest eligible stories in this batch and omit weaker records. Each candidate has these keys:
 {{
   "options": [
     {{
+      "source_idx": "Exact integer idx of this option's supporting RAW DATA record",
       "year": "YYYY",
       "category": "ONE PORTUGUESE CATEGORY",
       "editorial_tier": "high or lower_relevance",
-      "title": "Complete headline, max 70 characters, no date/year",
+  "audience_scope": "portugal or international",
+      "audience_interest_score": "integer 0-100: current interest to a general audience in Portugal, assessed independently of historical importance",
+      "audience_interest_rationale": "one concise source-grounded sentence explaining the distinct current audience interest",
+      "title": "Complete headline, max 60 characters, no date/year",
       "highlight_text": "Empty string or 1-3 words from title",
       "overlay_description": "Timeless one-sentence context; no dates/years/hashtags",
       "image_theme": "2-5 word visual search query",
@@ -1653,32 +1900,35 @@ Return a JSON object with an `options` array containing exactly 10 options, each
   ]
 }}
 
-Before returning, verify that there are 10 distinct, eligible options, with enough quality and topic diversity for the application to distribute five alternatives to each of the two daily slots. Replace any incomplete, unsupported, duplicated, mismatched, or below-threshold option with another valid record from RAW DATA. Do not invent or misstate facts to reach the count; if the source set truly cannot support 10 eligible options, return only supported options so the completeness check can flag the shortage.
+Before returning, select at most {max_options_for_batch} distinct candidate options from this batch. Compare the records against one another and choose only the strongest. Make every candidate meet the same editorial threshold; do not lower quality to fill the reserve. Do not invent or misstate facts. Return only options grounded in a record from this batch.
 
 Editorial review feedback:
 {normalized_feedback or "No extra feedback provided."}
 {history_exclusion_note}
+For every option, copy `source_idx` from exactly one RAW DATA record. The title, summary, caption, and source excerpt must all refer to that same record; never combine details from different records.
 RAW DATA:
 {json.dumps(payload_items, ensure_ascii=False)}
     """
     
-    max_retries = 3
+    max_retries = 3 if allow_fallback else 1
     for attempt in range(max_retries):
         if not nvidia_pool.has_keys():
             break
         try:
-            response_text = nvidia_pool.chat_json(prompt, model=NVIDIA_MODEL, timeout=240)
+            payload = _cached_editorial_payload(
+                prompt,
+                lang,
+                current_date,
+                "selection",
+                batch_number=0,
+                call=lambda: nvidia_pool.chat_json(prompt, model=NVIDIA_MODEL, timeout=240),
+            )
             save_key_status_to_file()
-            payload = json.loads(response_text or "{}")
             if isinstance(payload, dict):
                 options = payload.get("options", [])
             else:
                 options = payload if isinstance(payload, list) else []
             if isinstance(options, list):
-                candidates_by_year = {}
-                for item in filtered_items:
-                    candidates_by_year.setdefault(str(item.get("year") or item.get("date", ""))[:4], []).append(item)
-
                 def _option_tokens(text):
                     return set(re.findall(r"[a-záâãéêíóôõúç]{4,}", normalize_text(text).lower()))
 
@@ -1687,7 +1937,20 @@ RAW DATA:
                     if not isinstance(option, dict):
                         continue
                     option["year"] = normalize_text(option.get("year", ""))
-                    option["category"] = normalize_text(option.get("category", ""), uppercase=True)
+                    inferred_category = infer_category_from_text(
+                        f"{option.get('title', '')} {option.get('summary', '')} {option.get('caption', '')}", lang
+                    )
+                    model_category = normalize_text(option.get("category", ""), uppercase=True)
+                    pt_categories = {
+                        "EDUCAÇÃO", "ECONOMIA", "POLÍTICA", "SAÚDE", "JUSTIÇA", "SOCIEDADE",
+                        "CULTURA", "DESPORTO", "CIÊNCIA", "TECNOLOGIA", "MUNDIAL",
+                    }
+                    en_categories = {
+                        "EDUCATION", "ECONOMY", "POLITICS", "HEALTH", "JUSTICE", "SOCIETY",
+                        "CULTURE", "SPORTS", "SCIENCE", "TECHNOLOGY", "WORLD",
+                    }
+                    allowed_categories = pt_categories if lang == "pt" else en_categories
+                    option["category"] = model_category if model_category in allowed_categories else inferred_category
                     option["title"] = normalize_text(option.get("title", ""))
                     option["title_en"] = normalize_text(option.get("title_en", ""))
                     option["highlight_text"] = normalize_text(option.get("highlight_text", ""))
@@ -1695,6 +1958,16 @@ RAW DATA:
                     option["image_theme"] = normalize_text(option.get("image_theme", ""))
                     option["caption"] = normalize_text(option.get("caption", ""))
                     option["summary"] = normalize_text(option.get("summary", ""))
+                    option["audience_scope"] = normalize_text(option.get("audience_scope", "")).lower()
+                    try:
+                        option["audience_interest_score"] = max(
+                            0, min(100, int(option.get("audience_interest_score")))
+                        )
+                    except (TypeError, ValueError):
+                        option["audience_interest_score"] = 0
+                    option["audience_interest_rationale"] = normalize_text(
+                        option.get("audience_interest_rationale", "")
+                    )[:300]
                     option["summary_en"] = normalize_text(option.get("summary_en", ""))
                     option["body_en"] = normalize_text(option.get("body_en", ""))
                     relevance = normalize_relevance(option.get("relevance"))
@@ -1707,34 +1980,31 @@ RAW DATA:
                     if not _is_valid_option_title(option["title"]):
                         print(f"[pregen] titulo invalido descartado: {option['title'][:60]} ({option['year']})")
                         continue
+                    if _is_stale_or_non_action_story(option, current_date):
+                        print(f"[pregen] opcao pendente, declarativa ou sem acao concreta descartada: {option['title'][:60]} ({option['year']})")
+                        continue
+                    if _has_internal_editorial_artifact(option):
+                        print(f"[pregen] artefacto interno na opcao descartado: {option['title'][:60]} ({option['year']})")
+                        continue
                     # Ligar a opção à notícia candidata correspondente (ano +
                     # palavras partilhadas) e resolver a captura wayback —
                     # opções desancoradas (ex.: alucinações da IA) são
                     # descartadas: sem artigo real não há snapshot nem fonte.
                     option["article_url"] = ""
-                    pool = candidates_by_year.get(option["year"][:4], [])
+                    try:
+                        source_idx = int(option.get("source_idx"))
+                    except (TypeError, ValueError):
+                        source_idx = -1
+                    if not (0 <= source_idx < len(filtered_items)):
+                        print(f"[pregen] opção sem source_idx válido descartada: {option['title'][:60]} ({option['year']})")
+                        continue
+                    best = filtered_items[source_idx]
+                    if str(best.get("year") or best.get("date", ""))[:4] != option["year"][:4]:
+                        print(f"[pregen] ano não corresponde ao source_idx: {option['title'][:60]} ({option['year']})")
+                        continue
                     opt_tokens = _option_tokens(f"{option.get('title', '')} {option.get('summary', '')}")
-                    best, best_score = None, 0
-                    for candidate in pool:
-                        score = len(opt_tokens & _option_tokens(build_editorial_context(candidate)))
-                        if score > best_score:
-                            best, best_score = candidate, score
-                    if best and best_score >= 2:
-                        # Entre candidatos do MESMO evento (score empatado),
-                        # preferir a fonte com mais conteúdo e sem paywall.
-                        FREE_SOURCES = {"publico.pt", "rtp.pt", "sicnoticias.pt", "dn.pt", "jn.pt", "observador.pt", "noticiasaominuto.com"}
-                        PAYWALLED = {"expresso.pt", "sabado.pt", "visao.pt", "activa.pt", "maxima.pt", "exameinformatica.pt"}
-                        best_domain = normalize_text(best.get("domain") or "")
-                        if best_domain in PAYWALLED:
-                            for candidate in pool:
-                                if candidate is best:
-                                    continue
-                                c_score = len(opt_tokens & _option_tokens(build_editorial_context(candidate)))
-                                c_domain = normalize_text(candidate.get("domain") or "")
-                                if c_score >= best_score and c_domain in FREE_SOURCES:
-                                    best = candidate
-                                    best_domain = c_domain
-                                    break
+                    best_score = len(opt_tokens & _option_tokens(build_editorial_context(best)))
+                    if best_score >= 2:
                         headline_tokens = _option_tokens(extract_item_headline(best))
                         title_tokens = _option_tokens(option.get("title", ""))
                         shared_tokens = title_tokens & headline_tokens
@@ -1754,7 +2024,10 @@ RAW DATA:
                         # Proveniência do candidato (chip Jornal/Perfil/Wikipédia).
                         option["source_platform"] = normalize_text(best.get("source_platform"))
                         option["source_profile"] = normalize_text(best.get("source_profile"))
-                        option["_source_context"] = normalize_text(best.get("global_context") or best.get("snippet") or "")
+                        option["_source_context"] = normalize_text(
+                            f"Original headline: {extract_item_headline(best)}\n"
+                            f"{best.get('global_context') or best.get('snippet') or ''}"
+                        )
                         option["_archive_capture_at"] = normalize_text(best.get("archive_capture_at", ""))
                         option["_source_published_at"] = normalize_text(best.get("source_published_at", ""))
                         option["_source_url_date"] = normalize_text(best.get("source_url_date", ""))
@@ -1782,24 +2055,26 @@ RAW DATA:
                             opt["conditional_trigger"] = trig
                             cond_options.append(opt)
                         else:
-                            topic = extract_macro_topic(
-                                opt.get("title", ""), opt.get("summary", ""), opt.get("category", "")
-                            )
-                            tokens = _option_tokens(opt.get("title", ""))
-                            if topic and topic in regular_topics:
-                                print(f"[pregen] tema repetido descartado: {opt.get('title', '')[:72]} ({topic})")
-                                continue
-                            if any(len(tokens & existing) >= 3 for existing in regular_token_sets):
-                                print(f"[pregen] notícia repetida descartada: {opt.get('title', '')[:72]}")
-                                continue
                             opt["conditional_trigger"] = ""
-                            regular_options.append(opt)
-                            if topic:
-                                regular_topics.add(topic)
-                            regular_token_sets.append(tokens)
+                        topic = extract_macro_topic(
+                            opt.get("title", ""), opt.get("summary", ""), opt.get("category", "")
+                        )
+                        tokens = _option_tokens(opt.get("title", ""))
+                        if topic and topic in regular_topics:
+                            print(f"[pregen] tema repetido descartado: {opt.get('title', '')[:72]} ({topic})")
+                            continue
+                        if any(len(tokens & existing) >= 3 for existing in regular_token_sets):
+                            print(f"[pregen] notícia repetida descartada: {opt.get('title', '')[:72]}")
+                            continue
+                        # Conditional status enriches discovery but does not
+                        # silently remove a valid option from the ten-post pool.
+                        regular_options.append(opt)
+                        if topic:
+                            regular_topics.add(topic)
+                        regular_token_sets.append(tokens)
                     if cond_options:
                         save_new_conditional_options(cond_options, lang, current_date)
-                    if len(regular_options) < 10:
+                    if allow_fallback and len(regular_options) < 10:
                         existing_titles = {normalize_text(o.get("title", "")) for o in regular_options}
                         existing_token_sets = list(regular_token_sets)
                         existing_topics = set(regular_topics)
@@ -1871,8 +2146,246 @@ RAW DATA:
                 time.sleep(2)
             else:
                 print(f"[{lang}] Falha na pre-geracao apos {max_retries} tentativas: {e}")
+                if not allow_fallback:
+                    return []
                 return prepare_fallback_options(news_items, lang, current_date=current_date)
     return prepare_fallback_options(news_items, lang, current_date=current_date)
+
+
+def _triage_all_dated_candidates(dated_items, lang, current_date):
+    """Score every date-confirmed source with compact metadata before full review."""
+    try:
+        triage_batch_size = int(os.environ.get("PREGENERATOR_TRIAGE_BATCH_SIZE", "40"))
+    except ValueError:
+        triage_batch_size = 40
+    triage_batch_size = min(60, max(20, triage_batch_size))
+    # Interleave years before chunking so retrieval order cannot leave entire
+    # eras out of a triage request.
+    by_year = {}
+    for item in dated_items:
+        year = str(item.get("year") or item.get("date", ""))[:4]
+        by_year.setdefault(year, []).append(item)
+    years = sorted(by_year, key=lambda value: (value >= "2015", value), reverse=True)
+    balanced = []
+    depth = max((len(items) for items in by_year.values()), default=0)
+    for index in range(depth):
+        for year in years:
+            if index < len(by_year[year]):
+                balanced.append(by_year[year][index])
+
+    shortlisted = []
+    for batch_start in range(0, len(balanced), triage_batch_size):
+        batch = balanced[batch_start:batch_start + triage_batch_size]
+        payload_items = [
+            {
+                "idx": index,
+                "year": str(item.get("year") or item.get("date", ""))[:4],
+                "source": build_editorial_context(item),
+            }
+            for index, item in enumerate(batch)
+        ]
+        prompt = f"""You are conducting the first editorial triage for a historical news publication.
+{editorial_target_date_prompt(current_date, lang)}
+Required language for reasoning: {lang.upper()}.
+
+Editorial profile:
+{get_editorial_profile(lang)}
+
+Assess every source in this batch against the profile and against the target calendar date. Rank only stories with a concrete event, a clear and continuing reason to interest readers in Portugal, and enough source evidence to support a later full post. International stories need substantially greater scale or lasting consequences than national stories. Exclude routine, merely ceremonial, opinion-led, obsolete-status, completed one-off, weakly relevant, promotional, list-based, or incomplete stories. Do not turn a past plan or vote into a current event. Treat former officeholders and expired institutions accurately. Do not reject an entire subject area merely because it recurs; assess each event on its own merits and favor distinct stories over routine repetition.
+
+Review every record provided before ranking. Return every record exactly once in descending preference, with its exact integer `idx`, integer `score` from 1 to 5, and a concise reason of at most eight words. Do not rewrite headlines or add facts. The score is a relative triage aid, not proof; score weak items low rather than promoting them to fill the review queue.
+Return only JSON: {{"ranked": [{{"idx": 0, "score": 5, "reason": "..."}}]}}.
+
+Records:
+{json.dumps(payload_items, ensure_ascii=False)}
+"""
+        batch_no = batch_start // triage_batch_size + 1
+        print(
+            f"[{lang}][Triagem] Lote {batch_no}: a analisar todos os registos "
+            f"{batch_start + 1}-{batch_start + len(batch)} de {len(balanced)}."
+        )
+        try:
+            payload = _cached_editorial_payload(
+                prompt,
+                lang,
+                current_date,
+                "triage",
+                batch_number=batch_no,
+                call=lambda: nvidia_pool.chat_json(prompt, model=NVIDIA_MODEL, timeout=240),
+            )
+            ranked = payload.get("ranked", []) if isinstance(payload, dict) else []
+        except Exception as exc:
+            print(f"[{lang}][Triagem] Lote {batch_no} sem classificação válida: {exc}")
+            ranked = []
+        used = set()
+        batch_ranked = []
+        for row in ranked if isinstance(ranked, list) else []:
+            if not isinstance(row, dict):
+                continue
+            try:
+                idx = int(row.get("idx"))
+                score = max(1, min(5, int(row.get("score", 1))))
+            except (TypeError, ValueError):
+                continue
+            if not (0 <= idx < len(batch)) or idx in used:
+                continue
+            used.add(idx)
+            batch_ranked.append((score, idx, normalize_text(row.get("reason", ""))))
+        batch_ranked.sort(key=lambda row: row[0], reverse=True)
+        for missing_idx in range(len(batch)):
+            if missing_idx not in used:
+                batch_ranked.append((0, missing_idx, ""))
+        for score, idx, reason in batch_ranked:
+            shortlisted.append({"item": batch[idx], "triage_score": score, "triage_reason": reason})
+
+        # Missing or malformed scores remain at the bottom of the review
+        # queue instead of silently excluding date-confirmed source records.
+
+    shortlisted.sort(key=lambda row: row["triage_score"], reverse=True)
+    return [row["item"] for row in shortlisted]
+
+
+def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None):
+    """Review a day in small, recoverable batches and join valid options.
+
+    The source set is filtered only by verified original publication date, then
+    locally prioritized across years. Each model call sees a small batch; a
+    failed or incomplete batch does not discard work from other batches.
+    """
+    if not news_items or not current_date or not nvidia_pool.has_keys():
+        return []
+
+    dated_items = [
+        item for item in news_items
+        if _source_publication_date_matches(item, current_date)
+    ]
+    if len(dated_items) < 10:
+        print(
+            f"[{lang}][Data da notícia] Só {len(dated_items)} artigos têm data original "
+            f"confirmada em {current_date.month:02d}-{current_date.day:02d}; "
+            "não vou preencher a lista com capturas sem data verificada."
+        )
+        return []
+
+    ordered_candidates = _triage_all_dated_candidates(dated_items, lang, current_date)
+    if not ordered_candidates:
+        print(f"[{lang}][Triagem] Nenhum candidato chegou à revisão detalhada.")
+        return []
+    try:
+        batch_size = int(os.environ.get("PREGENERATOR_REVIEW_BATCH_SIZE", "30"))
+    except ValueError:
+        batch_size = 30
+    batch_size = min(30, max(16, batch_size))
+    try:
+        configured_candidate_limit = int(os.environ.get("PREGENERATOR_REVIEW_MAX_CANDIDATES", "0"))
+    except ValueError:
+        configured_candidate_limit = 0
+    max_candidates = (
+        min(len(ordered_candidates), max(batch_size, configured_candidate_limit))
+        if configured_candidate_limit > 0 else len(ordered_candidates)
+    )
+
+    accepted = []
+    seen_urls = set()
+    seen_titles = set()
+    candidate_limit = ordered_candidates[:max_candidates]
+    for batch_start in range(0, len(candidate_limit), batch_size):
+        batch = candidate_limit[batch_start:batch_start + batch_size]
+        if not batch:
+            continue
+        batch_number = batch_start // batch_size + 1
+        print(
+            f"[{lang}][Revisão por lotes] Lote {batch_number}: "
+            f"candidatos {batch_start + 1}-{batch_start + len(batch)} de {len(candidate_limit)}; "
+            f"{len(accepted)} opções nacionais/de alta relevância reunidas."
+        )
+        batch_options = _rank_all_stories_for_day_single_batch(
+            batch,
+            lang,
+            feedback_note=feedback_note,
+            selected_history=selected_history,
+            current_date=current_date,
+            allow_fallback=False,
+        )
+        batch_added = 0
+        for option in batch_options or []:
+            if not isinstance(option, dict):
+                continue
+            title = normalize_text(option.get("title", ""))
+            quality_ok = _is_high_quality_candidate(option)
+            if (
+                not _is_valid_option_title(title)
+                or _has_accidental_english_in_portuguese(option, lang)
+                or _has_internal_editorial_artifact(option)
+                or _is_stale_or_non_action_story(option, current_date)
+                or not quality_ok
+                or not (
+                    option.get("source_event_date_verified") is True
+                    or option.get("source_news_date_verified") is True
+                )
+            ):
+                if not quality_ok:
+                    relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else {}
+                    print(
+                        f"[pregen] relevância abaixo do limiar: {title[:60]} "
+                        f"(scope={option.get('audience_scope') or 'ausente'}, "
+                        f"tier={option.get('editorial_tier') or 'ausente'}, "
+                        f"score={relevance.get('weighted_score', 'ausente')}, "
+                        f"interesse_atual={option.get('audience_interest_score', 'ausente')}, "
+                        f"nível={relevance.get('level', 'ausente')})"
+                    )
+                continue
+            url_key = normalize_text(option.get("article_url", "")).casefold()
+            title_key = _fold_search_token(title)
+            if (url_key and url_key in seen_urls) or title_key in seen_titles:
+                continue
+            option["title"] = title
+            option["conditional_trigger"] = normalize_text(option.get("conditional_trigger", ""))
+            accepted.append(option)
+            batch_added += 1
+            if url_key:
+                seen_urls.add(url_key)
+            seen_titles.add(title_key)
+        print(
+            f"[{lang}][Revisão por lotes] Lote {batch_number}: "
+            f"+{batch_added}; total {len(accepted)} opções fortes."
+        )
+        if len(accepted) >= 10:
+            import copy
+            trial_history = copy.deepcopy(selected_history or [])
+            trial_slots = select_diverse_slot_options(
+                accepted, current_date, trial_history, [1, 2]
+            )
+            if all(len(trial_slots.get(slot, [])) >= 5 for slot in (1, 2)):
+                print(
+                    f"[{lang}][Revisão por lotes] Dez opções de alta relevância "
+                    "já podem ser distribuídas em cinco por slot."
+                )
+                break
+
+    def option_priority(option):
+        tier = 0 if str(option.get("editorial_tier", "")).lower() == "high" else 1
+        relevance = (option.get("relevance") or {}).get("weighted_score", 0)
+        try:
+            relevance = float(relevance)
+        except (TypeError, ValueError):
+            relevance = 0.0
+        return tier, -relevance
+
+    accepted.sort(key=option_priority)
+    for option in accepted:
+        relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else {}
+        print(
+            f"[{lang}][Opção forte] {option.get('year', '')} | "
+            f"{option.get('title', '')} | relevância={relevance.get('weighted_score', '')} | "
+            f"interesse_atual={option.get('audience_interest_score', '')}"
+        )
+    if len(accepted) < 10:
+        print(
+            f"[{lang}][Revisão por lotes] Foram reunidas {len(accepted)}/10 opções "
+            f"de alta relevância após percorrer {len(candidate_limit)} candidatos triados."
+        )
+    return accepted
 
 
 def _event_date_is_in_evidence(evidence, event_date):
@@ -2830,6 +3343,12 @@ def regenerate_marked_posts(pending_posts):
             print(f"[{lang}] Falha da IA em {date_str}.")
             continue
 
+        options_list = [
+            option for option in options_list
+            if _is_valid_option_title(option.get("title", ""))
+            and not _has_accidental_english_in_portuguese(option, lang)
+            and not _is_stale_or_non_action_story(option, post_date)
+        ]
         if len(options_list) < 10:
             print(
                 f"[{lang}] Apenas {len(options_list)}/10 opções passaram a validação de data e elegibilidade. "
@@ -3996,7 +4515,7 @@ def build_selected_history(pending_posts, lang="pt"):
     """Reconstrói decisões editoriais desde o início do projeto público."""
     history = []
     for p in editorial_queue(pending_posts):
-        if p.get("lang", "pt") != lang or p.get("status") == "skip":
+        if p.get("lang", "pt") != lang or str(p.get("status", "pending")).lower() not in {"approved", "published"}:
             continue
         opts = p.get("options") or []
         sel = int(p.get("selected_option", 0) or 0)
@@ -4088,7 +4607,7 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
             score += 18
         if any(act in c_norm for act in [
             "chumbado", "aprova", "isenta", "proibe", "extincao", "fecho de",
-            "corte de", "greve nacional", "obras urgentes", "entra em vigor",
+            "corte de", "obras urgentes", "entra em vigor",
             "eleito", "primeira emissao", "nacionaliza", "resgate",
         ]):
             score += 12
