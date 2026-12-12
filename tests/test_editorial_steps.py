@@ -29,6 +29,18 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_alternate_provider_can_run_during_regular_nvidia_cooldown(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "EDITORIAL_AI_PROVIDER": "nvidia"}), \
+             patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv, "_NVIDIA_INTERVAL", 60), \
+             patch.object(nv, "_NVIDIA_LAST_REQUEST_STARTED", 495), \
+             patch.object(nv, "_GEMINI_LAST_REQUEST_STARTED", 0), \
+             patch.object(nv.requests, "post", side_effect=AssertionError("unexpected NVIDIA call")), \
+             patch.object(nv, "_gemini_chat_json", return_value="{}") as gemini, \
+             patch("time.monotonic", return_value=500), patch("time.sleep") as sleep:
+            self.assertEqual(nv.NvidiaKeyPool(["test"]).chat_json("one"), "{}")
+            gemini.assert_called_once()
+            sleep.assert_not_called()
+
     def test_rate_limit_defers_nvidia_while_gemini_is_available(self):
         reply = SimpleNamespace(status_code=429, headers={"Retry-After":"120"},
                                 json=lambda: {"error": {"message":"rate limit"}})

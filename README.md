@@ -43,10 +43,10 @@ As origens acompanhadas (jornais, revistas e perfis da internet) ficam registada
 ## Como os dados circulam
 
 1. Os índices CDXJ públicos do Arquivo.pt são filtrados para os jornais e revistas acompanhados (`recolher_cdxj_*.cmd`);
-2. O `pregenerator` procura candidatos para cada data (blocos locais `pt/MM-DD.json` e/ou Arquivo.pt), pede à IA (NVIDIA) 10 opções com categorias, títulos PT/EN, descrição e **pontuação de relevância**;
-3. **Grounding obrigatório**: cada opção tem de ficar ancorada a uma captura wayback real (CDX/textsearch do Arquivo.pt); opções desancoradas — como o antigo falso "Ronaldo lidera a I Liga" — são descartadas;
+2. O `pregenerator` reúne os artigos disponíveis com publicação confirmada para o dia e mês pedidos em anos anteriores. Elimina duplicados e envia todos os restantes para triagem editorial, com a data da edição explícita.
+3. A análise aprofundada começa pelos mais bem classificados. Uma revisão independente compara os factos com a fonte. A redação recebe as opções selecionadas e o sistema recorre às reservas se faltarem alternativas válidas para formar dois grupos de cinco.
 4. As opções ficam em `pending_posts.json` para revisão (images/`review`, `review_pt.html`) e podem ser aprovadas, ignoradas ou regeneradas;
-5. O `publisher` publica apenas posts aprovados no Instagram e no Facebook (feed + stories) e regista os permalinks;
+5. Após aprovação, o sistema prepara os textos finais em português e inglês das opções escolhidas. O `publisher` publica apenas posts aprovados no Instagram e no Facebook e regista os permalinks.
 6. `build_site.py` combina posts, métricas, imagens e o índice de eventos em `site/data/news.json`, gera páginas (incluindo snapshots via `collect_snapshots.py`) e analisa cada foto com a Gemini (ponto focal, caras, texto incorporado, adequação a banner/capa); as páginas de rota são geradas a partir da shell principal `site/index.html`, cada uma já com a sua vista ativa, para a página inicial não aparecer no refresh de outra página;
 7. O carrossel tem **tempo de permanência** (`carrossel_estado.json`): cada notícia fica ~8 dias e é depois substituída por outra — sem ser apagada do site.
 
@@ -60,6 +60,25 @@ Os CDXJ são índices de metadados do Arquivo.pt (endereços, datas de captura, 
 - Após a primeira recolha: `reconstruir_cobertura_cdxj.cmd` (datas de cobertura por fonte + rebuild do site);
 - Coleções concretas: `python -u build_arquivo_cdxj_index.py --collections AWP30.cdxj --start-year 1996 --end-year 2026`;
 - Sincronização com S3/R2 (usado pelo worker do backend): `sync_cdxj_storage.py`.
+
+### Cobertura do índice de publicação
+
+Uma captura CDXJ identifica uma visita do arquivo. O dia de captura e as datas no endereço ajudam a encontrar páginas. Só uma data original sustentada pela própria página torna o artigo elegível. Datas contraditórias ficam para revisão. O índice SQLite guarda a prova da data, o título, um excerto factual, entidades, temas, tipo de conteúdo e identificadores de duplicados. A relevância é reavaliada por edição.
+
+Comandos independentes para a pasta local do arquivo
+
+```powershell
+python archive_routes.py D:\arquivo_cdxj
+python backfill_archive_news.py D:\arquivo_cdxj --cache arquivo_cache.db
+python backfill_archive_news.py D:\arquivo_cdxj --cache D:\arquivo_cdxj\archive_replay_http.sqlite
+python archive_scan.py D:\arquivo_cdxj --limit 100
+python archive_index_report.py D:\arquivo_cdxj
+python archive_routes.py D:\arquivo_cdxj --export-indexed
+```
+
+`archive_scan.py` consulta o Arquivo.pt por etapas, sem chamadas a modelos remotos. Cada execução retoma a leitura por ficheiro, incluindo endereços sem indicação de data, e volta a tentar falhas transitórias. O limite controla o trabalho de cada execução. O relatório separa a cobertura dos CDXJ da quantidade de páginas realmente verificadas.
+
+`publication_routes/indexed.gz` contém apenas endereços, instantes de captura e o dia a consultar. Depois de o ficheiro ser atualizado no Hugging Face, uma máquina sem o índice local pode recuperar as mesmas páginas e voltar a validar a publicação. O comando de exportação só grava o ficheiro local.
 
 ## Popular o site (geração local)
 

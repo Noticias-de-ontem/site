@@ -7,11 +7,36 @@ import unittest
 from unittest.mock import patch
 
 from archive_news_index import ArchiveNewsIndex
-from archive_page import extract_article
-from archive_routes import build, export_all, export_day, other_captures
+from archive_page import clean, extract_article
+from archive_routes import build, export_all, export_day, export_indexed, indexed_captures, other_captures
 
 
 class ArchiveFactsTests(unittest.TestCase):
+    def test_missing_snapshots_expire_and_do_not_consume_hourly_retries(self):
+        import http_cache
+        import sqlite3
+        from contextlib import closing
+        from archive_news_index import retry_time
+        with patch("time.time", return_value=100):
+            self.assertEqual(retry_time("no_article"), 0)
+            self.assertEqual(retry_time("ReadTimeout"), 3700)
+            self.assertEqual(retry_time("http_404"), 100 + 86400 * http_cache.CACHE_EXPIRY_DAYS)
+        path = self.root / "cache.db"
+        with patch.object(http_cache, "CACHE_DB", str(path)), \
+             patch.object(http_cache.requests, "get") as fetch, patch.object(http_cache, "random_chance_prune", return_value=False):
+            http_cache.init_db()
+            url = "https://arquivo.pt/example"
+            with closing(sqlite3.connect(path)) as db:
+                db.execute("INSERT INTO http_cache(cache_key,status_code) VALUES(?,404)", (url,))
+                db.commit()
+                self.assertEqual(http_cache.cached_get(url).status_code, 404)
+                fetch.assert_not_called()
+                db.execute("UPDATE http_cache SET created_at='2000-01-01'")
+                db.commit()
+            fetch.return_value = http_cache.CachedResponse(b"text", 200, url)
+            self.assertEqual(http_cache.cached_get(url).status_code, 200)
+            fetch.assert_called_once()
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -172,6 +197,74 @@ class ArchiveFactsTests(unittest.TestCase):
             self.assertEqual(len(pointers), 1)
             self.assertEqual(pointers[0]["url"], expected_url)
             self.assertNotIn("summary", pointers[0])
+
+    def test_legacy_print_byline_requires_consistent_weekday_and_host(self):
+        url = "https://jornal.publico.pt/arquivo"
+        def read(weekday, host=url, extra=""):
+            return extract_article(f"""<title>Edição antiga do jornal</title>{extra}
+                <p><a name="topo"><strong>Uma decisão com consequências nacionais</strong></a>
+                <sup>{weekday}, 11 de Dezembro de 2000</sup></p>
+                <p>O Parlamento alterou a legislação que regula o acesso aos serviços em todo o país.</p>""".encode(),
+                host, self.stamp)
+        item = read("Segunda-feira")
+        self.assertEqual(item["source_published_at"], "2000-12-11")
+        self.assertEqual(item["source_date_evidence"], "byline:publico-print")
+        self.assertEqual(item["title"], "Uma decisão com consequências nacionais")
+        self.assertTrue(item["ai_summary"].startswith("O Parlamento"))
+        self.assertFalse(read("Terça-feira")["source_published_at"])
+        self.assertFalse(read("Segunda-feira", self.url)["source_published_at"])
+        self.assertEqual(read("Segunda-feira", extra='<meta name="pubdate" content="2000-12-12">')
+                         ["source_date_status"], "conflict")
+        self.assertEqual(clean("\x93Aten\u00adção\x94\u200b"), "“Atenção”")
+
+    def test_portable_index_is_only_a_fetch_hint_and_replays_every_known_pointer(self):
+        from publisher import _capture_candidate, _replay_waves
+        index = ArchiveNewsIndex(self.root / "archive_news_metadata.sqlite")
+        page = self.page('<meta name="pubdate" content="2022-01-05">')
+        for i in range(3):
+            index.put(dict(page, url=f"https://legacy.example/{i}"))
+        export_indexed(self.root)
+        self.assertEqual(list(indexed_captures(self.root, 1, 6)), [])
+        records = list(indexed_captures(self.root, 1, 5))
+        self.assertEqual(len(records), 3)
+        self.assertEqual(set(records[0]), {"route_day", "url", "timestamp"})
+        items = [_capture_candidate(row, None, set(), 1, 5, indexed=True) for row in records]
+        self.assertTrue(all(i["verified_pointer"] and "source_published_at" not in i for i in items))
+        seen = []
+        def replay(art):
+            seen.append(art["url"])
+            return dict(page, url=art["url"], source_published_at="2022-01-04"), ""
+        self.assertEqual(next(_replay_waves(items, [], self.index, replay, 1, 5, 1)), [])
+        self.assertEqual(len(seen), 3)
+
+    def test_full_scan_resumes_and_retries_without_date_or_url_filters(self):
+        from archive_scan import scan
+        path = self.root / "2022" / "01-06.cdxj"
+        path.parent.mkdir()
+        def line(i):
+            return f'org {self.stamp} {json.dumps({"url": f"https://legacy.example/{i}"})}\n'
+        path.write_text("".join(line(i) for i in range(4)), encoding="utf-8")
+        seen = []
+        def replay(art):
+            seen.append(art["url"].split("/")[-1])
+            if len(seen) == 1:
+                return None, "http_429"
+            page = self.page('<meta name="pubdate" content="2022-01-05">')
+            return dict(page, url=art["url"]), ""
+        self.assertEqual(scan(self.root, 4, replay, pause=0)["requests"], 1)
+        self.assertEqual(scan(self.root, 2, replay, pause=0)["requests"], 2)
+        self.assertEqual(seen, ["0", "1", "2"])
+        index = ArchiveNewsIndex(self.root / "archive_news_metadata.sqlite")
+        with index._connection() as db:
+            db.execute("UPDATE replay_attempts SET retry_after=0")
+            db.execute("UPDATE scan_retries SET retry_at=0")
+        self.assertEqual(scan(self.root, 4, replay, pause=0)["requests"], 2)
+        self.assertEqual(scan(self.root, 4, replay, pause=0)["requests"], 0)
+        self.assertEqual(len(list(index.for_day(1, 5))), 4)
+        self.assertEqual(list(index.for_day(1, 6)), [])
+        path.write_text(line(1) + line(4), encoding="utf-8")
+        self.assertEqual(scan(self.root, 5, replay, pause=0)["requests"], 1)
+        self.assertEqual(seen[-1], "4")
 
     def test_processed_and_failed_pages_do_not_starve_new_candidates(self):
         from publisher import _replay_waves

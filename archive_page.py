@@ -10,6 +10,9 @@ from lxml import html as dom
 
 from archive_routes import date_hint
 
+_TYPOGRAPHY = {n: bytes([n]).decode("cp1252", errors="ignore") for n in range(128, 160)}
+_TYPOGRAPHY.update(dict.fromkeys(map(ord, "\u00ad\u200b\u2060\ufeff"), None))
+
 
 def clean(value):
     text = " ".join(html.unescape(str(value or "")).split())
@@ -20,7 +23,7 @@ def clean(value):
                 break
             except UnicodeError:
                 continue
-    return unicodedata.normalize("NFC", text).strip()
+    return unicodedata.normalize("NFC", text.translate(_TYPOGRAPHY)).strip()
 
 
 def iso_day(value):
@@ -36,8 +39,38 @@ PUBLICATION_FIELDS = (
 )
 DATE_SOURCES = {"meta:" + k for k in PUBLICATION_FIELDS} | {
     "jsonld:datePublished", "time:published", "byline:article-title", "byline:main-article-date-info",
+    "byline:publico-print",
 }
 _MONTHS = "jan fev mar abr mai jun jul ago set out nov dez".split()
+_PT_MONTHS = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split()
+_PT_DAYS = "segunda-feira terça-feira quarta-feira quinta-feira sexta-feira sábado domingo".split()
+
+
+def _print_article(doc, url):
+    """Recognise the dated byline of a single archived Público print article."""
+    if urlsplit(url).hostname != "jornal.publico.pt":
+        return None
+    headers = doc.xpath('//p[.//a[@name="topo"]//strong][.//sup]')
+    if len(headers) != 1:
+        return None
+    header = headers[0]
+    labels = header.xpath('.//sup')
+    if len(labels) != 1:
+        return None
+    label = _text(labels[0])
+    match = re.fullmatch(r"([\w-]+),\s*(\d{1,2}) de (\w+) de (\d{4})", label.casefold())
+    if not match or match[3] not in _PT_MONTHS:
+        return None
+    try:
+        issued = datetime(int(match[4]), _PT_MONTHS.index(match[3]) + 1, int(match[2]))
+    except ValueError:
+        return None
+    if _PT_DAYS[issued.weekday()] != match[1]:
+        return None
+    title = _text(header.xpath('.//a[@name="topo"]//strong')[0])
+    if not _usable(title) or title.endswith(("…", "...")):
+        return None
+    return header, title, issued.date().isoformat(), label
 
 
 def _byline_day(value):
@@ -133,6 +166,10 @@ def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024):
     structured = list(_articles(doc, belongs))
     dates.extend((a.get("datePublished"), "jsonld:datePublished") for a in structured)
     byline_evidence = []
+    printed = _print_article(doc, url)
+    if printed:
+        dates.append((printed[2], "byline:publico-print"))
+        byline_evidence.append([printed[3], "byline:publico-print"])
     for node in doc.xpath("//time[@datetime]"):
         if not belongs(node):
             continue
@@ -170,6 +207,8 @@ def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024):
     for node in doc.xpath("//script|//style|//nav|//footer|//aside|//form|//noscript"):
         node.drop_tree()
     headings = [_text(n) for n in doc.xpath("//article//h1|//main//h1") if belongs(n)]
+    if printed:
+        headings.insert(0, printed[1])
     headings += [clean(a.get("headline")) for a in structured]
     headings += [meta.get("og:title", ""), *[_text(n) for n in doc.xpath("//h1|//title")]]
     title = next((h for h in headings if _usable(h) and not re.search(r"(?:\.{3}|…|[-|:])$", h)), "")
@@ -177,6 +216,8 @@ def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024):
         return None
     paragraphs = (primary.xpath(".//p") if primary is not None else
                   (doc.xpath("//article//p") or doc.xpath("//main//p") or doc.xpath("//p")))
+    if printed:
+        paragraphs = printed[0].xpath("following-sibling::p")
     leads = []
     for p in paragraphs:
         if primary is not None and not belongs(p):

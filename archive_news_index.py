@@ -19,7 +19,17 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from archive_page import DATE_SOURCES, clean, iso_day
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
+
+
+def retry_time(outcome):
+    """Recheck missing snapshots after the HTTP cache expires, transient failures sooner."""
+    if outcome == "no_article":
+        return 0
+    if outcome == "http_404":
+        from http_cache import CACHE_EXPIRY_DAYS
+        return int(time.time()) + 86400 * CACHE_EXPIRY_DAYS
+    return int(time.time()) + 3600
 
 # No model decisions, feedback, generated copy or edition-specific flags.
 _SOURCE_FIELDS = (
@@ -166,6 +176,7 @@ class ArchiveNewsIndex:
         people, institutions = _entities(f"{title}. {summary}")
         signature = _fold(title)
         source = {k: item[k] for k in _SOURCE_FIELDS if k in item}
+        source["global_context"] = clean(item.get("global_context") or summary)
         status = "metadata_available" if published else (
             "conflict" if evidence.startswith("conflict:") else "date_not_found")
         return dict(source, title=title, ai_summary=summary, summary=summary,
@@ -227,7 +238,26 @@ class ArchiveNewsIndex:
         records = []
         described = [self.describe(source) for source in items]
         if described:
-            from archive_entities import model_dir, enrich
+            from archive_entities import VERSION, model_dir, enrich
+            # Only reuse model outputs for identical inputs, never the older
+            # publication date, summary, flags or other derived metadata.
+            if revalidate:
+                page_keys = [self.key_for(a["url"], a["archive_capture_at"]) for a in described]
+                with self._connection() as db:
+                    old = {}
+                    for start in range(0, len(page_keys), 450):
+                        batch = page_keys[start:start + 450]
+                        params = ",".join("?" for _ in batch)
+                        old.update(db.execute(f"SELECT key,payload FROM articles WHERE key IN ({params})", batch))
+                for key, item in zip(page_keys, described):
+                    if key not in old:
+                        continue
+                    prior = json.loads(old[key])
+                    if (prior.get("entity_extractor") == VERSION and prior.get("title") == item["title"]
+                            and prior.get("summary") == item["summary"]):
+                        for field in ("people_candidates", "institution_candidates", "location_candidates", "entity_extractor"):
+                            if field in prior:
+                                item[field] = prior[field]
             directory = model_dir(self.path.parent)
             mode = os.getenv("ARQUIVO_NER_ENABLED", "auto").lower()
             if mode not in ("0", "false", "off") and (directory / "onnx/model_quantized.onnx").is_file():

@@ -536,6 +536,15 @@ def _source_publication_date_matches(option, current_date):
     """Use the publisher's original publication date as the news date, never CDXJ capture time."""
     if not current_date:
         return ""
+    if "arquivo.pt" in (option.get("source_platform"), option.get("source_origin")):
+        from archive_page import DATE_SOURCES, iso_day
+        evidence = option.get("source_date_evidence")
+        if evidence not in DATE_SOURCES:
+            return ""
+        if option.get("archive_capture_at"):
+            supported = {iso_day(v) for v, k in option.get("publication_evidence", []) if k in DATE_SOURCES}
+            if supported != {iso_day(option.get("source_published_at"))}:
+                return ""
     raw_date = normalize_text(
         option.get("_source_published_at") or option.get("source_published_at", "")
     )
@@ -1471,7 +1480,7 @@ def _history_collides(option, selected_history, current_date=None):
 
 def _analyse_sources(batch, lang, date, feedback, history):
     """Assess documentary evidence and audience interest without writing posts."""
-    examples = sorted((e for e in history or [] if e.get("title")),
+    examples = sorted((e for e in history or [] if e.get("title") and e["date"] < date),
                       key=lambda e: (e["date"], e["slot"]))
     selected = examples[::max(1, len(examples) // 8)][:8]
     preferences = [{"approved": e["title"]} for e in selected]
@@ -1480,7 +1489,8 @@ Assess each source independently. Reject as eligible=false with a short reason w
 An institutional act by a former officeholder must be identified by the institution or office.
 Exclude personal views, promotional content, preliminary stages of settled events and expired regimes.
 Evaluate relevance on {date.isoformat()}: reject completed events whose public impact was confined to
-the immediate episode and whose consequences are no longer active or unresolved. National scale,
+the immediate episode. Require evidence of lasting consequences, structural change, exceptional
+historical significance, collective memory or an unresolved issue. National scale,
 temporary disruption, past media attention, or routine recurrence alone do not establish present relevance.
 For each eligible source return only idx, eligible=true, category (EDUCAÇÃO, ECONOMIA, POLÍTICA, SAÚDE,
 JUSTIÇA, SOCIEDADE, CULTURA, DESPORTO, CIÊNCIA, TECNOLOGIA or MUNDIAL), audience_scope (portugal or
@@ -1616,7 +1626,8 @@ and networks. If you cannot produce faithful copy, return idx and rejected=true.
     def valid(row):
         return row.get("rejected") is True or _has_text(row, *fields)
 
-    rows = decisions(nvidia_pool, "draft", date, lang, prompt, records, valid, 5)
+    rows = decisions(nvidia_pool, "draft", date, lang, prompt, records, valid, 5,
+                     allow_unresolved=True)
     results = []
     for row in rows:
         idx = row.get("idx")
@@ -1657,62 +1668,92 @@ def _triage_all_dated_candidates(dated_items, lang, current_date):
             continue
         url = item.get("canonical_url") or canonical_article_url(item.get("url") or item.get("source_url"))
         title_key = (day, item.get("duplicate_key") or _fold_search_token(item.get("title")))
-        if (url and url in seen_urls) or (title_key[1] and title_key in seen_titles):
+        if (url and (day, url) in seen_urls) or (title_key[1] and title_key in seen_titles):
             continue
         if url:
-            seen_urls.add(url)
+            seen_urls.add((day, url))
         seen_titles.add(title_key)
         unique.append(item)
     return triage(nvidia_pool, unique, lang, current_date, _edition_profile(current_date, lang))
 
 
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None,
-                             allow_partial_pool=False, *, further_batches=()):
+                             allow_partial_pool=False, *, further_batches=(), discovery_batches=(),
+                             existing_options=()):
     """Select and audit first. Draw replacements from the reserve only as needed."""
     from itertools import chain
-    if not current_date or not nvidia_pool.has_keys():
-        return []
+    if not current_date:
+        raise ValueError("A seleção exige a data da edição.")
+    if not nvidia_pool.has_keys():
+        raise RuntimeError("Sem serviço de IA configurado para a seleção editorial.")
     history = selected_history or []
+    occupied_urls = {o["article_url"] for o in existing_options if o.get("article_url")}
+    occupied_titles = {_fold_search_token(o["title"]) for o in existing_options if o.get("title")}
     size = batch_size("PREGENERATOR_REVIEW_BATCH_SIZE", 12, 5, 16)
     seen_urls, seen_titles = set(), set()
-    audited, drafted = [], {}
-    for wave in chain((news_items,), further_batches):
+    queue, audited, drafted = [], [], {}
+    def enqueue(wave):
         fresh = []
         for source in wave:
             day = _source_publication_date_matches(source, current_date)
             if not day:
                 continue
             url = source.get("canonical_url") or canonical_article_url(source.get("url") or source.get("source_url"))
-            title = (day, _fold_search_token(source.get("title", "")))
-            if (url and url in seen_urls) or title in seen_titles:
+            title = (day, source.get("duplicate_key") or _fold_search_token(source.get("title", "")))
+            if (url and (day, url) in seen_urls) or title in seen_titles:
                 continue
-            seen_urls.add(url)
+            seen_urls.add((day, url))
             seen_titles.add(title)
             fresh.append(source)
-        if not fresh:
-            continue
-        queue = _triage_all_dated_candidates(fresh, lang, current_date)
-        for start in range(0, len(queue), size):
-            batch = queue[start:start + size]
-            print(f"[Seleção] {start + 1}–{start + len(batch)}/{len(queue)}; {len(audited)} validadas.")
-            strong = _analyse_sources(batch, lang, current_date, feedback_note, history)
-            audited.extend(_red_team_editorial_review(strong, lang, current_date))
+        if fresh:
+            queue.extend(_triage_all_dated_candidates(fresh, lang, current_date))
 
-    # Finish discovery, date verification, triage, analysis and independent
-    # audit across every source wave before choosing the final ten. Drafting
-    # then covers only the winners and any replacements needed for invalid
-    # copy; the model never stops after an early batch happens to yield ten.
-    while len(audited) >= 10:
+    for wave in chain((news_items,), further_batches):
+        enqueue(wave)
+
+    # Rank across the whole edition, then spend detailed calls only where
+    # needed. Any later wave can contribute the highest-ranked article.
+    queue.sort(key=lambda item: -item.get("_triage_score", 0))
+    print(f"[Triagem] {len(queue)} decisões para {len(seen_titles)} fontes distintas.")
+    start = 0
+    discovery = iter(discovery_batches)
+    exhausted = False
+    expand_at = 0
+    while True:
         pool = [drafted.get(a["article_url"], a) for a in audited]
-        slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2])
+        slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2]) if len(pool) >= 10 else {}
         chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
         if len(chosen) != 10:
-            break
+            # Only raw, still unverified snapshots are lazy. Before spending
+            # more calls on lower ranks, bring in another set of new pages.
+            if not exhausted and (start == len(queue) or (
+                    start >= expand_at and queue[start].get("_triage_score", 0) < 3)):
+                new_pages = next(discovery, None)
+                if new_pages is None:
+                    exhausted = True
+                else:
+                    enqueue(new_pages)
+                    queue[start:] = sorted(queue[start:], key=lambda item: -item.get("_triage_score", 0))
+                    expand_at = start + size
+                continue
+            batch = queue[start:start + size]
+            if not batch:
+                break
+            print(f"[Seleção] {start + 1}–{start + len(batch)}/{len(queue)}; {len(audited)} validadas.")
+            start += len(batch)
+            available = [a for a in batch if (a.get("source_url") or a.get("url")) not in occupied_urls]
+            if not available:
+                continue
+            strong = _analyse_sources(available, lang, current_date, feedback_note, history)
+            audited.extend(_red_team_editorial_review(strong, lang, current_date))
+            continue
         pending = [o for o in chosen if o["article_url"] not in drafted]
         if not pending:
+            print(f"[Seleção] {len(queue)} triadas, {start} análises aprofundadas, 10 opções prontas.")
             return chosen
         for draft in _draft_selected(pending, lang, current_date):
-            if not _history_collides(draft, history, current_date):
+            if (_fold_search_token(draft["title"]) not in occupied_titles
+                    and not _history_collides(draft, history, current_date)):
                 drafted[draft["article_url"]] = draft
         rejected = {o["article_url"] for o in pending} - drafted.keys()
         audited = [o for o in audited if o["article_url"] not in rejected]
@@ -1724,20 +1765,23 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
 def _edition_batches(current_date, lang, mode):
     mode = normalize_source_mode(mode)
-    if mode in {"local", "local-first"}:
-        local = get_historical_news_for_date(current_date, lang)
+    local = []
+    if mode != "arquivo-only":
+        local = tag_source_origin(get_historical_news_for_date(current_date, lang), "local")
+    if mode == "local":
         if local:
-            yield tag_source_origin(local, "local")
-        if mode == "local":
-            return
+            yield local
+        return
     from publisher import iter_arquivo_news_batches
     for articles in iter_arquivo_news_batches(lang, current_date.month, current_date.day,
                                               ARQUIVO_REVIEW_BATCH_SIZE, current_date,
                                               force_online=_REMOTE_CDXJ_SYNCED is False):
         if articles:
-            yield tag_source_origin(articles, "arquivo.pt")
-    if mode == "arquivo-first":
-        yield tag_source_origin(get_historical_news_for_date(current_date, lang), "local_fallback")
+            verified = tag_source_origin(articles, "arquivo.pt")
+            yield local + verified if mode == "local-first" else verified + local
+            local = []
+    if local:
+        yield local
 
 
 def _event_date_is_in_evidence(evidence, event_date):
@@ -2382,6 +2426,9 @@ def determine_focus_month(pending_posts, fallback_month=""):
 def match_option_to_article(option, articles):
     if not articles:
         return None
+    if option.get("source_news_date_verified"):
+        url = option.get("article_url")
+        return next((a for a in articles if url and url in (a.get("source_url"), a.get("url"))), None)
     opt_year = option.get("year", "")
     opt_title = (option.get("title") or "").lower()
     
@@ -2647,7 +2694,7 @@ def regenerate_marked_posts(pending_posts):
             feedback_note=feedback_note,
             selected_history=all_selected_history,
             current_date=post_date,
-            further_batches=waves,
+            discovery_batches=waves,
         )
         if not options_list:
             print(f"[{lang}] Falha da IA em {date_str}.")
@@ -3870,14 +3917,7 @@ def build_selected_history(pending_posts, lang="pt"):
 
 
 def select_diverse_slot_options(options_list, current_date, all_selected_history, slots_to_create):
-    """Seleciona e ordena as melhores opções para Slot 1 e Slot 2 alinhadas com o gosto editorial:
-    - Prioriza impacto público concreto em Portugal (números, decisões, votos, serviços públicos, greves nacionais)
-      e marcos mundiais verdadeiramente icónicos (níveis 1–2).
-    - Procura diversidade de anos e décadas sem atribuir bónus fixos à idade da notícia.
-    - Penaliza ruído cerimonial/retórico (tomadas de posse, paradas, desafios verbais, auditorias menores, casos hiper-locais)
-      e evita duplicados de entidade, tema ou categoria dentro do mesmo dia.
-    - Valoriza opções com captura verificada no Arquivo.pt (/wayback/) e diversidade de anos dentro do dia.
-    """
+    """Ordena pelo interesse avaliado para a edição e diversifica os dois slots."""
     day_selected_topics = set()
     day_selected_tokens = []
     day_selected_years = set()
@@ -3898,18 +3938,6 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         c_toks = _story_tokens(c_title)
         c_topic = extract_macro_topic(c_title, c_summary, c_cat)
 
-        c_norm = unicodedata.normalize("NFKD", f"{c_title} {c_summary}".lower()).encode("ascii", "ignore").decode("ascii")
-        if any(bad in c_norm for bad in [
-            "renova estado de emergencia", "renovacao do estado de emergencia",
-            "novas medidas anticovid", "novas restricoes contra a covid",
-            "tabela taxas", "taxas de entrega", "mefedrona", "adia extincao",
-            "adia por seis meses", "evita encerramento do governo", "orcamento parcial",
-            "orcamento provisorio", "revogacao de decretos", "edificios mais eficientes",
-            "alimentacao saudavel nas escolas", "derrame de petroleo", "inspecao do sef",
-            "falta de auxiliares na escola",
-        ]):
-            return -100, "minor_routine"
-
         # No próprio dia:
         if c_topic and c_topic in day_selected_topics and not allow_repeat_topic:
             return -50, "repeat_topic"
@@ -3920,33 +3948,6 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         score = 100 + int(cand.get("audience_interest_score") or 0)
         if c_tier == "high":
             score += 45
-
-        # Não reutilizar relevância histórica pré-calculada nem aplicar um
-        # bónus fixo à idade da notícia. O modelo reavalia impacto e contexto
-        # atual em cada geração; o ano serve apenas para diversidade editorial.
-
-        # Impacto concreto, números tangíveis e decisões estruturais
-        if re.search(r"\b\d+(?:[.,]\d+)?\s*(?:%|mil|milhoes|escolas|universidades|hospitais|produtos|euros|dias|anos)\b", c_norm):
-            score += 18
-        if any(act in c_norm for act in [
-            "chumbado", "aprova", "isenta", "proibe", "extincao", "fecho de",
-            "corte de", "obras urgentes", "entra em vigor",
-            "eleito", "primeira emissao", "nacionaliza", "resgate",
-        ]):
-            score += 12
-
-        # Âncora real verificada no Arquivo.pt (garante fonte preservada e elegibilidade de snapshot)
-        if "/wayback/" in str(cand.get("article_url") or "").lower():
-            score += 18
-
-        # Equilíbrio Portugal vs. Mundial: internacional só quando é marco global de topo (L1–L2)
-        # Penalização de protocolo cerimonial, soundbites políticos e auditorias menores
-        if any(cer in c_norm for cer in [
-            "parada militar", "centenario", "da posse", "secretarios de estado",
-            "lanca desafio", "auditoria do tribunal", "atraso na entrega",
-            "entrega proposta de orcamento", "diz que pais", "afirma que duvidas",
-        ]):
-            score -= 45
 
         # Diversidade intra-dia
         if c_year in day_selected_years:
@@ -4122,7 +4123,10 @@ def sync_remote_huggingface_cdxj(start_date, end_date):
             cur += timedelta(days=1)
 
         target_files = [f for f in repo_files if any(f.endswith(s) for s in needed_suffixes)]
-        if not target_files:
+        extra_files = {f"publication_routes/{s[:-5]}.jsonl.gz" for s in needed_suffixes}
+        extra_files.add("publication_routes/indexed.gz")
+        missing = sorted(extra_files.intersection(repo_files))
+        if not target_files and not missing:
             print(
                 f"[Hugging Face] Sem ficheiros CDXJ para {start_date} a {end_date}; "
                 "vou recorrer à pesquisa direta no Arquivo.pt."
@@ -4130,8 +4134,6 @@ def sync_remote_huggingface_cdxj(start_date, end_date):
             return False
         # Portable cross-day links are optional on older datasets. Refresh
         # these small files on each synchronization, including on warm runners.
-        extra_files = {f"publication_routes/{s[:-5]}.jsonl.gz" for s in needed_suffixes}
-        missing = sorted(extra_files.intersection(repo_files))
         for f in target_files:
             local_path = os.path.join(local_root, f.replace("/", os.sep))
             if not os.path.exists(local_path) or os.path.getsize(local_path) < 100:
@@ -4205,7 +4207,9 @@ def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode="
         )
         options_list = rank_all_stories_for_day(
             matching_news, lang, feedback_note=top_up_feedback,
-            selected_history=all_selected_history, current_date=current_date, further_batches=waves
+            selected_history=all_selected_history, current_date=current_date, discovery_batches=waves,
+            existing_options=[o for post in pending_posts if post.get("date") == date_str and post.get("lang") == lang
+                              for o in post.get("options") or []],
         )
         if not options_list:
             print(f"[{lang}] {date_str} slot {slot}: sem candidatos (ronda {round_no + 1}).")
@@ -4263,7 +4267,8 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
         has_reviewable_options = any(
             len(p.get("options") or []) >= 5 for p in day_entries
         )
-        if has_reviewable_options and not any(s.get("suggestion_type") == "contextual" for s in day_suggestions):
+        if (has_reviewable_options and len(day_suggestions) < 3
+                and not any(s.get("suggestion_type") == "contextual" for s in day_suggestions)):
             day_suggestions.extend(generate_contextual_pool_suggestions(
                 current_date, lang, [o for p in day_entries for o in p.get("options") or []]
             ))
@@ -4370,7 +4375,9 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
         all_selected_history = build_selected_history(pending_posts, lang=lang)
         options_list = rank_all_stories_for_day(
             matching_news, lang, selected_history=all_selected_history, current_date=current_date,
-            further_batches=waves,
+            discovery_batches=waves,
+            existing_options=[o for entry in pending_posts if entry.get("date") == date_str and entry.get("lang") == lang
+                              for o in entry.get("options") or []],
         )
         if not options_list:
             current_date += timedelta(days=1)
@@ -4680,7 +4687,7 @@ def main():
             all_selected_history = build_selected_history(pending_posts, lang=lang)
             options_list = rank_all_stories_for_day(
                 matching_news, lang, selected_history=all_selected_history, current_date=current_date,
-                further_batches=waves,
+                discovery_batches=waves,
             )
             if not options_list:
                 print(f"[{lang}] Falha na IA.")

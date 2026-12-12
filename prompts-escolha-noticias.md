@@ -181,11 +181,11 @@ O campo source_seen_date é a data em que a fonte foi observada pelo GDELT, não
 
 ## Dados que afetam a escolha além do texto do prompt
 
-- **Arquivo.pt:** o fluxo principal percorre todas as ondas disponíveis de capturas elegíveis; `ARQUIVO_REVIEW_BATCH_SIZE` (ou o nome antigo `ARQUIVO_REVIEW_CANDIDATES`) define páginas por onda, não o total. `ARQUIVO_AI_MAX_CANDIDATES` continua a existir noutros helpers, mas não limita este percurso principal.
-- **Geração das 10 opções:** a análise decorre em lotes pequenos por etapa. Todas as ondas recuperadas passam pela validação de data, triagem e auditoria independente antes da escolha final; não há um limite fixo de 30 notícias por data nem um limite de 32 registos para o conjunto completo.
-- **Histórico editorial:** só as escolhas aprovadas/publicadas desde 23 de outubro de 2026 informam preferências. As alternativas não escolhidas não são enviadas como exemplos de preferência.
+- **Arquivo.pt** — A edição reúne as páginas já datadas e explora novas capturas. Cada captura recuperada precisa de prova da publicação no dia e mês pedidos. A leitura progressiva de todo o arquivo também pode avançar em separado com `archive_scan.py`.
+- **Geração das 10 opções** — Todos os artigos distintos com data confirmada disponíveis para a edição passam pela triagem. Uma decisão em falta ou duplicada é pedida novamente. A análise aprofundada começa pelos melhores classificados e a revisão independente verifica as propostas. Se faltarem opções válidas, o sistema recorre às reservas e pode recuperar mais capturas. A classificação pertence apenas à edição em causa.
+- **Histórico editorial** — Só entram como preferências escolhas aprovadas ou publicadas desde 23 de outubro de 2026 em edições anteriores à data-alvo.
 - **Bolsa condicional:** a lista é reduzida localmente a até 50 itens por semelhança lexical com notícias atuais; a IA escolhe no máximo 3 ligações. A data de observação da fonte atual não é tratada como data confirmada do acontecimento.
-- **Disponibilidade:** se a IA ou as chaves não estiverem disponíveis, existem caminhos de fallback que não usam estes prompts.
+- **Disponibilidade** — A seleção principal exige um serviço de IA configurado. Durante pausas da NVIDIA, o Gemini pode responder se estiver configurado. A execução guarda decisões válidas para retomar sem repetir o trabalho concluído.
 
 ## Nota para afinar
 

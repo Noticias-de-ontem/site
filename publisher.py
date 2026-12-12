@@ -15,9 +15,9 @@ from urllib.parse import unquote, urlparse
 from zoneinfo import ZoneInfo
 
 import requests
-from archive_news_index import ArchiveNewsIndex, canonical_article_url
+from archive_news_index import ArchiveNewsIndex, canonical_article_url, retry_time
 from archive_page import extract_article
-from archive_routes import date_hint, other_captures
+from archive_routes import date_hint, indexed_captures, other_captures
 from build_arquivo_cdxj_index import NEWS_DOMAIN_HOST_ALIASES
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -306,6 +306,7 @@ def select_arquivo_candidate_pool(candidate_articles, max_total=ARQUIVO_AI_MAX_C
     for year, items in by_year.items():
         items.sort(
             key=lambda pair: (
+                bool(pair[1].get("verified_pointer")),
                 bool(pair[1].get("publication_hint")),
                 score_arquivo_candidate(pair[1]),
                 str(pair[1].get("title", "")),
@@ -551,7 +552,7 @@ def _article_domain(url, sources):
                  or host in NEWS_DOMAIN_HOST_ALIASES.get(src["domain"], ())), "")
 
 
-def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None):
+def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None, *, indexed=False):
     stamp = str(record.get("timestamp") or record.get("tstamp") or record.get("_cdxj_timestamp") or "")
     stamp = re.sub(r"\D", "", stamp)[:14]
     if len(stamp) == 8:
@@ -566,8 +567,8 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
     if not url.startswith(("http://", "https://")):
         return None
     try:
-        domain = _article_domain(url, sources)
-        if not domain or not is_probable_article_url(url):
+        domain = urlparse(url).hostname if sources is None and indexed else _article_domain(url, sources)
+        if not domain or (not indexed and not is_probable_article_url(url)):
             return None
         hint = date_hint(url)
         title = normalize_text(record.get("title") or (record.get("metadata") or {}).get("title"))
@@ -586,6 +587,7 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
     seen_urls.add(key)
     return dict(url=url, title=title, snippet=normalize_text(record.get("snippet") or record.get("text") or title),
                 timestamp=stamp, domain=domain, year=year, digest=record.get("digest") or "",
+                verified_pointer=indexed,
                 publication_hint=hint if hint[5:] == f"{month:02d}-{day:02d}" else record.get("route_day", ""))
 
 
@@ -618,8 +620,24 @@ def infer_category_from_text(text, lang):
 
 
 
+def fetch_archive_page(art):
+    from lxml.etree import ParserError
+
+    stamp, url = art["timestamp"], art["url"]
+    try:
+        response = cached_get(f"https://arquivo.pt/noFrame/replay/{stamp}/{url}", timeout=6)
+        if response.status_code != 200:
+            return None, f"http_{response.status_code}"
+        page = extract_article(response.content, url, stamp, art["domain"],
+                               max_bytes=ARQUIVO_REPLAY_HTML_MAX_BYTES)
+        if not page:
+            return None, "no_article"
+        return ArchiveNewsIndex.describe(page), ""
+    except (requests.RequestException, ValueError, UnicodeError, OSError, ParserError) as exc:
+        return None, type(exc).__name__
+
+
 def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None, force_online=False):
-    import requests
     import json
     import re
     from bs4 import BeautifulSoup
@@ -684,11 +702,20 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     if metadata_index:
         try:
             for article in metadata_index.for_day(month, day):
-                if (int(article["year"]) in years and is_probable_article_url(article["url"])
-                        and _article_domain(article["url"], sources)):
+                # The URL heuristic only applies before parsing. It misses
+                # legitimate legacy article paths and publisher aliases.
+                if (int(article["year"]) in years and lang == "pt"
+                        and (not _domain_filter or _article_domain(article["url"], sources))):
                     known.append(article)
         except (OSError, sqlite3.Error) as exc:
             print(f"[Arquivo.pt] Falha ao consultar o índice de publicação: {exc}")
+    # Prioritise previously verified snapshots on a fresh runner. Remote
+    # hints never supply a publication date: fetch and parse the page again.
+    for record in indexed_captures(ARQUIVO_CDXJ_DIR, month, day):
+        domains = None if lang == "pt" and not _domain_filter else sources
+        item = _capture_candidate(record, domains, seen_urls, month, day, indexed=True)
+        if item:
+            candidate_articles.append(item)
     # 1. Passagem rápida pelo índice CDXJ local (D:\arquivo_cdxj)
     for year in years:
         cdxj_candidates = load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls)
@@ -910,27 +937,13 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             ):
                 break
 
-    from lxml.etree import ParserError
-
-    def fetch(art):
-        stamp, url = art["timestamp"], art["url"]
-        try:
-            response = cached_get(f"https://arquivo.pt/noFrame/replay/{stamp}/{url}", timeout=6)
-            if response.status_code != 200:
-                return None, f"http_{response.status_code}"
-            page = extract_article(response.content, url, stamp, art["domain"],
-                                   max_bytes=ARQUIVO_REPLAY_HTML_MAX_BYTES)
-            if not page:
-                return None, "no_article"
-            return ArchiveNewsIndex.describe(page), ""
-        except (requests.RequestException, ValueError, UnicodeError, OSError, ParserError) as exc:
-            return None, type(exc).__name__
-
     # Group alternative captures, without permanently discarding changes to a URL.
     primary, ordered, alternatives = set(), [], []
-    for _, art in select_arquivo_candidate_pool(candidate_articles, max_total=0):
+    ranked = select_arquivo_candidate_pool(candidate_articles, max_total=0)
+    ranked.sort(key=lambda pair: not pair[1].get("verified_pointer"))
+    for _, art in ranked:
         canonical = canonical_article_url(art["url"])
-        if canonical in primary:
+        if canonical in primary and not art.get("verified_pointer"):
             alternatives.append(art)
         else:
             primary.add(canonical)
@@ -938,7 +951,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     ordered.extend(alternatives)
     print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
           f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
-    yield from _replay_waves(ordered, known, metadata_index, fetch, month, day, max_items)
+    yield from _replay_waves(ordered, known, metadata_index, fetch_archive_page, month, day, max_items)
 
 
 def _replay_waves(ordered, known, index, fetch, month, day, max_items):
@@ -973,18 +986,29 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
                 if key not in done and key not in later:
                     yield key, candidate
 
-    from itertools import islice
+    from itertools import islice, chain
     waiting = unseen()
+    initial = True
     while True:
         # A warm run still visits unseen snapshots before sending stories to
         # triage. It need not wait for a full cold-start wave to do so.
-        batch = list(islice(waiting, min(size, 100) if pending else size))
+        batch = []
+        if initial:
+            initial = False
+            for entry in waiting:
+                if not entry[1].get("verified_pointer"):
+                    waiting = chain((entry,), waiting)
+                    break
+                batch.append(entry)
+        batch.extend(islice(waiting, min(size, 100) if pending or batch else size))
         if not batch:
             if pending:
                 yield pending
             print(f"[Arquivo.pt] {processed} capturas já analisadas, {deferred} adiadas para nova tentativa.")
             return
-        failures = empty = 0
+        failures = empty = missing = 0
+        print(f"[Arquivo.pt] A recuperar {len(batch)} capturas. "
+              f"{len(pending)} páginas já datadas, {processed} capturas já tratadas, {deferred} adiadas.", flush=True)
         for pos in range(0, len(batch), 100):
             part = batch[pos:pos + 100]
             pages, attempts = [], []
@@ -992,22 +1016,27 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
                 for (key, _), (page, outcome) in zip(part, pool.map(fetch, [a for _, a in part])):
                     if page:
                         pages.append(page)
-                    elif outcome == "no_article":
-                        empty += 1
-                        attempts.append((key, outcome, 0))
                     else:
-                        failures += 1
-                        attempts.append((key, outcome, int(time.time()) + 3600))
+                        if outcome == "no_article":
+                            empty += 1
+                        elif outcome == "http_404":
+                            missing += 1
+                        else:
+                            failures += 1
+                        attempts.append((key, outcome, retry_time(outcome)))
             if index:
                 pages = index.put_many(pages, attempts=attempts, return_pages=True)
             pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
+            print(f"[Arquivo.pt] {pos + len(part)}/{len(batch)} capturas, {len(pending)} páginas do dia, "
+                  f"{empty} sem artigo, {missing} indisponíveis (404), {failures} falhas temporárias.", flush=True)
             overloaded = sum(status in ("http_429", "http_503", "ReadTimeout") for _, status, _ in attempts)
             if overloaded >= max(5, len(part) // 4):
                 workers = max(1, workers // 2)
                 print(f"[Arquivo.pt] {overloaded} pedidos limitados ou demorados. A reduzir para {workers} em simultâneo.")
                 if pos + len(part) < len(batch):
                     time.sleep(10)
-        print(f"[Arquivo.pt] {len(batch)} novas capturas, {empty} sem conteúdo, {failures} falhas temporárias, "
+        print(f"[Arquivo.pt] {len(batch)} novas capturas, {empty} sem conteúdo, {missing} indisponíveis (404), "
+              f"{failures} falhas temporárias, "
               f"{len(pending)} páginas do dia disponíveis neste lote.")
         if failures == len(batch) and not pending and len(batch) >= 100:
             raise RuntimeError("Arquivo.pt indisponível neste lote. Progresso guardado para retomar.")

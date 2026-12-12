@@ -149,7 +149,6 @@ credible stories. A hint is never evidence. Do not write posts. Fields: idx, sco
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
-                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 100, 10, 120),
-                     allow_unresolved=True)
+                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 100, 10, 120))
     return [dict(balanced[r["idx"]], _triage_score=r["score"], _triage_reason=r["reason"])
             for r in sorted(rows, key=lambda x: -x["score"])]

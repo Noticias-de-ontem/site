@@ -115,6 +115,45 @@ def build(root):
               db.execute("SELECT count(*),sum(total),sum(invalid),sum(routed) FROM files").fetchone())
 
 
+def export_indexed(root):
+    """Portable hints from all verified pages, including URLs with no date."""
+    from archive_news_index import ArchiveNewsIndex
+    root = Path(root)
+    db = root / "archive_news_metadata.sqlite"
+    if not db.is_file():
+        raise FileNotFoundError(db)
+    index = ArchiveNewsIndex(db)
+    destination = root / "publication_routes" / "indexed.gz"
+    destination.parent.mkdir(exist_ok=True)
+    with NamedTemporaryFile(dir=destination.parent, delete=False) as handle:
+        temp = Path(handle.name)
+    try:
+        count = 0
+        with gzip.open(temp, "wt", encoding="utf-8") as stream:
+            for month in range(1, 13):
+                for day in range(1, calendar.monthrange(2000, month)[1] + 1):
+                    for item in index.for_day(month, day):
+                        pointer = dict(url=item["url"], timestamp=item["archive_capture_at"],
+                                       route_day=f"{month:02d}-{day:02d}")
+                        stream.write(json.dumps(pointer, ensure_ascii=False) + "\n")
+                        count += 1
+        os.replace(temp, destination)
+    finally:
+        temp.unlink(missing_ok=True)
+    print(f"{destination}: {count} referências a páginas datadas.")
+    return destination
+
+
+def indexed_captures(root, month, day):
+    path = Path(root) / "publication_routes" / "indexed.gz"
+    if path.is_file():
+        with gzip.open(path, "rb") as stream:
+            for line in stream:
+                row = loads(line)
+                if row.get("route_day") == f"{month:02d}-{day:02d}":
+                    yield row
+
+
 def other_captures(root, month, day):
     root = Path(root)
     db_path = root / ROUTES
@@ -203,12 +242,12 @@ def export_all(root):
     route_dir.mkdir(exist_ok=True)
     destinations = {f"{month:02d}-{day:02d}": route_dir / f"{month:02d}-{day:02d}.jsonl.gz"
                     for month, day in days}
-    pending = [key for key, path in destinations.items() if not _valid_sidecar(path)]
+    pending = list(destinations)
     routes_db = root / ROUTES
-    if not pending or not routes_db.is_file():
+    if not routes_db.is_file():
         return [export_day(root, month, day) for month, day in days]
 
-    # Export all missing days in one pass through the route table and source
+    # Refresh all days in one pass through the route table and source
     # files. Running export_day 366 times reopens every CDXJ shard for each
     # calendar day, which turns a modest sidecar build into millions of opens.
     temporary, writers, counts, known_pairs = {}, {}, {}, {}
@@ -251,11 +290,9 @@ def export_all(root):
                     continue
                 source = root / rel
                 size, mtime = route_groups[0][2], route_groups[0][3]
-                if not source.is_file():
-                    continue
                 stat = source.stat()
                 if (size, mtime) != (stat.st_size, stat.st_mtime_ns):
-                    continue
+                    raise RuntimeError(f"Índice desatualizado antes da exportação: {rel}")
 
                 streams = []
                 for route_day, offsets, _, _ in route_groups:
@@ -309,8 +346,7 @@ def export_all(root):
         if success and close_error is None:
             for wanted in pending:
                 os.replace(temporary[wanted], destinations[wanted])
-                print(f"{destinations[wanted]}: {counts[wanted]} referências, sem textos nem classificações.",
-                      flush=True)
+            print(f"[Rotas] {len(pending)} dias, {sum(counts.values())} referências.")
         else:
             for temp in temporary.values():
                 temp.unlink(missing_ok=True)
@@ -319,26 +355,18 @@ def export_all(root):
     return [destinations[f"{month:02d}-{day:02d}"] for month, day in days]
 
 
-def _valid_sidecar(path):
-    if not path.is_file() or path.stat().st_size < 100:
-        return False
-    try:
-        with gzip.open(path, "rb") as stream:
-            stream.read(1)
-        return True
-    except (OSError, EOFError):
-        return False
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--export-day", help="Exportar apenas os apontadores de MM-DD, sem analisar de novo os CDXJ.")
     parser.add_argument("--export-all", action="store_true", help="Exportar todos os apontadores MM-DD, incluindo 02-29.")
+    parser.add_argument("--export-indexed", action="store_true", help="Exportar apontadores do índice de publicação.")
     args = parser.parse_args()
     if args.export_day:
         month, day = map(int, args.export_day.split("-"))
         export_day(args.root, month, day)
+    elif args.export_indexed:
+        export_indexed(args.root)
     elif args.export_all:
         export_all(args.root)
     else:

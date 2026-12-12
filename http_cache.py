@@ -101,7 +101,9 @@ def cached_get(url, params=None, timeout=15):
         with _DB_LOCK:
             conn = sqlite3.connect(CACHE_DB, timeout=30)
             cursor = conn.cursor()
-            cursor.execute("SELECT status_code, content FROM http_cache WHERE cache_key = ?", (cache_key,))
+            cursor.execute("SELECT status_code, content FROM http_cache WHERE cache_key = ? "
+                           "AND (status_code != 404 OR created_at > datetime('now', ?))",
+                           (cache_key, f"-{CACHE_EXPIRY_DAYS} days"))
             row = cursor.fetchone()
             conn.close()
         

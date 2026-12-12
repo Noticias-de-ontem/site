@@ -4,6 +4,7 @@ from collections import Counter
 from contextlib import closing
 from datetime import datetime
 import json
+import re
 from pathlib import Path
 import sqlite3
 
@@ -39,10 +40,15 @@ def report(root):
             "SELECT count(*) FROM imported_pages WHERE fingerprint NOT LIKE ?", (f"{SCHEMA_VERSION}:%",)).fetchone()[0]
         counts = Counter()
         dates = Counter()
+        modes = Counter()
         for stamp, published, evidence, raw in db.execute(
                 "SELECT archive_capture_at,source_published_at,date_evidence,payload FROM articles"):
             item = json.loads(raw)
             counts["indexed_pages"] += 1
+            modes[item.get("content_mode", "unknown")] += 1
+            if re.search(r"[\x80-\x9f\xad\u200b\u2060\ufeff\ufffd]",
+                         "".join(item.get(field) or "" for field in ("title", "summary", "global_context"))):
+                counts["damaged_text"] += 1
             if item.get("entity_extractor") == VERSION:
                 counts["named_entity_model"] += 1
             if (not item.get("title") or not item.get("summary") or not item.get("duplicate_key")
@@ -53,6 +59,8 @@ def report(root):
                 counts["with_editorial_score"] += 1
             if not published:
                 counts["unverified"] += 1
+                if evidence.startswith("conflict:"):
+                    counts["date_conflicts"] += 1
                 continue
             capture = datetime.strptime(stamp, "%Y%m%d%H%M%S").date().isoformat()
             day = iso_day(published)
@@ -67,8 +75,9 @@ def report(root):
                 counts["different_day_or_month"] += 1
         result["articles"] = {key: counts[key] for key in (
             "indexed_pages","date_supported","different_day_or_month","unverified","named_entity_model",
-            "incomplete_metadata","with_editorial_score","inconsistent_date")}
+            "incomplete_metadata","with_editorial_score","inconsistent_date","damaged_text","date_conflicts")}
         result["evidence"] = dict(dates)
+        result["content_modes"] = dict(modes)
         result["distinct_titles"] = db.execute("SELECT count(DISTINCT duplicate_key) FROM articles").fetchone()[0]
     return result
 
@@ -80,5 +89,6 @@ if __name__ == "__main__":
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     if (summary["integrity_routes"] != "ok" or summary["integrity_articles"] != "ok"
             or any(summary[k] for k in ("missing_changed_or_removed", "invalid_lines", "import_pending_upgrade", "stale_articles"))
-            or any(summary["articles"][k] for k in ("inconsistent_date", "with_editorial_score", "incomplete_metadata"))):
+            or any(summary["articles"][k] for k in ("inconsistent_date", "with_editorial_score", "incomplete_metadata",
+                                                    "damaged_text"))):
         raise SystemExit(1)

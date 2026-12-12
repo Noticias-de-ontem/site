@@ -312,8 +312,12 @@ class NvidiaKeyPool:
         import time
         max_retries = 2
         use_alternative = bool(os.environ.get("GEMINI_API_KEY")) and model is None
-        if use_alternative and time.monotonic() < _NVIDIA_RETRY_AT:
+        now = time.monotonic()
+        nvidia_ready = max(_NVIDIA_RETRY_AT, _NVIDIA_LAST_REQUEST_STARTED + (_NVIDIA_INTERVAL or 0))
+        gemini_ready = _GEMINI_LAST_REQUEST_STARTED + (_GEMINI_INTERVAL or 0)
+        if use_alternative and (now < _NVIDIA_RETRY_AT or max(now, gemini_ready) + 15 < nvidia_ready):
             try:
+                print("[IA] A respeitar a pausa da NVIDIA. A usar Gemini para este pedido.")
                 return _gemini_chat_json(prompt, timeout=timeout)
             except RuntimeError:
                 use_alternative = False
