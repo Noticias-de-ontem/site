@@ -32349,7 +32349,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_2-bg.jpg",
         "review_action": "",
         "review_note": "Segundo post de 11 dez publicado nos slots de 12 dez por ordem dele. Lote novo de 10 opcoes de 11 de dezembro (2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2023, 2024), verificadas na pagina arquivada do dia. Escolha dele: a 7 (Castelo Branco 2019). Fundo manual verificado: Aeroporto Humberto Delgado, Lisboa.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -32706,8 +32706,8 @@
                 ],
                 "highlight_text_en": "trying to steal perfume",
                 "caption_narrative_en": "José Castelo Branco was detained by Portugal’s Public Security Police in 2019 on suspicion of trying to steal perfume from a store at Humberto Delgado Airport in Lisbon. The socialite denied the allegations, saying he was only trying the perfume on when the alarm was triggered.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/yFBCm64p/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/hF1NxBYc/2efc1b394313ba26d500f13a63fe1479",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -32874,7 +32874,14 @@
                 "caption_en": "On the day chaos set in, 112 forwarded 4,815 calls to INEM centres, but only 2,510 were answered. It was the lowest number of answered calls in ten years, leaving more than 2,300 unanswered.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#NoticiasDeOntem #ArquivoPT #Saude",
                 "score": 62.1
             }
-        ]
+        ],
+        "instagram_id": "17911988124606603",
+        "instagram_url": "https://www.instagram.com/p/Dg1HgqcjH0a/",
+        "published_at": "2026-12-12T01:25:19.654271",
+        "instagram_story_id": "18189838150423426",
+        "facebook_id": "1030669413467151_122142259286824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122142259286824703",
+        "facebook_story_id": "2247900179438987"
     },
     {
         "id": "pt_2026-12-13_1",
@@ -57117,7 +57124,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-12_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -57162,14 +57169,21 @@
                 "article_url": "https://arquivo.pt/wayback/20191213184845id_/https://observador.pt/2019/12/11/jose-castelo-branco-detido-por-tentar-roubar-perfume-no-aeroporto-de-lisboa/",
                 "source_profile": "observador.pt",
                 "source_platform": "web",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-12_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/d0xyVd30/post-en.jpg",
+                "image_delete_url": "https://ibb.co/TBd57VnB/87589f4c4d334c6c1bf9b8434ca665e6",
                 "local_image_path": "site/images/approved/en_2026-12-12_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "site/images/backgrounds/pt_2026-12-12_2-bg.jpg",
                 "caption_en": "José Castelo Branco was detained by the PSP on suspicion of having tried to steal a perfume from a shop at Humberto Delgado Airport in Lisbon. The socialite denied the accusations and said he was only trying the perfume when the alert was raised.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
                 "caption_narrative_en": "José Castelo Branco was detained by the PSP on suspicion of having tried to steal a perfume from a shop at Humberto Delgado Airport in Lisbon. The socialite denied the accusations and said he was only trying the perfume when the alert was raised."
             }
-        ]
+        ],
+        "instagram_id": "18383296435214219",
+        "instagram_url": "https://www.instagram.com/p/Dg1HmmuDAKf/",
+        "published_at": "2026-12-12T01:26:30.590349",
+        "instagram_story_id": "18119075555139016",
+        "facebook_id": "1318455601360516_122118749829541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118749829541219",
+        "facebook_story_id": "1684696526498718"
     }
 ]
