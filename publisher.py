@@ -568,8 +568,9 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
         return None
     try:
         domain = urlparse(url).hostname if sources is None and indexed else _article_domain(url, sources)
-        if not domain or (not indexed and not is_probable_article_url(url)):
+        if not domain or urlparse(url).username is not None:
             return None
+        uncertain_path = not indexed and not is_probable_article_url(url)
         hint = date_hint(url)
         title = normalize_text(record.get("title") or (record.get("metadata") or {}).get("title"))
         title = title or title_from_url(url)
@@ -581,12 +582,15 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
     year = int((hint or stamp)[:4])
     # Preserve alternative snapshots for retries; identical captures have the
     # same content digest. An empty title can still be resolved from HTML.
-    key = (url, record.get("digest") or stamp)
+    digest = record.get("digest") or ""
+    if digest == "-":
+        digest = ""
+    key = (url, digest or stamp)
     if key in seen_urls:
         return None
     seen_urls.add(key)
     return dict(url=url, title=title, snippet=normalize_text(record.get("snippet") or record.get("text") or title),
-                timestamp=stamp, domain=domain, year=year, digest=record.get("digest") or "",
+                timestamp=stamp, domain=domain, year=year, digest=digest, uncertain_path=uncertain_path,
                 verified_pointer=indexed,
                 publication_hint=hint if hint[5:] == f"{month:02d}-{day:02d}" else record.get("route_day", ""))
 
@@ -940,7 +944,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     # Group alternative captures, without permanently discarding changes to a URL.
     primary, ordered, alternatives = set(), [], []
     ranked = select_arquivo_candidate_pool(candidate_articles, max_total=0)
-    ranked.sort(key=lambda pair: not pair[1].get("verified_pointer"))
+    ranked.sort(key=lambda pair: (not pair[1].get("verified_pointer"), bool(pair[1].get("uncertain_path"))))
     for _, art in ranked:
         canonical = canonical_article_url(art["url"])
         if canonical in primary and not art.get("verified_pointer"):
@@ -1193,6 +1197,40 @@ def save_publish_state(state, filepath="publish_state.json"):
         json.dump(state, f, indent=4)
 
 
+def _selected_for_publication(entry):
+    options = entry.get("options") or []
+    idx = entry.get("selected_option", 0)
+    if (type(idx) is not int or not isinstance(options, list) or not 0 <= idx < len(options)
+            or not isinstance(options[idx], dict)):
+        return {}
+    return options[idx]
+
+
+def _archive_pair_ready(posts, date_str, slot_idx):
+    """Keep an intermediate write of the PT draft out of both publication queues."""
+    from en_sync import english_copy_complete
+
+    by_id = {entry.get("id"): entry for entry in posts if isinstance(entry, dict)}
+    pair = [by_id.get(f"{lang}_{date_str}_{slot_idx}", {}) for lang in ("pt", "en")]
+    pt, en = map(_selected_for_publication, pair)
+    if not any(item.get("source_news_date_verified") for item in (pt, en)):
+        return True  # Legacy and independently authored entries.
+    if any(entry.get("status") not in {"approved", "published"} or entry.get("review_action") for entry in pair):
+        return False
+    return bool(
+        pt.get("source_news_date_verified") and en.get("source_news_date_verified")
+        and pt.get("source_news_date") and pt["source_news_date"] == en.get("source_news_date")
+        and pt.get("article_url")
+        and pt.get("article_url") == en.get("article_url")
+        and len((pt.get("body") or "").split()) >= 200
+        and english_copy_complete(pt) and english_copy_complete(en)
+        and all(pt[key + "_en"].strip() == str(en.get(key) or "").strip() == en[key + "_en"].strip()
+                for key in ("title", "summary", "body"))
+        and pt["caption_narrative_en"].strip() == en["caption_narrative_en"].strip()
+        and all(item.get("image_url") and item.get("title") and item.get("caption") for item in (pt, en))
+    )
+
+
 def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
     if not os.path.exists(filepath):
         return None, []
@@ -1203,6 +1241,8 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
             return None, []
     target_id = f"{lang}_{date_str}_{slot_idx}"
     for post in pending_posts:
+        if not isinstance(post, dict) or post.get("id") != target_id:
+            continue
         # Um post aprovado que ja foi publicado numa rede mas falhou noutra
         # fica com status "published" e sem URL nessa rede: tem de voltar a
         # ser devolvido para a rede em falta voltar a tenta-lo, em vez de
@@ -1211,9 +1251,9 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
         # (funcoes publish_*). So se as 3 tentativas imediatas falharem e
         # que o post volta a ser devolvido numa run seguinte, para voltar
         # a tentar o feed ou a story em falta, ate ao fim da janela.
-        sel_idx = post.get("selected_option", 0)
-        options = post.get("options", [])
-        opt = options[sel_idx] if options and sel_idx < len(options) else {}
+        opt = _selected_for_publication(post)
+        if not opt:
+            continue
         networks = opt.get("networks", ["instagram", "facebook"])
         if not isinstance(networks, list):
             networks = ["instagram", "facebook"]
@@ -1226,11 +1266,10 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
             needs_feed = any(p in networks and not post.get(f"{p}_url") for p in ("instagram", "facebook"))
             needs_story = any(p in networks and not post.get(f"{p}_story_id") for p in ("instagram", "facebook"))
             status_ok = bool(needs_feed or needs_story)
-        if (
-            post.get("id") == target_id
-            and status_ok
-            and not post.get("review_action")
-        ):
+        if status_ok and not post.get("review_action"):
+            if status == "approved" and not _archive_pair_ready(pending_posts, date_str, slot_idx):
+                print(f"[{target_id}] Preparação PT/EN incompleta. Publicação adiada.")
+                return None, pending_posts
             return post, pending_posts
     return None, pending_posts
 

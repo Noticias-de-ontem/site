@@ -4121,6 +4121,15 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
             continue
         deduped_candidates.append(cand)
 
+    # Mantém a precedência do interesse para a edição. Em empate, incluindo
+    # opções antigas sem esse campo, usa o mesmo desempate da análise editorial.
+    def slot_rank(row):
+        try:
+            weight = float((row[1].get("relevance") or {}).get("weighted_score") or 0)
+        except (ValueError, TypeError, AttributeError):
+            weight = 0
+        return row[0], weight
+
     slot_options_map = {}
     slot_primaries = {}
     slot_scored_rest = {}
@@ -4133,7 +4142,7 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         for cand in deduped_candidates:
             s, r = _evaluate_candidate(cand)
             scored_candidates.append((s, cand, r))
-        scored_candidates.sort(key=lambda x: x[0], reverse=True)
+        scored_candidates.sort(key=slot_rank, reverse=True)
 
         # A distribuição é global pelos dois slots: não deixar passar para o
         # slot seguinte outra manchete sobre o mesmo acontecimento.
@@ -4148,7 +4157,7 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
                 for score, reason in [_evaluate_candidate(cand, allow_repeat_topic=True)]
                 if reason == "ok"
             ]
-            repeated_topic_candidates.sort(key=lambda row: row[0], reverse=True)
+            repeated_topic_candidates.sort(key=slot_rank, reverse=True)
             chosen_primary = repeated_topic_candidates[0][1] if repeated_topic_candidates else None
         if chosen_primary:
             cp_top = extract_macro_topic(
@@ -4221,7 +4230,7 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
                 score, reason = _evaluate_candidate(candidate, allow_repeat_topic=True)
                 if reason == "ok":
                     fallback.append((score, candidate))
-            fallback.sort(key=lambda row: row[0], reverse=True)
+            fallback.sort(key=slot_rank, reverse=True)
             for _score, candidate in fallback:
                 if id(candidate) in assigned_backups:
                     continue

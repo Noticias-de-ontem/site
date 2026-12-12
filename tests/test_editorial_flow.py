@@ -5,6 +5,70 @@ import pregenerator as p
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_archive_pair_must_match_the_selected_story_before_publication(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from en_sync import sync_approved_pt_to_en
+        from publisher import get_approved_post
+        day = "2026-12-11"
+        story = dict(title="Título", year="2012", category="POLÍTICA", source_news_date_verified=True,
+                     article_url="https://www.publico.pt/2012/12/11/noticia/decisao-1234567",
+                     source_news_date="2012-12-11", body="texto " * 202 + "fim.", caption="Legenda.",
+                     image_url="https://example.org/pt.jpg", title_en="Headline", summary_en="Lead.",
+                     body_en="text " * 185 + "end.", caption_narrative_en="Caption.")
+        posts = [dict(id=f"pt_{day}_1", lang="pt", status="approved", selected_option=1,
+                      options=[{}, story], date=day, slot=1)]
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "pending.json"
+
+            def allowed(lang):
+                path.write_text(json.dumps(posts), encoding="utf-8")
+                return get_approved_post(lang, 1, day, path)[0] is not None
+
+            self.assertFalse(allowed("pt"))
+            with patch("en_sync.ensure_option_en_fields"):
+                self.assertEqual(sync_approved_pt_to_en(posts, pool=object(), render_images=False), 1)
+            en = posts[1]["options"][0]
+            self.assertEqual(en["caption_narrative_en"], story["caption_narrative_en"])
+            self.assertFalse(allowed("en"))
+            en["image_url"] = "https://example.org/en.jpg"
+            self.assertTrue(allowed("pt"))
+            self.assertTrue(allowed("en"))
+            en["article_url"] = "https://example.org/different"
+            self.assertFalse(allowed("pt"))
+            en["article_url"] = story["article_url"]
+            en["source_news_date"] = "2012-12-10"
+            self.assertFalse(allowed("en"))
+            en["source_news_date"] = story["source_news_date"]
+            posts[0]["selected_option"] = -1
+            self.assertFalse(allowed("en"))
+            self.assertFalse(allowed("pt"))
+            posts[0]["selected_option"] = 1
+            posts[0]["status"] = "published"
+            self.assertTrue(allowed("en"))
+            posts[1]["status"] = "pending"
+            self.assertTrue(allowed("pt"))  # retry missing platforms
+
+    def test_unusual_urls_are_retained_without_trusting_the_capture_date(self):
+        from publisher import _capture_candidate
+        sources = [{"domain": "publico.pt"}]
+        seen = set()
+        item = dict(url="https://publico.pt/?id=123", timestamp="20101211010101", digest="-")
+        for stamp in ("20101211010101", "20101211020202"):
+            result = _capture_candidate(dict(item, timestamp=stamp), sources, seen, 12, 11, 2010)
+            self.assertTrue(result["uncertain_path"])
+            self.assertFalse(result["publication_hint"])
+        self.assertIsNone(_capture_candidate(dict(item, url="https://other.example/?publico.pt"),
+                                             sources, seen, 12, 11, 2010))
+
+    def test_audience_interest_precedes_badge_in_slot_selection(self):
+        options = [dict(year="2000", title="Conselho revê acesso aos transportes públicos",
+                        editorial_tier="high", audience_interest_score=77, relevance=dict(weighted_score=90)),
+                   dict(year="2013", title="Governo aumenta bolsas de estudo universitárias",
+                        editorial_tier="high", audience_interest_score=84, relevance=dict(weighted_score=30))]
+        self.assertEqual(p.select_diverse_slot_options(options, date(2026, 12, 11), [], [1])[1][0]["year"], "2013")
+
     def test_headline_may_use_full_name_only_if_supported_by_lead(self):
         source = dict(_source_headline="Júri distingue investigadora portuguesa",
                       _source_context="A investigadora Maria Matos foi distinguida pelo instituto regional.",
