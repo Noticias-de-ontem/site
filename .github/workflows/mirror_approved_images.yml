@@ -42,12 +42,73 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Restore publication evidence
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
+
+      - name: Prepare the approved Portuguese and English texts
+        id: finalize
+        continue-on-error: true
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -u pregenerator.py --finalize-approved
+
+      - name: Save approved source and translation progress
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Mirror approved images
+        if: steps.finalize.outcome == 'success'
         run: python -u scripts/mirror_approved_images.py
+
+      - name: Commit partial language progress
+        if: always() && steps.finalize.outcome == 'failure'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          target_branch="$GITHUB_REF_NAME"
+          git add -- pending_posts.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: preserve translation progress [skip ci]"
+            pushed=false
+            for attempt in 1 2 3; do
+              git fetch origin "$target_branch"
+              if ! git rebase "origin/$target_branch"; then
+                git rebase --abort || true
+                echo "Rebase falhou na tentativa $attempt."
+                sleep 3
+                continue
+              fi
+              if git push origin "HEAD:$target_branch"; then
+                echo "Progresso parcial guardado na tentativa $attempt."
+                pushed=true
+                break
+              fi
+              sleep 3
+            done
+            if [ "$pushed" != "true" ]; then
+              echo "Não foi possível guardar o progresso parcial após 3 tentativas."
+              exit 1
+            fi
+          else
+            echo "Sem progresso parcial para guardar."
+          fi
 
       - name: Commit and Push changes
         id: commit
-        if: success()
+        if: success() && steps.finalize.outcome == 'success'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
@@ -93,3 +154,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/dispatches" -X POST -f ref="$GITHUB_REF_NAME"
+
+      - name: Report incomplete language preparation after saving progress
+        if: always() && steps.finalize.outcome == 'failure'
+        run: exit 1

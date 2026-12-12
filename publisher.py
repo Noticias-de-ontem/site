@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import os
 import random
 import re
@@ -14,6 +15,10 @@ from urllib.parse import unquote, urlparse
 from zoneinfo import ZoneInfo
 
 import requests
+from archive_news_index import ArchiveNewsIndex, canonical_article_url
+from archive_page import extract_article
+from archive_routes import date_hint, other_captures
+from build_arquivo_cdxj_index import NEWS_DOMAIN_HOST_ALIASES
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -73,7 +78,7 @@ IG_CREDENTIALS = {
 api_keys = load_nvidia_api_keys()
 NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", DEFAULT_NVIDIA_MODEL)
 nvidia_pool = NvidiaKeyPool(api_keys)
-if nvidia_pool.has_keys():
+if api_keys:
     nvidia_pool.current_index = random.randint(0, len(api_keys) - 1)
 
 def get_current_key_info():
@@ -288,8 +293,8 @@ def score_arquivo_candidate(item):
 
 def select_arquivo_candidate_pool(candidate_articles, max_total=ARQUIVO_AI_MAX_CANDIDATES):
     indexed = list(enumerate(candidate_articles))
-    if max_total <= 0 or len(indexed) <= max_total:
-        return indexed
+    if max_total <= 0:
+        max_total = len(indexed)
 
     # Group by year first so every available archive period can be represented.
     by_year = {}
@@ -301,6 +306,7 @@ def select_arquivo_candidate_pool(candidate_articles, max_total=ARQUIVO_AI_MAX_C
     for year, items in by_year.items():
         items.sort(
             key=lambda pair: (
+                bool(pair[1].get("publication_hint")),
                 score_arquivo_candidate(pair[1]),
                 str(pair[1].get("title", "")),
             ),
@@ -370,16 +376,6 @@ def arquivo_cdxj_paths_for_day(year, month, day):
     return paths
 
 
-_CDXJ_SKIP_MARKERS = (
-    "/tag/", "/tags/", "/opiniao/", "/opinion/", "/autor/", "/author/",
-    "/feed/", "/wp-json/", "/wp-admin/", "/comments/", "/comentarios/",
-    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".css", ".js",
-    ".woff", ".mp4", ".mp3", ".pdf", ".xml", ".json", ".rss",
-    '"status": "30', '"status": "40', '"status": "50',
-    '"mime": "image/', '"mime": "application/javascript', '"mime": "text/css',
-)
-
-
 def iter_cdxj_records(path):
     opener = gzip.open if str(path).lower().endswith(".gz") else open
     try:
@@ -387,9 +383,8 @@ def iter_cdxj_records(path):
             for line in f:
                 if not line or line[0] == "#":
                     continue
-                line_low = line.lower()
-                if any(m in line_low for m in _CDXJ_SKIP_MARKERS):
-                    continue
+                # Validate the URL and MIME fields after decoding. A string
+                # in a headline or query parameter must not drop a capture.
                 line = line.strip()
                 timestamp = ""
                 payload = None
@@ -466,7 +461,10 @@ def clean_headline_text(title):
             "caso", "voto", "pais", "país", "vida", "modo", "fogo", "sede", "zona", "rede", "base", "meta",
             "mais", "stop", "euro", "pena", "mil", "pelo", "pela"
         }:
-            if not last_low.isupper() and len(last_low) <= 3:
+            # Only strip a single trailing character as slug noise. Short
+            # terms can be real formulas or acronyms (for example, chemical
+            # notation), so length alone is not evidence of truncation.
+            if len(last_low) == 1 and not words[-1].rstrip(" ,;:-.").isupper():
                 words.pop()
                 text = " ".join(words)
 
@@ -506,11 +504,10 @@ def title_from_url(url):
 
 
 def source_domain_for_url(url, sources):
-    path = url.lower()
-    for source in sources:
-        if source["domain"] in path:
-            return source["domain"]
-    return ""
+    try:
+        return _article_domain(url, sources)
+    except ValueError:
+        return ""
 
 
 def is_probable_article_url(url):
@@ -547,161 +544,59 @@ def is_probable_article_url(url):
     )
 
 
+def _article_domain(url, sources):
+    host = (urlparse(url).hostname or "").rstrip(".")
+    return next((src["domain"] for src in sources
+                 if host == src["domain"] or host.endswith("." + src["domain"])
+                 or host in NEWS_DOMAIN_HOST_ALIASES.get(src["domain"], ())), "")
+
+
+def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None):
+    stamp = str(record.get("timestamp") or record.get("tstamp") or record.get("_cdxj_timestamp") or "")
+    stamp = re.sub(r"\D", "", stamp)[:14]
+    if len(stamp) == 8:
+        stamp += "120000"
+    if len(stamp) != 14 or (capture_year and not stamp.startswith(f"{capture_year}{month:02d}{day:02d}")):
+        return None
+    status = str(record.get("status") or record.get("statuscode") or record.get("statusCode") or "")
+    mime = str(record.get("mime") or record.get("mimeType") or record.get("mimetype") or "").lower()
+    if status not in {"", "200", "-"} or (mime and "html" not in mime and "text/plain" not in mime):
+        return None
+    url = str(record.get("url") or record.get("originalURL") or record.get("original") or record.get("url_original") or "").strip()
+    if not url.startswith(("http://", "https://")):
+        return None
+    try:
+        domain = _article_domain(url, sources)
+        if not domain or not is_probable_article_url(url):
+            return None
+        hint = date_hint(url)
+        title = normalize_text(record.get("title") or (record.get("metadata") or {}).get("title"))
+        title = title or title_from_url(url)
+    except (ValueError, AttributeError):
+        return None
+    if (not capture_year and hint[5:] != f"{month:02d}-{day:02d}"
+            and record.get("route_day") != f"{month:02d}-{day:02d}"):
+        return None
+    year = int((hint or stamp)[:4])
+    # Preserve alternative snapshots for retries; identical captures have the
+    # same content digest. An empty title can still be resolved from HTML.
+    key = (url, record.get("digest") or stamp)
+    if key in seen_urls:
+        return None
+    seen_urls.add(key)
+    return dict(url=url, title=title, snippet=normalize_text(record.get("snippet") or record.get("text") or title),
+                timestamp=stamp, domain=domain, year=year, digest=record.get("digest") or "",
+                publication_hint=hint if hint[5:] == f"{month:02d}-{day:02d}" else record.get("route_day", ""))
+
+
 def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
-    date_compact = f"{year}{month:02d}{day:02d}"
-    paths = arquivo_cdxj_paths_for_day(year, month, day)
-    if not paths:
-        return []
-
     candidates = []
-    local_seen = set()
-    local_seen_titles = set()
-    for path in paths:
+    for path in arquivo_cdxj_paths_for_day(year, month, day):
         for record in iter_cdxj_records(path):
-            timestamp = str(
-                record.get("timestamp")
-                or record.get("tstamp")
-                or record.get("date")
-                or record.get("_cdxj_timestamp")
-                or ""
-            )
-            timestamp = re.sub(r"\D", "", timestamp)
-            # CDXJ timestamps describe when the archive captured the page.
-            # Missing timestamps are not evidence of capture on the requested day.
-            if not timestamp or not timestamp.startswith(date_compact):
-                continue
-            if len(timestamp) == 8:
-                timestamp = f"{timestamp}120000"
-            if len(timestamp) < 14:
-                continue
-
-            status = str(record.get("status") or record.get("statuscode") or record.get("statusCode") or "")
-            if status and status not in {"200", "-"}:
-                continue
-            mime = str(record.get("mime") or record.get("mimeType") or record.get("mimetype") or "").lower()
-            if mime and "html" not in mime and "text/plain" not in mime:
-                continue
-
-            url = str(
-                record.get("url")
-                or record.get("originalURL")
-                or record.get("original")
-                or record.get("url_original")
-                or ""
-            ).strip()
-            if not url.startswith(("http://", "https://")):
-                continue
-            capture_key = (str(year), url)
-            if capture_key in seen_urls or url in local_seen:
-                continue
-            domain = source_domain_for_url(url, sources)
-            if not domain:
-                continue
-            if not is_probable_article_url(url):
-                continue
-
-            # Reject non-news subdomains and foreign portals
-            url_low = url.lower()
-            if any(bad in url_low for bad in [
-                "fugas.publico.pt", "cinecartaz.publico.pt", "blogues.publico.pt",
-                "comunique.publico.pt", "acervo.publico.pt", "fazemosbem.jn.pt",
-                "noticiasaominuto.com.br", ".dgrdn.pt", "/opiniao/", "/editorial/",
-                "/horoscopo", "/classificados", "/newsletter", "/passatempos/"
-            ]):
-                continue
-
-            # Enforce date segment coherence: if URL contains an explicit date segment, it must match current year, month, and day (when present)
-            m_full_date_seg = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/](\d{1,2})(?:[-_/]|$)", url)
-            if m_full_date_seg:
-                url_y = int(m_full_date_seg.group(1))
-                url_m = int(m_full_date_seg.group(2))
-                url_d = int(m_full_date_seg.group(3))
-                if url_y != int(year) or url_m != int(month) or url_d != int(day):
-                    continue
-            else:
-                m_date_seg = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/]", url)
-                if m_date_seg:
-                    url_y = int(m_date_seg.group(1))
-                    url_m = int(m_date_seg.group(2))
-                    if url_y != int(year) or url_m != int(month):
-                        continue
-                else:
-                    m_year_seg = re.search(r"/(19\d\d|20\d\d)[-_/]", url)
-                    if m_year_seg and int(m_year_seg.group(1)) != int(year):
-                        continue
-
-            title = normalize_text(record.get("title") or record.get("metadata", {}).get("title") or "")
-            if not title or len(title) < 8:
-                title = title_from_url(url)
-            else:
-                title = clean_headline_text(title)
-            if not title or "pagina arquivada em" in title.lower():
-                continue
-
-            norm_title_key = re.sub(r"[^a-z0-9]+", "", title.lower())
-            if len(norm_title_key) >= 12 and norm_title_key in local_seen_titles:
-                continue
-            local_seen_titles.add(norm_title_key)
-            candidates.append(
-                {
-                    "url": url,
-                    "title": f"[{year}] {title}",
-                    "snippet": normalize_text(record.get("snippet") or record.get("text") or title),
-                    "timestamp": timestamp[:14],
-                    "domain": domain,
-                    "year": year,
-                }
-            )
-            local_seen.add(url)
-            seen_urls.add(capture_key)
-
+            item = _capture_candidate(record, sources, seen_urls, month, day, year)
+            if item:
+                candidates.append(item)
     return candidates
-
-
-def _extract_source_date_metadata(soup, url):
-    """Return source publication metadata separately from the CDX capture date."""
-    published_at = ""
-    for selector, attr in (
-        ({"property": re.compile(r"^(?:article:published_time|og:published_time)$", re.I)}, "content"),
-        ({"name": re.compile(r"^(?:datePublished|pubdate|publishdate|dc\.date|sailthru\.date|parsely-pub-date)$", re.I)}, "content"),
-    ):
-        tag = soup.find("meta", attrs=selector)
-        if tag and tag.get(attr):
-            published_at = str(tag.get(attr)).strip()
-            break
-
-    if not published_at:
-        for script in soup.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)}):
-            try:
-                payload = json.loads(script.string or script.get_text() or "")
-            except Exception:
-                continue
-            stack = payload if isinstance(payload, list) else [payload]
-            while stack:
-                item = stack.pop()
-                if isinstance(item, list):
-                    stack.extend(item)
-                elif isinstance(item, dict):
-                    if item.get("datePublished"):
-                        published_at = str(item["datePublished"]).strip()
-                        break
-                    stack.extend(value for value in item.values() if isinstance(value, (dict, list)))
-            if published_at:
-                break
-
-    if not published_at:
-        time_tag = soup.find("time", attrs={"datetime": True})
-        if time_tag:
-            published_at = str(time_tag.get("datetime") or "").strip()
-
-    url_date = ""
-    match = re.search(r"/(19\d\d|20\d\d)[-_/](\d{1,2})[-_/](\d{1,2})(?:[-_/]|$)", url)
-    if match:
-        try:
-            url_date = datetime(int(match.group(1)), int(match.group(2)), int(match.group(3))).date().isoformat()
-        except ValueError:
-            pass
-    return published_at, url_date
 
 
 def infer_category_from_text(text, lang):
@@ -723,131 +618,23 @@ def infer_category_from_text(text, lang):
 
 
 
-def filter_headlines_with_ai(candidate_articles, lang, max_items=300, target_date_label=""):
-    global nvidia_pool
-    if not nvidia_pool.has_keys():
-        return select_arquivo_fallback_indexes(candidate_articles, max_total=max_items)
-
-    print(f"[{lang}] A filtrar {len(candidate_articles)} cabeçalhos usando a NVIDIA...")
-
-
-    pool_limit = max(max_items, ARQUIVO_AI_MAX_CANDIDATES)
-    if len(candidate_articles) > pool_limit:
-        # A pool maior já contém a mesma sequência inicial de candidatos e
-        # também pode servir para o preenchimento posterior.
-        selected_pool = select_arquivo_candidate_pool(candidate_articles, max_total=pool_limit)
-        candidate_pool = selected_pool[:ARQUIVO_AI_MAX_CANDIDATES]
-    else:
-        # Quando há menos candidatos que o limite de recurso, conserva-se a
-        # seleção editorial dos primeiros 600 e mantém todos os restantes
-        # disponíveis como fallback.
-        selected_pool = list(enumerate(candidate_articles))
-        candidate_pool = select_arquivo_candidate_pool(candidate_articles)
-    print(
-        f"[{lang}][Arquivo.pt] Pool editorial para IA: {len(candidate_pool)} de "
-        f"{len(candidate_articles)} candidatos; pool total de recurso: {len(selected_pool)}."
-    )
-
-    headlines_text = ""
-    for prompt_idx, (_original_idx, art) in enumerate(candidate_pool):
-        # compact_text normaliza todo o texto antes de o encurtar. Os registos
-        # podem conter artigos integrais; só os primeiros caracteres podem
-        # chegar ao contexto de 280 caracteres enviado à IA.
-        context_source = str(art.get("global_context") or art.get("snippet") or "")[:1200]
-        context = compact_text(context_source, limit=280)
-        capture_at = str(art.get("timestamp") or "")[:14]
-        headlines_text += (
-            f"{prompt_idx}: {compact_text(art.get('title', ''), limit=220)} "
-            f"(Fonte: {art['domain']}; captura Arquivo.pt: {capture_at}; "
-            f"URL original: {str(art.get('url', ''))[:500]}) Contexto: {context}\n"
-        )
-
-    target_context = (
-        f"TARGET EDITION DATE (requested, regardless of execution date): {target_date_label}. "
-        "Use this exact target day and month throughout; do not infer it from the computer's current date or an archive timestamp."
-        if target_date_label else
-        "TARGET EDITION DATE: NOT PROVIDED. Do not infer the requested date from the execution day or an archive timestamp."
-    )
-    prompt = f"""You are an editorial director selecting and proposing historical news and landmark events.
-{target_context}
-Select candidate stories for the exact target day and month stated above. An archived capture timestamp is not the article's publication date, and the event described may have happened on another day; publication-date verification follows after page retrieval. Do not exclude a record merely because the event date is not stated in its headline.
-{get_editorial_profile(lang)}
-Select up to {max_items} distinct headline indexes, covering a range of years and subjects, and follow these editorial standards:
-
-1. FACTUAL IMPORTANCE AND COLLECTIVE IMPACT (HIGHEST PRIORITY):
-   - Prioritize events with clear public consequences: significant decisions and political, economic, social, cultural, or historical events that directly affect people in Portugal or form part of the country's collective memory.
-   - Portuguese national or local stories may qualify at a smaller scale when their people, institutions, places, or consequences are familiar to the Portuguese audience. International stories must be an unavoidable historical landmark or a large-scale geopolitical event.
-   - Strictly reject remote, routine, or niche foreign local news with no general interest for people in Portugal; studies without meaningful consequences; celebrity leisure; minor sector curiosities; deaths or accidents that are not indisputable historical landmarks; opinions; warnings; low-importance legislative processes; party disputes that do not involve people currently active and running for office or holding the office named in the story; private or family life of public figures; intermediate competition stages unless the team sets a record and is still competing in that tournament; commercial promotions; and private celebrity events.
-   - Also reject stories that report a once-novel reality that has since become commonplace, such as a major brand announcing its arrival in Portugal when that brand is already established in the country and the story no longer creates public surprise.
-   - Consider the full range of public-interest subjects, but do not treat any recurring subject as an automatic priority. Judge each specific event by its distinct public impact, current audience interest, and relative strength against the other candidates; avoid selecting several routine or broadly consequential events of the same kind while stronger, more varied stories are available.
-
-2. TEMPORAL PLAUSIBILITY:
-   - The headline must describe a historical fact accurately and must not imply that a past event is happening now.
-   - If a past formal action was carried out by someone who no longer holds that office, frame the headline around the office or institution rather than the former officeholder's personal name.
-   - Exclude stories centered on personal statements, candidacies, or political maneuvers by retired, inactive, or detained people when their current situation contradicts the story.
-   - A completed process must not be presented as if an upcoming stage were still open. A standalone vote, announcement, or final decision in a concluded process is insufficient without new information, meaningful continuing consequences, substantial controversy, a reversal, or a later development.
-   - When a person no longer holds the office associated with an event, do not rely on their name or former title alone for relevance. Frame an institutional act through the responsible institution or office without implying current occupancy; reject personal remarks by former officeholders unless they have an independent, substantial public impact. Do not describe abolished institutions or expired legal regimes as current.
-   - For an international story centered on a person, require clear recognition among the Portuguese audience or sufficiently broad international consequences; past prominence or title alone is insufficient.
-
-3. THEMATIC AND CHRONOLOGICAL DIVERSITY:
-   - Maximize chronological diversity across all available years. Do not concentrate on one year or subject, but do not require every selected item to come from a different year.
-   - Evaluate the selected set as a whole. Do not let an always-relevant or frequently recurring subject dominate the options or serve as filler. Prefer distinct kinds of concrete public impact, without enforcing a fixed quota by category.
-   - Do not select multiple headlines about the same entity or subject on the same day.
-
-Return a JSON object with exactly this key:
-selected_indexes (a list of integer indexes, with no more than {max_items} entries)
-
-Headlines:
-{headlines_text}"""
-
-    try:
-        response_text = nvidia_pool.chat_json(prompt, model=NVIDIA_MODEL)
-        save_key_status_to_file()
-        payload = json.loads(response_text or "{}")
-        indexes = payload.get("selected_indexes", [])
-        selected = []
-        for x in indexes:
-            if not str(x).isdigit():
-                continue
-            prompt_idx = int(x)
-            if 0 <= prompt_idx < len(candidate_pool):
-                orig_idx = candidate_pool[prompt_idx][0]
-                if orig_idx not in selected:
-                    selected.append(orig_idx)
-        # Guarantee historical year diversity (2000-2019) alongside recent years
-        pre2020_selected = [
-            idx for idx in selected
-            if str(candidate_articles[idx].get("year", "9999"))[:4] < "2020"
-        ]
-        if len(pre2020_selected) < 6:
-            for orig_idx, art in candidate_pool:
-                if str(art.get("year", "9999"))[:4] < "2020" and orig_idx not in selected:
-                    selected.append(orig_idx)
-                    pre2020_selected.append(orig_idx)
-                    if len(pre2020_selected) >= 6:
-                        break
-        # A primeira IA dá uma pré-seleção; a verificação de data e a escolha
-        # editorial final acontecem depois de ler o artigo completo. Repor a
-        # shortlist até ao limite configurado permite substituir candidatos
-        # cujo corpo revele outra data, sem reduzir silenciosamente a cobertura.
-        for fallback_idx, _fallback_item in selected_pool:
-            if fallback_idx not in selected:
-                selected.append(fallback_idx)
-            if len(selected) >= max_items:
-                break
-        return selected[:max_items]
-    except Exception as e:
-        print(f"[{lang}] Erro na filtragem de cabecalhos: {e}")
-    return [idx for idx, _item in selected_pool[:max_items]]
-
-
-def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=None):
+def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None, force_online=False):
     import requests
     import json
     import re
     import time
     from bs4 import BeautifulSoup
     from urllib.parse import urljoin
+    try:
+        metadata_index = ArchiveNewsIndex(
+            os.environ.get(
+                "ARQUIVO_NEWS_METADATA_DB",
+                str(Path(ARQUIVO_CDXJ_DIR) / "archive_news_metadata.sqlite"),
+            )
+        )
+    except Exception as exc:
+        print(f"[{lang}][Índice de metadados] Cache indisponível, a continuar com leitura direta: {exc}")
+        metadata_index = None
     import random
 
     if lang == "pt":
@@ -895,6 +682,15 @@ def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=Non
     candidate_articles = []
     seen_urls = set()
 
+    known = []
+    if metadata_index:
+        try:
+            for article in metadata_index.for_day(month, day):
+                if (int(article["year"]) in years and is_probable_article_url(article["url"])
+                        and _article_domain(article["url"], sources)):
+                    known.append(article)
+        except (OSError, sqlite3.Error) as exc:
+            print(f"[Arquivo.pt] Falha ao consultar o índice de publicação: {exc}")
     # 1. Passagem rápida pelo índice CDXJ local (D:\arquivo_cdxj)
     for year in years:
         cdxj_candidates = load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls)
@@ -903,8 +699,13 @@ def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=Non
             seen_urls.update((str(item["year"]), item["url"]) for item in cdxj_candidates)
             print(f"[{lang}][Arquivo.pt][CDXJ] Ano {year}: {len(cdxj_candidates)} candidatos lidos do indice local.")
 
-    # 2. Só recorrer a pesquisa online (textsearch/homepages) se o índice local não tiver candidatos suficientes
-    if len(candidate_articles) < 100:
+    for record in other_captures(ARQUIVO_CDXJ_DIR, month, day):
+        item = _capture_candidate(record, sources, seen_urls, month, day)
+        if item and item["year"] in years:
+            candidate_articles.append(item)
+    # 2. Quando a sincronização do índice remoto não estiver disponível,
+    # complementar o cache local com a pesquisa pública do Arquivo.pt.
+    if (force_online or len(candidate_articles) < 100) and len(known) < 100:
         search_terms = [
             term.strip()
             for term in os.environ.get(
@@ -1111,150 +912,113 @@ def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=Non
             ):
                 break
 
-    if not candidate_articles:
-        return []
+    from lxml.etree import ParserError
 
-    print(f"[{lang}][Arquivo.pt] Encontrados {len(candidate_articles)} candidatos no total de todos os anos. A selecionar com a IA...")
-
-    # Score the complete archive list locally, then ask the model to rank a
-    # broad, year-balanced shortlist. Full page downloads happen only after it.
-    target_date_label = (
-        target_date.isoformat() if hasattr(target_date, "isoformat")
-        else f"{datetime.now().year:04d}-{int(month):02d}-{int(day):02d}"
-    )
-    selected_indices = filter_headlines_with_ai(
-        candidate_articles, lang, max_items=max_items, target_date_label=target_date_label
-    )
-    if not selected_indices:
-        selected_indices = select_arquivo_fallback_indexes(candidate_articles, max_total=max_items)
-
-    boilerplate_markers = (
-        "obrigado por subscrever",
-        "primeira newsletter",
-        "subscreva a newsletter",
-        "receba as principais notícias",
-        "utilizamos cookies",
-        "política de privacidade",
-        "erro 404",
-        "página não encontrada",
-        "arquivo.pt",
-    )
-
-    from concurrent.futures import ThreadPoolExecutor
-
-    def _fetch_one_selected(idx):
-        if idx >= len(candidate_articles):
-            return None
-        art = candidate_articles[idx]
-        replay_url = f"https://arquivo.pt/noFrame/replay/{art['timestamp']}/{art['url']}"
-        wayback_url = f"https://arquivo.pt/wayback/{art['timestamp']}/{art['url']}"
-        body_text = ""
-        page_title = ""
-        source_published_at = ""
-        source_url_date = ""
+    def fetch(art):
+        stamp, url = art["timestamp"], art["url"]
         try:
-            art_res = cached_get(replay_url, timeout=6)
-            if art_res.status_code == 200:
-                # libxml2 parses archived pages much faster than Python's
-                # html.parser. The title, date metadata, and article lead are
-                # near the start of the response; cap pathological captures.
-                replay_html = art_res.content[:ARQUIVO_REPLAY_HTML_MAX_BYTES]
-                art_soup = BeautifulSoup(replay_html, "lxml")
-                source_published_at, source_url_date = _extract_source_date_metadata(art_soup, art["url"])
+            response = cached_get(f"https://arquivo.pt/noFrame/replay/{stamp}/{url}", timeout=6)
+            if response.status_code != 200:
+                return None, f"http_{response.status_code}"
+            page = extract_article(response.content, url, stamp, art["domain"],
+                                   max_bytes=ARQUIVO_REPLAY_HTML_MAX_BYTES)
+            if not page:
+                return None, "no_article"
+            return ArchiveNewsIndex.describe(page), ""
+        except (requests.RequestException, ValueError, UnicodeError, OSError, ParserError) as exc:
+            return None, type(exc).__name__
 
-                for s in art_soup(["script", "style", "nav", "footer", "header", "aside"]):
-                    s.decompose()
+    # Group alternative captures, without permanently discarding changes to a URL.
+    primary, ordered, alternatives = set(), [], []
+    for _, art in select_arquivo_candidate_pool(candidate_articles, max_total=0):
+        canonical = canonical_article_url(art["url"])
+        if canonical in primary:
+            alternatives.append(art)
+        else:
+            primary.add(canonical)
+            ordered.append(art)
+    ordered.extend(alternatives)
+    print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
+          f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
+    yield from _replay_waves(ordered, known, metadata_index, fetch, month, day, max_items)
 
-                for tag_name in ("h1", "title", "h2"):
-                    for candidate_tag in art_soup.find_all(tag_name):
-                        candidate_text = normalize_text(candidate_tag.get_text(" ", strip=True))
-                        candidate_text = re.sub(r"\s+[-|].*$", "", candidate_text).strip()
-                        if (
-                            len(candidate_text) >= 15
-                            and not any(m in candidate_text.lower() for m in boilerplate_markers)
-                        ):
-                            page_title = candidate_text
-                            break
-                    if page_title:
-                        break
 
-                paragraphs = [
-                    p.get_text(" ", strip=True)
-                    for p in art_soup.find_all("p")
-                    if len(p.get_text(" ", strip=True)) > 30
-                    and not any(m in p.get_text(" ", strip=True).lower() for m in boilerplate_markers)
-                ]
-                body_text = " ".join(paragraphs[:8])
+def _replay_waves(ordered, known, index, fetch, month, day, max_items):
+    """Explore new material on every edition, even if the cache alone could fill both slots."""
+    from concurrent.futures import ThreadPoolExecutor
+    import time
+    try:
+        workers = min(16, max(1, int(os.environ.get("ARQUIVO_REPLAY_WORKERS", "6"))))
+    except ValueError:
+        workers = 6
+    size = max(1, max_items)
+    pending = list(known)
+    wanted = f"{month:02d}-{day:02d}"
+    visited = set()
+    processed = deferred = 0
 
-                # O ano publicado ajuda a identificar o registo, mas não confirma
-                # que o acontecimento ocorreu na data da captura do Arquivo.pt.
-                real_year = None
-                m_match = re.search(r"(19\d\d|20\d\d)", source_published_at)
-                if m_match:
-                    real_year = int(m_match.group(1))
-                if not real_year:
-                    t_tag = art_soup.find("time")
-                    if t_tag:
-                        t_val = t_tag.get("datetime") or t_tag.get_text()
-                        m_match = re.search(r"(19\d\d|20\d\d)", t_val)
-                        if m_match:
-                            real_year = int(m_match.group(1))
-                if real_year and 1990 <= real_year <= 2026:
-                    art["year"] = real_year
-        except Exception:
-            pass
+    def unseen():
+        nonlocal processed, deferred
+        for start in range(0, len(ordered), 900):
+            block = {}
+            for candidate in ordered[start:start + 900]:
+                key = ArchiveNewsIndex.key_for(candidate["url"], candidate["timestamp"])
+                if key not in visited:
+                    block[key] = candidate
+                    visited.add(key)
+            done, later = set(), set()
+            if index:
+                done, later = index.replay_state(list(block))
+            processed += len(done)
+            deferred += len(later)
+            for key, candidate in block.items():
+                if key not in done and key not in later:
+                    yield key, candidate
 
-        article_title = art["title"].replace(f"[{art['year']}] ", "")
-        if page_title and len(page_title) >= 12 and not any(m in page_title.lower() for m in boilerplate_markers):
-            article_title = page_title
-        if "\ufffd" in article_title:
-            print(f"[{lang}][Arquivo.pt] Título com caracteres corrompidos descartado: {art.get('url', '')}")
-            return None
-        fallback_context = " ".join(
-            value.strip()
-            for value in [
-                article_title,
-                str(art.get("snippet", "") or ""),
-            ]
-            if value and value.strip()
-        )
-        context = body_text if len(body_text) > 100 else fallback_context
-        if len(context) > 30:
-            capture_stamp = str(art.get("timestamp") or "")[:14]
-            capture_date = f"{capture_stamp[:4]}-{capture_stamp[4:6]}-{capture_stamp[6:8]}" if len(capture_stamp) >= 8 else ""
-            return {
-                "url": art["url"],
-                "source_url": wayback_url,
-                # Keep dates semantically explicit. Neither is an event date.
-                "year": str(art["year"]),
-                "title": article_title,
-                "global_context": context,
-                "archive_capture_at": str(art.get("timestamp") or "")[:14],
-                "archive_capture_date": capture_date,
-                "source_published_at": source_published_at,
-                "source_url_date": source_url_date,
-                "source_date_status": "metadata_available" if source_published_at else (
-                    "url_date_available" if source_url_date else "date_not_found"
-                ),
-                "source_profile": art["domain"],
-                "domain": art["domain"],
-                "source_platform": "arquivo.pt",
-                "published": False,
-            }
-        return None
+    from itertools import islice
+    waiting = unseen()
+    while True:
+        # A warm run still visits unseen snapshots before sending stories to
+        # triage. It need not wait for a full cold-start wave to do so.
+        batch = list(islice(waiting, min(size, 100) if pending else size))
+        if not batch:
+            if pending:
+                yield pending
+            print(f"[Arquivo.pt] {processed} capturas já analisadas, {deferred} adiadas para nova tentativa.")
+            return
+        failures = empty = 0
+        for pos in range(0, len(batch), 100):
+            part = batch[pos:pos + 100]
+            pages, attempts = [], []
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                for (key, _), (page, outcome) in zip(part, pool.map(fetch, [a for _, a in part])):
+                    if page:
+                        pages.append(page)
+                    elif outcome == "no_article":
+                        empty += 1
+                        attempts.append((key, outcome, 0))
+                    else:
+                        failures += 1
+                        attempts.append((key, outcome, int(time.time()) + 3600))
+            if index:
+                pages = index.put_many(pages, attempts=attempts, return_pages=True)
+            pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
+            overloaded = sum(status in ("http_429", "http_503", "ReadTimeout") for _, status, _ in attempts)
+            if overloaded >= max(5, len(part) // 4):
+                workers = max(1, workers // 2)
+                print(f"[Arquivo.pt] {overloaded} pedidos limitados ou demorados. A reduzir para {workers} em simultâneo.")
+                if pos + len(part) < len(batch):
+                    time.sleep(10)
+        print(f"[Arquivo.pt] {len(batch)} novas capturas, {empty} sem conteúdo, {failures} falhas temporárias, "
+              f"{len(pending)} páginas do dia disponíveis neste lote.")
+        if failures == len(batch) and not pending and len(batch) >= 100:
+            raise RuntimeError("Arquivo.pt indisponível neste lote. Progresso guardado para retomar.")
+        yield pending
+        pending = []
 
-    matching_news = []
-    with ThreadPoolExecutor(max_workers=6) as pool_exec:
-        for item in pool_exec.map(_fetch_one_selected, selected_indices):
-            if item:
-                matching_news.append(item)
-
-    print(
-        f"[{lang}][Arquivo.pt] Conteúdo recuperado para {len(matching_news)}/"
-        f"{len(selected_indices)} notícias da shortlist, a partir de "
-        f"{len(candidate_articles)} candidatos analisados."
-    )
-    return matching_news
+def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=None, force_online=False):
+    batches = iter_arquivo_news_batches(lang, month, day, max_items, target_date, force_online)
+    return next((batch for batch in batches if batch), [])
 
 
 def get_event_historical_news(lang, search_keywords):

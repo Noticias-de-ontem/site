@@ -7,6 +7,22 @@ import threading
 
 _NVIDIA_REQUEST_LOCK = threading.Lock()
 _NVIDIA_LAST_REQUEST_STARTED = 0.0
+_NVIDIA_INTERVAL = None
+_GEMINI_INTERVAL = None
+_NVIDIA_RETRY_AT = 0.0
+
+
+def _interval(provider, initial, minimum, current, *, success=False, retry_after=0):
+    try:
+        floor = max(0, float(os.getenv(provider + "_MIN_COOLDOWN_SECONDS", minimum)))
+    except ValueError:
+        floor = minimum
+    floor = min(initial, floor)
+    value = initial if current is None else current
+    if success:
+        return max(floor, value * 0.8)
+    return max(initial, retry_after, min(300, value * 2))
+
 
 
 def _try_parse_json(text):
@@ -104,6 +120,90 @@ LEGACY_NVIDIA_MODELS = {
 }
 NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_KEY_FILE = "nvidia_api_key.local.txt"
+_GEMINI_REQUEST_LOCK = threading.Lock()
+_GEMINI_LAST_REQUEST_STARTED = 0.0
+
+
+def _gemini_chat_json(prompt, timeout=120):
+    """Use a free Gemini model when NVIDIA's configured model pool is exhausted."""
+    global _GEMINI_LAST_REQUEST_STARTED, _GEMINI_INTERVAL
+    from gemini_vision import api_key
+
+    key = api_key()
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY não está configurada.")
+
+    import time
+    import urllib.error
+    import urllib.request
+
+    models = [
+        value.strip()
+        for value in os.environ.get(
+            "EDITORIAL_GEMINI_MODELS",
+            "gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.1-flash-lite",
+        ).split(",")
+        if value.strip()
+    ]
+    last_error = None
+    for model in models:
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.35,
+                "maxOutputTokens": max(1000, int(os.environ.get("NVIDIA_MAX_OUTPUT_TOKENS", "6500"))),
+                "responseMimeType": "application/json",
+            },
+        }
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with _GEMINI_REQUEST_LOCK:
+                try:
+                    cooldown = max(0.0, float(os.environ.get("EDITORIAL_GEMINI_COOLDOWN_SECONDS", "12")))
+                except ValueError:
+                    cooldown = 12.0
+                wait = (_GEMINI_INTERVAL if _GEMINI_INTERVAL is not None else cooldown) - (time.monotonic() - _GEMINI_LAST_REQUEST_STARTED)
+                if wait > 0:
+                    time.sleep(wait)
+                _GEMINI_LAST_REQUEST_STARTED = time.monotonic()
+            with urllib.request.urlopen(request, timeout=max(30, float(timeout))) as response:
+                data = json.load(response)
+            parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+            content = "".join(str(part.get("text") or "") for part in parts).strip()
+            repaired = _repair_model_json(content)
+            json.loads(repaired)
+            _GEMINI_INTERVAL = _interval("EDITORIAL_GEMINI", cooldown, 10, _GEMINI_INTERVAL, success=True)
+            print(f"[Gemini] Resposta editorial gerada com {model}.")
+            return repaired
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            if exc.code == 429:
+                try:
+                    backoff = max(
+                        12.0,
+                        float(exc.headers.get("Retry-After") or os.environ.get("EDITORIAL_GEMINI_429_BACKOFF_SECONDS", "30")),
+                    )
+                except (TypeError, ValueError):
+                    backoff = 30.0
+                print(f"[Gemini] {model} atingiu um limite (HTTP 429); cooldown de {backoff:.0f}s antes do próximo modelo.")
+                _GEMINI_INTERVAL = _interval("EDITORIAL_GEMINI", cooldown, 10, _GEMINI_INTERVAL, retry_after=backoff)
+                time.sleep(backoff)
+                continue
+            if exc.code in (404, 500, 503):
+                print(f"[Gemini] {model} indisponível (HTTP {exc.code}); a tentar o modelo seguinte.")
+                continue
+            raise RuntimeError(f"Gemini API HTTP {exc.code}.") from exc
+        except Exception as exc:
+            last_error = exc
+            print(f"[Gemini] Falha em {model} ({type(exc).__name__}). A tentar o modelo seguinte.")
+
+    raise RuntimeError(f"Todos os modelos Gemini configurados falharam ({type(last_error).__name__}).")
 
 
 def _append_unique_keys(target, raw_value):
@@ -159,7 +259,7 @@ class NvidiaKeyPool:
         return self.models[self.current_model_index]
 
     def has_keys(self):
-        return bool(self.api_keys)
+        return bool(self.api_keys or os.environ.get("GEMINI_API_KEY"))
 
     def get_current_key_info(self):
         if not self.api_keys:
@@ -203,12 +303,20 @@ class NvidiaKeyPool:
         return True
 
     def chat_json(self, prompt, model=None, timeout=120):
-        global _NVIDIA_LAST_REQUEST_STARTED
+        global _NVIDIA_LAST_REQUEST_STARTED, _NVIDIA_INTERVAL, _NVIDIA_RETRY_AT
+        if os.environ.get("EDITORIAL_AI_PROVIDER", "nvidia").strip().lower() in {"gemini", "google"}:
+            return _gemini_chat_json(prompt, timeout=timeout)
         if not self.api_keys:
-            return ""
+            return _gemini_chat_json(prompt, timeout=timeout)
 
         import time
-        max_retries = 12
+        max_retries = 2
+        use_alternative = bool(os.environ.get("GEMINI_API_KEY")) and model is None
+        if use_alternative and time.monotonic() < _NVIDIA_RETRY_AT:
+            try:
+                return _gemini_chat_json(prompt, timeout=timeout)
+            except RuntimeError:
+                use_alternative = False
         
         # Rotate only when the caller asks for the default pool. Explicitly
         # selected current models must be honored as-is.
@@ -250,7 +358,8 @@ class NvidiaKeyPool:
                             request_cooldown = 30.0
                         with _NVIDIA_REQUEST_LOCK:
                             elapsed = time.monotonic() - _NVIDIA_LAST_REQUEST_STARTED
-                            wait_seconds = max(0.0, request_cooldown - elapsed)
+                            interval = _NVIDIA_INTERVAL if _NVIDIA_INTERVAL is not None else request_cooldown
+                            wait_seconds = max(0.0, interval - elapsed, _NVIDIA_RETRY_AT - time.monotonic())
                             if wait_seconds:
                                 time.sleep(wait_seconds)
                             _NVIDIA_LAST_REQUEST_STARTED = time.monotonic()
@@ -294,15 +403,22 @@ class NvidiaKeyPool:
                             raise NvidiaQuotaExceeded(f"NVIDIA API quota exceeded: {err_msg}")
 
                         import random
-                        if attempt >= 1:
-                            raise NvidiaModelError(
-                                f"HTTP 429 repeatedly for {model_to_use}: {err_msg[:240]}"
-                            )
                         retry_after = 0.0
                         try:
                             retry_after = max(0.0, float(response.headers.get("Retry-After", "0")))
                         except (TypeError, ValueError):
                             pass
+                        _NVIDIA_INTERVAL = _interval("NVIDIA", request_cooldown, 30, _NVIDIA_INTERVAL,
+                                                     retry_after=max(60, retry_after))
+                        _NVIDIA_RETRY_AT = time.monotonic() + _NVIDIA_INTERVAL
+                        if use_alternative:
+                            print(f"[NVIDIA] HTTP 429. A reservar {_NVIDIA_INTERVAL:.0f}s de pausa e usar Gemini.")
+                            try:
+                                return _gemini_chat_json(prompt, timeout=timeout)
+                            except RuntimeError:
+                                use_alternative = False
+                        if attempt >= 1:
+                            raise NvidiaModelError(f"HTTP 429 repeatedly for {model_to_use}")
                         jitter = random.uniform(2.0, 6.0)
                         sleep_seconds = max(backoff, request_cooldown, retry_after, 60.0) + jitter
                         print(
@@ -345,6 +461,7 @@ class NvidiaKeyPool:
                     repaired = _repair_model_json(content)
                     try:
                         json.loads(repaired)
+                        _NVIDIA_INTERVAL = _interval("NVIDIA", request_cooldown, 30, _NVIDIA_INTERVAL, success=True)
                         return repaired
                     except Exception as parse_err:
                         raise NvidiaModelError(f"JSON inválido do modelo: {parse_err}") from parse_err
@@ -362,7 +479,12 @@ class NvidiaKeyPool:
                 else:
                     if use_pool_models:
                         self.current_model_index = 0
-                    raise exc
+                    try:
+                        return _gemini_chat_json(prompt, timeout=timeout)
+                    except Exception as gemini_exc:
+                        raise NvidiaQuotaExceeded(
+                            f"{exc}; o fallback Gemini também falhou: {gemini_exc}"
+                        ) from gemini_exc
 
             except NvidiaModelError as exc:
                 if use_pool_models and self.current_model_index + 1 < len(self.models):
@@ -374,4 +496,9 @@ class NvidiaKeyPool:
                 else:
                     if use_pool_models:
                         self.current_model_index = 0
-                    raise exc
+                    try:
+                        return _gemini_chat_json(prompt, timeout=timeout)
+                    except Exception as gemini_exc:
+                        raise NvidiaModelError(
+                            f"{exc}; o fallback Gemini também falhou: {gemini_exc}"
+                        ) from gemini_exc

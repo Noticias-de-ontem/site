@@ -31,6 +31,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Prepare local entity recognition
+        uses: ./.github/actions/archive-entities
+        continue-on-error: true
+
+      - name: Restore archived news metadata index
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
+
       - name: Choose next date
         id: date
         run: echo "value=$(python scripts/next_review_date.py)" >> "$GITHUB_OUTPUT"
@@ -51,6 +65,15 @@ jobs:
           --start-date "${{ steps.date.outputs.value }}"
           --end-date "${{ steps.date.outputs.value }}"
           --source-mode arquivo-first
+
+      - name: Save archived news metadata index
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build review page
         run: python -u build_site.py

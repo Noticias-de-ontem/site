@@ -1,0 +1,15 @@
+name: Prepare local entity recognition
+description: Set up a pinned multilingual model for people, organisations and locations
+runs:
+  using: composite
+  steps:
+    - name: Restore pinned ONNX model
+      uses: actions/cache@v6
+      with:
+        path: arquivo_cdxj/models/multilingual-ner
+        key: arquivo-ner-263e82c06569c8c2ac46238a7ae5107598934234
+    - name: Set up CPU inference
+      shell: bash
+      run: |
+        python -m pip install -r requirements-archive-entities.txt
+        python archive_entities.py arquivo_cdxj --download-only

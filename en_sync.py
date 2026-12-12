@@ -240,6 +240,20 @@ def _resolve_local_background(pt_entry, pt_opt):
     return ""
 
 
+def english_copy_complete(option, need_caption_en=True):
+    fields = ["title_en", "summary_en", "body_en"]
+    if need_caption_en:
+        fields.append("caption_narrative_en")
+    for key in fields:
+        text = str(option.get(key) or "").strip()
+        if not text or _WEEKDAY_RE.search(text) or _CJK_RE.search(text) or text.endswith(("...", "…")) or "\ufffd" in text:
+            return False
+    relevance = option.get("relevance") or {}
+    if relevance.get("justification") and not str(relevance.get("justification_en") or "").strip():
+        return False
+    return len(option["body_en"].split()) >= 180 and not _has_weekday_or_incomplete(option["body_en"])
+
+
 def ensure_option_en_fields(option, pool=None, need_caption_en=False):
     """Garante que uma opção PT tem title_en, summary_en, body_en e justification_en completos."""
     if not isinstance(option, dict) or not option.get("title"):
@@ -332,7 +346,7 @@ Return ONLY valid JSON with these exact keys:
             if not has_body_en and len(body_en.split()) >= min_words and not _has_weekday_or_incomplete(body_en):
                 option["body_en"] = body_en
                 changed = True
-            if option.get("title_en") and option.get("summary_en") and len(str(option.get("body_en") or "").split()) >= min_words:
+            if english_copy_complete(option, need_caption_en):
                 break
         except Exception as exc:
             print(f"[en_sync] Tradução IA falhou (tentativa {attempt + 1}/3) para '{option.get('title', '')[:50]}': {exc}")
@@ -398,8 +412,8 @@ def sync_approved_pt_to_en(
 
         title_en = str(pt_opt.get("title_en") or "").strip()
         summary_en = str(pt_opt.get("summary_en") or "").strip()
-        if not title_en or not summary_en:
-            print(f"[en_sync] AVISO: {pt_entry.get('id')} sem title_en/summary_en; a saltar criação de par EN para não publicar texto PT.")
+        if not english_copy_complete(pt_opt):
+            print(f"[en_sync] {pt_entry.get('id')} com tradução incompleta. Par EN adiado.")
             continue
 
         en_id = f"en_{date_str}_{slot}"

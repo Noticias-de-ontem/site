@@ -79,11 +79,25 @@ jobs:
           # commitado e guarda os checkpoints (offset/âncora) por coleção.
           path: |
             arquivo_cache.db
-            arquivo_cdxj/
+            arquivo_cdxj/**/*.cdxj
           key: arquivo-cache-${{ runner.os }}-v2
           restore-keys: |
             arquivo-cache-${{ runner.os }}-
             arquivo-cache-${{ runner.os }}-v2
+
+      - name: Prepare local entity recognition
+        uses: ./.github/actions/archive-entities
+        continue-on-error: true
+
+      - name: Restore archived news metadata index
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
 
       - name: Update CDXJ indexes
         if: ${{ inputs.update_cdxj }}
@@ -114,6 +128,15 @@ jobs:
             END_DATE="${{ inputs.start_date }}"
           fi
           python -u pregenerator.py --lang pt --start-date "${{ inputs.start_date }}" --end-date "$END_DATE" --source-mode "${{ inputs.source_mode }}"
+
+      - name: Save archived news metadata index
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Guardar alterações editoriais
         id: save

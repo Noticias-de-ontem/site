@@ -1,0 +1,167 @@
+import unittest
+from datetime import date
+from unittest.mock import patch
+import pregenerator as p
+
+
+class EditorialFlowTests(unittest.TestCase):
+    def test_external_suggestions_share_three_slots_between_context_and_anniversaries(self):
+        contextual = [{"title": f"Atualidade {i}", "suggestion_type": "contextual"} for i in range(4)]
+        anniversary = [{"title": f"Efeméride {i}", "suggestion_type": "anniversary"} for i in range(4)]
+        with patch.object(p, "generate_contextual_pool_suggestions", return_value=contextual), \
+             patch.object(p, "generate_external_day_suggestions", return_value=anniversary):
+            rows = p.generate_day_suggestions(date(2026, 12, 11), "pt")
+        self.assertEqual(len(rows), 3)
+        self.assertEqual([row["suggestion_type"] for row in rows], ["contextual", "contextual", "anniversary"])
+
+    def test_topic_diversity_is_preferred_but_does_not_leave_review_slots_empty(self):
+        words = ["Zephyrus", "Quartz", "Nimbus", "Cobalt", "Velvet",
+                 "Orchid", "Comet", "Harbor", "Meadow", "Beacon"]
+        options = [
+            {"title": f"COVID Público evento {word}", "_source_headline": f"COVID Público evento {word}",
+             "summary": "Relato sobre a pandemia de COVID-19.",
+             "category": "SOCIEDADE", "year": str(2000 + i), "article_url": f"https://example.org/{i}",
+             "audience_interest_score": 75, "editorial_tier": "high"}
+            for i, word in enumerate(words)
+        ]
+        slots = p.select_diverse_slot_options(options, date(2026, 12, 11), [], [1, 2])
+        self.assertEqual([len(slots.get(i, [])) for i in (1, 2)], [5, 5])
+        self.assertEqual(len({option["article_url"] for values in slots.values() for option in values}), 10)
+
+    def test_calendar_evidence_rejects_ambiguous_dates_and_mismatched_year(self):
+        source = date(2020, 12, 11)
+        self.assertFalse(p._event_date_is_in_evidence("A decisão ocorreu a 12/11/2020.", source))
+        self.assertFalse(p._event_date_is_in_evidence("A decisão ocorreu a 11/12/2020.", source))
+        self.assertTrue(p._event_date_is_in_evidence("A decisão ocorreu a 11 de dezembro de 2020.", source))
+        self.assertTrue(p._event_date_is_in_evidence("The decision was taken on December 11, 2020.", source))
+        row = dict(day=11, month=12, historical_date="2020-12-10", year="2020", title="Notícia")
+        post = p.normalize_pending_post(dict(date="2026-12-11", options=[], external_suggestions=[row]))
+        self.assertEqual(post["external_suggestions"], [])
+
+    def test_independent_review_rejects_wrong_target_or_impossible_chronology(self):
+        target = date(2026, 12, 11)
+        item = dict(_source_headline="Título", _source_context="Fonte", summary="Facto",
+                    source_news_date="2025-12-11", source_date_evidence="meta:pubdate",
+                    _risk="", source_profile="example.org")
+        def verify(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+            self.assertEqual(records[0]["years_before_edition"], 1)
+            row = dict(verdict="reject", edition="2026-12-11", current_relevance=False,
+                       source_match=True, reason="Ano posterior à data editorial.")
+            self.assertFalse(valid(row))
+            self.assertFalse(valid(dict(row, edition="2025-12-11", reason="Fraca relevância.")))
+            row.update(verdict="accept", current_relevance=True, reason="Consequência concreta.")
+            self.assertTrue(valid(row))
+            return [dict(row, idx=0)]
+        with patch.object(p, "decisions", side_effect=verify):
+            self.assertEqual(p._red_team_editorial_review([item], "pt", target), [item])
+
+    def test_only_the_chosen_approved_item_is_finalized(self):
+        def entry(slot, status):
+            return dict(id=f"pt_2026-12-11_{slot}", date="2026-12-11", slot=slot, lang="pt",
+                        selected_option=1, options=[{}, {"source_news_date_verified": True}], status=status)
+        posts = [entry(1, "approved"), entry(2, "pending")]
+        def prepare(opt):
+            opt.update(body="texto " * 201 + "fim.", body_en="text " * 185 + "end.", title_en="Headline",
+                       summary_en="Description", caption_narrative_en="Caption")
+        def sync(pair, **kw):
+            pair.append(dict(
+                id="en_2026-12-11_1", lang="en", status="approved", selected_option=0,
+                options=[{
+                    "title_en": "Headline", "summary_en": "Description",
+                    "body_en": "text " * 185 + "end.",
+                    "caption_narrative_en": "Caption", "image_url": "https://example.org/image.jpg",
+                }],
+            ))
+            return 1
+        with patch.object(p, "generate_option_body_with_ai", side_effect=prepare) as draft, \
+             patch.object(p, "sync_approved_pt_to_en", side_effect=sync):
+            self.assertEqual(p.finalize_approved_editions(posts), (True, []))
+            draft.assert_called_once_with(posts[0]["options"][1])
+        self.assertEqual(len(posts), 3)
+        self.assertEqual(posts[0]["options"][0], {})
+        self.assertNotIn("body", posts[1]["options"][1])
+
+    def test_incomplete_translation_never_becomes_an_approved_pair(self):
+        posts = [dict(id="pt_2026-12-11_1", date="2026-12-11", slot=1, lang="pt", status="approved",
+                      options=[{"source_news_date_verified": True}])]
+        def partial_body(option):
+            option["body"] = "texto " * 210
+            raise RuntimeError("temporary translation failure")
+        with patch.object(p, "generate_option_body_with_ai", side_effect=partial_body), \
+             patch.object(p, "sync_approved_pt_to_en") as sync:
+            self.assertEqual(p.finalize_approved_editions(posts), (True, ["pt_2026-12-11_1"]))
+            sync.assert_not_called()
+        self.assertEqual(len(posts[0]["options"][0]["body"].split()), 210)
+
+    def test_partial_english_sync_keeps_pt_progress_without_adding_english_pair(self):
+        posts = [dict(id="pt_2026-12-11_1", date="2026-12-11", slot=1, lang="pt", status="approved",
+                      options=[{"source_news_date_verified": True}])]
+        def prepare(option):
+            option.update(body="texto " * 210, body_en="text " * 204 + "complete.",
+                          title_en="Headline", summary_en="Description",
+                          caption_narrative_en="Caption")
+        def partial_sync(pair, **kwargs):
+            pair[0]["options"][0]["title_en"] = "Headline in progress"
+            return 0
+        with patch.object(p, "generate_option_body_with_ai", side_effect=prepare), \
+             patch.object(p, "sync_approved_pt_to_en", side_effect=partial_sync):
+            self.assertEqual(p.finalize_approved_editions(posts), (True, ["pt_2026-12-11_1"]))
+        self.assertEqual(posts[0]["options"][0]["title_en"], "Headline in progress")
+        self.assertEqual(len(posts), 1)
+
+    def test_selected_history_contains_no_unchosen_titles(self):
+        posts = [dict(id="pt_2026-10-23_1", date="2026-10-23", slot=1, lang="pt", status="approved",
+                      selected_option=0, options=[{"title": "Escolhida", "year": "2001"},
+                                                  {"title": "Não escolhida", "year": "1999"}])]
+        history = p.build_selected_history(posts)
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["title"], "Escolhida")
+        self.assertNotIn("other_titles", history[0])
+
+    def test_draft_rows_use_their_source_indices(self):
+        options = [
+            {"_source_headline": f"Fonte {i}", "_source_context": f"Contexto {i}",
+             "summary": f"Facto {i}", "category": "SOCIEDADE", "year": "2020",
+             "relevance": {"level": 2}, "article_url": f"https://example.org/{i}",
+             "title": f"Fonte {i}"}
+            for i in range(2)
+        ]
+        row = {"idx": 1, "title": "Manchete da fonte 1", "overlay_description": "Descrição factual",
+               "summary": "Resumo factual", "caption": "Legenda factual", "image_theme": "tema",
+               "highlight_text": "fonte 1", "layout_preference": "template_1",
+               "conditional_trigger": "", "breaking_candidate": False, "networks": []}
+        with patch.object(p, "decisions", return_value=[row]), \
+             patch.object(p, "_is_valid_option_title", return_value=True), \
+             patch.object(p, "_has_accidental_english_in_portuguese", return_value=False), \
+             patch.object(p, "_has_internal_editorial_artifact", return_value=False), \
+             patch.object(p, "_is_stale_or_non_action_story", return_value=False), \
+             patch.object(p, "_planned_campaign_spending", return_value=False), \
+             patch.object(p, "_source_supports_generated_headline", return_value=(True, "")):
+            result = p._draft_selected(options, "pt", date(2026, 12, 11))
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["article_url"], "https://example.org/1")
+
+    def test_reserves_used_only_when_needed_and_before_drafting(self):
+        target = date(2026, 12, 11)
+        def article(i):
+            return dict(source_published_at="2022-12-11", year="2022", title=f"Manchete {i}",
+                        url=f"https://example.org/{i}", article_url=f"https://example.org/{i}")
+        def reserve():
+            yield [article(i) for i in range(8, 13)]
+            self.fail("reserve was consumed after completion")
+        def choose(items, *_):
+            return {1: items[:5], 2: items[5:10]}
+        def draft(items, *_):
+            return [item for item in items if item["title"] != "Manchete 3"]
+        with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a: batch) as triage, \
+             patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "select_diverse_slot_options", side_effect=choose), \
+             patch.object(p, "_draft_selected", side_effect=draft) as writing:
+            rows = p.rank_all_stories_for_day([article(i) for i in range(9)], "pt",
+                                              current_date=target, further_batches=reserve())
+        self.assertEqual(len(rows), 10)
+        self.assertNotIn("Manchete 3", [item["title"] for item in rows])
+        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [9, 4])
+        self.assertEqual([len(c.args[0]) for c in writing.call_args_list], [10, 1])

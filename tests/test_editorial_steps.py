@@ -1,0 +1,85 @@
+import json
+import os
+from types import SimpleNamespace
+import nvidia_client as nv
+import tempfile
+import unittest
+from contextlib import chdir
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+from editorial_steps import decisions, unique_rows
+
+
+class StubPool:
+    models = ["local-test"]
+
+    def __init__(self):
+        self.batches = []
+
+    def chat_json(self, prompt, timeout):
+        data = json.loads(prompt.splitlines()[-1])
+        self.batches.append([row["name"] for row in data])
+        results = [{"idx": row["idx"], "score": 4} for row in data]
+        if len(self.batches) == 1:
+            results.pop()
+            results.append({"idx": 0, "score": 1})
+        return json.dumps({"items": results})
+
+
+class EditorialStepsTests(unittest.TestCase):
+    def test_rate_limit_defers_nvidia_while_gemini_is_available(self):
+        reply = SimpleNamespace(status_code=429, headers={"Retry-After":"120"},
+                                json=lambda: {"error": {"message":"rate limit"}})
+        with patch.dict(os.environ, {"GEMINI_API_KEY":"test", "EDITORIAL_AI_PROVIDER":"nvidia"}), \
+             patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv,"_NVIDIA_INTERVAL",None), \
+             patch.object(nv, "_NVIDIA_LAST_REQUEST_STARTED",0), \
+             patch.object(nv.requests,"post",return_value=reply) as nvidia, \
+             patch.object(nv,"_gemini_chat_json",return_value="{}") as gemini, \
+             patch("time.monotonic",return_value=500), patch("time.sleep") as sleep:
+            pool = nv.NvidiaKeyPool(["test"])
+            self.assertEqual(pool.chat_json("one"), "{}")
+            self.assertEqual(pool.chat_json("two"), "{}")
+            self.assertGreaterEqual(nv._NVIDIA_RETRY_AT,620)
+            self.assertEqual(nvidia.call_count,1)
+            self.assertEqual(gemini.call_count,2)
+            sleep.assert_not_called()
+
+    def test_duplicates_bad_ids_and_omissions_are_never_valid(self):
+        rows = [{"idx": 0}, {"idx": 0}, {"idx": 2}, {"idx": True}, {"idx": 5}, {"idx": "1"}]
+        self.assertEqual(unique_rows({"items": rows}, range(4), lambda r: True), {2: {"idx": 2}})
+
+    def test_retry_only_unresolved_and_cache_only_for_same_edition(self):
+        pool = StubPool()
+        records = [{"name": x} for x in "ABC"]
+        def run(day=11, prompt="rank"):
+            return decisions(pool, "trial", date(2026, 12, day), "pt", prompt,
+                             records, lambda r: r.get("score") in range(1,6), 12)
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            rows = run()
+            self.assertEqual(pool.batches, [["A","B","C"], ["A","C"]])
+            self.assertEqual([r["idx"] for r in rows], [0,1,2])
+            records.reverse()
+            self.assertEqual(rows, run())
+            self.assertEqual(len(pool.batches), 2)
+            run(12)
+            run(12, "new rules")
+            self.assertEqual(len(pool.batches), 4)
+
+    def test_unresolved_items_block_completion(self):
+        pool = StubPool()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), patch.object(pool, "chat_json", return_value='{"items":[]}'):
+            with self.assertRaises(RuntimeError):
+                decisions(pool, "trial", date(2026, 12, 11), "pt", "test",
+                          [{"name": "a"}], lambda r: True, 10)
+
+    def test_unresolved_item_can_be_recorded_without_becoming_a_rejection(self):
+        pool = StubPool()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.object(pool, "chat_json", return_value='{"items":[]}'):
+            rows = decisions(pool, "trial", date(2026, 12, 11), "pt", "test",
+                             [{"name": "a"}], lambda r: True, 10, allow_unresolved=True)
+            self.assertEqual(rows, [])
+            marker = next(Path("temp_pregen/editorial_batches").rglob("unresolved.json"))
+            self.assertEqual(json.loads(marker.read_text(encoding="utf-8"))[0]["record"], {"name": "a"})
