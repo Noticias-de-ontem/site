@@ -181,9 +181,9 @@ O campo source_seen_date é a data em que a fonte foi observada pelo GDELT, não
 
 ## Dados que afetam a escolha além do texto do prompt
 
-- **Arquivo.pt:** a pesquisa consulta os registos, mas a chamada de IA recebe um conjunto pré-selecionado (`select_arquivo_candidate_pool`), limitado por `ARQUIVO_AI_MAX_CANDIDATES` (predefinição: 300). Portanto, o modelo não vê necessariamente todos os resultados encontrados. Após a resposta, o código acrescenta candidatos pré-2020 para diversidade e usa fallback se vierem poucos índices.
-- **Geração das 10 opções:** antes da IA, `select_nvidia_candidates` limita os dados a `PREGENERATOR_NVIDIA_MAX_INPUT_ITEMS` (predefinição 32) e no máximo 3 por ano. O modelo recebe contexto resumido de cada registo, não necessariamente o artigo integral.
-- **Histórico editorial:** o prompt de geração pode incluir até 8 exemplos de decisões guardadas e os títulos já na fila em datas próximas. As instruções atuais prevalecem sobre esses exemplos.
+- **Arquivo.pt:** o fluxo principal percorre todas as ondas disponíveis de capturas elegíveis; `ARQUIVO_REVIEW_BATCH_SIZE` (ou o nome antigo `ARQUIVO_REVIEW_CANDIDATES`) define páginas por onda, não o total. `ARQUIVO_AI_MAX_CANDIDATES` continua a existir noutros helpers, mas não limita este percurso principal.
+- **Geração das 10 opções:** a análise decorre em lotes pequenos por etapa. Todas as ondas recuperadas passam pela validação de data, triagem e auditoria independente antes da escolha final; não há um limite fixo de 30 notícias por data nem um limite de 32 registos para o conjunto completo.
+- **Histórico editorial:** só as escolhas aprovadas/publicadas desde 23 de outubro de 2026 informam preferências. As alternativas não escolhidas não são enviadas como exemplos de preferência.
 - **Bolsa condicional:** a lista é reduzida localmente a até 50 itens por semelhança lexical com notícias atuais; a IA escolhe no máximo 3 ligações. A data de observação da fonte atual não é tratada como data confirmada do acontecimento.
 - **Disponibilidade:** se a IA ou as chaves não estiverem disponíveis, existem caminhos de fallback que não usam estes prompts.
 

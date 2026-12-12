@@ -141,14 +141,13 @@ class EditorialFlowTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["article_url"], "https://example.org/1")
 
-    def test_reserves_used_only_when_needed_and_before_drafting(self):
+    def test_reserves_are_scanned_before_drafting_and_used_for_replacements(self):
         target = date(2026, 12, 11)
         def article(i):
             return dict(source_published_at="2022-12-11", year="2022", title=f"Manchete {i}",
                         url=f"https://example.org/{i}", article_url=f"https://example.org/{i}")
         def reserve():
             yield [article(i) for i in range(8, 13)]
-            self.fail("reserve was consumed after completion")
         def choose(items, *_):
             return {1: items[:5], 2: items[5:10]}
         def draft(items, *_):
@@ -165,3 +164,28 @@ class EditorialFlowTests(unittest.TestCase):
         self.assertNotIn("Manchete 3", [item["title"] for item in rows])
         self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [9, 4])
         self.assertEqual([len(c.args[0]) for c in writing.call_args_list], [10, 1])
+
+    def test_all_source_waves_are_audited_before_the_final_ten_are_drafted(self):
+        target = date(2026, 12, 11)
+        def article(i):
+            return {"source_published_at": "2020-12-11", "year": "2020",
+                    "title": f"Manchete {i}", "summary": f"Facto {i}",
+                    "category": "SOCIEDADE", "url": f"https://example.org/{i}",
+                    "article_url": f"https://example.org/{i}", "audience_interest_score": 80,
+                    "editorial_tier": "high"}
+        consumed_reserve = []
+        def reserve():
+            consumed_reserve.append(True)
+            yield [article(10)]
+        def choose(items, *_):
+            return {1: items[:5], 2: items[5:10]}
+        with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*args: batch), \
+             patch.object(p, "_analyse_sources", side_effect=lambda batch,*args: batch), \
+             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*args: batch), \
+             patch.object(p, "select_diverse_slot_options", side_effect=choose), \
+             patch.object(p, "_draft_selected", side_effect=lambda batch,*args: batch):
+            result = p.rank_all_stories_for_day([article(i) for i in range(10)], "pt",
+                                                current_date=target, further_batches=reserve())
+        self.assertEqual(len(result), 10)
+        self.assertTrue(consumed_reserve)

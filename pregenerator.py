@@ -64,10 +64,12 @@ def rotate_nvidia_client():
 IMGBB_API_KEY = os.environ.get("IMGBB_API_KEY")
 PREGENERATOR_SOURCE_MODE = os.environ.get("PREGENERATOR_SOURCE_MODE", "arquivo-first")
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CONTEXT_CHARS", "320"))
-# A pesquisa percorre todo o índice local; esta é a quantidade de páginas
-# completas recuperadas para confirmar a data e fazer triagem, não um limite
-# de registos exibidos pelo site.
-ARQUIVO_REVIEW_CANDIDATES = int(os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "2400"))
+# The value controls pages retrieved per replay wave, not the total candidate
+# set or the number of records displayed on the site. Keep the old variable as
+# a compatibility fallback for existing workflow secrets/configuration.
+ARQUIVO_REVIEW_BATCH_SIZE = int(os.environ.get(
+    "ARQUIVO_REVIEW_BATCH_SIZE", os.environ.get("ARQUIVO_REVIEW_CANDIDATES", "2400")
+))
 NVIDIA_DISABLED = False
 _CURRENT_CONTEXT_HEADLINES = None
 _REMOTE_CDXJ_SYNCED = None
@@ -1695,21 +1697,26 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             print(f"[Seleção] {start + 1}–{start + len(batch)}/{len(queue)}; {len(audited)} validadas.")
             strong = _analyse_sources(batch, lang, current_date, feedback_note, history)
             audited.extend(_red_team_editorial_review(strong, lang, current_date))
-            while len(audited) >= 10:
-                pool = [drafted.get(a["article_url"], a) for a in audited]
-                slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2])
-                chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
-                if len(chosen) != 10:
-                    break
-                pending = [o for o in chosen if o["article_url"] not in drafted]
-                if not pending:
-                    return chosen
-                for draft in _draft_selected(pending, lang, current_date):
-                    if not _history_collides(draft, history, current_date):
-                        drafted[draft["article_url"]] = draft
-                rejected = {o["article_url"] for o in pending} - drafted.keys()
-                audited = [o for o in audited if o["article_url"] not in rejected]
-                print(f"[Redação] {len(drafted)} textos válidos, {len(rejected)} por substituir.")
+
+    # Finish discovery, date verification, triage, analysis and independent
+    # audit across every source wave before choosing the final ten. Drafting
+    # then covers only the winners and any replacements needed for invalid
+    # copy; the model never stops after an early batch happens to yield ten.
+    while len(audited) >= 10:
+        pool = [drafted.get(a["article_url"], a) for a in audited]
+        slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2])
+        chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
+        if len(chosen) != 10:
+            break
+        pending = [o for o in chosen if o["article_url"] not in drafted]
+        if not pending:
+            return chosen
+        for draft in _draft_selected(pending, lang, current_date):
+            if not _history_collides(draft, history, current_date):
+                drafted[draft["article_url"]] = draft
+        rejected = {o["article_url"] for o in pending} - drafted.keys()
+        audited = [o for o in audited if o["article_url"] not in rejected]
+        print(f"[Redação] {len(drafted)} textos válidos, {len(rejected)} por substituir.")
     print(f"[Seleção] Sem conjunto completo após {len(seen_titles)} fontes distintas, "
           f"{len(audited)} passaram a auditoria. Progresso guardado.")
     return []
@@ -1725,7 +1732,7 @@ def _edition_batches(current_date, lang, mode):
             return
     from publisher import iter_arquivo_news_batches
     for articles in iter_arquivo_news_batches(lang, current_date.month, current_date.day,
-                                              ARQUIVO_REVIEW_CANDIDATES, current_date,
+                                              ARQUIVO_REVIEW_BATCH_SIZE, current_date,
                                               force_online=_REMOTE_CDXJ_SYNCED is False):
         if articles:
             yield tag_source_origin(articles, "arquivo.pt")
