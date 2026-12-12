@@ -1724,6 +1724,17 @@ def _triage_all_dated_candidates(dated_items, lang, current_date):
     return triage(nvidia_pool, unique, lang, current_date, _edition_profile(current_date, lang))
 
 
+def _named_actions(text):
+    """Match a multi-word proper name followed by a reported action."""
+    words = re.findall(r"[^\W\d_]+", text or "")
+    return {
+        tuple(_fold_search_token(w) for w in words[i:i+3])
+        for i in range(len(words) - 2)
+        if words[i].istitle() and words[i+1].istitle() and words[i+2].islower()
+        and len(words[i+2]) >= 5 and re.search(r"[ai]d[oa]s?$", _fold_search_token(words[i+2]))
+    }
+
+
 def _same_reported_event(a, b):
     """Compare the verified facts before rewriting headlines or assigning slots."""
     if not a.get("year") or str(a["year"]) != str(b.get("year")):
@@ -1731,6 +1742,10 @@ def _same_reported_event(a, b):
     if (a.get("source_news_date") and b.get("source_news_date")
             and a["source_news_date"] != b["source_news_date"]):
         return False
+    if (a.get("source_news_date") and a["source_news_date"] == b.get("source_news_date")
+            and _named_actions(a.get("_source_headline") or a.get("title"))
+            & _named_actions(b.get("_source_headline") or b.get("title"))):
+        return True
     facts = [_fold_search_token(item.get("summary", "")) for item in (a, b)]
     if not all(facts):
         return False
@@ -1742,6 +1757,10 @@ def _same_reported_event(a, b):
     # A reaction headline may disguise the same event. Match a shared
     # multi-word name and the action immediately following it in both facts.
     headlines = [_story_tokens(item.get("title", "")) - stop for item in (a, b)]
+    if (a.get("source_news_date") and a["source_news_date"] == b.get("source_news_date")
+            and len(common) >= 5 and len(headlines[0] & headlines[1] & common) >= 2
+            and len(common) >= 0.65 * min(len(left), len(right))):
+        return True
     if headlines[0] & headlines[1]:
         phrases = []
         for item in (a, b):
@@ -2122,9 +2141,19 @@ Titles already used or shown for this date:
         print(f"[pregen] A IA não conseguiu completar as sugestões de {date_obj}; uso as efemérides verificadas: {exc}")
         chosen = fallback
 
+    # A rejected AI proposal can leave an otherwise successful response short.
+    # Complete it from the same verified calendar feed, retaining the AI choices.
+    for candidate in candidates:
+        if len(chosen) >= 3:
+            break
+        if any(candidate["title"].casefold() == old["title"].casefold()
+               or (candidate["year"] == old["year"] and (
+                   candidate["source_url"] == old["source_url"]
+                   or len(_story_tokens(candidate["title"]) & _story_tokens(old["title"])) >= 3))
+               for old in chosen):
+            continue
+        chosen.append(candidate)
     chosen = chosen[:3]
-    if not chosen:
-        chosen = fallback
     if chosen:
         _record_used_external_titles(lang, [item["title"] for item in chosen])
     return chosen
@@ -2520,6 +2549,69 @@ def determine_focus_month(pending_posts, fallback_month=""):
 
 
 def _archived_lead_photo(option):
+    photo, url = _single_archived_photo(option)
+    if photo is not None or not option.get("source_news_date_verified"):
+        return photo, url
+    # Mobile snapshots sometimes lack a lead image. Only consider another
+    # verified report with matching date, subject and event, then recheck its HTML.
+    from contextlib import closing
+    from pathlib import Path
+    import sqlite3
+    from archive_news_index import ArchiveNewsIndex, SCHEMA_VERSION
+    from archive_page import iso_day
+    day = iso_day(option.get("source_news_date"))
+    match = re.fullmatch(r"https://arquivo\.pt/wayback/(\d{14})/(https?://.+)", option.get("article_url") or "")
+    root = Path(os.environ.get("ARQUIVO_CDXJ_DIR", "arquivo_cdxj"))
+    db_path = Path(os.environ.get("ARQUIVO_NEWS_METADATA_DB", root / "archive_news_metadata.sqlite"))
+    if not day or not match or not db_path.is_file():
+        return None, ""
+    try:
+        with closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            row = db.execute("SELECT payload FROM articles WHERE key=? AND extractor=?",
+                             (ArchiveNewsIndex.key_for(match[2], match[1]), SCHEMA_VERSION)).fetchone()
+            if not row:
+                return None, ""
+            source = json.loads(row[0])
+            if iso_day(source.get("source_published_at")) != day:
+                return None, ""
+            actions = _named_actions(source["title"])
+            def subject(text):
+                words = re.findall(r"[^\W\d_]+", text)
+                if len(words) >= 2 and all(word.istitle() for word in words[:2]):
+                    return tuple(_fold_search_token(word) for word in words[:2])
+                return ()
+            name = subject(source["title"])
+            context = _story_tokens(source["title"] + " " + source["global_context"][:600])
+            keywords = _story_tokens(option.get("summary", "")) | _story_tokens(option.get("title", ""))
+            keywords.update(_story_tokens(source["title"]))
+            alternatives = []
+            for (raw,) in db.execute(
+                    "SELECT payload FROM articles WHERE substr(source_published_at,6,5)=? AND extractor=? "
+                    "AND substr(source_published_at,1,10)=?", (day[5:], SCHEMA_VERSION, day)):
+                other = json.loads(raw)
+                link = other.get("source_url")
+                if not link or link == option["article_url"]:
+                    continue
+                same_title = other.get("duplicate_key") == source["duplicate_key"]
+                explicit = same_title or actions & _named_actions(other["title"])
+                if not explicit and not (name and name == subject(other["title"])):
+                    continue
+                other_words = _story_tokens(other["title"] + " " + other["global_context"][:600])
+                if not explicit and len(context & other_words) < 8:
+                    continue
+                overlap = len(keywords & other_words)
+                if overlap >= 4:
+                    alternatives.append((not (other.get("domain") or "").startswith("amp."), overlap, link))
+    except (sqlite3.Error, OSError, ValueError, KeyError):
+        return None, ""
+    for _, _, link in sorted(alternatives, reverse=True)[:3]:
+        photo, url = _single_archived_photo(dict(option, article_url=link))
+        if photo is not None:
+            return photo, url
+    return None, ""
+
+
+def _single_archived_photo(option):
     """Prefer a dated story's own lead photo to a generic image search."""
     from archive_page import extract_article, iso_day, lead_photos
     from http_cache import cached_get

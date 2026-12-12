@@ -5,6 +5,50 @@ import pregenerator as p
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_same_day_named_action_survives_different_headline_rewrites(self):
+        first = dict(year="2015", source_news_date="2015-12-11",
+                     _source_headline="Maria Martins distinguida em Lisboa",
+                     title="Prémio entregue em Lisboa", summary="A cerimónia decorreu na capital.")
+        second = dict(first, _source_headline="Maria Martins distinguida pela Academia",
+                      title="Academia homenageia investigadora", summary="O júri escolheu a vencedora.")
+        self.assertTrue(p._same_reported_event(first, second))
+        self.assertFalse(p._same_reported_event(first, dict(second, source_news_date="2015-12-12")))
+        self.assertFalse(p._same_reported_event(first, dict(second, _source_headline="Maria Martins eleita em Lisboa")))
+
+    def test_external_partial_selection_retains_choices_and_fills_from_dated_feed(self):
+        events = [dict(year=y, text=f"Acontecimento {y}") for y in range(2000, 2004)]
+        with patch.object(p.requests, "get") as get, patch.object(p, "_load_used_external_titles", return_value=[]), \
+             patch.object(p, "_record_used_external_titles"), patch.object(p, "NVIDIA_DISABLED", False), \
+             patch.object(p, "score_nvidia_candidate", return_value=0), \
+             patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+             patch.object(p.nvidia_pool, "chat_json", return_value='{"wikipedia_indices":[3,1]}'):
+            get.return_value.json.return_value = {"events": events}
+            result = p.generate_external_day_suggestions(date(2026, 12, 11), "pt")
+        self.assertEqual([x["historical_date"] for x in result], ["2003-12-11", "2001-12-11", "2000-12-11"])
+
+    def test_archived_photo_fallback_only_considers_same_event_on_same_date(self):
+        from archive_news_index import ArchiveNewsIndex
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as work, patch.dict(p.os.environ, ARQUIVO_CDXJ_DIR=work):
+            db = ArchiveNewsIndex(Path(work) / "archive_news_metadata.sqlite")
+            def source(i, day, title):
+                url = f"https://example.org/article/{i}"
+                return dict(title=title, summary="A estudante Maria Martins recebeu o prémio nacional em Lisboa.",
+                            url=url, source_url=f"https://arquivo.pt/wayback/20151213123456/{url}",
+                            archive_capture_at="20151213123456", source_published_at=day,
+                            source_date_evidence="meta:pubdate", publication_evidence=[[day, "meta:pubdate"]])
+            rows = [source(0, "2015-12-11", "Maria Martins distinguida pela Academia"),
+                    source(1, "2015-12-12", "Maria Martins distinguida pela Academia"),
+                    source(2, "2015-12-11", "Maria Martins eleita presidente"),
+                    source(3, "2015-12-11", "Maria Martins distinguida em Lisboa")]
+            db.put_many(rows)
+            option = dict(rows[0], source_news_date_verified=True, source_news_date="2015-12-11",
+                          article_url=rows[0]["source_url"])
+            with patch.object(p, "_single_archived_photo", side_effect=[(None, ""), ("image", "link")]) as find:
+                self.assertEqual(p._archived_lead_photo(option), ("image", "link"))
+                self.assertEqual(find.call_args.args[0]["article_url"], rows[3]["source_url"])
+
     def test_archive_pair_must_match_the_selected_story_before_publication(self):
         import json
         import tempfile
