@@ -5,6 +5,17 @@ import pregenerator as p
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_multiple_sources_for_one_event_only_occupy_one_slot(self):
+        first = dict(year="2020", title="Conselho altera regras de acesso aos transportes",
+                     summary="O Conselho alargou o acesso aos transportes urbanos a 20 municípios até 2024.")
+        second = dict(year="2020", title="Conselho estende acesso à rede regional",
+                      summary="A decisão do Conselho sobre acesso aos transportes urbanos abrange 20 municípios até 2024.")
+        independent = dict(year="2020", title="Conselho altera acesso a bolsas escolares",
+                           summary="O Conselho reviu o acesso às bolsas escolares em 20 distritos até 2024.")
+        new_year = dict(first, year="2021")
+        self.assertEqual(p._distinct_reports([first, second, independent, new_year]), [first, independent, new_year])
+        self.assertEqual(p._distinct_reports([second, independent]), [second, independent])
+
     def test_daily_run_repairs_missing_pt_options_before_suggestions(self):
         from scripts.next_review_date import next_review_date
         first, later = date(2026, 12, 12), date(2026, 12, 13)

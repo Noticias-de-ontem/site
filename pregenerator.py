@@ -1677,6 +1677,37 @@ def _triage_all_dated_candidates(dated_items, lang, current_date):
     return triage(nvidia_pool, unique, lang, current_date, _edition_profile(current_date, lang))
 
 
+def _same_reported_event(a, b):
+    """Compare the verified facts before rewriting headlines or assigning slots."""
+    if not a.get("year") or str(a["year"]) != str(b.get("year")):
+        return False
+    if (a.get("source_news_date") and b.get("source_news_date")
+            and a["source_news_date"] != b["source_news_date"]):
+        return False
+    facts = [_fold_search_token(item.get("summary", "")) for item in (a, b)]
+    if not all(facts):
+        return False
+    stop = {"para", "pela", "pelo", "como", "mais", "entre", "sobre", "apos", "esta", "este", "essa", "esse"}
+    left, right = (_story_tokens(fact) - stop for fact in facts)
+    common = left & right
+    if len(common) >= 5 and len(common) / max(len(left | right), 1) >= 0.60:
+        return True
+    # Corroborate a smaller vocabulary overlap with multiple matching
+    # quantities and independently shared headline terms.
+    values = [set(re.findall(r"\b\d+(?:[.,]\d+)?%?", item.get("summary", ""))) for item in (a, b)]
+    headlines = [_story_tokens(item.get("title", "")) - stop for item in (a, b)]
+    return (len(values[0] & values[1]) >= 2 and len(common) >= 4
+            and len(headlines[0] & headlines[1]) >= 2)
+
+
+def _distinct_reports(options):
+    unique = []
+    for candidate in options:
+        if not any(_same_reported_event(candidate, old) for old in unique):
+            unique.append(candidate)
+    return unique
+
+
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None,
                              allow_partial_pool=False, *, further_batches=(), discovery_batches=(),
                              existing_options=()):
@@ -1720,7 +1751,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     exhausted = False
     expand_at = 0
     while True:
-        pool = [drafted.get(a["article_url"], a) for a in audited]
+        # Keep alternate sources available if the first version fails drafting.
+        pool = [drafted.get(a["article_url"], a) for a in _distinct_reports(audited)]
         slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2]) if len(pool) >= 10 else {}
         chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
         if len(chosen) != 10:
@@ -1739,13 +1771,14 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             batch = queue[start:start + size]
             if not batch:
                 break
-            print(f"[Seleção] {start + 1}–{start + len(batch)}/{len(queue)}; {len(audited)} validadas.")
+            print(f"[Seleção] {start + 1}–{start + len(batch)}/{len(queue)}; {len(pool)} histórias distintas validadas.")
             start += len(batch)
             available = [a for a in batch if (a.get("source_url") or a.get("url")) not in occupied_urls]
             if not available:
                 continue
             strong = _analyse_sources(available, lang, current_date, feedback_note, history)
-            audited.extend(_red_team_editorial_review(strong, lang, current_date))
+            audited.extend(a for a in _red_team_editorial_review(strong, lang, current_date)
+                           if not any(_same_reported_event(a, old) for old in existing_options))
             continue
         pending = [o for o in chosen if o["article_url"] not in drafted]
         if not pending:
@@ -3973,6 +4006,7 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         if any(
             (url and url == old.get("article_url"))
             or title.casefold() == old["title"].casefold()
+            or _same_reported_event(cand, old)
             or (cand.get("year") == old.get("year")
                 and len(words & _story_tokens(old["title"])) >= 3
                 and len(words & _story_tokens(old["title"])) / max(len(words | _story_tokens(old["title"])), 1) >= 0.5)
