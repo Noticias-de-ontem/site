@@ -31,6 +31,22 @@ def report(root):
             "SELECT sum(total),sum(invalid),sum(routed) FROM files").fetchone()
     with closing(sqlite3.connect((root / "archive_news_metadata.sqlite").resolve().as_uri() + "?mode=ro", uri=True)) as db:
         result["integrity_articles"] = db.execute("PRAGMA quick_check").fetchone()[0]
+        # A parsed CDXJ line, an attempted replay and a supported publication
+        # date are different facts. Never report a byte offset as article coverage.
+        positions = {}
+        retries = 0
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scan_positions'").fetchone():
+            positions = {path: offset for path, size, mtime, offset in db.execute(
+                "SELECT path,size,mtime,offset FROM scan_positions WHERE extractor=?", (SCHEMA_VERSION,))
+                if (size, mtime) == on_disk.get(path) and 0 <= offset <= size}
+            retries = db.execute("SELECT count(*) FROM scan_retries").fetchone()[0]
+        result["progressive_scan"] = {
+            "files_started": len(positions),
+            "files_finished": sum(offset == on_disk[path][0] for path, offset in positions.items()),
+            "bytes_read": sum(positions.values()),
+            "total_bytes": sum(size for size, _ in on_disk.values()),
+            "pending_retries": retries,
+        }
         result["stale_articles"] = db.execute(
             "SELECT count(*) FROM articles WHERE extractor<>?", (SCHEMA_VERSION,)).fetchone()[0]
         result["replay_attempts"] = dict(db.execute(

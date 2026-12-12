@@ -12,6 +12,16 @@ from archive_routes import build, export_all, export_day, export_indexed, indexe
 
 
 class ArchiveFactsTests(unittest.TestCase):
+    def test_lead_photos_are_bound_to_the_source_snapshot(self):
+        from archive_page import lead_photos
+        raw = b"""<meta property="og:image" content="https://media.example/second.jpg">
+        <aside><figure><img src="/other.jpg"></figure></aside>
+        <header><figure><picture><img src="//arquivo.pt/noFrame/replay/20010101000000im_///media.example/photo.jpg">
+        </picture></figure></header><meta name="twitter:image" content="https://media.example/logo.jpg">"""
+        prefix = f"https://arquivo.pt/noFrame/replay/{self.stamp}im_/https://media.example/"
+        self.assertEqual(lead_photos(raw, self.url, self.stamp), [prefix+"photo.jpg", prefix+"second.jpg"])
+        self.assertFalse(lead_photos(raw, self.url, ""))
+
     def test_missing_snapshots_expire_and_do_not_consume_hourly_retries(self):
         import http_cache
         import sqlite3
@@ -262,7 +272,14 @@ class ArchiveFactsTests(unittest.TestCase):
         self.assertEqual(scan(self.root, 4, replay, pause=0)["requests"], 0)
         self.assertEqual(len(list(index.for_day(1, 5))), 4)
         self.assertEqual(list(index.for_day(1, 6)), [])
+        from archive_index_report import report
+        build(self.root)
+        coverage = report(self.root)["progressive_scan"]
+        self.assertEqual(coverage["files_finished"], 1)
+        self.assertEqual(coverage["bytes_read"], path.stat().st_size)
+        self.assertEqual(coverage["pending_retries"], 0)
         path.write_text(line(1) + line(4), encoding="utf-8")
+        self.assertEqual(report(self.root)["progressive_scan"]["files_started"], 0)
         self.assertEqual(scan(self.root, 5, replay, pause=0)["requests"], 1)
         self.assertEqual(seen[-1], "4")
 

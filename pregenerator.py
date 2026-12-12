@@ -595,7 +595,17 @@ def _source_supports_generated_headline(option):
         # A topic-only match (for example, two shared subject words) is not
         # enough to prove that the action and claim are the same.
         if len(shared) < 3 and not (len(shared) >= 2 and len(shared) / len(title_tokens) >= 0.65):
-            return False, "headline does not preserve the source's central claim"
+            # A copy edit may replace a generic role with the full name in
+            # the lead. Require that exact name and the action in the source.
+            lead = _fold_search_token(source[:2400])
+            names = re.findall(r"\b[A-ZÀ-Þ][a-zà-ÿ]+(?:\s+[A-ZÀ-Þ][a-zà-ÿ]+)+", title)
+            source_words = _story_tokens(headline + " " + lead)
+            meaningful = title_tokens - {"pelo", "pela", "para", "como", "após", "apos", "este", "esta"}
+            if not (shared & meaningful and any(_fold_search_token(name) in lead for name in names)
+                    and len(meaningful) >= 4
+                    and all(t in source_words or (len(t) >= 8 and any(w.startswith(t[:7]) for w in source_words))
+                            for t in meaningful)):
+                return False, "headline does not preserve the source's central claim"
 
     # The archived URL's original path is an independent identity signal. A
     # long descriptive slug that contradicts the indexed headline indicates
@@ -1339,7 +1349,7 @@ def _is_high_quality_candidate(option):
         return score >= 80 and level <= 2 and audience_interest >= 86
     # A domestic story can merit scrutiny even when the historical badge
     # is low. The independent audit must still confirm its specific interest.
-    return audience_interest >= 76
+    return audience_interest >= 75
 
 
 def _has_accidental_english_in_portuguese(option, lang):
@@ -1604,6 +1614,43 @@ Evaluate whether the event itself still matters to a reader on {current_date.iso
     return accepted
 
 
+def _proofread_drafts(rows, evidence, lang, date):
+    """Check the actual proposed copy against its own source before preview."""
+    submitted = [row for row in rows if row.get("rejected") is not True
+                 and type(row.get("idx")) is int and 0 <= row["idx"] < len(evidence)]
+    if not submitted:
+        return []
+    fields = ("title", "overlay_description", "summary", "caption")
+    prompt = f"""{editorial_target_date_prompt(date, lang)}
+Proofread the proposed text against its source. Use fluent European Portuguese throughout.
+For each idx, return verdict "keep", "correct" or "reject". Only keep flawless, faithful copy.
+Correct typos, missing words, accents, agreement, broken syntax, unclear roles and vague headlines.
+Preserve the distinction between announcements, scheduled actions and completed actions. Verify the
+subject, scope, numbers and attribution in every sentence. Never extend a rule to people outside its
+actual scope. Never invent motives, dates or legal details. Keep allegations distinct from findings.
+Use a concrete headline naming the action and why it matters, no more than 70 characters. Do not
+include calendar dates or weekdays. Do not change the event. When correcting, return ALL four fields
+title, overlay_description, summary and caption. Use one paragraph without hashtags or disclaimers
+for the caption. Reject only if a faithful correction is impossible."""
+    records = [dict(evidence[row["idx"]], copy={k: row[k] for k in fields}) for row in submitted]
+    def valid(row):
+        return (row.get("verdict") in ("keep", "reject") or
+                (row.get("verdict") == "correct" and _has_text(row, *fields)))
+    checked = decisions(nvidia_pool, "proofread", date, lang, prompt, records, valid, 5,
+                        independent=True, allow_unresolved=True)
+    result = []
+    for edit in checked:
+        if edit["verdict"] == "reject":
+            continue
+        row = dict(submitted[edit["idx"]])
+        if edit["verdict"] == "correct":
+            row.update({field: edit[field] for field in fields})
+            if row.get("highlight_text") and row["highlight_text"].casefold() not in row["title"].casefold():
+                row["highlight_text"] = ""
+        result.append(row)
+    return result
+
+
 def _draft_selected(options, lang, date):
     prompt = f"""{_edition_profile(date, lang)}
 Write the review text for these already vetted sources, entirely in European Portuguese.
@@ -1627,6 +1674,7 @@ and networks. If you cannot produce faithful copy, return idx and rejected=true.
 
     rows = decisions(nvidia_pool, "draft", date, lang, prompt, records, valid, 5,
                      allow_unresolved=True)
+    rows = _proofread_drafts(rows, records, lang, date)
     results = []
     for row in rows:
         idx = row.get("idx")
@@ -1691,10 +1739,26 @@ def _same_reported_event(a, b):
     common = left & right
     if len(common) >= 5 and len(common) / max(len(left | right), 1) >= 0.60:
         return True
+    # A reaction headline may disguise the same event. Match a shared
+    # multi-word name and the action immediately following it in both facts.
+    headlines = [_story_tokens(item.get("title", "")) - stop for item in (a, b)]
+    if headlines[0] & headlines[1]:
+        phrases = []
+        for item in (a, b):
+            words = re.findall(r"[^\W\d_]+", item["summary"])
+            phrases.append({
+                tuple(_fold_search_token(w) for w in words[i:i+4])
+                for i in range(len(words) - 3)
+                if words[i].istitle() and words[i+1].istitle()
+                and words[i+2].islower() and words[i+3].islower()
+                and _fold_search_token(words[i+2]) in {"foi", "foram", "e", "sao", "tinha", "tem"}
+                and len(words[i+3]) >= 5
+            })
+        if phrases[0] & phrases[1]:
+            return True
     # Corroborate a smaller vocabulary overlap with multiple matching
     # quantities and independently shared headline terms.
     values = [set(re.findall(r"\b\d+(?:[.,]\d+)?%?", item.get("summary", ""))) for item in (a, b)]
-    headlines = [_story_tokens(item.get("title", "")) - stop for item in (a, b)]
     return (len(values[0] & values[1]) >= 2 and len(common) >= 4
             and len(headlines[0] & headlines[1]) >= 2)
 
@@ -2455,6 +2519,45 @@ def determine_focus_month(pending_posts, fallback_month=""):
     return fallback_month
 
 
+def _archived_lead_photo(option):
+    """Prefer a dated story's own lead photo to a generic image search."""
+    from archive_page import extract_article, iso_day, lead_photos
+    from http_cache import cached_get
+    from lxml.etree import ParserError
+    from post_templates import (_download_image_from_url, _is_blocked_image_candidate,
+                                _looks_like_overlay_text_or_watermark, fit_and_crop, TARGET_SIZE)
+    match = re.fullmatch(r"https://arquivo\.pt/wayback/(\d{14})/(https?://.+)", option.get("article_url") or "")
+    if not match or not option.get("source_news_date_verified"):
+        return None, ""
+    stamp, url = match.groups()
+    errors = (requests.RequestException, OSError, ValueError, UnicodeError, ParserError)
+    try:
+        response = cached_get(f"https://arquivo.pt/noFrame/replay/{stamp}/{url}", timeout=10)
+        if response.status_code != 200:
+            return None, ""
+        page = extract_article(response.content, url, stamp)
+        if not page or not page["source_published_at"] or iso_day(page["source_published_at"]) != option.get("source_news_date"):
+            return None, ""
+        photos = lead_photos(response.content, url, stamp)
+    except errors:
+        return None, ""
+    for photo in photos:
+        # A publisher domain is expected on its own article. Apply the
+        # generic search filters to the asset path, not the host name.
+        original = photo.split("im_/", 1)[-1]
+        if _is_blocked_image_candidate(unquote(urlparse(original).path)):
+            continue
+        try:
+            image = _download_image_from_url(photo)
+            # Legacy article images are commonly smaller than stock photos.
+            # Keep the stricter minimum for unrelated image search results.
+            if image.width >= 720 and image.height >= 400 and not _looks_like_overlay_text_or_watermark(image):
+                return fit_and_crop(image, TARGET_SIZE), photo
+        except errors:
+            continue
+    return None, ""
+
+
 def match_option_to_article(option, articles):
     if not articles:
         return None
@@ -2543,6 +2646,9 @@ def prepare_options_for_review(
             stable_img_path = review_image_path(lang, date_str, option, option_index)
             current_background_source = normalize_text(option.get("background_source_url", ""))
             effective_manual_background_url = manual_background_url or ("" if force_new_background else matched_background_url)
+            photo, photo_url = None, ""
+            if not effective_manual_background_url and not force_new_background:
+                photo, photo_url = _archived_lead_photo(option)
             render_details = create_image_with_text(
                 option.get("category"),
                 option.get("title"),
@@ -2554,6 +2660,7 @@ def prepare_options_for_review(
                 breaking_candidate=bool(option.get("breaking_candidate", False)),
                 background_query=option.get("image_theme", "") or option.get("title", ""),
                 manual_background_url=effective_manual_background_url,
+                background_image=photo,
                 exclude_background_urls=[current_background_source] if force_new_background and current_background_source and not manual_background_url else [],
                 return_details=True,
                 year=option.get("year"),
@@ -2579,7 +2686,7 @@ def prepare_options_for_review(
             background_src = ""
             background_local = ""
             if isinstance(render_details, dict):
-                background_src = render_details.get("background_source_url", "")
+                background_src = photo_url or render_details.get("background_source_url", "")
                 background_local = render_details.get("background_local_path", "")
             option["background_source_url"] = normalize_text(background_src)
             option["local_background_path"] = normalize_text(background_local)

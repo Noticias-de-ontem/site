@@ -5,11 +5,41 @@ import pregenerator as p
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_headline_may_use_full_name_only_if_supported_by_lead(self):
+        source = dict(_source_headline="Júri distingue investigadora portuguesa",
+                      _source_context="A investigadora Maria Matos foi distinguida pelo instituto regional.",
+                      title="Investigadora Maria Matos distinguida pelo instituto")
+        self.assertTrue(p._source_supports_generated_headline(source)[0])
+        self.assertFalse(p._source_supports_generated_headline(dict(source,
+                         title="Investigadora Maria Lopes distinguida pelo instituto"))[0])
+        self.assertFalse(p._source_supports_generated_headline(dict(source,
+                         title="Investigadora Maria Matos contratada pelo instituto"))[0])
+
+    def test_proofreading_matches_edits_to_original_ids_and_drops_rejections(self):
+        fields = dict(title="Título original", caption="Texto", summary="Resumo", overlay_description="Descrição")
+        drafts = [dict(fields, idx=0, rejected=True), dict(fields, idx=2), dict(fields, idx=1, highlight_text="original")]
+        edits = [dict(fields, idx=1, verdict="correct", title="Título revisto"), dict(idx=0, verdict="reject")]
+        with patch.object(p, "decisions", return_value=edits) as check:
+            result = p._proofread_drafts(drafts, [{"source": i} for i in range(3)], "pt", date(2026, 12, 11))
+        self.assertEqual([x["source"] for x in check.call_args.args[5]], [2, 1])
+        self.assertEqual([(x["idx"], x["title"], x["highlight_text"]) for x in result], [(1, "Título revisto", "")])
+        self.assertEqual(drafts[2]["title"], "Título original")
+
+    def test_reaction_headline_does_not_create_a_second_event(self):
+        first = dict(year="2000", title="Instituição saúda distinção de Maria Lopes",
+                     summary="Maria Lopes foi distinguida pelo júri do concurso no sábado.")
+        second = dict(year="2000", title="Prémio entregue a Maria Lopes",
+                      summary="A investigadora Maria Lopes foi distinguida em Lisboa pelo trabalho publicado.")
+        other = dict(year="2000", title="Maria Lopes escolhida para cargo internacional",
+                     summary="Maria Lopes foi nomeada para a direção da organização.")
+        self.assertEqual(p._distinct_reports([first, second, other]), [first, other])
+
     def test_domestic_editorial_interest_is_separate_from_historical_badge(self):
         story = dict(editorial_tier="high", audience_scope="portugal", audience_interest_score=85,
                      relevance=dict(weighted_score=24, level=5))
         self.assertTrue(p._is_high_quality_candidate(story))
-        self.assertFalse(p._is_high_quality_candidate(dict(story, audience_interest_score=60)))
+        self.assertTrue(p._is_high_quality_candidate(dict(story, audience_interest_score=75)))
+        self.assertFalse(p._is_high_quality_candidate(dict(story, audience_interest_score=74)))
         self.assertFalse(p._is_high_quality_candidate(dict(story, audience_scope="international", audience_interest_score=90)))
         self.assertTrue(p._is_high_quality_candidate(dict(story, audience_scope="international", audience_interest_score=90,
                                                          relevance=dict(weighted_score=85, level=2))))
@@ -180,7 +210,7 @@ class EditorialFlowTests(unittest.TestCase):
                "summary": "Resumo factual", "caption": "Legenda factual", "image_theme": "tema",
                "highlight_text": "fonte 1", "layout_preference": "template_1",
                "conditional_trigger": "", "breaking_candidate": False, "networks": []}
-        with patch.object(p, "decisions", return_value=[row]), \
+        with patch.object(p, "decisions", side_effect=[[row], [{"idx": 0, "verdict": "keep"}]]), \
              patch.object(p, "_is_valid_option_title", return_value=True), \
              patch.object(p, "_has_accidental_english_in_portuguese", return_value=False), \
              patch.object(p, "_has_internal_editorial_artifact", return_value=False), \

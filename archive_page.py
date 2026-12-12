@@ -4,7 +4,7 @@ import json
 import re
 import unicodedata
 from datetime import datetime
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from lxml import html as dom
 
@@ -123,6 +123,33 @@ def _usable(text):
                           r"^untitled document|^assine (?:o |a )?|^as últimas notícias, opinião, fotos|"
                           r"^as notícias não têm hora marcada|é um título incontornável no panorama|"
                           r"é o site da revista\b|^(?:\w+\s*[-|]\s*)?not[ií]cias, opini[aã]o, cr[oó]nicas", text, re.I))
+
+
+def lead_photos(raw, url, stamp):
+    """Return only archived lead figures or social preview images of this article."""
+    if not raw or not re.fullmatch(r"\d{14}", stamp):
+        return []
+    doc = dom.fromstring(raw[:2 * 1024 * 1024])
+    figures = doc.xpath('(//figure[not(ancestor::aside or ancestor::nav or ancestor::li)]'
+                        '[ancestor::header or contains(@class,"article-head-image") or ancestor::article]'
+                        '//img[not(ancestor::a)])[1]')
+    links = [fig.get("data-src") or fig.get("src") for fig in figures]
+    links.extend(doc.xpath('//meta[@property="og:image" or @name="twitter:image"]/@content'))
+    photos = []
+    for link in links:
+        if not link:
+            continue
+        original = re.sub(r"^(?:https?:)?//arquivo\.pt/(?:noFrame/replay|wayback)/\d{14}(?:im_)?/", "", link)
+        original = urljoin(url, original)
+        parts = urlsplit(original)
+        if not parts.hostname or parts.scheme not in ("http", "https") or parts.username is not None:
+            continue
+        if parts.hostname == "arquivo.pt" or re.search(r"(?:logo|placeholder|default[-_]?image|favicon|sprite)", original, re.I):
+            continue
+        archived = f"https://arquivo.pt/noFrame/replay/{stamp}im_/{original}"
+        if archived not in photos:
+            photos.append(archived)
+    return photos[:3]
 
 
 def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024):
