@@ -69,14 +69,19 @@ Comandos independentes para a pasta local do arquivo
 
 ```powershell
 python archive_routes.py D:\arquivo_cdxj
+python archive_inventory.py D:\arquivo_cdxj
 python backfill_archive_news.py D:\arquivo_cdxj --cache arquivo_cache.db
 python backfill_archive_news.py D:\arquivo_cdxj --cache D:\arquivo_cdxj\archive_replay_http.sqlite
-python archive_scan.py D:\arquivo_cdxj --limit 100
-python archive_index_report.py D:\arquivo_cdxj
+python archive_scan.py D:\arquivo_cdxj --limit 100 --per-file 10
+python archive_index_report.py D:\arquivo_cdxj --verify-inventory
 python archive_routes.py D:\arquivo_cdxj --export-indexed
 ```
 
-`archive_scan.py` consulta o Arquivo.pt por etapas, sem chamadas a modelos remotos. Cada execução retoma a leitura por ficheiro, incluindo endereços sem indicação de data, e volta a tentar falhas transitórias. O limite controla o trabalho de cada execução. O relatório separa a cobertura dos CDXJ da quantidade de páginas realmente verificadas.
+`archive_inventory.py` cria o ficheiro local `archive_inventory.sqlite` sem aceder à rede. Guarda uma posição por registo, incluindo repetições, e retoma a construção por ficheiro. O formato do endereço ajuda a ordenar a recuperação das páginas. A contagem de endereços com aspeto de artigo não mede o número de notícias. As repetições de URL e de conteúdo nesta etapa são contadas dentro de cada ficheiro.
+
+`archive_scan.py` consulta o Arquivo.pt por etapas, sem chamadas a modelos remotos. Cada execução retoma a leitura por ficheiro, incluindo endereços sem indicação de data, e volta a tentar falhas transitórias. O limite controla os pedidos por execução e `--per-file` distribui o trabalho por vários períodos. Sem inventário atualizado, o leitor segue a ordem original do ficheiro. Ao mudar de versão do extrator, reprocessa primeiro as duas caches com os comandos acima.
+
+`archive_index_report.py` separa capturas, páginas analisadas e datas de publicação confirmadas. Com `--verify-inventory`, relê todos os CDXJ e confere cada posição. Sem essa opção, verifica as contagens, dimensões e datas de modificação dos ficheiros.
 
 `publication_routes/indexed.gz` contém apenas endereços, instantes de captura e o dia a consultar. Depois de o ficheiro ser atualizado no Hugging Face, uma máquina sem o índice local pode recuperar as mesmas páginas e voltar a validar a publicação. O comando de exportação só grava o ficheiro local.
 

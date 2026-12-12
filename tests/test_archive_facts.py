@@ -82,6 +82,29 @@ class ArchiveFactsTests(unittest.TestCase):
         self.index.put(dict(article, url="https://other.example/another"))
         self.assertEqual(self.index.duplicate_count(item), 2)
 
+    def test_publication_dates_in_legacy_rfc_and_publisher_metadata(self):
+        headline = '<meta property="article:published_time" content="Wed, 5 Jan 2022 23:37:54 -0300">'
+        update = '<meta property="article:modified_time" content="Thu, 6 Jan 2022 12:00:00 GMT">'
+        article = self.page(headline + update)
+        self.assertEqual(article["source_published_at"], "2022-01-05")
+        self.assertEqual(article["publication_evidence"][0][0], "Wed, 5 Jan 2022 23:37:54 -0300")
+        self.assertFalse(self.page(headline.replace("Wed", "Thu"))["source_published_at"])
+        self.assertFalse(self.page(update)["source_published_at"])
+        meta = '<meta name="impresa:publishedDate" content="2022-01-04T17:22:05.001Z">'
+        self.assertEqual(self.page(meta)["source_date_evidence"], "meta:impresa:publisheddate")
+        self.assertEqual(self.page(headline + meta)["source_date_status"], "conflict")
+
+    def test_header_publication_ignores_related_stories_and_subscription_prompts(self):
+        body = """<article><header><h1>Uma notícia completa e original</h1>
+        <p datetime="2022-01-04T12:05:00Z" itemprop="datePublished">4 de janeiro</p></header>
+        <aside><header><p datetime="2022-01-05" itemprop="datePublished">Outra</p></header></aside>
+        <p>Siga o tópico Cultura e receba um alerta assim que um novo artigo é publicado.</p>
+        <p>A biblioteca central reabriu as portas ao público depois de um ano de obras.</p></article>"""
+        article = extract_article(body.encode(), self.url, self.stamp)
+        self.assertEqual(article["source_date_evidence"], "byline:datePublished")
+        self.assertTrue(article["ai_summary"].startswith("A biblioteca"))
+        self.assertNotIn("receba um alerta", article["global_context"])
+
     def test_date_never_inferred_from_url_capture_update_or_unrelated_time(self):
         item = self.page('<meta property="article:modified_time" content="2022-01-04">'
                          '<time datetime="2022-01-04"></time>'

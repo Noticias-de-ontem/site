@@ -4,6 +4,7 @@ import json
 import re
 import unicodedata
 from datetime import datetime
+from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlsplit
 
 from lxml import html as dom
@@ -27,19 +28,30 @@ def clean(value):
 
 
 def iso_day(value):
+    raw = str(value).strip()
     try:
-        return datetime.fromisoformat(str(value).strip().replace("Z", "+00:00")).date().isoformat()
+        return datetime.fromisoformat(raw.replace("Z", "+00:00")).date().isoformat()
     except (ValueError, TypeError):
-        return ""
+        pass
+    # Some publishers use an RFC 822 date in an explicit publication field.
+    # Do not let the permissive email parser infer an incomplete timestamp.
+    if re.fullmatch(r"[A-Za-z]{3}, \d{1,2} [A-Za-z]{3} \d{4} \d\d:\d\d:\d\d (?:GMT|UTC|[+-]\d{4})", raw):
+        try:
+            dt = parsedate_to_datetime(raw)
+            if ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[dt.weekday()] == raw[:3]:
+                return dt.date().isoformat()
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return ""
 
 
 PUBLICATION_FIELDS = (
     "article:published_time", "og:published_time", "datepublished", "pubdate",
-    "publishdate", "sailthru.date", "parsely-pub-date", "dc.date.issued",
+    "publishdate", "sailthru.date", "parsely-pub-date", "dc.date.issued", "impresa:publisheddate",
 )
 DATE_SOURCES = {"meta:" + k for k in PUBLICATION_FIELDS} | {
     "jsonld:datePublished", "time:published", "byline:article-title", "byline:main-article-date-info",
-    "byline:publico-print",
+    "byline:publico-print", "byline:datePublished",
 }
 _MONTHS = "jan fev mar abr mai jun jul ago set out nov dez".split()
 _PT_MONTHS = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split()
@@ -120,6 +132,7 @@ def _usable(text):
             not re.search(r"página (?:arquivada|não encontrada)|arquivo\.pt|erro 404|"
                           r"subscreva (?:a |o )?|newsletter|utilizamos cookies|"
                           r"política de privacidade|ative o javascript|aceda à sua conta|"
+                          r"^siga o tópico .+? e receba um alerta|^\d+º ano consecutivo obrigado pela sua confiança|"
                           r"^untitled document|^assine (?:o |a )?|^as últimas notícias, opinião, fotos|"
                           r"^as notícias não têm hora marcada|é um título incontornável no panorama|"
                           r"é o site da revista\b|^(?:\w+\s*[-|]\s*)?not[ií]cias, opini[aã]o, cr[oó]nicas", text, re.I))
@@ -197,6 +210,12 @@ def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024):
     if printed:
         dates.append((printed[2], "byline:publico-print"))
         byline_evidence.append([printed[3], "byline:publico-print"])
+    for node in doc.xpath('//header//p[@itemprop="datePublished"][@datetime]'):
+        if not belongs(node) or any(p.tag in ("aside", "nav", "footer") for p in node.iterancestors()):
+            continue
+        value = node.get("datetime")
+        if iso_day(value):
+            dates.append((value, "byline:datePublished"))
     for node in doc.xpath("//time[@datetime]"):
         if not belongs(node):
             continue

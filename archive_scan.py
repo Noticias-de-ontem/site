@@ -7,6 +7,7 @@ import time
 from urllib.parse import urlsplit
 
 from archive_news_index import ArchiveNewsIndex, SCHEMA_VERSION, retry_time
+from archive_inventory import GROUPS, VERSION, catalogue, file_positions
 from archive_routes import loads
 
 
@@ -33,10 +34,10 @@ def _capture(line):
         return None
 
 
-def scan(root, limit, fetch, *, pause=1.0):
+def scan(root, limit, fetch, *, pause=1.0, per_file=10):
     """Bound requests per run. Advance offsets only after persisting the result."""
     root = Path(root)
-    if limit < 1 or pause < 0:
+    if limit < 1 or pause < 0 or per_file < 1:
         raise ValueError("É necessário um limite positivo e uma pausa não negativa.")
     files = sorted(root.glob("[0-9][0-9][0-9][0-9]/??-??.cdxj"))
     if not files:
@@ -45,6 +46,9 @@ def scan(root, limit, fetch, *, pause=1.0):
     stats = Counter()
     with index._connection() as db:
         db.executescript("""
+            CREATE TABLE IF NOT EXISTS inventory_cursors (
+                path TEXT PRIMARY KEY, size INTEGER, mtime INTEGER, extractor INTEGER,
+                version INTEGER, processed INTEGER, touched INTEGER);
             CREATE TABLE IF NOT EXISTS scan_positions (
                 path TEXT PRIMARY KEY, size INTEGER, mtime INTEGER, extractor INTEGER,
                 offset INTEGER, touched INTEGER);
@@ -53,6 +57,8 @@ def scan(root, limit, fetch, *, pause=1.0):
             CREATE INDEX IF NOT EXISTS retry_due ON scan_retries(retry_at);
         """)
         positions = {r["path"]: r for r in db.execute("SELECT * FROM scan_positions")}
+        cursors = {r["path"]: r for r in db.execute(
+            "SELECT * FROM inventory_cursors WHERE extractor=? AND version=?", (SCHEMA_VERSION, VERSION))}
         retries = db.execute("SELECT key,url,stamp FROM scan_retries WHERE retry_at<=? ORDER BY retry_at LIMIT ?",
                              (int(time.time()), max(1, limit // 5))).fetchall()
 
@@ -93,45 +99,81 @@ def scan(root, limit, fetch, *, pause=1.0):
         if not process({key: dict(url=url, timestamp=stamp, domain=urlsplit(url).hostname)
                         for key, url, stamp in retries}):
             return stats
-    # Rotate unfinished files so a large shard cannot monopolise later runs.
-    files.sort(key=lambda f: positions.get(f.relative_to(root).as_posix(), {"touched": 0})["touched"])
+    # Ordered scans use record numbers. Keep the older byte cursor independent
+    # so a missing, rebuilt or stale inventory can never skip a raw capture.
+    ordered = catalogue(root)
+    tasks = []
     for path in files:
-        if stats["requests"] >= limit:
-            break
         rel = path.relative_to(root).as_posix()
         stat = path.stat()
         signature = (stat.st_size, stat.st_mtime_ns, SCHEMA_VERSION)
-        prior = positions.get(rel)
-        offset = prior["offset"] if prior and (prior["size"], prior["mtime"], prior["extractor"]) == signature else 0
-        if offset == stat.st_size:
+        info = ordered.get(rel)
+        if info and info[:2] != signature[:2]:
+            info = None
+        prior = (cursors if info else positions).get(rel)
+        if prior and (prior["size"], prior["mtime"], prior["extractor"]) != signature:
+            prior = None
+        offset = prior["processed" if info else "offset"] if prior else 0
+        end = info[2]["records"] if info else stat.st_size
+        if offset == end:
             continue
+        if not 0 <= offset < end:
+            raise ValueError(f"Posição de leitura inválida: {rel}")
+        group = 1
+        if info:
+            boundary = 0
+            for group, name in enumerate(GROUPS):
+                boundary += info[2][name]
+                if offset < boundary:
+                    break
+        # Alternate capture years before advancing to the next calendar day.
+        priority = (group, prior["touched"] if prior else 0, path.stem, -int(path.parent.name))
+        tasks.append((priority, path, rel, signature, info, offset, end))
+
+    for _, path, rel, signature, info, offset, end in sorted(tasks):
+        if stats["requests"] >= limit:
+            break
+        offsets = file_positions(root, rel, info) if info else None
+        start_requests = stats["requests"]
+        budget = min(limit, start_requests + per_file) if len(tasks) > 1 else limit
         with path.open("rb") as stream:
-            stream.seek(offset)
-            while stream.tell() < stat.st_size and stats["requests"] < limit:
+            if offsets is None:
+                stream.seek(offset)
+            while offset < end and stats["requests"] < budget:
                 batch = {}
+                cursor = offset
                 for _ in range(1000):
+                    if cursor >= end:
+                        break
+                    if offsets is not None:
+                        stream.seek(offsets[cursor])
                     raw = stream.readline()
                     if not raw:
-                        break
+                        raise RuntimeError(f"Leitura incompleta: {rel}")
+                    cursor = cursor + 1 if offsets is not None else stream.tell()
                     stats["lines"] += 1
                     item = _capture(raw)
                     if item:
                         batch[index.key_for(item["url"], item["timestamp"])] = item
                     else:
                         stats["not_replayable"] += 1
-                    if len(batch) >= min(10, limit - stats["requests"]):
+                    if len(batch) >= min(10, budget - stats["requests"]):
                         break
                 if batch and not process(batch):
                     # Preserve the last safe offset. Already saved items are
                     # recognised by replay_state when this block is retried.
                     return stats
                 after = path.stat()
-                if (after.st_size, after.st_mtime_ns) != signature[:2] or stream.tell() <= offset:
+                if (after.st_size, after.st_mtime_ns) != signature[:2] or cursor <= offset:
                     raise RuntimeError(f"Ficheiro alterado durante a leitura: {rel}")
-                offset = stream.tell()
+                offset = cursor
                 with index._connection() as db:
-                    db.execute("INSERT OR REPLACE INTO scan_positions VALUES(?,?,?,?,?,?)",
-                               (rel, *signature, offset, time.time_ns()))
+                    if offsets is None:
+                        db.execute("INSERT OR REPLACE INTO scan_positions VALUES(?,?,?,?,?,?)",
+                                   (rel, *signature, offset, time.time_ns()))
+                    else:
+                        db.execute("INSERT OR REPLACE INTO inventory_cursors VALUES(?,?,?,?,?,?,?)",
+                                   (rel, *signature, VERSION, offset, time.time_ns()))
     return stats
 
 
@@ -139,8 +181,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--limit", type=int, default=100, help="Máximo de capturas a recuperar nesta execução.")
+    parser.add_argument("--per-file", type=int, default=10, help="Pedidos por ficheiro antes de mudar de período.")
     args = parser.parse_args()
     from publisher import fetch_archive_page
     import http_cache
     http_cache.CACHE_DB = str(args.root / "archive_replay_http.sqlite")
-    print("Balanço", dict(scan(args.root, args.limit, fetch_archive_page)))
+    print("Balanço", dict(scan(args.root, args.limit, fetch_archive_page, per_file=args.per_file)))

@@ -9,12 +9,13 @@ from pathlib import Path
 import sqlite3
 
 from archive_news_index import SCHEMA_VERSION
+from archive_inventory import GROUPS, VERSION as INVENTORY_VERSION, catalogue, file_positions
 from archive_entities import VERSION
 from archive_page import DATE_SOURCES, iso_day
 from archive_routes import ROUTES
 
 
-def report(root):
+def report(root, *, verify_inventory=False):
     root = Path(root)
     result = {}
     with closing(sqlite3.connect((root / ROUTES).resolve().as_uri() + "?mode=ro", uri=True)) as db:
@@ -29,6 +30,40 @@ def report(root):
         result["missing_changed_or_removed"] = sum(files.get(k) != on_disk.get(k) for k in files.keys() | on_disk.keys())
         result["captures"], result["invalid_lines"], result["other_day_hints"] = db.execute(
             "SELECT sum(total),sum(invalid),sum(routed) FROM files").fetchone()
+        totals = dict(db.execute("SELECT path,total FROM files"))
+    inventory = catalogue(root)
+    if inventory:
+        counts = Counter()
+        invalid = []
+        for key in sorted(on_disk.keys() | inventory.keys()):
+            info = inventory.get(key)
+            if (not info or info[:2] != on_disk.get(key) or info[2]["records"] != totals.get(key)
+                    or sum(info[2][group] for group in GROUPS) != info[2]["records"]):
+                invalid.append(key)
+                continue
+            if verify_inventory:
+                # Check that every pointer identifies a distinct actual record,
+                # accounting for variable line lengths, comments and empty lines.
+                positions = sorted(file_positions(root, key, info))
+                offset = n = 0
+                with (root / key).open("rb", buffering=1024 * 1024) as source:
+                    for line in source:
+                        if line.strip() and not line.startswith(b"#"):
+                            if n >= len(positions) or positions[n] != offset:
+                                raise ValueError(f"Posição incorreta no inventário de {key}: {offset}")
+                            n += 1
+                        offset += len(line)
+                stat = (root / key).stat()
+                if n != len(positions) or (stat.st_size, stat.st_mtime_ns) != info[:2]:
+                    raise ValueError(f"Inventário inconsistente: {key}")
+            counts.update(info[2])
+        result["inventory"] = {
+            "missing_or_stale_files": len(invalid), "checked_offsets": bool(verify_inventory),
+            **{name: counts[name] for name in (*GROUPS, "records", "different_publisher", "digest",
+                                                "repeat_digest_in_file", "title", "publication_field")},
+        }
+    elif verify_inventory:
+        raise FileNotFoundError("O inventário ainda não foi criado.")
     with closing(sqlite3.connect((root / "archive_news_metadata.sqlite").resolve().as_uri() + "?mode=ro", uri=True)) as db:
         result["integrity_articles"] = db.execute("PRAGMA quick_check").fetchone()[0]
         # A parsed CDXJ line, an attempted replay and a supported publication
@@ -47,6 +82,16 @@ def report(root):
             "total_bytes": sum(size for size, _ in on_disk.values()),
             "pending_retries": retries,
         }
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_cursors'").fetchone():
+            cursors = {k: processed for k, s, m, processed in db.execute(
+                "SELECT path,size,mtime,processed FROM inventory_cursors WHERE extractor=? AND version=?",
+                (SCHEMA_VERSION, INVENTORY_VERSION)) if (s, m) == on_disk.get(k) and k in inventory
+                and inventory[k][:2] == (s, m)}
+            result["ordered_scan"] = {
+                "files_started": len(cursors),
+                "files_finished": sum(n == inventory[k][2]["records"] for k, n in cursors.items()),
+                "positions_processed": sum(cursors.values()),
+            }
         result["stale_articles"] = db.execute(
             "SELECT count(*) FROM articles WHERE extractor<>?", (SCHEMA_VERSION,)).fetchone()[0]
         result["replay_attempts"] = dict(db.execute(
@@ -101,9 +146,12 @@ def report(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    summary = report(parser.parse_args().root)
+    parser.add_argument("--verify-inventory", action="store_true", help="Conferir todas as posições contra os CDXJ.")
+    args = parser.parse_args()
+    summary = report(args.root, verify_inventory=args.verify_inventory)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     if (summary["integrity_routes"] != "ok" or summary["integrity_articles"] != "ok"
+            or summary.get("inventory", {}).get("missing_or_stale_files", 0)
             or any(summary[k] for k in ("missing_changed_or_removed", "invalid_lines", "import_pending_upgrade", "stale_articles"))
             or any(summary["articles"][k] for k in ("inconsistent_date", "with_editorial_score", "incomplete_metadata",
                                                     "damaged_text"))):

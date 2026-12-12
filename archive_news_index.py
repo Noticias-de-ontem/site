@@ -19,7 +19,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from archive_page import DATE_SOURCES, clean, iso_day
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 def retry_time(outcome):
