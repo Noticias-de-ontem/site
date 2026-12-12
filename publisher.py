@@ -622,7 +622,6 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     import requests
     import json
     import re
-    import time
     from bs4 import BeautifulSoup
     from urllib.parse import urljoin
     try:
@@ -635,7 +634,6 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     except Exception as exc:
         print(f"[{lang}][Índice de metadados] Cache indisponível, a continuar com leitura direta: {exc}")
         metadata_index = None
-    import random
 
     if lang == "pt":
         sources = [
@@ -1483,7 +1481,6 @@ def main():
 
     target_slot_env = os.environ.get("TARGET_SLOT", "auto").strip().lower()
     force_publish = os.environ.get("FORCE_PUBLISH", "false").strip().lower() in ("true", "1", "yes")
-    publish_immediate = os.environ.get("PUBLISH_IMMEDIATE", "1").strip().lower() in ("true", "1", "yes")
 
     enable_en_publish = os.environ.get("ENABLE_EN_PUBLISH", "false").strip().lower() in ("true", "1", "yes")
     langs = ["pt"] + (["en"] if enable_en_publish else [])
@@ -1609,10 +1606,7 @@ def main():
         category = "ATUALIDADE"
         short_title = ""
         overlay_description = ""
-        image_theme = ""
-        layout_preference = "template_1"
         breaking_candidate = False
-        chosen_year = ""
 
         # Try to get an approved post for the first available platform slot
         approved_entry_found = False
@@ -1636,10 +1630,7 @@ def main():
                     category = normalize_text(option.get("category", "ATUALIDADE" if lang == "pt" else "NEWS"), uppercase=True)
                     short_title = normalize_text(option.get("title", ""))
                     overlay_description = normalize_text(option.get("overlay_description", ""))
-                    image_theme = normalize_text(option.get("image_theme", "") or option.get("title", ""))
-                    layout_preference = str(option.get("layout_preference", "template_1")).strip().lower().replace("-", "_")
                     breaking_candidate = bool(option.get("breaking_candidate", False))
-                    chosen_year = str(year) if year else ""
 
                     layout_override = str(approved_entry.get("layout_override", "")).strip().lower().replace("-", "_")
                     theme_suggestion = normalize_text(approved_entry.get("theme_suggestion", ""))
