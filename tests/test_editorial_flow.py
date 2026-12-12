@@ -5,6 +5,15 @@ import pregenerator as p
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_domestic_editorial_interest_is_separate_from_historical_badge(self):
+        story = dict(editorial_tier="high", audience_scope="portugal", audience_interest_score=85,
+                     relevance=dict(weighted_score=24, level=5))
+        self.assertTrue(p._is_high_quality_candidate(story))
+        self.assertFalse(p._is_high_quality_candidate(dict(story, audience_interest_score=60)))
+        self.assertFalse(p._is_high_quality_candidate(dict(story, audience_scope="international", audience_interest_score=90)))
+        self.assertTrue(p._is_high_quality_candidate(dict(story, audience_scope="international", audience_interest_score=90,
+                                                         relevance=dict(weighted_score=85, level=2))))
+
     def test_multiple_sources_for_one_event_only_occupy_one_slot(self):
         first = dict(year="2020", title="Conselho altera regras de acesso aos transportes",
                      summary="O Conselho alargou o acesso aos transportes urbanos a 20 municípios até 2024.")

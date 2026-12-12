@@ -1333,14 +1333,13 @@ def _is_high_quality_candidate(option):
     # Keep a material gap between national and international stories. A broad
     # historical score or an official action does not by itself establish
     # current editorial interest for readers in Portugal.
-    threshold = 80 if audience_scope == "international" else 55
-    max_level = 2 if audience_scope == "international" else 3
-    audience_threshold = 86 if audience_scope == "international" else 76
-    return (
-        score >= threshold
-        and level <= max_level
-        and audience_interest >= audience_threshold
-    )
+    if not (0 <= score <= 100 and 1 <= level <= 5 and 0 <= audience_interest <= 100):
+        return False
+    if audience_scope == "international":
+        return score >= 80 and level <= 2 and audience_interest >= 86
+    # A domestic story can merit scrutiny even when the historical badge
+    # is low. The independent audit must still confirm its specific interest.
+    return audience_interest >= 76
 
 
 def _has_accidental_english_in_portuguese(option, lang):
