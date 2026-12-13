@@ -33,3 +33,8 @@ factos deixa os digests elegíveis para a execução seguinte.
 
 A fila deve continuar a ser executada com o `HF_TOKEN` do secret do GitHub para
 poder publicar os shards e o índice factual.
+
+O script legado `scripts/popular_indice_diario.py` cria um resumo separado com
+25 entradas por dia e não é importado pelo workflow diário de produção. Esse
+resumo não é o catálogo do arquivo nem representa o total de registos elegíveis;
+todas as capturas continuam no `arquivo-pt-capture-index`.
