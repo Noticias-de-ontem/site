@@ -585,7 +585,10 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
     digest = record.get("digest") or ""
     if digest == "-":
         digest = ""
-    key = (url, digest or stamp)
+    # A CDXJ digest identifies identical archived bytes even when the same
+    # page was captured under multiple canonical URLs. Deduplicate those
+    # candidates within this run while retaining every capture in the index.
+    key = ("digest", digest) if digest else ("url", url, stamp)
     if key in seen_urls:
         return None
     seen_urls.add(key)
