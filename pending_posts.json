@@ -33894,7 +33894,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Post de 12 de dezembro publicado pelos slots de 13 dez por ordem dele (o publicador ficou em fila e passou da meia-noite). Registo a reorganizar para 12 dez depois de publicado, libertando o slot de 13 dez.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -34355,8 +34355,8 @@
                 ],
                 "highlight_text_en": "convicted of corruption",
                 "caption_narrative_en": "In 2022, the Braga court convicted António Vilela, the former mayor of Vila Verde, of misconduct and passive corruption. He received a single suspended sentence of four years and 11 months in a case tied to the privatization of a vocational school.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/qL2nHymY/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/dsHcNWk4/31777d9624f84221058610552df8d7c4",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -34419,7 +34419,14 @@
                 "caption_en": "Benfica reached an agreement with Roger Schmidt to terminate his contract, 104 days after the coach was dismissed following a draw with Moreirense. The compensation to be paid to the German coach amounts to around 8.7 million euros.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Desporto",
                 "score": 56.4
             }
-        ]
+        ],
+        "instagram_id": "18097190543203789",
+        "instagram_url": "https://www.instagram.com/p/Dg3oh8SD6Xk/",
+        "published_at": "2026-12-13T00:52:10.945999",
+        "instagram_story_id": "17967395859247584",
+        "facebook_id": "1030669413467151_122142373094824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122142373094824703",
+        "facebook_story_id": "30485912994330291"
     },
     {
         "id": "en_2026-12-13_2",
@@ -34432,7 +34439,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Post de 12 de dezembro publicado pelos slots de 13 dez por ordem dele (o publicador ficou em fila e passou da meia-noite). Registo a reorganizar para 12 dez depois de publicado, libertando o slot de 13 dez.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -34480,14 +34487,21 @@
                 "source_news_date_verified": false,
                 "source_profile": "observador.pt",
                 "source_platform": "web",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-13_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/jZk93fVW/post-en.jpg",
+                "image_delete_url": "https://ibb.co/0VypY2BF/92369f91779c1d3d2879cd8f5d69cb07",
                 "local_image_path": "site/images/approved/en_2026-12-12_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "site/images/backgrounds/pt_2026-12-12_2-hoje-bg.jpg",
                 "caption_en": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice"
             }
-        ]
+        ],
+        "instagram_id": "18223701682358163",
+        "instagram_url": "https://www.instagram.com/p/Dg3om3Wjvek/",
+        "published_at": "2026-12-13T00:52:48.713013",
+        "instagram_story_id": "18197733904397005",
+        "facebook_id": "1318455601360516_122118970581541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118970581541219",
+        "facebook_story_id": "1633155254690059"
     },
     {
         "id": "pt_2026-12-14_1",
