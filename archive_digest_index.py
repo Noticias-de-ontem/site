@@ -18,7 +18,8 @@ URL_RE = re.compile(rb'"(?:url|originalURL|original|url_original)"\s*:\s*"([^"\\
 DIGEST_RE = re.compile(rb'"digest"\s*:\s*"([^"\\]*)"')
 MIME_RE = re.compile(rb'"mime(?:-detected)?"\s*:\s*"([^"\\]*)"')
 TIMESTAMP_RE = re.compile(rb"\b((?:19|20)\d{12})\b")
-BATCH_SIZE = 5000
+BATCH_SIZE = 20000
+SQLITE_CACHE_KIB = 262144
 
 
 def _decode(value):
@@ -61,7 +62,7 @@ def _database(root):
     db = sqlite3.connect(path, timeout=60)
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA synchronous=NORMAL")
-    db.execute("PRAGMA cache_size=-65536")
+    db.execute(f"PRAGMA cache_size=-{SQLITE_CACHE_KIB}")
     db.execute("PRAGMA temp_store=FILE")
     db.executescript("""
         CREATE TEMP TABLE IF NOT EXISTS batch_captures (
