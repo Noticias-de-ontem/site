@@ -50,6 +50,9 @@ def export_parquet(db_path, output_dir):
     counts = _complete(db_path)
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "captures").mkdir(exist_ok=True)
+    (output_dir / "digest_representatives").mkdir(exist_ok=True)
+    (output_dir / "manifests").mkdir(exist_ok=True)
     with duckdb.connect(":memory:") as con:
         con.execute("SET memory_limit='128MB'")
         con.execute("SET threads=1")
@@ -78,6 +81,11 @@ def export_parquet(db_path, output_dir):
             FROM capture_db.main.digest_representatives
         ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
                 PARTITION_BY (prefix))""", [str(output_dir / "digest_representatives")])
+        con.execute("""COPY (
+            SELECT path AS source_file, size, mtime_ns, next_offset, records,
+                   digests, duplicates, invalid, complete
+            FROM capture_db.main.source_files
+        ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)""", [str(output_dir / "manifests" / "source_files.parquet")])
     print(f"[Export] Capturas: {counts[0]}; repetidas: {counts[1] or 0}; inválidas: {counts[2] or 0}.", flush=True)
     return output_dir
 
