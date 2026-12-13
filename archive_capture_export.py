@@ -106,7 +106,6 @@ def publish(output_dir, dataset=DEFAULT_DATASET):
         repo_type="dataset",
         folder_path=str(output_dir),
         num_workers=2,
-        commit_message="Publish global CDXJ capture and digest index",
     )
     print(f"[Hugging Face] Índice público publicado em {dataset}.", flush=True)
 
