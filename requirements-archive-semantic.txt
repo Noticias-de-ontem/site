@@ -1,3 +1,4 @@
 # Optional dependencies for the incremental local semantic index.
 -r requirements-archive-entities.txt
 duckdb>=1.4,<2
+lxml==6.2.1
