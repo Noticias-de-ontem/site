@@ -987,6 +987,11 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         # candidate set unexpectedly.
         if lang != "pt":
             continue
+        try:
+            if int(str(article.get("year") or article.get("source_published_at") or "")[:4]) not in years:
+                continue
+        except (TypeError, ValueError):
+            continue
         if _domain_filter and not _article_domain(article.get("url", ""), sources):
             continue
         key = ArchiveNewsIndex.key_for(article.get("url", ""), article.get("archive_capture_at", ""))
@@ -1274,7 +1279,13 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
     size = max(1, max_items)
     pending = list(known)
     wanted = f"{month:02d}-{day:02d}"
-    visited = set()
+    # Fresh runners may know verified facts from the public HF dataset without
+    # having those rows in the local SQLite replay state. Mark their exact
+    # snapshots visited while leaving alternative captures eligible.
+    visited = {
+        ArchiveNewsIndex.key_for(article.get("url", ""), article.get("archive_capture_at", ""))
+        for article in known
+    }
     processed = deferred = 0
 
     def unseen():
