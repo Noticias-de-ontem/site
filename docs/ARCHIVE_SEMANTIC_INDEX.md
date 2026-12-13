@@ -61,3 +61,15 @@ O workflow [.github/workflows/archive_semantic_index.yml](../.github/workflows/a
 - A deduplicação semântica usa URL canónico e data original. O digest CDXJ não substitui a validação do conteúdo ou da data.
 - A proximidade semântica serve para recuperar candidatos. Preferências editoriais, contexto atual e decisão de publicação continuam a ser calculados por edição.
 - O processamento semântico funciona no runner gratuito do GitHub Actions e persiste os checkpoints nas próprias partições Parquet. O computador local pode ser usado para execução manual, com limites de memória reduzidos.
+
+## Inventário global de digests
+
+O scanner [archive_digest_index.py](../archive_digest_index.py) percorre os CDXJ locais em streaming e constrói `archive_capture_state.sqlite`. Cada captura fica associada ao ficheiro original e ao offset em bytes. Os registos com digest recebem estado `identified` ou `duplicate`; os que não têm digest continuam identificados e os registos sem URL ficam `invalid`. O conteúdo CDXJ não é alterado.
+
+```powershell
+python archive_digest_index.py --root D:\arquivo_cdxj
+```
+
+O progresso é gravado por ficheiro e offset. Se a execução parar, repete o mesmo comando para continuar. Podes limitar uma passagem inicial com `--max-files 100`; as passagens seguintes escolhem os ficheiros ainda pendentes. Se um CDXJ já inventariado mudar, o scanner interrompe para evitar um representante de digest incorreto. `--rebuild` recria apenas o índice derivado.
+
+Este inventário é local e a ligação dos estados de captura ao dataset público ainda está por automatizar. A deduplicação também ainda não está ligada ao recuperador HTML. Os ficheiros originais permanecem a fonte integral das capturas.
