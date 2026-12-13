@@ -19,7 +19,7 @@ DIGEST_RE = re.compile(rb'"digest"\s*:\s*"([^"\\]*)"')
 MIME_RE = re.compile(rb'"mime(?:-detected)?"\s*:\s*"([^"\\]*)"')
 TIMESTAMP_RE = re.compile(rb"\b((?:19|20)\d{12})\b")
 BATCH_SIZE = 20000
-SQLITE_CACHE_KIB = 262144
+SQLITE_CACHE_KIB = 524288
 
 
 def _decode(value):
@@ -105,13 +105,16 @@ def _flush(db, relative, state):
         return
     with db:
         db.executemany("INSERT INTO batch_captures VALUES (?,?,?,?,?,?,?,?)", state)
-        db.executemany("INSERT OR IGNORE INTO batch_digests VALUES (?,?,?,?,?,?)",
-                       [(row[4], row[0], row[1], row[2], row[3], row[5])
-                        for row in state if row[4]])
+        digest_rows = sorted(
+            ((row[4], row[0], row[1], row[2], row[3], row[5])
+             for row in state if row[4]),
+            key=lambda row: row[0],
+        )
+        db.executemany("INSERT OR IGNORE INTO batch_digests VALUES (?,?,?,?,?,?)", digest_rows)
         db.execute("""INSERT OR IGNORE INTO digest_representatives
             (digest,source_file,byte_offset,captured_at,url,mime)
             SELECT digest,source_file,byte_offset,captured_at,url,mime
-            FROM batch_digests ORDER BY source_file,byte_offset""")
+            FROM batch_digests ORDER BY digest""")
         db.execute("""INSERT OR IGNORE INTO captures
             (source_file,byte_offset,captured_at,url,digest,mime,processing_state)
             SELECT c.source_file,c.byte_offset,c.captured_at,c.url,c.digest,c.mime,

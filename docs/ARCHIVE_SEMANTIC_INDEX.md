@@ -64,7 +64,7 @@ O workflow [.github/workflows/archive_semantic_index.yml](../.github/workflows/a
 
 ## Inventário global de digests
 
-O scanner [archive_digest_index.py](../archive_digest_index.py) percorre os CDXJ locais em streaming, com cache SQLite limitada a 256 MB e lotes de 20 000 registos, e constrói `archive_capture_state.sqlite`. Cada captura fica associada ao ficheiro original e ao offset em bytes. Os registos com digest recebem estado `identified` ou `duplicate`; os que não têm digest continuam identificados e os registos sem URL ficam `invalid`. O conteúdo CDXJ não é alterado.
+O scanner [archive_digest_index.py](../archive_digest_index.py) percorre os CDXJ locais em streaming, com cache SQLite limitada a 512 MB e lotes de 20 000 registos, e constrói `archive_capture_state.sqlite`. Ordena os digests de cada lote antes de os gravar para reduzir escrita aleatória. Cada captura fica associada ao ficheiro original e ao offset em bytes. Os registos com digest recebem estado `identified` ou `duplicate`; os que não têm digest continuam identificados e os registos sem URL ficam `invalid`. O conteúdo CDXJ não é alterado.
 
 ```powershell
 python archive_digest_index.py --root D:\arquivo_cdxj
