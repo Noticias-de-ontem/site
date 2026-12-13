@@ -63,7 +63,7 @@ def _database(root):
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA synchronous=NORMAL")
     db.execute(f"PRAGMA cache_size=-{SQLITE_CACHE_KIB}")
-    db.execute("PRAGMA temp_store=FILE")
+    db.execute("PRAGMA temp_store=MEMORY")
     db.executescript("""
         CREATE TEMP TABLE IF NOT EXISTS batch_captures (
             source_file TEXT NOT NULL, byte_offset INTEGER NOT NULL,
