@@ -202,10 +202,6 @@ def build(root, *, max_files=None, rebuild=False):
             raise RuntimeError(f"CDXJ alterado desde o inventário: {relative}. Usa --rebuild para reconstruir.")
         if not saved or not saved[2]:
             files.append(path)
-    completed_before = db.execute("SELECT count(*) FROM source_files WHERE complete=1").fetchone()[0]
-    if completed_before < len(all_files):
-        db.execute("DROP INDEX IF EXISTS capture_digest")
-        db.commit()
     if max_files:
         files = files[:max(1, int(max_files))]
     if not files:
