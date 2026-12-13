@@ -105,7 +105,8 @@ def _flush(db, relative, state):
     with db:
         db.executemany("INSERT INTO batch_captures VALUES (?,?,?,?,?,?,?,?)", state)
         db.executemany("INSERT OR IGNORE INTO batch_digests VALUES (?,?,?,?,?,?)",
-                       [row[:6] for row in state if row[4]])
+                       [(row[4], row[0], row[1], row[2], row[3], row[5])
+                        for row in state if row[4]])
         db.execute("""INSERT OR IGNORE INTO digest_representatives
             (digest,source_file,byte_offset,captured_at,url,mime)
             SELECT digest,source_file,byte_offset,captured_at,url,mime
