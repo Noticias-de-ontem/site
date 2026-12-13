@@ -55,6 +55,7 @@ jobs:
           --root archive_cdxj
           --dataset "$HF_DATASET"
           --restore-dataset
+          --skip-embeddings
 
       - name: Download pinned model and record checkpoint time
         id: checkpoint
