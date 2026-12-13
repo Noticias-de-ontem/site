@@ -1,0 +1,113 @@
+name: Progressively replay archive representatives
+
+on:
+  workflow_dispatch:
+    inputs:
+      prefixes:
+        description: "Digest prefixes to process (for example 00 or 00,01; blank selects one prefix by run number)"
+        required: false
+        default: ""
+        type: string
+      max_items:
+        description: "Maximum representatives this run replays per prefix"
+        required: true
+        default: "1000"
+        type: string
+      pause:
+        description: "Seconds between replay requests"
+        required: true
+        default: "1"
+        type: string
+  schedule:
+    - cron: "45 3 * * *"
+
+concurrency:
+  group: archive-progressive-enrichment
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_DATASET: MaNmAxImO/arquivo-pt-capture-index
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install replay dependencies
+        run: python -m pip install -r requirements.txt -r requirements-archive-storage.txt -r requirements-archive-semantic.txt
+
+      - name: Select a digest prefix
+        id: prefix
+        env:
+          REQUESTED_PREFIXES: ${{ inputs.prefixes || '' }}
+        run: |
+          if [ -n "$REQUESTED_PREFIXES" ]; then
+            echo "value=$REQUESTED_PREFIXES" >> "$GITHUB_OUTPUT"
+          else
+            printf -v selected '%02x' $((GITHUB_RUN_NUMBER % 256))
+            echo "value=$selected" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Replay due representatives
+        run: >-
+          python archive_progressive_enrichment.py
+          --dataset "$HF_DATASET"
+          --prefixes "${{ steps.prefix.outputs.value }}"
+          --max-items "${{ inputs.max_items || '1000' }}"
+          --pause "${{ inputs.pause || '1' }}"
+          --output-dir "$RUNNER_TEMP/progressive-state"
+          --news-db "$RUNNER_TEMP/archive-news/archive_news_metadata.sqlite"
+          --skip-state-upload
+
+      - name: Embed recovered verified facts
+        id: embed
+        env:
+          NEWS_ROOT: ${{ runner.temp }}/archive-news
+        run: |
+          if [ ! -f "$NEWS_ROOT/archive_news_metadata.sqlite" ]; then
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            echo "Não houve páginas recuperadas nesta execução."
+            exit 0
+          fi
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
+          echo "started=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+          python archive_semantic_index.py --root "$NEWS_ROOT" --download-model --skip-embeddings
+          python archive_semantic_index.py \
+            --root "$NEWS_ROOT" \
+            --max-articles "${{ inputs.max_items || '1000' }}" \
+            --batch-size 8 \
+            --threads 1
+
+      - name: Publish changed verified-news partitions
+        if: steps.embed.outputs.skipped != 'true'
+        env:
+          NEWS_ROOT: ${{ runner.temp }}/archive-news
+          NEWS_DATASET: MaNmAxImO/arquivo-pt-news-index
+        run: >-
+          python archive_semantic_index.py
+          --root "$NEWS_ROOT"
+          --dataset "$NEWS_DATASET"
+          --upload
+          --upload-since "${{ steps.embed.outputs.started }}"
+
+      - name: Publish replay state after fact upload
+        if: success()
+        run: >-
+          python archive_progressive_enrichment.py
+          --dataset "$HF_DATASET"
+          --prefixes "${{ steps.prefix.outputs.value }}"
+          --output-dir "$RUNNER_TEMP/progressive-state"
+          --upload-state
