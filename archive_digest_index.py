@@ -64,6 +64,16 @@ def _database(root):
     db.execute("PRAGMA cache_size=-65536")
     db.execute("PRAGMA temp_store=FILE")
     db.executescript("""
+        CREATE TEMP TABLE IF NOT EXISTS batch_captures (
+            source_file TEXT NOT NULL, byte_offset INTEGER NOT NULL,
+            captured_at TEXT NOT NULL, url TEXT NOT NULL, digest TEXT NOT NULL,
+            mime TEXT NOT NULL, base_state TEXT NOT NULL, line_size INTEGER NOT NULL,
+            PRIMARY KEY(source_file,byte_offset)
+        ) WITHOUT ROWID;
+        CREATE TEMP TABLE IF NOT EXISTS batch_digests (
+            digest TEXT PRIMARY KEY, source_file TEXT NOT NULL, byte_offset INTEGER NOT NULL,
+            captured_at TEXT NOT NULL, url TEXT NOT NULL, mime TEXT NOT NULL
+        ) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS source_files (
             path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL,
             next_offset INTEGER NOT NULL DEFAULT 0, records INTEGER NOT NULL DEFAULT 0,
@@ -89,18 +99,34 @@ def _database(root):
     return path, db
 
 
-def _flush(db, relative, state, counters):
+def _flush(db, relative, state):
     if not state:
         return
-    records, digests, duplicates, invalid = counters
     with db:
-        db.executemany("""INSERT INTO captures
+        db.executemany("INSERT INTO batch_captures VALUES (?,?,?,?,?,?,?,?)", state)
+        db.executemany("INSERT OR IGNORE INTO batch_digests VALUES (?,?,?,?,?,?)",
+                       [row[:6] for row in state if row[4]])
+        db.execute("""INSERT OR IGNORE INTO digest_representatives
+            (digest,source_file,byte_offset,captured_at,url,mime)
+            SELECT digest,source_file,byte_offset,captured_at,url,mime
+            FROM batch_digests ORDER BY source_file,byte_offset""")
+        db.execute("""INSERT OR IGNORE INTO captures
             (source_file,byte_offset,captured_at,url,digest,mime,processing_state)
-            VALUES (?,?,?,?,?,?,?) ON CONFLICT(source_file,byte_offset) DO NOTHING""",
-            [row[:7] for row in state])
+            SELECT c.source_file,c.byte_offset,c.captured_at,c.url,c.digest,c.mime,
+              CASE WHEN c.url='' THEN 'invalid'
+                   WHEN c.digest='' THEN 'identified'
+                   WHEN r.source_file=c.source_file AND r.byte_offset=c.byte_offset THEN 'identified'
+                   ELSE 'duplicate' END
+            FROM batch_captures c LEFT JOIN digest_representatives r ON r.digest=c.digest""")
+        records, digests, duplicates, invalid = db.execute("""SELECT count(*),sum(digest<>''),
+            sum(processing_state='duplicate'),sum(processing_state='invalid')
+            FROM captures WHERE source_file=? AND byte_offset BETWEEN ? AND ?""",
+            (relative, state[0][1], state[-1][1])).fetchone()
         db.execute("""UPDATE source_files SET next_offset=?,records=records+?,digests=digests+?,
             duplicates=duplicates+?,invalid=invalid+? WHERE path=?""",
                    (state[-1][1] + state[-1][7], records, digests, duplicates, invalid, relative))
+        db.execute("DELETE FROM batch_captures")
+        db.execute("DELETE FROM batch_digests")
 
 
 def _scan_file(db, root, path):
@@ -120,7 +146,6 @@ def _scan_file(db, root, path):
                    (relative, stat.st_size, stat.st_mtime_ns, start))
     print(f"[Digest] {relative} a partir de {start} bytes.", flush=True)
     pending = []
-    total_records = total_digests = total_duplicates = total_invalid = 0
     offset = 0
     with path.open("rb", buffering=1024 * 1024) as stream:
         if start:
@@ -133,22 +158,12 @@ def _scan_file(db, root, path):
             if parsed is None:
                 continue
             url, timestamp, digest, mime, state = parsed
-            if digest:
-                cursor = db.execute("""INSERT OR IGNORE INTO digest_representatives
-                    (digest,source_file,byte_offset,captured_at,url,mime) VALUES (?,?,?,?,?,?)""",
-                                    (digest, relative, row_offset, timestamp, url, mime))
-                state = "identified" if cursor.rowcount == 1 else "duplicate"
-                total_digests += 1
-                total_duplicates += state == "duplicate"
-            total_records += 1
-            total_invalid += state == "invalid"
             pending.append((relative, row_offset, timestamp, url, digest, mime, state, len(line)))
             if len(pending) >= BATCH_SIZE:
-                _flush(db, relative, pending, (total_records, total_digests, total_duplicates, total_invalid))
+                _flush(db, relative, pending)
                 pending.clear()
-                total_records = total_digests = total_duplicates = total_invalid = 0
         if pending:
-            _flush(db, relative, pending, (total_records, total_digests, total_duplicates, total_invalid))
+            _flush(db, relative, pending)
             pending.clear()
         if offset != stat.st_size:
             raise RuntimeError(f"Tamanho alterado durante a leitura: {relative}")
