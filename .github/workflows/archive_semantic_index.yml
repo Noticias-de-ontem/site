@@ -1,0 +1,80 @@
+name: Enrich verified archive news index
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_articles:
+        description: Maximum new semantic vectors for this run
+        required: true
+        default: "14000"
+        type: string
+  schedule:
+    - cron: '15 2 * * 0'
+
+concurrency:
+  group: archive-semantic-index
+  cancel-in-progress: false
+
+jobs:
+  enrich:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_DATASET: MaNmAxImO/arquivo-pt-news-index
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install optional CPU index dependencies
+        run: python -m pip install -r requirements-archive-semantic.txt -r requirements-archive-storage.txt
+
+      - name: Restore pinned E5 model cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            archive_cdxj/models/multilingual-e5-small
+            ~/.cache/huggingface/hub
+          key: archive-hf-cache-${{ github.ref_name }}-e5-small-614241f622f53c4eeff9890bdc4f31cfecc418b3-${{ github.run_id }}
+          restore-keys: |
+            archive-hf-cache-${{ github.ref_name }}-e5-small-614241f622f53c4eeff9890bdc4f31cfecc418b3-
+
+      - name: Restore durable facts and prior vectors from Hugging Face
+        run: >-
+          python archive_semantic_index.py
+          --root archive_cdxj
+          --dataset "$HF_DATASET"
+          --restore-dataset
+
+      - name: Download pinned model and record checkpoint time
+        id: checkpoint
+        run: |
+          python archive_semantic_index.py --root archive_cdxj --download-model --skip-embeddings
+          echo "started=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+
+      - name: Embed pending verified articles
+        run: >-
+          python archive_semantic_index.py
+          --root archive_cdxj
+          --max-articles "${{ inputs.max_articles || '1000' }}"
+          --batch-size 8
+          --threads 1
+
+      - name: Publish updated facts and semantic vectors
+        run: >-
+          python archive_semantic_index.py
+          --root archive_cdxj
+          --dataset "$HF_DATASET"
+          --skip-embeddings
+          --upload
+          --upload-since "${{ steps.checkpoint.outputs.started }}"

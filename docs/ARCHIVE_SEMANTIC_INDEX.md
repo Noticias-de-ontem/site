@@ -1,0 +1,63 @@
+# Índice semântico local do Arquivo.pt
+
+Este processo opcional calcula vetores semânticos para páginas que já foram recuperadas e cuja data original foi validada. Não percorre nem descarrega os 88 milhões de registos CDXJ, não atribui relevância editorial e não altera as opções diárias.
+
+O resultado fica numa tabela `article_embeddings` adicional dentro de `archive_news_metadata.sqlite`. A tabela separa os vetores dos factos extraídos, guarda um vetor quantizado de 384 dimensões por URL canónico e dia de publicação e pode ser reconstruída sem repetir a extração das páginas. O registo é retomável: cada lote é gravado logo após o cálculo.
+
+Os factos validados são guardados no dataset público [MaNmAxImO/arquivo-pt-news-index](https://huggingface.co/datasets/MaNmAxImO/arquivo-pt-news-index), em partições Parquet por dia e ano. O dataset guarda referências, título, resumo, contexto curto, evidência de data e vetores opcionais. Não contém CDXJ bruto, artigos completos nem fotografias.
+
+## Preparação
+
+Instala as dependências opcionais sem alterar as dependências do site:
+
+```powershell
+python -m pip install -r requirements-archive-semantic.txt
+```
+
+O modelo Multilingual E5 Small é descarregado de uma revisão fixada e executado localmente em CPU:
+
+```powershell
+python archive_semantic_index.py --root D:\arquivo_cdxj --download-model --skip-embeddings
+```
+
+## Processamento incremental
+
+Por omissão, calcula até 1 000 vetores por execução, em lotes de 8 e com uma thread. Podes repetir o comando até não haver vetores pendentes. `--max-articles`, `--batch-size` e `--threads` permitem ajustar os limites, com o lote limitado a 32 e as threads a 2.
+
+```powershell
+python archive_semantic_index.py --root D:\arquivo_cdxj
+```
+
+Para continuar mais depressa, aumenta gradualmente o lote após observares o consumo de memória. A ferramenta não é invocada pelos workflows diários.
+
+## Consulta e exportação
+
+Uma consulta devolve as notícias factuais semanticamente mais próximas, sem guardar uma pontuação editorial:
+
+```powershell
+python archive_semantic_index.py --root D:\arquivo_cdxj --skip-embeddings --query "texto para procurar" --top-k 20
+```
+
+Para limitar a consulta ao mesmo mês e dia de publicação em todos os anos, acrescenta `--query-day 12-11`.
+
+A exportação Parquet produz uma partição por dia do calendário e ano original, contendo factos verificados, metadados e o vetor quando já calculado. O texto fica limitado a título, resumo e contexto já extraídos.
+
+```powershell
+python archive_semantic_index.py --root D:\arquivo_cdxj --skip-embeddings --export-day 12-11 --export-dir D:\arquivo_cdxj\semantic_export
+```
+
+Cada exportação é construída em blocos pequenos, com limite de memória DuckDB de 128 MB. Para sincronizar apenas os factos de um dia para o dataset público:
+
+```powershell
+$env:HF_TOKEN = "<token com permissão de escrita no Hugging Face>"
+python archive_semantic_index.py --root D:\arquivo_cdxj --skip-embeddings --upload --export-day 12-11
+```
+
+O workflow [.github/workflows/archive_semantic_index.yml](../.github/workflows/archive_semantic_index.yml) restaura os dados persistentes, calcula vetores pendentes e envia somente as partições atualizadas. Corre semanalmente e também pode ser iniciado manualmente. A geração diária sincroniza os factos do dia que acabou de processar.
+
+## Limites atuais
+
+- O enriquecimento só cobre artigos já recuperados e com data original validada. O inventário completo de capturas mantém-se separado.
+- A deduplicação semântica usa URL canónico e data original. O digest CDXJ não substitui a validação do conteúdo ou da data.
+- A proximidade semântica serve para recuperar candidatos. Preferências editoriais, contexto atual e decisão de publicação continuam a ser calculados por edição.
+- O processamento semântico funciona no runner gratuito do GitHub Actions e persiste os checkpoints nas próprias partições Parquet. O computador local pode ser usado para execução manual, com limites de memória reduzidos.
