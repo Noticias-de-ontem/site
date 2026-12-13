@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from archive_news_index import ArchiveNewsIndex, canonical_article_url, retry_time
-from archive_page import extract_article
+from archive_page import extract_article, iso_day
 from archive_routes import date_hint, indexed_captures, other_captures
 from build_arquivo_cdxj_index import NEWS_DOMAIN_HOST_ALIASES
 
@@ -172,6 +172,24 @@ ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_HOMEPAGE_MA
 ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT", "9999"))
 ARQUIVO_DEGRADED_MIN_CANDIDATES = int(os.environ.get("ARQUIVO_DEGRADED_MIN_CANDIDATES", "999999"))
 ARQUIVO_CDXJ_DIR = os.environ.get("ARQUIVO_CDXJ_DIR", "arquivo_cdxj")
+ARQUIVO_CAPTURE_HF_REPO = os.environ.get(
+    "ARQUIVO_CAPTURE_HF_REPO", "MaNmAxImO/arquivo-pt-capture-index"
+)
+ARQUIVO_CAPTURE_HF_REVISION = os.environ.get("ARQUIVO_CAPTURE_HF_REVISION", "main")
+ARQUIVO_CAPTURE_HF_BATCH_ROWS = max(
+    32, int(os.environ.get("ARQUIVO_CAPTURE_HF_BATCH_ROWS", "1000"))
+)
+ARQUIVO_CAPTURE_HF_CACHE = os.environ.get(
+    "ARQUIVO_CAPTURE_HF_CACHE", str(Path.cwd() / ".cache" / "arquivo_capture_index")
+)
+ARQUIVO_NEWS_HF_REPO = os.environ.get(
+    "ARQUIVO_NEWS_HF_REPO", "MaNmAxImO/arquivo-pt-news-index"
+)
+ARQUIVO_NEWS_HF_REVISION = os.environ.get("ARQUIVO_NEWS_HF_REVISION", "main")
+ARQUIVO_NEWS_HF_BATCH_ROWS = max(
+    32, int(os.environ.get("ARQUIVO_NEWS_HF_BATCH_ROWS", "128"))
+)
+ARQUIVO_NEWS_HF_CACHE = os.environ.get("ARQUIVO_NEWS_HF_CACHE", ARQUIVO_CAPTURE_HF_CACHE)
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PUBLISHER_NVIDIA_MAX_CONTEXT_CHARS", "320"))
 NVIDIA_DISABLED = False
 
@@ -608,6 +626,244 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
     return candidates
 
 
+def _hf_capture_files_for_day(repo_id, month, day, years, revision):
+    """List only the public capture-index shards needed for one calendar day."""
+    try:
+        from huggingface_hub import HfApi
+    except ImportError:
+        return []
+    api = HfApi(token=os.environ.get("HF_TOKEN") or None)
+    prefixes = {
+        f"captures/source_year={int(year):04d}/source_day={month:02d}-{int(day):02d}/"
+        for year in years
+    }
+    try:
+        # List the repository once. A day can be absent for some years, and
+        # that is a normal empty partition rather than a remote-source error.
+        paths = api.list_repo_files(
+            repo_id=repo_id,
+            revision=revision,
+            repo_type="dataset",
+        )
+        return sorted({
+            path for path in paths
+            if path.endswith(".parquet") and any(path.startswith(prefix) for prefix in prefixes)
+        })
+    except Exception as exc:
+        # A missing repository, authentication failure, or network error is
+        # handled by the existing local CDXJ and Arquivo.pt fallbacks.
+        print(f"[Arquivo.pt][HF] Índice remoto indisponível ({type(exc).__name__}); a usar fontes locais.")
+        return []
+
+
+def iter_hf_capture_records_for_day(month, day, years):
+    """Yield all capture rows for ``MM-DD`` in bounded Parquet batches.
+
+    The dataset retains every capture. This reader only selects one replay
+    pointer per non-empty digest (and per exact URL/timestamp when no digest
+    exists) for the requested capture day; it never applies an editorial cap.
+    """
+    if not ARQUIVO_CAPTURE_HF_REPO or not years:
+        return
+    try:
+        import duckdb
+        from huggingface_hub import hf_hub_download
+    except ImportError:
+        return
+    paths = _hf_capture_files_for_day(
+        ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
+    )
+    if not paths:
+        return
+    local_paths = []
+    for path in paths:
+        try:
+            local_paths.append(str(hf_hub_download(
+                repo_id=ARQUIVO_CAPTURE_HF_REPO,
+                filename=path,
+                repo_type="dataset",
+                revision=ARQUIVO_CAPTURE_HF_REVISION,
+                cache_dir=ARQUIVO_CAPTURE_HF_CACHE,
+            )))
+        except Exception as exc:
+            print(f"[Arquivo.pt][HF] Falha ao obter {path}: {type(exc).__name__}; a continuar.")
+    if not local_paths:
+        return
+    quoted = ", ".join("'" + path.replace("'", "''") + "'" for path in local_paths)
+    sql = f"""
+        WITH captures AS (
+            SELECT source_file, byte_offset, captured_at, url, digest, mime,
+                   source_year, source_day
+            FROM read_parquet([{quoted}], hive_partitioning=true)
+            WHERE source_day = '{int(month):02d}-{int(day):02d}'
+        ), ranked AS (
+            SELECT *, row_number() OVER (
+                PARTITION BY digest
+                ORDER BY source_year, source_file, byte_offset
+            ) AS digest_rank
+            FROM captures
+            WHERE digest IS NOT NULL AND digest <> '' AND digest <> '-'
+        ), empty_digest AS (
+            SELECT *, row_number() OVER (
+                PARTITION BY url, captured_at
+                ORDER BY source_year, source_file, byte_offset
+            ) AS url_rank
+            FROM captures
+            WHERE digest IS NULL OR digest = '' OR digest = '-'
+        )
+        SELECT source_file, byte_offset, captured_at, url, digest, mime,
+               source_year, source_day
+        FROM ranked WHERE digest_rank = 1
+        UNION ALL
+        SELECT source_file, byte_offset, captured_at, url, digest, mime,
+               source_year, source_day
+        FROM empty_digest WHERE url_rank = 1
+        ORDER BY source_year, source_file, byte_offset
+    """
+    try:
+        with duckdb.connect(":memory:") as db:
+            db.execute("SET memory_limit='128MB'")
+            db.execute("SET threads=1")
+            cursor = db.execute(sql)
+            columns = [item[0] for item in cursor.description]
+            while rows := cursor.fetchmany(ARQUIVO_CAPTURE_HF_BATCH_ROWS):
+                for values in rows:
+                    yield dict(zip(columns, values))
+    except Exception as exc:
+        print(f"[Arquivo.pt][HF] Falha ao ler as partições remotas ({type(exc).__name__}); a usar fontes locais.")
+
+
+def _hf_news_files_for_day(repo_id, month, day, years, revision):
+    """List verified-news Parquet partitions for one target calendar day."""
+    try:
+        from huggingface_hub import HfApi
+    except ImportError:
+        return []
+    wanted = {
+        f"articles/calendar_day={int(month):02d}-{int(day):02d}/year={int(year):04d}.parquet"
+        for year in years
+    }
+    try:
+        paths = HfApi(token=os.environ.get("HF_TOKEN") or None).list_repo_files(
+            repo_id=repo_id, revision=revision, repo_type="dataset"
+        )
+        return sorted(path for path in paths if path in wanted)
+    except Exception as exc:
+        print(f"[Arquivo.pt][HF] Índice factual remoto indisponível ({type(exc).__name__}); a usar cache local.")
+        return []
+
+
+def _remote_news_payload(row):
+    """Convert one public fact row to the payload returned by for_day()."""
+    payload = row.get("payload")
+    if payload:
+        try:
+            if isinstance(payload, (bytes, bytearray)):
+                payload = payload.decode("utf-8")
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            if isinstance(payload, dict):
+                payload = dict(payload)
+            else:
+                payload = None
+        except (TypeError, ValueError, UnicodeError):
+            payload = None
+    if payload is None:
+        def decode(value, fallback):
+            if value is None or value == "":
+                return fallback
+            if isinstance(value, (bytes, bytearray)):
+                value = value.decode("utf-8", "replace")
+            if isinstance(value, str):
+                try:
+                    return json.loads(value)
+                except (TypeError, ValueError):
+                    return fallback
+            return value
+
+        payload = {
+            "url": row.get("url") or row.get("canonical_url") or "",
+            "source_url": row.get("source_url") or "",
+            "archive_capture_at": row.get("archive_capture_at") or "",
+            "source_published_at": row.get("source_published_at") or "",
+            "source_date_evidence": row.get("date_evidence") or "",
+            "canonical_url": row.get("canonical_url") or "",
+            "title": row.get("title") or "",
+            "summary": row.get("summary") or "",
+            "ai_summary": row.get("summary") or "",
+            "global_context": row.get("global_context") or row.get("summary") or "",
+            "source_profile": row.get("source_profile") or "",
+            "content_mode": row.get("content_mode") or "news_story",
+            "duplicate_key": row.get("duplicate_key") or "",
+            "topic_terms": decode(row.get("topic_terms"), []),
+            "people_candidates": decode(row.get("people_candidates"), []),
+            "institution_candidates": decode(row.get("institution_candidates"), []),
+        }
+    payload.setdefault("url", row.get("url") or row.get("canonical_url") or "")
+    payload.setdefault("archive_capture_at", row.get("archive_capture_at") or "")
+    payload.setdefault("source_published_at", row.get("source_published_at") or "")
+    payload.setdefault("source_date_evidence", row.get("date_evidence") or "")
+    payload.setdefault("canonical_url", row.get("canonical_url") or "")
+    return payload
+
+
+def iter_hf_verified_news_for_day(month, day, years):
+    """Yield all verified public facts for a target day in bounded batches."""
+    if not ARQUIVO_NEWS_HF_REPO or not years:
+        return
+    try:
+        import duckdb
+        from huggingface_hub import hf_hub_download
+    except ImportError:
+        return
+    paths = _hf_news_files_for_day(
+        ARQUIVO_NEWS_HF_REPO, month, day, years, ARQUIVO_NEWS_HF_REVISION
+    )
+    if not paths:
+        return
+    local_paths = []
+    for path in paths:
+        try:
+            local_paths.append(str(hf_hub_download(
+                repo_id=ARQUIVO_NEWS_HF_REPO,
+                filename=path,
+                repo_type="dataset",
+                revision=ARQUIVO_NEWS_HF_REVISION,
+                cache_dir=ARQUIVO_NEWS_HF_CACHE,
+            )))
+        except Exception as exc:
+            print(f"[Arquivo.pt][HF] Falha ao obter factos {path}: {type(exc).__name__}; a continuar.")
+    if not local_paths:
+        return
+    quoted = ", ".join("'" + path.replace("'", "''") + "'" for path in local_paths)
+    try:
+        with duckdb.connect(":memory:") as db:
+            db.execute("SET memory_limit='128MB'")
+            db.execute("SET threads=1")
+            cursor = db.execute(f"SELECT * FROM read_parquet([{quoted}], hive_partitioning=false)")
+            names = [item[0] for item in cursor.description]
+            target_day = f"{int(month):02d}-{int(day):02d}"
+            while rows := cursor.fetchmany(ARQUIVO_NEWS_HF_BATCH_ROWS):
+                for values in rows:
+                    row = dict(zip(names, values))
+                    published = iso_day(row.get("source_published_at"))
+                    evidence = str(row.get("date_evidence") or row.get("source_date_evidence") or "").strip()
+                    if not published or published[5:] != target_day or not evidence:
+                        continue
+                    payload = _remote_news_payload(row)
+                    if not payload.get("title") or not (payload.get("ai_summary") or payload.get("summary")):
+                        continue
+                    payload["year"] = published[:4]
+                    payload["source_date_status"] = "metadata_available"
+                    payload["published"] = False
+                    payload["source_published_at"] = published
+                    payload["source_date_evidence"] = evidence
+                    payload["archive_capture_date"] = str(payload.get("archive_capture_at") or "")[:8]
+                    yield payload
+    except Exception as exc:
+        print(f"[Arquivo.pt][HF] Falha ao ler factos remotos ({type(exc).__name__}); a usar cache local.")
+
+
 def infer_category_from_text(text, lang):
     normalized = normalize_text(text).lower()
     category_rules = [
@@ -716,6 +972,36 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                     known.append(article)
         except (OSError, sqlite3.Error) as exc:
             print(f"[Arquivo.pt] Falha ao consultar o índice de publicação: {exc}")
+    # Facts uploaded by the progressive enrichment workflow are available on
+    # fresh runners even when the local SQLite cache is empty. Local facts win
+    # on the same replay key because they may contain newer entity extraction.
+    known_keys = {
+        ArchiveNewsIndex.key_for(article.get("url", ""), article.get("archive_capture_at", ""))
+        for article in known
+    }
+    remote_known = 0
+    for article in iter_hf_verified_news_for_day(month, day, years):
+        # The verified-news dataset currently contains the Portuguese source
+        # corpus. Match the local cache's language/domain filter before adding
+        # remote rows so an English or source-restricted run cannot widen its
+        # candidate set unexpectedly.
+        if lang != "pt":
+            continue
+        try:
+            if int(str(article.get("year") or article.get("source_published_at") or "")[:4]) not in years:
+                continue
+        except (TypeError, ValueError):
+            continue
+        if _domain_filter and not _article_domain(article.get("url", ""), sources):
+            continue
+        key = ArchiveNewsIndex.key_for(article.get("url", ""), article.get("archive_capture_at", ""))
+        if key in known_keys:
+            continue
+        known.append(article)
+        known_keys.add(key)
+        remote_known += 1
+    if remote_known:
+        print(f"[{lang}][Arquivo.pt][HF] {remote_known} factos verificados recuperados do índice público.")
     # Prioritise previously verified snapshots on a fresh runner. Remote
     # hints never supply a publication date: fetch and parse the page again.
     for record in indexed_captures(ARQUIVO_CDXJ_DIR, month, day):
@@ -735,6 +1021,21 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         item = _capture_candidate(record, sources, seen_urls, month, day)
         if item and item["year"] in years:
             candidate_articles.append(item)
+
+    def remote_candidates():
+        """Convert remote capture metadata to replay candidates lazily."""
+        for record in iter_hf_capture_records_for_day(month, day, years):
+            try:
+                capture_year = int(record.get("source_year"))
+            except (TypeError, ValueError):
+                continue
+            record = dict(record)
+            record["timestamp"] = record.get("captured_at")
+            item = _capture_candidate(
+                record, sources, seen_urls, month, day, capture_year, indexed=False
+            )
+            if item and item["year"] in years:
+                yield item
     # 2. Quando a sincronização do índice remoto não estiver disponível,
     # complementar o cache local com a pesquisa pública do Arquivo.pt.
     if (force_online or len(candidate_articles) < 100) and len(known) < 100:
@@ -944,7 +1245,9 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             ):
                 break
 
-    # Group alternative captures, without permanently discarding changes to a URL.
+    # Group alternative local captures, without permanently discarding changes
+    # to a URL. Remote capture-index rows stay lazy so a large day does not
+    # become one in-memory candidate list.
     primary, ordered, alternatives = set(), [], []
     ranked = select_arquivo_candidate_pool(candidate_articles, max_total=0)
     ranked.sort(key=lambda pair: (not pair[1].get("verified_pointer"), bool(pair[1].get("uncertain_path"))))
@@ -958,7 +1261,11 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     ordered.extend(alternatives)
     print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
           f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
-    yield from _replay_waves(ordered, known, metadata_index, fetch_archive_page, month, day, max_items)
+    from itertools import chain
+    yield from _replay_waves(
+        chain(ordered, remote_candidates()), known, metadata_index,
+        fetch_archive_page, month, day, max_items
+    )
 
 
 def _replay_waves(ordered, known, index, fetch, month, day, max_items):
@@ -972,18 +1279,27 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
     size = max(1, max_items)
     pending = list(known)
     wanted = f"{month:02d}-{day:02d}"
-    visited = set()
+    # Fresh runners may know verified facts from the public HF dataset without
+    # having those rows in the local SQLite replay state. Mark their exact
+    # snapshots visited while leaving alternative captures eligible.
+    visited = {
+        ArchiveNewsIndex.key_for(article.get("url", ""), article.get("archive_capture_at", ""))
+        for article in known
+    }
     processed = deferred = 0
 
     def unseen():
         nonlocal processed, deferred
-        for start in range(0, len(ordered), 900):
+        ordered_iter = iter(ordered)
+        while True:
             block = {}
-            for candidate in ordered[start:start + 900]:
+            for candidate in islice(ordered_iter, 900):
                 key = ArchiveNewsIndex.key_for(candidate["url"], candidate["timestamp"])
                 if key not in visited:
                     block[key] = candidate
                     visited.add(key)
+            if not block:
+                return
             done, later = set(), set()
             if index:
                 done, later = index.replay_state(list(block))
