@@ -72,4 +72,13 @@ python archive_digest_index.py --root D:\arquivo_cdxj
 
 O progresso é gravado por ficheiro e offset. Se a execução parar, repete o mesmo comando para continuar. Podes limitar uma passagem inicial com `--max-files 100`; as passagens seguintes escolhem os ficheiros ainda pendentes. Se um CDXJ já inventariado mudar, o scanner interrompe para evitar um representante de digest incorreto. `--rebuild` recria apenas o índice derivado.
 
-Este inventário é local e a ligação dos estados de captura ao dataset público ainda está por automatizar. A deduplicação também ainda não está ligada ao recuperador HTML. Os ficheiros originais permanecem a fonte integral das capturas.
+O inventário é construído localmente a partir dos CDXJ e os ficheiros originais permanecem a fonte integral das capturas. A deduplicação global ainda não está ligada ao recuperador HTML.
+
+Depois de o scanner concluir todos os ficheiros, [archive_capture_export.py](../archive_capture_export.py) exporta o índice em Parquet comprimido, com memória DuckDB limitada a 128 MB e uma partição por ficheiro de origem. Pode publicar estes metadados no dataset público separado [MaNmAxImO/arquivo-pt-capture-index](https://huggingface.co/datasets/MaNmAxImO/arquivo-pt-capture-index):
+
+```powershell
+python -m pip install -r requirements-archive-storage.txt
+python archive_capture_export.py --db D:\arquivo_cdxj --output D:\arquivo_cdxj\capture_index_export --upload
+```
+
+O exportador exige um inventário completo, mantém os apontadores e offsets e não envia os CDXJ, artigos completos nem fotografias. O campo `page_state` começa como `pending` (ou `duplicate`/`invalid`); só o índice factual de notícias verificado afirma que uma página foi recuperada e tem data original confirmada. A exportação dá persistência durável aos resultados do inventário, mas ainda não liga automaticamente a consulta global de digests ao recuperador HTML nem às execuções diárias.
