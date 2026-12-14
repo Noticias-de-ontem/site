@@ -34306,7 +34306,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-14_2-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 13 de dezembro (2012, 2013, 2015, 2016, 2017, 2018, 2020, 2021, 2022, 2023), verificadas na pagina arquivada do dia, depois de o primeiro lote ter sido rejeitado. Escolha dele: a 4 e a 8. Slot 2: a 8 (Rendeiro Westville 2021). Fundo manual verificado: grades de cela prisional.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -34712,8 +34712,8 @@
                 "body": "A transferência de João Rendeiro para a prisão de Westville, em Durban, na África do Sul, ocorreu em 2021, num caso que ganhou destaque pelo perfil do estabelecimento penal onde foi instalado. O destino era conhecido pela sobrelotação e por um ambiente de violência, segundo a informação disponível sobre a notícia.\n\nA escolha de Westville como local de custódia colocou Rendeiro perante condições particularmente duras. A prisão reunia características que a tornavam especialmentealangida, com uma população superior à capacidade instalada e uma reputação de brutalidade. A transferência para uma unidade com estas condições revelou-se um dos elementos centrais da cobertura jornalística do caso.\n\nA notícia foi partilhada nas redes sociais ao abrigo da iniciativa #NoticiasDeOntem, associada ao arquivo do #ArquivoPT e à categoria de justiça. O texto original assinalava expressamente que a publicação pretendia apenas relembrar acontecimentos passados, sem representar a realidade atual de João Rendeiro ou da prisão de Westville. A referência à leitura da notícia completa através do link presente na biografia reforçava essa perspetiva de arquivo.\n\nO caso de João Rendeiro para a prisão de Westville permanece relevante como episódio do sistema de justiça sul-africano e como exemplo das condições enfrentadas por reclusos em estabelecimentos sobrelotados e associados à violência. A informação disponível não permite acrescentar detalhes sobre a sua situação jurídica, o período da transferência ou a evolução dos acontecimentos posteriores, pelo que a reconstituição deve limitar-se aos elementos documentados: a transferência, o destino em Durban e as características_negative do estabelecimento.",
                 "highlight_text_en": "known for violence",
                 "caption_narrative_en": "João Rendeiro was transferred to the Westville prison in Durban, South Africa, during 2021. The detention facility was widely known for severe overcrowding and high levels of violence. This placement placed him inside a notoriously harsh penal environment.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/cVFDmgs/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/GN2chxr/269cf237fcd987e1ed1a105ef66cb48f",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -34831,7 +34831,14 @@
                 "caption_en": "Bishop José Ornelas assured that the Church was willing to go beyond what it would be legally required to pay in compensation to abuse victims. The reparation, he said, would depend on the harm done.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sociedade",
                 "score": 64.3
             }
-        ]
+        ],
+        "instagram_id": "17898150615615767",
+        "instagram_url": "https://www.instagram.com/p/Dg6N3NtDLTK/",
+        "published_at": "2026-12-14T00:57:02.962653",
+        "instagram_story_id": "17871734352692024",
+        "facebook_id": "1030669413467151_122142497564824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122142497564824703",
+        "facebook_story_id": "1520254689954476"
     },
     {
         "id": "pt_2026-12-15_1",
@@ -58240,7 +58247,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-14_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-14_2",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -58288,12 +58295,19 @@
                 "source_news_date_verified": false,
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-14_2.jpg",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/LGqFqnB/post-en.jpg",
+                "image_delete_url": "https://ibb.co/TCnfnmJ/f611ac1b0be4732cf0a690e487fe1268",
                 "local_image_path": "site/images/approved/en_2026-12-14_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "site/images/backgrounds/pt_2026-12-14_2-bg.jpg"
             }
-        ]
+        ],
+        "instagram_id": "17880406458581908",
+        "instagram_url": "https://www.instagram.com/p/Dg6N9VyDEk0/",
+        "published_at": "2026-12-14T00:58:11.509924",
+        "instagram_story_id": "18135162034891209",
+        "facebook_id": "1318455601360516_122119205385541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122119205385541219",
+        "facebook_story_id": "1146209868170166"
     }
 ]
