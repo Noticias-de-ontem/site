@@ -16,9 +16,9 @@ republishing the CDXJ records themselves.
 
 ## Contents
 
-- `captures/source_year=.../source_day=.../*.parquet`: one capture row with its
+- `captures/source_day=MM-DD/*.parquet`: one capture row with its source year,
   source file, byte offset, capture timestamp, URL, digest, MIME type, digest
-  state, and page-processing state.
+  state, and page-processing state. The year remains a column for filtering.
 - `digest_representatives/prefix=.../*.parquet`: one representative capture
   per distinct non-empty CDXJ content digest.
 - `processing_state/prefix=XX/part=*.parquet`: immutable, resumable replay
@@ -29,8 +29,10 @@ republishing the CDXJ records themselves.
 
   Replay states include `retrieved`, `validated`, `conflict`, `no_article`,
   `non_news`, `unsupported` and `unavailable`; they describe progressive
-  processing, not editorial ranking. States apply to a digest representative;
-  other captures with that digest inherit the same result through a digest join.
+  processing, not editorial ranking. Unsupported document formats are
+  scheduled for recheck after 90 days as parsers evolve. States apply to a
+  digest representative; other captures with that digest inherit the same
+  result through a digest join.
 
 `digest_state` describes only digest identification: `identified`, `duplicate`,
 or `invalid`. `page_state` is `pending`, `duplicate`, or `invalid`; it does not

@@ -52,6 +52,7 @@ MAX_REPLAY_BYTES = max(
     64 * 1024,
     int(os.getenv("ARQUIVO_REPLAY_HTML_MAX_BYTES", str(2 * 1024 * 1024))),
 )
+UNSUPPORTED_RECHECK_SECONDS = 90 * 24 * 60 * 60
 _REPLAY_THREADS = threading.local()
 
 
@@ -264,7 +265,7 @@ def _select_due(con, rep_paths, state_paths, limit, now):
     has_state = _prepare_latest_state(con, state_paths)
     state_join = "LEFT JOIN latest_state AS s ON s.digest=r.digest" if has_state else ""
     where = (
-        f"WHERE s.digest IS NULL OR (s.state NOT IN ('validated','retrieved','conflict','no_article','non_news','unsupported') AND s.retry_at <= {int(now)})"
+        f"WHERE s.digest IS NULL OR (s.state NOT IN ('validated','retrieved','conflict','no_article','non_news') AND s.retry_at <= {int(now)})"
         if has_state else "WHERE TRUE"
     )
     previous_attempts = "coalesce(s.attempts,0)" if has_state else "0"
@@ -373,7 +374,8 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
                         updates.append(_state_row(item, "non_news", attempts - 1, 0,
                                                   error="unsupported_media_type"))
                     elif status == "unsupported":
-                        updates.append(_state_row(item, "unsupported", attempts - 1, 0,
+                        updates.append(_state_row(item, "unsupported", attempts - 1,
+                                                  int(time.time()) + UNSUPPORTED_RECHECK_SECONDS,
                                                   error="requires_document_parser"))
                     elif page and not persist_error:
                         article_key = news_index.key_for(page["url"], page["archive_capture_at"])
