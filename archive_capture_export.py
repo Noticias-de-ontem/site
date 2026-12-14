@@ -170,6 +170,7 @@ def publish(output_dir, dataset=DEFAULT_DATASET):
         repo_id=dataset,
         repo_type="dataset",
         folder_path=str(output_dir),
+        ignore_patterns=[".cache/**"],
     )
     print(f"[Hugging Face] Índice público publicado em {dataset}.", flush=True)
 
