@@ -1336,6 +1336,9 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             processed += len(done)
             deferred += len(later)
             for key, candidate in block.items():
+                if time.monotonic() - replay_started >= time_limit:
+                    stop_reason = f"limite de {time_limit} segundos"
+                    return
                 if key not in done and key not in later:
                     replayed += 1
                     yield key, candidate
