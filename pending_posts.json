@@ -33784,7 +33784,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-14_1-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 13 de dezembro (2012, 2013, 2015, 2016, 2017, 2018, 2020, 2021, 2022, 2023), verificadas na pagina arquivada do dia, depois de o primeiro lote ter sido rejeitado. Escolha dele: a 4 e a 8. Slot 1: a 4 (cocaina no aeroporto 2016). Fundo manual verificado: Aeroporto Humberto Delgado.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -34289,7 +34289,11 @@
                 "source_profile": "observador.pt",
                 "score": 64.3
             }
-        ]
+        ],
+        "published_at": "2026-12-14T00:51:38",
+        "instagram_id": "18014748833990476",
+        "instagram_story_id": "18169909663539856",
+        "facebook_story_id": "1038189865993819"
     },
     {
         "id": "pt_2026-12-14_2",
@@ -58165,7 +58169,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-14_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-14_1",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
         "external_suggestions": [],
@@ -58219,7 +58223,11 @@
                 "background_source_url": "",
                 "local_background_path": "site/images/backgrounds/pt_2026-12-14_1-bg.jpg"
             }
-        ]
+        ],
+        "published_at": "2026-12-14T00:52:32",
+        "instagram_id": "17896823202687611",
+        "instagram_story_id": "18122842705785212",
+        "facebook_story_id": "29964662776484595"
     },
     {
         "id": "en_2026-12-14_2",
