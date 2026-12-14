@@ -3,10 +3,11 @@ name: Pregenerate One Review Day
 on:
   schedule:
     - cron: '15 7 * * *'
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 concurrency:
-  group: editorial-state-${{ github.ref }}
+  group: editorial-${{ github.event.schedule == '0 */6 * * *' && 'recovery' || 'generation' }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -21,12 +22,24 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Choose next date or incomplete-only recovery
+        id: date
+        env:
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$EVENT_SCHEDULE" == "0 */6 * * *" ]]; then
+            echo "value=$(python scripts/next_review_date.py --incomplete-only)" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=$(python scripts/next_review_date.py)" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: '3.14.6'
 
       - name: Install dependencies
+        if: steps.date.outputs.value != ''
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
@@ -34,6 +47,7 @@ jobs:
           pip install -r requirements-archive-semantic.txt
 
       - name: Restore pinned E5 model cache
+        if: steps.date.outputs.value != ''
         id: e5-cache
         uses: actions/cache/restore@v4
         with:
@@ -41,29 +55,41 @@ jobs:
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
       - name: Prepare pinned E5 model for optional triage hint
+        if: steps.date.outputs.value != ''
         continue-on-error: true
         run: python archive_semantic_index.py --root arquivo_cdxj --download-model --skip-embeddings
 
       - name: Prepare local entity recognition
+        if: steps.date.outputs.value != ''
         uses: ./.github/actions/archive-entities
         continue-on-error: true
 
       - name: Restore archived news metadata index
+        if: steps.date.outputs.value != ''
         uses: actions/cache/restore@v4
         with:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/models/multilingual-e5-small/
+            ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
 
-      - name: Choose next date
-        id: date
-        run: echo "value=$(python scripts/next_review_date.py)" >> "$GITHUB_OUTPUT"
+      - name: Restore verified archive articles and embeddings from Hugging Face
+        if: steps.date.outputs.value != ''
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET: MaNmAxImO/arquivo-pt-news-index
+        run: >-
+          python archive_semantic_index.py --root arquivo_cdxj
+          --dataset "$HF_DATASET" --restore-dataset --skip-embeddings
 
       - name: Generate the day's review
         id: generate
+        if: steps.date.outputs.value != ''
         timeout-minutes: 300
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -86,7 +112,7 @@ jobs:
           --source-mode arquivo-first
 
       - name: Save pinned E5 model cache
-        if: steps.e5-cache.outputs.cache-hit != 'true'
+        if: steps.date.outputs.value != '' && steps.e5-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: arquivo_cdxj/models/multilingual-e5-small
@@ -109,23 +135,26 @@ jobs:
             --export-dir "$RUNNER_TEMP/archive-news-export"
 
       - name: Save archived news metadata index
-        if: always()
+        if: always() && steps.date.outputs.value != ''
         uses: actions/cache/save@v4
         with:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/models/multilingual-e5-small/
+            ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build review page
+        if: steps.date.outputs.value != ''
         run: python -u build_site.py
 
       - name: Save review queue
-        if: always()
+        if: always() && steps.date.outputs.value != ''
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json; do
+          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json; do
             if [ -e "$path" ]; then git add -- "$path"; fi
           done
           if [ -d images/review ]; then git add -f -- images/review; fi

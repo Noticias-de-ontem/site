@@ -1,12 +1,27 @@
 """Print the next archive date to add to the editorial review queue."""
 
 import json
+import os
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 FIRST_EDITION = date(2026, 10, 23)
 MAX_RETRY_ATTEMPTS = 3  # Threshold for a diagnostic warning; retries remain automatic.
+RETRY_COOLDOWN_HOURS = max(6, int(os.getenv("PREGENERATOR_RETRY_COOLDOWN_HOURS", "12")))
+
+
+def _retry_due(entry, now=None):
+    if not isinstance(entry, dict) or not entry.get("updated_at"):
+        return True
+    try:
+        last = datetime.fromisoformat(str(entry["updated_at"]).replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    now = now or datetime.now().astimezone()
+    if last.tzinfo is None:
+        last = last.astimezone()
+    return now - last >= timedelta(hours=RETRY_COOLDOWN_HOURS)
 
 
 def next_review_date(posts, today, retry_dates=None):
@@ -20,7 +35,7 @@ def next_review_date(posts, today, retry_dates=None):
                 attempts = int(entry.get("attempts", 0) or 0)
             except (TypeError, ValueError):
                 continue
-            if (retry_date >= FIRST_EDITION
+            if (retry_date >= FIRST_EDITION and _retry_due(entry)
                     and entry.get("status") in {"in_progress", "incomplete", "manual_attention"}):
                 eligible_retries.append(retry_date)
     if eligible_retries:
@@ -45,7 +60,9 @@ def next_review_date(posts, today, retry_dates=None):
         if not active:
             continue
         present_slots = {int(post.get("slot", 0) or 0) for post in day_posts}
-        if present_slots != {1, 2} or any(len(post.get("options") or []) < 5 for post in active):
+        incomplete = present_slots != {1, 2} or any(len(post.get("options") or []) < 5 for post in active)
+        incomplete = incomplete or any(len(post.get("external_suggestions") or []) < 3 for post in active)
+        if incomplete and _retry_due((retry_dates or {}).get(post_date.isoformat())):
             return post_date
         if not missing_suggestions and any(len(post.get("external_suggestions") or []) < 3 for post in active):
             missing_suggestions = post_date
@@ -54,8 +71,52 @@ def next_review_date(posts, today, retry_dates=None):
     return max(max(by_date) + timedelta(days=1), today) if by_date else today
 
 
+def next_incomplete_review_date(posts, retry_dates=None):
+    """Return only a known incomplete day; never propose a fresh edition."""
+    candidates = set()
+    if isinstance(retry_dates, dict):
+        for raw_date, entry in retry_dates.items():
+            if not isinstance(entry, dict) or entry.get("status") not in {
+                    "in_progress", "incomplete", "manual_attention"}:
+                continue
+            try:
+                value = date.fromisoformat(str(raw_date))
+            except ValueError:
+                continue
+            if value >= FIRST_EDITION and _retry_due(entry):
+                candidates.add(value)
+
+    by_date = {}
+    for post in posts:
+        if not isinstance(post, dict) or post.get("lang", "pt") != "pt":
+            continue
+        try:
+            post_date = date.fromisoformat(str(post.get("date", "")))
+        except ValueError:
+            continue
+        if post_date >= FIRST_EDITION:
+            by_date.setdefault(post_date, []).append(post)
+    for post_date, day_posts in by_date.items():
+        active = [p for p in day_posts if str(p.get("status", "pending")).lower() == "pending"]
+        if not active:
+            continue
+        present_slots = {int(p.get("slot", 0) or 0) for p in day_posts}
+        if (present_slots != {1, 2}
+                or any(len(p.get("options") or []) < 5 for p in active)
+                or any(len(p.get("external_suggestions") or []) < 3 for p in active)):
+            entry = (retry_dates or {}).get(post_date.isoformat())
+            if _retry_due(entry):
+                candidates.add(post_date)
+    return min(candidates) if candidates else None
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--incomplete-only", action="store_true",
+                        help="Imprime apenas uma data incompleta; não cria uma data nova.")
+    args = parser.parse_args()
     pending_path = root / "pending_posts.json"
     posts = json.loads(pending_path.read_text(encoding="utf-8"))
     state_path = root / "pregeneration_state.json"
@@ -82,7 +143,11 @@ def main():
                     f"Motivos registados: {', '.join(str(reason) for reason in reasons)}",
                     file=sys.stderr,
                 )
-    print(next_review_date(posts, date.today(), retries).isoformat())
+    if args.incomplete_only:
+        target = next_incomplete_review_date(posts, retries)
+        print(target.isoformat() if target else "")
+    else:
+        print(next_review_date(posts, date.today(), retries).isoformat())
 
 
 if __name__ == "__main__":

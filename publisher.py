@@ -37,6 +37,10 @@ from nvidia_client import DEFAULT_NVIDIA_MODEL, NvidiaKeyPool, load_nvidia_api_k
 from post_templates import create_image_with_text as render_post_image
 from http_cache import cached_get
 
+# Kill switch for any future automatic approval mode. Shadow recommendations
+# remain non-publishing while this default is off.
+AUTO_APPROVAL_ENABLED = os.getenv("AUTO_APPROVAL_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
+
 EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_pt.txt").read_text(encoding="utf-8").strip()
 EDITORIAL_PROFILE_EN = Path(__file__).with_name("perfil_editorial_en.txt").read_text(encoding="utf-8").strip()
 CONDITIONAL_EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_condicional_pt.txt").read_text(encoding="utf-8").strip()
@@ -1574,7 +1578,9 @@ def _archive_pair_ready(posts, date_str, slot_idx):
     pt, en = map(_selected_for_publication, pair)
     if not any(item.get("source_news_date_verified") for item in (pt, en)):
         return True  # Legacy and independently authored entries.
-    if any(entry.get("status") not in {"approved", "published"} or entry.get("review_action") for entry in pair):
+    if any(entry.get("status") not in {"approved", "published"} or entry.get("review_action")
+           or (entry.get("approval_source") == "automatic" and not AUTO_APPROVAL_ENABLED)
+           for entry in pair):
         return False
     return bool(
         pt.get("source_news_date_verified") and en.get("source_news_date_verified")
@@ -1601,6 +1607,9 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
     target_id = f"{lang}_{date_str}_{slot_idx}"
     for post in pending_posts:
         if not isinstance(post, dict) or post.get("id") != target_id:
+            continue
+        if post.get("approval_source") == "automatic" and not AUTO_APPROVAL_ENABLED:
+            print(f"[{target_id}] Aprovação automática bloqueada pelo kill switch.")
             continue
         # Um post aprovado que ja foi publicado numa rede mas falhou noutra
         # fica com status "published" e sem URL nessa rede: tem de voltar a

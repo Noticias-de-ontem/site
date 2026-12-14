@@ -39,7 +39,7 @@ on:
         type: boolean
 
 concurrency:
-  group: editorial-state-${{ github.ref }}
+  group: editorial-generation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -70,6 +70,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install -r requirements-archive-semantic.txt
 
       - name: Cache Arquivo.pt responses and CDXJ index
         uses: actions/cache@v6
@@ -94,10 +95,27 @@ jobs:
         with:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/models/multilingual-e5-small/
+            ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
+
+      - name: Restore verified archive articles and embeddings from Hugging Face
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET: MaNmAxImO/arquivo-pt-news-index
+        run: >-
+          python archive_semantic_index.py --root arquivo_cdxj
+          --dataset "$HF_DATASET" --restore-dataset --skip-embeddings
+
+      - name: Ensure the pinned E5 model is available for archive search
+        continue-on-error: true
+        run: >-
+          python archive_semantic_index.py --root arquivo_cdxj
+          --download-model --skip-embeddings
 
       - name: Update CDXJ indexes
         if: ${{ inputs.update_cdxj }}
@@ -135,6 +153,8 @@ jobs:
         with:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/models/multilingual-e5-small/
+            ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -144,7 +164,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json conditional_posts_pool.json arquivo_cdxj_state.json; do
+          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json arquivo_cdxj_state.json; do
             if [ -e "$path" ]; then git add -- "$path"; fi
           done
           if [ -d images/review ]; then git add -f -- images/review; fi
@@ -161,9 +181,26 @@ jobs:
             git rebase --abort 2>/dev/null || true
             git fetch origin "$GITHUB_REF_NAME"
             if ! git rebase "origin/$GITHUB_REF_NAME"; then
-              git rebase --abort 2>/dev/null || true
-              sleep 3
-              continue
+              conflicts="$(git diff --name-only --diff-filter=U)"
+              if [[ "$conflicts" != "pending_posts.json" ]]; then
+                git rebase --abort 2>/dev/null || true
+                sleep 3
+                continue
+              fi
+              git show :1:pending_posts.json > "$RUNNER_TEMP/queue-base.json"
+              git show :2:pending_posts.json > "$RUNNER_TEMP/queue-current.json"
+              git show :3:pending_posts.json > "$RUNNER_TEMP/queue-generated.json"
+              python scripts/merge_pending_posts.py \
+                --base "$RUNNER_TEMP/queue-base.json" \
+                --current "$RUNNER_TEMP/queue-current.json" \
+                --generated "$RUNNER_TEMP/queue-generated.json" \
+                --output pending_posts.json
+              git add pending_posts.json
+              if ! GIT_EDITOR=true git rebase --continue; then
+                git rebase --abort 2>/dev/null || true
+                sleep 3
+                continue
+              fi
             fi
             if git push origin "HEAD:$GITHUB_REF_NAME"; then exit 0; fi
             sleep 3

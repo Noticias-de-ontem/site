@@ -26,7 +26,7 @@ on:
         type: boolean
 
 concurrency:
-  group: editorial-state-${{ github.ref }}
+  group: editorial-publication-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

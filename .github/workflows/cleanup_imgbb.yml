@@ -24,7 +24,7 @@ on:
           - "true"
 
 concurrency:
-  group: editorial-state-${{ github.ref }}
+  group: editorial-publication-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -69,4 +69,42 @@ jobs:
             [ -f "$f" ] && git add "$f" || true
           done
 
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: cleanup used imgbb images [skip ci]" && git push)
+          if git diff --quiet && git diff --staged --quiet; then exit 0; fi
+          git commit -m "chore: cleanup used imgbb images [skip ci]"
+          target_branch="$GITHUB_REF_NAME"
+          for attempt in 1 2 3; do
+            git rebase --abort 2>/dev/null || true
+            git fetch origin "$target_branch"
+            if ! git rebase "origin/$target_branch"; then
+              conflicts="$(git diff --name-only --diff-filter=U)"
+              unexpected="$(printf '%s\n' "$conflicts" | grep -Ev '^(pending_posts|imgbb_uploads)\.json$' || true)"
+              if [[ -n "$unexpected" ]]; then
+                git rebase --abort 2>/dev/null || true
+                sleep 3
+                continue
+              fi
+              if git diff --name-only --diff-filter=U | grep -qx 'pending_posts.json'; then
+                git show :1:pending_posts.json > "$RUNNER_TEMP/queue-base.json"
+                git show :2:pending_posts.json > "$RUNNER_TEMP/queue-current.json"
+                git show :3:pending_posts.json > "$RUNNER_TEMP/queue-cleanup.json"
+                python scripts/merge_pending_posts.py \
+                  --base "$RUNNER_TEMP/queue-base.json" \
+                  --current "$RUNNER_TEMP/queue-current.json" \
+                  --generated "$RUNNER_TEMP/queue-cleanup.json" \
+                  --output pending_posts.json
+                git add pending_posts.json
+              fi
+              if git diff --name-only --diff-filter=U | grep -qx 'imgbb_uploads.json'; then
+                git checkout --ours -- imgbb_uploads.json
+                git add imgbb_uploads.json
+              fi
+              if ! GIT_EDITOR=true git rebase --continue; then
+                git rebase --abort 2>/dev/null || true
+                sleep 3
+                continue
+              fi
+            fi
+            if git push origin "HEAD:$target_branch"; then exit 0; fi
+            sleep 3
+          done
+          exit 1

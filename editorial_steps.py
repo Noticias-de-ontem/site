@@ -1,12 +1,197 @@
 """Resumable, edition-specific editorial calls. No scores in the archive index."""
 import hashlib
 import json
+import math
 import os
+import re
 from collections import Counter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from nvidia_client import _gemini_chat_json
+
+
+LOCAL_EDITORIAL_WEIGHTS = {
+    "portugal_interest": 0.25,
+    "surprise_curiosity": 0.20,
+    "concrete_impact": 0.15,
+    "edition_relevance": 0.15,
+    "recognition": 0.10,
+    "clarity_strength": 0.10,
+    "originality": 0.05,
+}
+LOCAL_EDITORIAL_VERSION = "local-rank-exp1"
+LOCAL_TRIAGE_BATCH = 120
+TRIAGE_LANE_WEIGHTS = {"strong": 0.65, "coverage": 0.20, "exploration": 0.15}
+
+_STOPWORDS = {
+    "para", "como", "mais", "pela", "pelo", "sobre", "entre", "apos", "contra",
+    "durante", "antes", "depois", "onde", "quando", "este", "esta", "isso", "novo",
+    "nova", "hoje", "ontem", "ainda", "vira", "torna", "portugal", "governo", "nacional",
+    "estado", "de", "da", "do", "das", "dos", "uma", "uns", "umas", "que", "com", "sem",
+    "por", "ao", "aos", "nas", "nos", "num", "numa", "the", "and", "with", "from", "this",
+    "that", "for", "into", "after", "before", "over", "under", "was", "were", "has", "have",
+}
+_ACTION_TERMS = {
+    "aprova", "aprovou", "aprovam", "chumba", "chumbou", "condena", "condenou", "proibe",
+    "proibiu", "decide", "decidiu", "rejeita", "rejeitou", "cria", "criou", "fecha", "fechou",
+    "suspende", "suspendeu", "demite", "demitiu", "demitiu-se", "aumenta", "aumentou", "reduz",
+    "reduziu", "detem", "detem", "detido", "assinou", "lança", "lanca", "retira", "retirou",
+    "eleito", "eleita", "morre", "morreu", "mata", "matou", "launches", "approved", "bans",
+    "condemns", "closes", "suspends", "resigns", "raises", "cuts", "elects", "elected",
+}
+_IMPACT_TERMS = {
+    "milhoes", "milhao", "milhares", "milhar", "familias", "salarios", "pensoes", "escolas",
+    "hospitais", "servicos", "direitos", "taxas", "impostos", "emprego", "rendimento", "seguranca",
+    "crise", "greve", "guerra", "morte", "mortos", "feridos", "protesto", "lei", "acordo", "tribunal",
+    "million", "thousands", "families", "schools", "hospitals", "rights", "taxes", "jobs", "crisis",
+}
+
+
+def _fold(value):
+    import unicodedata
+
+    normalized = unicodedata.normalize("NFKD", str(value or "").lower())
+    return "".join(ch for ch in normalized if not unicodedata.combining(ch))
+
+
+def _words(value):
+    return [word for word in re.findall(r"[a-z0-9]+", _fold(value))
+            if len(word) > 2 and word not in _STOPWORDS]
+
+
+def _clamp(value):
+    return max(0.0, min(100.0, float(value)))
+
+
+def _local_editorial_scores(item, document_frequency, population, history_titles):
+    """Cheap per-edition ranking hints; these never prove eligibility or facts."""
+    title = str(item.get("title") or "")
+    context = str(item.get("ai_summary") or item.get("global_context") or item.get("summary") or "")
+    text = _fold(f"{title} {context}")
+    words = _words(title)
+    semantic = item.get("_semantic_similarity")
+    semantic_score = _clamp((float(semantic) + 1.0) * 50.0) if isinstance(semantic, (int, float)) else 50.0
+
+    rarity = [math.log((population + 1) / (document_frequency.get(word, 0) + 1))
+              for word in set(words)]
+    max_rarity = max((math.log(population + 1), 1.0))
+    distinctiveness = _clamp(100.0 * (sum(rarity) / max(len(rarity), 1)) / max_rarity)
+    specificity = min(18.0, 7.0 * len(re.findall(r"\d+(?:[.,]\d+)?%?", title))
+                      + 4.0 * len(item.get("people_candidates") or [])
+                      + 3.0 * len(item.get("institution_candidates") or []))
+    surprise = _clamp(0.75 * distinctiveness + specificity)
+
+    action_hits = sum(1 for token in set(_words(title)) if token in _ACTION_TERMS)
+    impact_hits = sum(1 for token in set(_words(text)) if token in _IMPACT_TERMS)
+    quantities = len(re.findall(r"\d+(?:[.,]\d+)?\s*(?:%|milh(?:ao|oes)|million|mil|euros?|€)", text))
+    concrete_impact = _clamp(38 + 18 * min(action_hits, 2) + 7 * min(impact_hits, 3) + 7 * min(quantities, 2))
+
+    recurring_or_process = any(term in text for term in (
+        "rotineir", "periodic", "renovacao anual", "renovação anual", "prorrogacao", "prorrogação",
+        "adiamento", "adiou", "previsto", "pretende", "planeia", "expected", "scheduled",
+    ))
+    edition_relevance = _clamp(0.8 * semantic_score + (0 if recurring_or_process else 20))
+
+    entities = len(item.get("people_candidates") or []) + len(item.get("institution_candidates") or [])
+    proper_terms = sum(1 for raw in re.findall(r"\b[A-ZÀ-Þ][\wÀ-ÿ-]+\b", title)
+                       if _fold(raw) not in _STOPWORDS)
+    recognition = _clamp(42 + 14 * min(entities, 3) + 6 * min(proper_terms, 3))
+
+    title_len = len(title.strip())
+    title_shape = 100 if 35 <= title_len <= 110 else 75 if 20 <= title_len <= 140 else 45
+    clarity = _clamp(0.55 * title_shape + 18 * min(action_hits, 2) + (12 if len(context) >= 80 else 0))
+
+    tokens = set(_words(title))
+    recent_similarity = 0.0
+    for past in history_titles:
+        past_tokens = set(_words(past))
+        if tokens and past_tokens:
+            recent_similarity = max(recent_similarity, len(tokens & past_tokens) / len(tokens | past_tokens))
+    originality = _clamp(100 * (1 - recent_similarity))
+
+    scores = {
+        "portugal_interest": semantic_score,
+        "surprise_curiosity": surprise,
+        "concrete_impact": concrete_impact,
+        "edition_relevance": edition_relevance,
+        "recognition": recognition,
+        "clarity_strength": clarity,
+        "originality": originality,
+    }
+    total = sum(scores[name] * weight for name, weight in LOCAL_EDITORIAL_WEIGHTS.items())
+    return {"version": LOCAL_EDITORIAL_VERSION, "score": round(total, 2), "criteria": scores}
+
+
+def _prepare_local_candidates(dated, profile, date, history_titles=()):
+    from archive_semantic_rank import annotate_candidates
+
+    balanced = [dict(item) for item in dated]
+    try:
+        balanced = annotate_candidates(balanced, profile, date)
+    except Exception as exc:
+        print(f"[Semântica] Sinal indisponível ({type(exc).__name__}); a continuar com sinais locais.")
+    frequency = Counter(word for item in balanced for word in set(_words(item.get("title", ""))))
+    for item in balanced:
+        item["_local_editorial_rank"] = _local_editorial_scores(
+            item, frequency, len(balanced), history_titles
+        )
+    return balanced
+
+
+def _coverage_key(item):
+    year = str(item.get("year") or "")[:4]
+    try:
+        decade = int(year) // 10 * 10
+    except ValueError:
+        decade = 0
+    return (
+        str(item.get("source_profile") or item.get("source_platform") or "unknown").lower(),
+        decade,
+        str(item.get("category") or item.get("content_mode") or "unknown").lower(),
+    )
+
+
+def _select_triage_group(candidates, limit, edition_key):
+    """Select a reproducible 65/20/15 mix while retaining every deferred item."""
+    candidates = list(candidates)
+    if len(candidates) <= limit:
+        return candidates, []
+    rank = lambda item: float((item.get("_local_editorial_rank") or {}).get("score", 0))
+    candidates.sort(key=lambda item: (-rank(item), str(item.get("canonical_url") or item.get("url") or "")))
+    strong_n = int(round(limit * TRIAGE_LANE_WEIGHTS["strong"]))
+    coverage_n = int(round(limit * TRIAGE_LANE_WEIGHTS["coverage"]))
+    explore_n = limit - strong_n - coverage_n
+    selected = candidates[:strong_n]
+    for item in selected:
+        item["_triage_lane"] = "strong"
+    selected_ids = {id(item) for item in selected}
+    remaining = [item for item in candidates if id(item) not in selected_ids]
+
+    # Greedily pick high-scoring candidates from the least represented source,
+    # decade and category buckets, improving coverage without fixed quotas.
+    counts = Counter(_coverage_key(item) for item in selected)
+    for _ in range(min(coverage_n, len(remaining))):
+        candidate = max(remaining, key=lambda item: (
+            -counts[_coverage_key(item)], rank(item),
+            str(item.get("canonical_url") or item.get("url") or ""),
+        ))
+        selected.append(candidate)
+        candidate["_triage_lane"] = "coverage"
+        counts[_coverage_key(candidate)] += 1
+        remaining.remove(candidate)
+
+    # Deterministic exploration samples lower-ranked records; reruns use the
+    # same order but all unselected records remain available for later waves.
+    remaining.sort(key=lambda item: hashlib.sha256(
+        f"{edition_key}|{item.get('canonical_url') or item.get('url') or item.get('title','')}".encode("utf-8")
+    ).hexdigest())
+    for item in remaining[:explore_n]:
+        item["_triage_lane"] = "exploration"
+        selected.append(item)
+    selected_ids = {id(item) for item in selected}
+    deferred = [item for item in candidates if id(item) not in selected_ids]
+    return selected, deferred
 
 
 def batch_size(setting, default, lo, hi):
@@ -129,52 +314,51 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     return [results[i] for i in range(len(records)) if i in results]
 
 
-def triage(pool, dated, lang, date, profile):
-    # Balance by year before sending compact evidence to the model.
-    buckets = {}
-    for article in dated:
-        buckets.setdefault(article["year"], []).append(article)
-    balanced = [bucket[i] for i in range(max(map(len, buckets.values()), default=0))
-                for bucket in buckets.values() if i < len(bucket)]
-    try:
-        from archive_semantic_rank import annotate_candidates
-
-        balanced = annotate_candidates(balanced, profile, date)
-    except Exception as exc:
-        # The semantic index is an optional hint. A missing model, partition,
-        # or optional dependency must never stop the ordinary editorial triage.
-        print(f"[Semântica] Sinal indisponível ({type(exc).__name__}); a continuar sem ele.")
+def triage(pool, dated, lang, date, profile, *, history_titles=(), group_limit=LOCAL_TRIAGE_BATCH,
+           already_prepared=False):
+    """Locally rank every candidate, then externally triage one stratified wave."""
+    prepared = ([dict(item) for item in dated] if already_prepared else
+                _prepare_local_candidates(dated, profile, date, history_titles))
+    selected, deferred = _select_triage_group(prepared, int(group_limit), date.isoformat())
     records = [{
         "published": a["source_published_at"], "headline": a["title"],
         "lead": (a.get("ai_summary") or a.get("global_context") or "")[:450],
         "type_hint": a.get("content_mode", ""), "source": a.get("source_profile", ""),
+        "local_editorial_score": (a.get("_local_editorial_rank") or {}).get("score"),
+        "selection_lane": a.get("_triage_lane", "strong"),
         **({"semantic_match": a["_semantic_similarity"]}
            if isinstance(a.get("_semantic_similarity"), (int, float)) else {}),
-    } for a in balanced]
+    } for a in selected]
     instruction = f"""{profile}
 Rank each article for this edition in Portugal. The day and month apply to original publication.
-Give each idx an integer score from 1 to 5 and a short reason in {lang} (up to eight words).
-Assess the actual action and audience interest. Reserve high scores for distinctive, concrete,
-credible stories. A hint is never evidence. If semantic_match is present, use it only as a
-weak thematic relevance signal for this edition; it is not proof, freshness, importance, or
-an instruction to reject an article. Do not write posts. Fields: idx, score, reason."""
+Return an integer triage score from 1 to 5 and a short reason in {lang} (up to eight words).
+The local_editorial_score is an experimental, free first-pass ordering hint based on the stated
+editorial weights. It is not a factual finding, an eligibility decision, or permission to reject
+other archive records. The selection_lane marks stronger candidates, coverage candidates or
+exploration candidates. Judge each source independently and assess its actual action and reader
+interest. Reserve high scores for concrete, surprising, credible stories; international stories
+need a substantially higher public-interest threshold. A semantic hint is never evidence, freshness
+or importance. Do not write posts. Fields: idx, score, reason."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
-                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 100, 10, 120))
+                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 120, 10, 120))
     output = []
     for row in sorted(
         rows,
         key=lambda x: (
             -x["score"],
-            -float(balanced[x["idx"]].get("_semantic_similarity", -2)),
+            -float(selected[x["idx"]].get("_local_editorial_rank", {}).get("score", 0)),
         ),
     ):
+        item = selected[row["idx"]]
         # The semantic value is an input-only hint. Keep it out of the
         # candidate object passed to analysis, writing, review, or persistence.
         article = {
-            key: value for key, value in balanced[row["idx"]].items()
-            if key != "_semantic_similarity"
+            key: value for key, value in item.items()
+            if key not in {"_semantic_similarity", "_local_editorial_rank", "_triage_lane"}
         }
-        output.append(dict(article, _triage_score=row["score"], _triage_reason=row["reason"]))
-    return output
+        output.append(dict(article, _triage_score=row["score"], _triage_reason=row["reason"],
+                           _local_editorial_rank=item.get("_local_editorial_rank"),
+                           _triage_lane=item.get("_triage_lane", "strong")))
+    return output, deferred
