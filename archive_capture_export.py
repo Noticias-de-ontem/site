@@ -166,11 +166,10 @@ def publish(output_dir, dataset=DEFAULT_DATASET):
     token = _read_token()
     api = HfApi(token=token)
     api.create_repo(repo_id=dataset, repo_type="dataset", private=False, exist_ok=True)
-    api.upload_large_folder(
+    api.upload_folder(
         repo_id=dataset,
         repo_type="dataset",
         folder_path=str(output_dir),
-        num_workers=2,
     )
     print(f"[Hugging Face] Índice público publicado em {dataset}.", flush=True)
 
