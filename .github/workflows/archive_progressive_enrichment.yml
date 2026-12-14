@@ -29,7 +29,7 @@ on:
         default: "4"
         type: string
   schedule:
-    - cron: "15 */3 * * *"
+    - cron: "15 */4 * * *"
 
 concurrency:
   group: archive-progressive-enrichment
