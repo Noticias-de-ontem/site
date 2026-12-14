@@ -1386,7 +1386,8 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
               f"{failures} falhas temporárias, "
               f"{len(pending)} páginas do dia disponíveis neste lote.")
         if failures == len(batch) and not pending and len(batch) >= 100:
-            raise RuntimeError("Arquivo.pt indisponível neste lote. Progresso guardado para retomar.")
+            print("[Arquivo.pt] Lote totalmente indisponível; tentativas guardadas para retry e "
+                  "a pesquisa continua noutras capturas.", flush=True)
         yield pending
         pending = []
 
