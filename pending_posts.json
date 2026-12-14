@@ -31084,7 +31084,7 @@
                         "relevancia_mediatica": 60.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 58.8,
                     "justification": "Centenário de Manoel de Oliveira.",
                     "lang": "pt"
                 },
@@ -31134,10 +31134,9 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 70.0,
+                    "weighted_score": 70.2,
                     "justification": "Buscas da PJ ao antigo ministro das Finanças no inquérito às PPP rodoviárias.",
-                    "lang": "pt",
-                    "justification_en": "Police searches targeted a former finance minister as part of the investigation into road public-private partnerships."
+                    "lang": "pt"
                 },
                 "networks": [
                     "instagram",
@@ -31185,7 +31184,7 @@
                         "relevancia_mediatica": 60.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 57.9,
+                    "weighted_score": 57.2,
                     "justification": "Morte de Nadir Afonso.",
                     "lang": "pt"
                 },
@@ -31235,7 +31234,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 56.8,
                     "justification": "Serviços prisionais recusam visita a Sócrates.",
                     "lang": "pt"
                 },
@@ -31285,7 +31284,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 71.4,
+                    "weighted_score": 70.8,
                     "justification": "Salgado libertado por insuficiência económica.",
                     "lang": "pt"
                 },
@@ -31335,7 +31334,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 62.1,
+                    "weighted_score": 62.0,
                     "justification": "Emigração de médicos portugueses.",
                     "lang": "pt"
                 },
@@ -31385,7 +31384,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 73.6,
+                    "weighted_score": 74.8,
                     "justification": "Máximo diário de mortes por covid-19.",
                     "lang": "pt"
                 },
@@ -31435,7 +31434,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 58.0,
                     "justification": "Recorde nacional de Diogo Ribeiro.",
                     "lang": "pt"
                 },
@@ -31485,7 +31484,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 60.8,
                     "justification": "Dissolução da Assembleia dos Açores.",
                     "lang": "pt"
                 },
@@ -31535,7 +31534,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 72.9,
+                    "weighted_score": 72.2,
                     "justification": "Portugal confirmado como organizador do Mundial 2030.",
                     "lang": "pt"
                 },
@@ -31611,7 +31610,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 61.4,
+                    "weighted_score": 59.5,
                     "justification": "Homem preso injustamente indemnizado.",
                     "lang": "pt"
                 },
@@ -31663,7 +31662,7 @@
                         "relevancia_mediatica": 60.0,
                         "singularidade": 50.0
                     },
-                    "weighted_score": 55.0,
+                    "weighted_score": 55.5,
                     "justification": "Perdão de dívidas hospitalares.",
                     "lang": "pt"
                 },
@@ -31715,7 +31714,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 62.9,
+                    "weighted_score": 61.5,
                     "justification": "Detenção do presidente da Fosun.",
                     "lang": "pt"
                 },
@@ -31757,7 +31756,7 @@
                 "summary_en": "Actor Manuel Bola has died.",
                 "body_en": "Carlos Rodrigues, known as Manuel Bola, died in Setúbal at 72. He was a resident actor at Teatro de Animação de Setúbal since 1978 and took part in more than 30 television series, including Os Malucos do Riso.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 50.0,
@@ -31767,7 +31766,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 52.9,
+                    "weighted_score": 51.0,
                     "justification": "Morte de Manuel Bola.",
                     "lang": "pt"
                 },
@@ -31819,7 +31818,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 59.3,
+                    "weighted_score": 57.0,
                     "justification": "Grupo de assaltos a multibancos desmantelado.",
                     "lang": "pt"
                 },
@@ -31861,7 +31860,7 @@
                 "summary_en": "Judicial Police searches Defence, Finance and Red Cross.",
                 "body_en": "The Judicial Police carried out searches at the Inspectorate-General of Finance, the Ministry of Defence and the Portuguese Red Cross. According to the Attorney General's Office, the case investigated suspicions of passive corruption, embezzlement and abuse of power.",
                 "relevance": {
-                    "level": 2,
+                    "level": 3,
                     "scores": {
                         "impacto_historico": 65.0,
                         "dimensao_impacto": 70.0,
@@ -31871,7 +31870,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 65.7,
+                    "weighted_score": 65.5,
                     "justification": "Buscas da PJ em ministérios e Cruz Vermelha.",
                     "lang": "pt"
                 },
@@ -31913,7 +31912,7 @@
                 "summary_en": "Castelo Branco detained over alleged perfume theft.",
                 "body_en": "José Castelo Branco was detained by the PSP on suspicion of having tried to steal a perfume from a shop at Humberto Delgado Airport in Lisbon. The socialite denied the accusations and said he was only trying the perfume when the alert was raised.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 45.0,
                         "dimensao_impacto": 50.0,
@@ -31923,10 +31922,9 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 56.4,
+                    "weighted_score": 50.2,
                     "justification": "Castelo Branco detido no aeroporto.",
-                    "lang": "pt",
-                    "justification_en": "Castelo Branco was detained at Lisbon airport on suspicion of trying to steal perfume."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20191213184845id_/https://observador.pt/2019/12/11/jose-castelo-branco-detido-por-tentar-roubar-perfume-no-aeroporto-de-lisboa/",
                 "source_platform": "web",
@@ -31976,7 +31974,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 56.8,
                     "justification": "Buscas no FC Porto.",
                     "lang": "pt"
                 },
@@ -32028,7 +32026,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 63.6,
+                    "weighted_score": 62.2,
                     "justification": "Caso das gémeas sem PJ.",
                     "lang": "pt"
                 },
@@ -32080,7 +32078,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 62.1,
+                    "weighted_score": 61.0,
                     "justification": "Chamadas por atender no INEM.",
                     "lang": "pt"
                 },
@@ -32113,6 +32111,78 @@
         "facebook_id": "1030669413467151_122142259286824703",
         "facebook_url": "https://www.facebook.com/122136509126824703/posts/122142259286824703",
         "facebook_story_id": "2247900179438987"
+    },
+    {
+        "id": "en_2026-12-11_1",
+        "date": "2026-12-11",
+        "slot": 1,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-11_1-bg.jpg",
+        "review_action": "",
+        "review_note": "Post de 11 de dezembro publicado na madrugada de 12 dez; registo movido para a entrada de 11 dez por ordem dele (nao devia ter ocupado o slot de 12 dez). Post ao vivo inalterado.",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "publico.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "JUSTICE",
+                "title": "Former finance minister target of Judicial Police searches",
+                "title_en": "Former finance minister target of Judicial Police searches",
+                "highlight_text": "Former finance",
+                "overlay_description": "Former finance minister target of Judicial Police searches.",
+                "caption": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_instagram": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_facebook": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "year": "2012",
+                "summary": "Former finance minister target of Judicial Police searches.",
+                "summary_en": "Former finance minister target of Judicial Police searches.",
+                "body": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.",
+                "body_en": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.",
+                "image_theme": "Polícia Judiciária Lisboa",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 2,
+                    "scores": {
+                        "impacto_historico": 70.0,
+                        "dimensao_impacto": 75.0,
+                        "consequencias": 70.0,
+                        "relevancia_posterior": 70.0,
+                        "dimensao_duracao": 60.0,
+                        "relevancia_mediatica": 80.0,
+                        "singularidade": 65.0
+                    },
+                    "weighted_score": 70.2,
+                    "justification": "Police searches targeted a former finance minister as part of the investigation into road public-private partnerships.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20191229140200id_/https://www.publico.pt/2012/12/11/portugal/noticia/teixeira-dos-santos-alvo-de-buscas-da-pj-1577039",
+                "source_profile": "publico.pt",
+                "source_platform": "",
+                "image_url": "https://i.ibb.co/jZ8BZbSs/post-en.jpg",
+                "image_delete_url": "https://ibb.co/dJf1JjRx/2a4c67031cd36f66630a2ae86439011f",
+                "local_image_path": "site/images/approved/en_2026-12-12_1.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-11_1-bg.jpg",
+                "caption_en": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_narrative_en": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships."
+            }
+        ],
+        "instagram_id": "17926660707459373",
+        "instagram_url": "https://www.instagram.com/p/Dg1HSgbEQml/",
+        "published_at": "2026-12-12T01:23:14.481467",
+        "instagram_story_id": "18154725955605273",
+        "facebook_id": "1318455601360516_122118749109541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118749109541219",
+        "facebook_story_id": "3199688306890425"
     },
     {
         "id": "en_2026-12-11_2",
@@ -32152,7 +32222,7 @@
                     "facebook"
                 ],
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 45.0,
                         "dimensao_impacto": 50.0,
@@ -32162,10 +32232,9 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 56.4,
+                    "weighted_score": 50.2,
                     "justification": "Castelo Branco was detained at Lisbon airport on suspicion of trying to steal perfume.",
-                    "lang": "pt",
-                    "justification_en": "Castelo Branco was detained at Lisbon airport on suspicion of trying to steal perfume."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20191213184845id_/https://observador.pt/2019/12/11/jose-castelo-branco-detido-por-tentar-roubar-perfume-no-aeroporto-de-lisboa/",
                 "source_profile": "observador.pt",
@@ -32229,10 +32298,9 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 58.8,
                     "justification": "Dívida bancária dos três grandes.",
-                    "lang": "pt",
-                    "justification_en": "The bank debt of Portugal’s three biggest football clubs."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20191218120643id_/https://www.publico.pt/2012/12/12/desporto/noticia/dividas-dos-tres-grandes-aos-bancos-ja-superaram-os-400-milhoes-de-euros-1577082",
                 "source_platform": "",
@@ -32282,7 +32350,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 80.0
                     },
-                    "weighted_score": 72.1,
+                    "weighted_score": 70.5,
                     "justification": "Execução do tio de Kim Jong-un.",
                     "lang": "pt"
                 },
@@ -32334,7 +32402,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 59.2,
                     "justification": "Ranking alternativo das escolas.",
                     "lang": "pt"
                 },
@@ -32386,7 +32454,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 62.9,
+                    "weighted_score": 61.2,
                     "justification": "Venda de participações em diamantes.",
                     "lang": "pt"
                 },
@@ -32438,7 +32506,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 61.4,
+                    "weighted_score": 57.0,
                     "justification": "Demissão na Raríssimas.",
                     "lang": "pt"
                 },
@@ -32490,7 +32558,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 56.8,
                     "justification": "Operação Dennis em Santo Tirso.",
                     "lang": "pt"
                 },
@@ -32542,7 +32610,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 57.8,
                     "justification": "Colocação de Orlando Figueira.",
                     "lang": "pt"
                 },
@@ -32594,7 +32662,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 58.8,
                     "justification": "Morte jovem por Covid-19.",
                     "lang": "pt"
                 },
@@ -32646,7 +32714,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 57.1,
+                    "weighted_score": 56.2,
                     "justification": "Condenação por corrupção em Vila Verde.",
                     "lang": "pt"
                 },
@@ -32688,7 +32756,7 @@
                 "summary_en": "Benfica ends Schmidt deal for 8.7 million.",
                 "body_en": "Benfica reached an agreement with Roger Schmidt to terminate his contract, 104 days after the coach was dismissed following a draw with Moreirense. The compensation to be paid to the German coach amounts to around 8.7 million euros.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -32698,7 +32766,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 56.4,
+                    "weighted_score": 54.0,
                     "justification": "Rescisão de Roger Schmidt.",
                     "lang": "pt"
                 },
@@ -32774,7 +32842,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 58.8,
                     "justification": "Dívida bancária dos três grandes.",
                     "lang": "pt"
                 },
@@ -32826,7 +32894,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 80.0
                     },
-                    "weighted_score": 72.1,
+                    "weighted_score": 70.5,
                     "justification": "Execução do tio de Kim Jong-un.",
                     "lang": "pt"
                 },
@@ -32878,7 +32946,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 59.2,
                     "justification": "Ranking alternativo das escolas.",
                     "lang": "pt"
                 },
@@ -32930,7 +32998,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 62.9,
+                    "weighted_score": 61.2,
                     "justification": "Venda de participações em diamantes.",
                     "lang": "pt"
                 },
@@ -32982,7 +33050,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 61.4,
+                    "weighted_score": 57.0,
                     "justification": "Demissão na Raríssimas.",
                     "lang": "pt"
                 },
@@ -33034,7 +33102,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 56.8,
                     "justification": "Operação Dennis em Santo Tirso.",
                     "lang": "pt"
                 },
@@ -33086,7 +33154,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.0,
+                    "weighted_score": 57.8,
                     "justification": "Colocação de Orlando Figueira.",
                     "lang": "pt"
                 },
@@ -33138,7 +33206,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 58.8,
                     "justification": "Morte jovem por Covid-19.",
                     "lang": "pt"
                 },
@@ -33190,10 +33258,9 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 57.1,
+                    "weighted_score": 56.2,
                     "justification": "Condenação por corrupção em Vila Verde.",
-                    "lang": "pt",
-                    "justification_en": "The conviction for corruption in Vila Verde involved the privatization of a vocational school."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20221214060721id_/https://observador.pt/2022/12/12/ex-presidente-da-camara-de-vila-verde-antonio-vilela-condenado-por-corrupcao",
                 "source_platform": "web",
@@ -33233,7 +33300,7 @@
                 "summary_en": "Benfica ends Schmidt deal for 8.7 million.",
                 "body_en": "Benfica reached an agreement with Roger Schmidt to terminate his contract, 104 days after the coach was dismissed following a draw with Moreirense. The compensation to be paid to the German coach amounts to around 8.7 million euros.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -33243,7 +33310,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 56.4,
+                    "weighted_score": 54.0,
                     "justification": "Rescisão de Roger Schmidt.",
                     "lang": "pt"
                 },
@@ -33276,6 +33343,154 @@
         "facebook_id": "1030669413467151_122142373094824703",
         "facebook_url": "https://www.facebook.com/122136509126824703/posts/122142373094824703",
         "facebook_story_id": "30485912994330291"
+    },
+    {
+        "id": "en_2026-12-12_1",
+        "date": "2026-12-12",
+        "slot": 1,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_1-bg.jpg",
+        "review_action": "",
+        "review_note": "Post de 12 de dezembro publicado na madrugada de 13 dez pelos slots de 13 dez, por ordem dele (o publicador ficou bloqueado por uma execucao de pre-geracao encravada e passou da meia-noite). Registo movido para a entrada de 12 dez; slot de 13 dez libertado. Post ao vivo inalterado.",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "publico.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "SPORTS",
+                "title": "Debts of the \"big three\" to the banks already exceeded 400 million euros",
+                "title_en": "Debts of the \"big three\" to the banks already exceeded 400 million euros",
+                "highlight_text": "exceeded 400 million",
+                "overlay_description": "Big three bank debts above 400 million.",
+                "caption": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports",
+                "caption_narrative_en": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.",
+                "caption_instagram": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports",
+                "caption_facebook": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports",
+                "year": "2012",
+                "summary": "Big three bank debts above 400 million.",
+                "summary_en": "Big three bank debts above 400 million.",
+                "body": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.",
+                "body_en": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.",
+                "image_theme": "Estádio da Luz Lisboa",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 3,
+                    "scores": {
+                        "impacto_historico": 55.0,
+                        "dimensao_impacto": 65.0,
+                        "consequencias": 55.0,
+                        "relevancia_posterior": 60.0,
+                        "dimensao_duracao": 55.0,
+                        "relevancia_mediatica": 75.0,
+                        "singularidade": 55.0
+                    },
+                    "weighted_score": 58.8,
+                    "justification": "The bank debt of Portugal’s three biggest football clubs.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20191218120643id_/https://www.publico.pt/2012/12/12/desporto/noticia/dividas-dos-tres-grandes-aos-bancos-ja-superaram-os-400-milhoes-de-euros-1577082",
+                "source_news_date": "",
+                "source_news_date_verified": false,
+                "source_profile": "publico.pt",
+                "source_platform": "",
+                "image_url": "https://i.ibb.co/TBtKHjv9/post-en.jpg",
+                "image_delete_url": "https://ibb.co/ccQbNfg4/d7a559039adc67f37eee8b64c80abf6f",
+                "local_image_path": "site/images/approved/en_2026-12-12_1.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-12_1-bg.jpg",
+                "caption_en": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports"
+            }
+        ],
+        "instagram_id": "18129289525927783",
+        "instagram_url": "https://www.instagram.com/p/Dg3oQ2noBxp/",
+        "published_at": "2026-12-13T00:50:23.382596",
+        "instagram_story_id": "18132598720867159",
+        "facebook_id": "1318455601360516_122118970257541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118970257541219",
+        "facebook_story_id": "1876809556658272"
+    },
+    {
+        "id": "en_2026-12-12_2",
+        "date": "2026-12-12",
+        "slot": 2,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_2-hoje-bg.jpg",
+        "review_action": "",
+        "review_note": "Post de 12 de dezembro publicado na madrugada de 13 dez pelos slots de 13 dez, por ordem dele (o publicador ficou bloqueado por uma execucao de pre-geracao encravada e passou da meia-noite). Registo movido para a entrada de 12 dez; slot de 13 dez libertado. Post ao vivo inalterado.",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "observador.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "JUSTICE",
+                "title": "Former Vila Verde mayor convicted of corruption",
+                "title_en": "Former Vila Verde mayor convicted of corruption",
+                "highlight_text": "convicted of corruption",
+                "overlay_description": "Former Vila Verde mayor convicted.",
+                "caption": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_narrative_en": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.",
+                "caption_instagram": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_facebook": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "year": "2022",
+                "summary": "Former Vila Verde mayor convicted.",
+                "summary_en": "Former Vila Verde mayor convicted.",
+                "body": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.",
+                "body_en": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.",
+                "image_theme": "Tribunal Braga",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 3,
+                    "scores": {
+                        "impacto_historico": 55.0,
+                        "dimensao_impacto": 60.0,
+                        "consequencias": 55.0,
+                        "relevancia_posterior": 55.0,
+                        "dimensao_duracao": 50.0,
+                        "relevancia_mediatica": 70.0,
+                        "singularidade": 55.0
+                    },
+                    "weighted_score": 56.2,
+                    "justification": "The conviction for corruption in Vila Verde involved the privatization of a vocational school.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20221214060721id_/https://observador.pt/2022/12/12/ex-presidente-da-camara-de-vila-verde-antonio-vilela-condenado-por-corrupcao",
+                "source_news_date": "",
+                "source_news_date_verified": false,
+                "source_profile": "observador.pt",
+                "source_platform": "web",
+                "image_url": "https://i.ibb.co/jZk93fVW/post-en.jpg",
+                "image_delete_url": "https://ibb.co/0VypY2BF/92369f91779c1d3d2879cd8f5d69cb07",
+                "local_image_path": "site/images/approved/en_2026-12-12_2.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-12_2-hoje-bg.jpg",
+                "caption_en": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice"
+            }
+        ],
+        "instagram_id": "18223701682358163",
+        "instagram_url": "https://www.instagram.com/p/Dg3om3Wjvek/",
+        "published_at": "2026-12-13T00:52:48.713013",
+        "instagram_story_id": "18197733904397005",
+        "facebook_id": "1318455601360516_122118970581541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118970581541219",
+        "facebook_story_id": "1633155254690059"
     },
     {
         "id": "pt_2026-12-13_1",
@@ -33317,7 +33532,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 56.0,
                     "justification": "Declaração de Jardim sobre independência.",
                     "lang": "pt"
                 },
@@ -33367,7 +33582,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 85.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 55.5,
                     "justification": "Falso intérprete no funeral de Mandela.",
                     "lang": "pt"
                 },
@@ -33417,7 +33632,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 60.5,
                     "justification": "Plano B para o Banif.",
                     "lang": "pt"
                 },
@@ -33457,7 +33672,7 @@
                 "title_en": "Five million euros in cocaine seized at Lisbon airport",
                 "summary_en": "Five million in cocaine seized at airport.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -33467,10 +33682,9 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 56.4,
+                    "weighted_score": 53.2,
                     "justification": "Apreensão de cocaína no aeroporto.",
-                    "lang": "pt",
-                    "justification_en": "The seizure highlights a major cocaine bust at Lisbon airport."
+                    "lang": "pt"
                 },
                 "networks": [
                     "instagram",
@@ -33518,7 +33732,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 67.1,
+                    "weighted_score": 64.2,
                     "justification": "Levantamento de Isabel dos Santos.",
                     "lang": "pt"
                 },
@@ -33558,7 +33772,7 @@
                 "title_en": "Strike adherence at Centro Hospitalar Lisboa Ocidental reached 100% in some services",
                 "summary_en": "Hospital strike with 100% adherence.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -33568,7 +33782,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 50.0
                     },
-                    "weighted_score": 54.3,
+                    "weighted_score": 53.8,
                     "justification": "Greve no Centro Hospitalar Lisboa Ocidental.",
                     "lang": "pt"
                 },
@@ -33618,7 +33832,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 59.2,
                     "justification": "Proposta de Polícia Nacional.",
                     "lang": "pt"
                 },
@@ -33668,7 +33882,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 57.5,
                     "justification": "Transferência de João Rendeiro.",
                     "lang": "pt"
                 },
@@ -33708,7 +33922,7 @@
                 "title_en": "Two Portuguese among dead caused by explosion on the island of Jersey",
                 "summary_en": "Two Portuguese killed in Jersey explosion.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -33718,7 +33932,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 55.0,
+                    "weighted_score": 52.8,
                     "justification": "Portugueses mortos em Jersey.",
                     "lang": "pt"
                 },
@@ -33768,7 +33982,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 64.3,
+                    "weighted_score": 63.8,
                     "justification": "Indemnizações da Igreja a vítimas.",
                     "lang": "pt"
                 },
@@ -33799,78 +34013,6 @@
         "instagram_story_id": "18169909663539856",
         "facebook_story_id": "1038189865993819",
         "instagram_url": "https://www.instagram.com/p/Dg6NTcWjTMa/"
-    },
-    {
-        "id": "en_2026-12-13_1",
-        "date": "2026-12-13",
-        "slot": 1,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-14_1-bg.jpg",
-        "review_action": "",
-        "review_note": "Post de 13 de dezembro publicado na madrugada de 14 dez pelos slots de 14 dez, por ordem dele. Registo movido para a entrada de 13 dez; slot de 14 dez libertado. Post ao vivo inalterado.",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "observador.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "JUSTICE",
-                "title": "Five million euros in cocaine seized at Lisbon airport",
-                "title_en": "Five million euros in cocaine seized at Lisbon airport",
-                "highlight_text": "Five million",
-                "overlay_description": "Five million in cocaine seized at airport.",
-                "caption": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_narrative_en": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.",
-                "caption_instagram": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_facebook": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "year": "2016",
-                "summary": "Five million in cocaine seized at airport.",
-                "summary_en": "Five million in cocaine seized at airport.",
-                "body": "Portugal’s Judicial Police seized 51 kilograms of cocaine at Lisbon airport in 2016 from an airplane operating a regular route between Caracas and the Portuguese capital. The drugs were valued at about €5 million and had a high degree of purity.\n\nThe operation took place amid efforts by Portuguese authorities, through the Judicial Police, to combat drug trafficking. The seizure was linked to the inspection of an international air route originating in Caracas and removed a significant quantity of cocaine from the market. The cargo was destined for distribution in Portugal.\n\nThe high purity of the seized cocaine contributed to the stated value of the operation. Intercepting a shipment of this size underscores the importance of police oversight at airports and along international air routes, where traffickers seek to use passenger and baggage flows to move drugs into destination countries.\n\nThe 2016 case was recorded as a major enforcement action in the justice sector: €5 million worth of cocaine was taken out of circulation through the seizure of 51 kilograms at Lisbon airport. The episode illustrates the investigative and enforcement work carried out by authorities in the fight against international drug trafficking, a problem that crosses national borders and requires cooperation among police agencies in the countries involved.\n\nMore than a decade later, the case remains relevant to discussions of airport security, the monitoring of international routes and the prevention of drug trafficking. The scale of the seizure and the value of the drugs removed from the market show the reach of the phenomenon and the need for continued vigilance by justice and security institutions.",
-                "body_en": "Portugal’s Judicial Police seized 51 kilograms of cocaine at Lisbon airport in 2016 from an airplane operating a regular route between Caracas and the Portuguese capital. The drugs were valued at about €5 million and had a high degree of purity.\n\nThe operation took place amid efforts by Portuguese authorities, through the Judicial Police, to combat drug trafficking. The seizure was linked to the inspection of an international air route originating in Caracas and removed a significant quantity of cocaine from the market. The cargo was destined for distribution in Portugal.\n\nThe high purity of the seized cocaine contributed to the stated value of the operation. Intercepting a shipment of this size underscores the importance of police oversight at airports and along international air routes, where traffickers seek to use passenger and baggage flows to move drugs into destination countries.\n\nThe 2016 case was recorded as a major enforcement action in the justice sector: €5 million worth of cocaine was taken out of circulation through the seizure of 51 kilograms at Lisbon airport. The episode illustrates the investigative and enforcement work carried out by authorities in the fight against international drug trafficking, a problem that crosses national borders and requires cooperation among police agencies in the countries involved.\n\nMore than a decade later, the case remains relevant to discussions of airport security, the monitoring of international routes and the prevention of drug trafficking. The scale of the seizure and the value of the drugs removed from the market show the reach of the phenomenon and the need for continued vigilance by justice and security institutions.",
-                "image_theme": "Aeroporto Humberto Delgado Lisboa",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 3,
-                    "scores": {
-                        "impacto_historico": 50.0,
-                        "dimensao_impacto": 60.0,
-                        "consequencias": 50.0,
-                        "relevancia_posterior": 50.0,
-                        "dimensao_duracao": 40.0,
-                        "relevancia_mediatica": 80.0,
-                        "singularidade": 65.0
-                    },
-                    "weighted_score": 56.4,
-                    "justification": "The seizure highlights a major cocaine bust at Lisbon airport.",
-                    "lang": "pt",
-                    "justification_en": "The seizure highlights a major cocaine bust at Lisbon airport."
-                },
-                "article_url": "https://arquivo.pt/wayback/20200312204941id_/https://observador.pt/2016/12/13/cinco-milhoes-de-euros-em-cocaina-apreendidos-no-aeroporto-de-lisboa/",
-                "source_news_date": "",
-                "source_news_date_verified": false,
-                "source_profile": "observador.pt",
-                "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-14_1.jpg",
-                "image_delete_url": "",
-                "local_image_path": "site/images/approved/en_2026-12-14_1.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-14_1-bg.jpg"
-            }
-        ],
-        "published_at": "2026-12-14T00:52:32",
-        "instagram_id": "17896823202687611",
-        "instagram_story_id": "18122842705785212",
-        "facebook_story_id": "29964662776484595",
-        "instagram_url": "https://www.instagram.com/p/Dg6NaJFlhOv/"
     },
     {
         "id": "pt_2026-12-13_2",
@@ -33914,7 +34056,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 70.0
                     },
-                    "weighted_score": 58.6,
+                    "weighted_score": 56.0,
                     "justification": "Declaração de Jardim sobre independência.",
                     "lang": "pt"
                 },
@@ -33966,7 +34108,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 85.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 55.5,
                     "justification": "Falso intérprete no funeral de Mandela.",
                     "lang": "pt"
                 },
@@ -34018,7 +34160,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 60.5,
                     "justification": "Plano B para o Banif.",
                     "lang": "pt"
                 },
@@ -34060,7 +34202,7 @@
                 "summary_en": "Five million in cocaine seized at airport.",
                 "body_en": "The Judicial Police seized 51 kilos of cocaine, valued at around five million euros, on a plane operating the regular route between Caracas and Lisbon. The product had a high degree of purity.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -34070,7 +34212,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 56.4,
+                    "weighted_score": 53.2,
                     "justification": "Apreensão de cocaína no aeroporto.",
                     "lang": "pt"
                 },
@@ -34122,7 +34264,7 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 75.0
                     },
-                    "weighted_score": 67.1,
+                    "weighted_score": 64.2,
                     "justification": "Levantamento de Isabel dos Santos.",
                     "lang": "pt"
                 },
@@ -34164,7 +34306,7 @@
                 "summary_en": "Hospital strike with 100% adherence.",
                 "body_en": "Strike adherence at Centro Hospitalar Lisboa Ocidental reached 100% in some services. The stoppage was called by the Portuguese Nurses' Union for the fair counting of points for all nurses, regardless of contract type, for the purposes of unfreezing careers.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -34174,7 +34316,7 @@
                         "relevancia_mediatica": 65.0,
                         "singularidade": 50.0
                     },
-                    "weighted_score": 54.3,
+                    "weighted_score": 53.8,
                     "justification": "Greve no Centro Hospitalar Lisboa Ocidental.",
                     "lang": "pt"
                 },
@@ -34226,7 +34368,7 @@
                         "relevancia_mediatica": 70.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 59.2,
                     "justification": "Proposta de Polícia Nacional.",
                     "lang": "pt"
                 },
@@ -34278,10 +34420,9 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 57.5,
                     "justification": "Transferência de João Rendeiro.",
-                    "lang": "pt",
-                    "justification_en": "The transfer of João Rendeiro to the Westville facility marks a key development in the legal proceedings."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20211214210820id_/https://observador.pt/2021/12/13/joao-rendeiro-transferido-para-prisao-de-westville-conhecida-pela-violencia/",
                 "source_platform": "",
@@ -34321,7 +34462,7 @@
                 "summary_en": "Two Portuguese killed in Jersey explosion.",
                 "body_en": "Two Portuguese were among the dead caused by an explosion on the island of Jersey. The Ministry of Foreign Affairs deeply lamented the deaths.",
                 "relevance": {
-                    "level": 3,
+                    "level": 4,
                     "scores": {
                         "impacto_historico": 50.0,
                         "dimensao_impacto": 60.0,
@@ -34331,7 +34472,7 @@
                         "relevancia_mediatica": 75.0,
                         "singularidade": 60.0
                     },
-                    "weighted_score": 55.0,
+                    "weighted_score": 52.8,
                     "justification": "Portugueses mortos em Jersey.",
                     "lang": "pt"
                 },
@@ -34383,7 +34524,7 @@
                         "relevancia_mediatica": 80.0,
                         "singularidade": 55.0
                     },
-                    "weighted_score": 64.3,
+                    "weighted_score": 63.8,
                     "justification": "Indemnizações da Igreja a vítimas.",
                     "lang": "pt"
                 },
@@ -34416,6 +34557,77 @@
         "facebook_id": "1030669413467151_122142497564824703",
         "facebook_url": "https://www.facebook.com/122136509126824703/posts/122142497564824703",
         "facebook_story_id": "1520254689954476"
+    },
+    {
+        "id": "en_2026-12-13_1",
+        "date": "2026-12-13",
+        "slot": 1,
+        "lang": "en",
+        "selected_option": 0,
+        "layout_override": "",
+        "theme_suggestion": "",
+        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-14_1-bg.jpg",
+        "review_action": "",
+        "review_note": "Post de 13 de dezembro publicado na madrugada de 14 dez pelos slots de 14 dez, por ordem dele. Registo movido para a entrada de 13 dez; slot de 14 dez libertado. Post ao vivo inalterado.",
+        "status": "published",
+        "generated_month": "2026-12",
+        "source_profile": "observador.pt",
+        "external_suggestions": [],
+        "options": [
+            {
+                "category": "JUSTICE",
+                "title": "Five million euros in cocaine seized at Lisbon airport",
+                "title_en": "Five million euros in cocaine seized at Lisbon airport",
+                "highlight_text": "Five million",
+                "overlay_description": "Five million in cocaine seized at airport.",
+                "caption": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_narrative_en": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.",
+                "caption_instagram": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "caption_facebook": "In 2016, Portugal’s Judicial Police seized 51 kilograms of cocaine worth about €5 million at Lisbon airport. The shipment, found aboard a regular flight from Caracas, was of particularly high purity and was intended for distribution in Portugal.\n\nThis post is intended solely to recall past events in history, never representing current events. This story is from 2016.\n\n🔗 Read the full story on the website in the profile's About section.\n\n#YesterdaysNews #ArquivoPT #Justice",
+                "year": "2016",
+                "summary": "Five million in cocaine seized at airport.",
+                "summary_en": "Five million in cocaine seized at airport.",
+                "body": "Portugal’s Judicial Police seized 51 kilograms of cocaine at Lisbon airport in 2016 from an airplane operating a regular route between Caracas and the Portuguese capital. The drugs were valued at about €5 million and had a high degree of purity.\n\nThe operation took place amid efforts by Portuguese authorities, through the Judicial Police, to combat drug trafficking. The seizure was linked to the inspection of an international air route originating in Caracas and removed a significant quantity of cocaine from the market. The cargo was destined for distribution in Portugal.\n\nThe high purity of the seized cocaine contributed to the stated value of the operation. Intercepting a shipment of this size underscores the importance of police oversight at airports and along international air routes, where traffickers seek to use passenger and baggage flows to move drugs into destination countries.\n\nThe 2016 case was recorded as a major enforcement action in the justice sector: €5 million worth of cocaine was taken out of circulation through the seizure of 51 kilograms at Lisbon airport. The episode illustrates the investigative and enforcement work carried out by authorities in the fight against international drug trafficking, a problem that crosses national borders and requires cooperation among police agencies in the countries involved.\n\nMore than a decade later, the case remains relevant to discussions of airport security, the monitoring of international routes and the prevention of drug trafficking. The scale of the seizure and the value of the drugs removed from the market show the reach of the phenomenon and the need for continued vigilance by justice and security institutions.",
+                "body_en": "Portugal’s Judicial Police seized 51 kilograms of cocaine at Lisbon airport in 2016 from an airplane operating a regular route between Caracas and the Portuguese capital. The drugs were valued at about €5 million and had a high degree of purity.\n\nThe operation took place amid efforts by Portuguese authorities, through the Judicial Police, to combat drug trafficking. The seizure was linked to the inspection of an international air route originating in Caracas and removed a significant quantity of cocaine from the market. The cargo was destined for distribution in Portugal.\n\nThe high purity of the seized cocaine contributed to the stated value of the operation. Intercepting a shipment of this size underscores the importance of police oversight at airports and along international air routes, where traffickers seek to use passenger and baggage flows to move drugs into destination countries.\n\nThe 2016 case was recorded as a major enforcement action in the justice sector: €5 million worth of cocaine was taken out of circulation through the seizure of 51 kilograms at Lisbon airport. The episode illustrates the investigative and enforcement work carried out by authorities in the fight against international drug trafficking, a problem that crosses national borders and requires cooperation among police agencies in the countries involved.\n\nMore than a decade later, the case remains relevant to discussions of airport security, the monitoring of international routes and the prevention of drug trafficking. The scale of the seizure and the value of the drugs removed from the market show the reach of the phenomenon and the need for continued vigilance by justice and security institutions.",
+                "image_theme": "Aeroporto Humberto Delgado Lisboa",
+                "layout_preference": "template_1",
+                "breaking_candidate": false,
+                "networks": [
+                    "instagram",
+                    "facebook"
+                ],
+                "relevance": {
+                    "level": 4,
+                    "scores": {
+                        "impacto_historico": 50.0,
+                        "dimensao_impacto": 60.0,
+                        "consequencias": 50.0,
+                        "relevancia_posterior": 50.0,
+                        "dimensao_duracao": 40.0,
+                        "relevancia_mediatica": 80.0,
+                        "singularidade": 65.0
+                    },
+                    "weighted_score": 53.2,
+                    "justification": "The seizure highlights a major cocaine bust at Lisbon airport.",
+                    "lang": "pt"
+                },
+                "article_url": "https://arquivo.pt/wayback/20200312204941id_/https://observador.pt/2016/12/13/cinco-milhoes-de-euros-em-cocaina-apreendidos-no-aeroporto-de-lisboa/",
+                "source_news_date": "",
+                "source_news_date_verified": false,
+                "source_profile": "observador.pt",
+                "source_platform": "",
+                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-14_1.jpg",
+                "image_delete_url": "",
+                "local_image_path": "site/images/approved/en_2026-12-14_1.jpg",
+                "background_source_url": "",
+                "local_background_path": "site/images/backgrounds/pt_2026-12-14_1-bg.jpg"
+            }
+        ],
+        "published_at": "2026-12-14T00:52:32",
+        "instagram_id": "17896823202687611",
+        "instagram_story_id": "18122842705785212",
+        "facebook_story_id": "29964662776484595",
+        "instagram_url": "https://www.instagram.com/p/Dg6NaJFlhOv/"
     },
     {
         "id": "en_2026-12-13_2",
@@ -34466,10 +34678,9 @@
                         "relevancia_mediatica": 85.0,
                         "singularidade": 65.0
                     },
-                    "weighted_score": 60.7,
+                    "weighted_score": 57.5,
                     "justification": "The transfer of João Rendeiro to the Westville facility marks a key development in the legal proceedings.",
-                    "lang": "pt",
-                    "justification_en": "The transfer of João Rendeiro to the Westville facility marks a key development in the legal proceedings."
+                    "lang": "pt"
                 },
                 "article_url": "https://arquivo.pt/wayback/20211214210820id_/https://observador.pt/2021/12/13/joao-rendeiro-transferido-para-prisao-de-westville-conhecida-pela-violencia/",
                 "source_news_date": "",
@@ -49489,7 +49700,48 @@
         "review_note": "",
         "status": "pending",
         "generated_month": "2027-01",
-        "external_suggestions": [],
+        "external_suggestions": [
+            {
+                "source_url": "https://www.publico.pt/2003/11/03/sociedade/noticia/euro-2004-governo-cria-comissao-de-acompanhamento-para-as-questoes-de-saude-1173770",
+                "historical_date": "2003",
+                "current_event_title": "OE2027 : Presidente da República reitera que está à espera do decreto para tomar decisão",
+                "current_event_url": "https://www.jm-madeira.pt/not%C3%ADcias/nacional/30011079/oe2027-presidente-da-republica-reitera-que-esta-a-espera-do-decreto-para-tomar-decisao.html",
+                "current_context_seen_date": "2026-12-10",
+                "trigger": "campeonato da europa de futebol euro 2004",
+                "relevance_reason": "Governo cria comissão de saúde para o Euro 2004 antecede discussão sobre preparação do Estado para grandes eventos e custos associados.",
+                "suggestion_type": "contextual",
+                "year": "2003",
+                "category": "POLÍTICA",
+                "title": "Governo cria comissão de saúde para o Euro 2004",
+                "summary": "Governo cria comissão de saúde para o Euro 2004 antecede discussão sobre preparação do Estado para grandes eventos e custos associados."
+            },
+            {
+                "day": 13,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Territ%C3%B3rio_da_Bacia_do_Sarre",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/13",
+                "historical_date": "1935-01-13",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1935",
+                "category": "SOCIEDADE",
+                "title": "Um plebiscito no Sarre mostra que 90,3% dos votantes desejam ingressar na Alemanha nazista.",
+                "summary": "Um plebiscito no Sarre mostra que 90,3% dos votantes desejam ingressar na Alemanha nazista."
+            },
+            {
+                "day": 13,
+                "month": 1,
+                "source_url": "https://pt.wikipedia.org/wiki/Guerras_Revolucion%C3%A1rias_Francesas",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/01/13",
+                "historical_date": "1797-01-13",
+                "source_type": "wikipedia_onthisday",
+                "suggestion_type": "anniversary",
+                "year": "1797",
+                "category": "POLÍTICA",
+                "title": "Guerras Revolucionárias Francesas: uma batalha naval entre um navio de linha francês e duas fragatas britânicas ao largo da costa da Bretanha termina com o navio francês encalhando, resultando em mais de 900 mortes.",
+                "summary": "Guerras Revolucionárias Francesas: uma batalha naval entre um navio de linha francês e duas fragatas britânicas ao largo da costa da Bretanha termina com o navio francês encalhando, resultando em mais de 900 mortes."
+            }
+        ],
         "options": [
             {
                 "article_url": "https://arquivo.pt/wayback/20091006134815/https://verybritishblog.blogspot.com/2004_08_01_archive.html",
@@ -58085,228 +58337,5 @@
                 "body_en": ""
             }
         ]
-    },
-    {
-        "id": "en_2026-12-11_1",
-        "date": "2026-12-11",
-        "slot": 1,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-11_1-bg.jpg",
-        "review_action": "",
-        "review_note": "Post de 11 de dezembro publicado na madrugada de 12 dez; registo movido para a entrada de 11 dez por ordem dele (nao devia ter ocupado o slot de 12 dez). Post ao vivo inalterado.",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "publico.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "JUSTICE",
-                "title": "Former finance minister target of Judicial Police searches",
-                "title_en": "Former finance minister target of Judicial Police searches",
-                "highlight_text": "Former finance",
-                "overlay_description": "Former finance minister target of Judicial Police searches.",
-                "caption": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_instagram": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_facebook": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "year": "2012",
-                "summary": "Former finance minister target of Judicial Police searches.",
-                "summary_en": "Former finance minister target of Judicial Police searches.",
-                "body": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.",
-                "body_en": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.",
-                "image_theme": "Polícia Judiciária Lisboa",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 2,
-                    "scores": {
-                        "impacto_historico": 70.0,
-                        "dimensao_impacto": 75.0,
-                        "consequencias": 70.0,
-                        "relevancia_posterior": 70.0,
-                        "dimensao_duracao": 60.0,
-                        "relevancia_mediatica": 80.0,
-                        "singularidade": 65.0
-                    },
-                    "weighted_score": 70.0,
-                    "justification": "Police searches targeted a former finance minister as part of the investigation into road public-private partnerships.",
-                    "lang": "pt",
-                    "justification_en": "Police searches targeted a former finance minister as part of the investigation into road public-private partnerships."
-                },
-                "article_url": "https://arquivo.pt/wayback/20191229140200id_/https://www.publico.pt/2012/12/11/portugal/noticia/teixeira-dos-santos-alvo-de-buscas-da-pj-1577039",
-                "source_profile": "publico.pt",
-                "source_platform": "",
-                "image_url": "https://i.ibb.co/jZ8BZbSs/post-en.jpg",
-                "image_delete_url": "https://ibb.co/dJf1JjRx/2a4c67031cd36f66630a2ae86439011f",
-                "local_image_path": "site/images/approved/en_2026-12-12_1.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-11_1-bg.jpg",
-                "caption_en": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_narrative_en": "The former finance minister, the former secretary of state for the Treasury and Finance and the former president of Estradas de Portugal were the target of house and workplace searches by the Judicial Police. The operation was part of the inquiry into road public-private partnerships."
-            }
-        ],
-        "instagram_id": "17926660707459373",
-        "instagram_url": "https://www.instagram.com/p/Dg1HSgbEQml/",
-        "published_at": "2026-12-12T01:23:14.481467",
-        "instagram_story_id": "18154725955605273",
-        "facebook_id": "1318455601360516_122118749109541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118749109541219",
-        "facebook_story_id": "3199688306890425"
-    },
-    {
-        "id": "en_2026-12-12_2",
-        "date": "2026-12-12",
-        "slot": 2,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_2-hoje-bg.jpg",
-        "review_action": "",
-        "review_note": "Post de 12 de dezembro publicado na madrugada de 13 dez pelos slots de 13 dez, por ordem dele (o publicador ficou bloqueado por uma execucao de pre-geracao encravada e passou da meia-noite). Registo movido para a entrada de 12 dez; slot de 13 dez libertado. Post ao vivo inalterado.",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "observador.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "JUSTICE",
-                "title": "Former Vila Verde mayor convicted of corruption",
-                "title_en": "Former Vila Verde mayor convicted of corruption",
-                "highlight_text": "convicted of corruption",
-                "overlay_description": "Former Vila Verde mayor convicted.",
-                "caption": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_narrative_en": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.",
-                "caption_instagram": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "caption_facebook": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
-                "year": "2022",
-                "summary": "Former Vila Verde mayor convicted.",
-                "summary_en": "Former Vila Verde mayor convicted.",
-                "body": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.",
-                "body_en": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.",
-                "image_theme": "Tribunal Braga",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 3,
-                    "scores": {
-                        "impacto_historico": 55.0,
-                        "dimensao_impacto": 60.0,
-                        "consequencias": 55.0,
-                        "relevancia_posterior": 55.0,
-                        "dimensao_duracao": 50.0,
-                        "relevancia_mediatica": 70.0,
-                        "singularidade": 55.0
-                    },
-                    "weighted_score": 57.1,
-                    "justification": "The conviction for corruption in Vila Verde involved the privatization of a vocational school.",
-                    "lang": "pt",
-                    "justification_en": "The conviction for corruption in Vila Verde involved the privatization of a vocational school."
-                },
-                "article_url": "https://arquivo.pt/wayback/20221214060721id_/https://observador.pt/2022/12/12/ex-presidente-da-camara-de-vila-verde-antonio-vilela-condenado-por-corrupcao",
-                "source_news_date": "",
-                "source_news_date_verified": false,
-                "source_profile": "observador.pt",
-                "source_platform": "web",
-                "image_url": "https://i.ibb.co/jZk93fVW/post-en.jpg",
-                "image_delete_url": "https://ibb.co/0VypY2BF/92369f91779c1d3d2879cd8f5d69cb07",
-                "local_image_path": "site/images/approved/en_2026-12-12_2.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-12_2-hoje-bg.jpg",
-                "caption_en": "The Braga Court sentenced António Vilela, former mayor of Vila Verde, to a single suspended sentence of four years and 11 months for prevarication and passive corruption. The case was linked to the privatisation of a vocational school and also involved the former deputy mayor.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2022.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice"
-            }
-        ],
-        "instagram_id": "18223701682358163",
-        "instagram_url": "https://www.instagram.com/p/Dg3om3Wjvek/",
-        "published_at": "2026-12-13T00:52:48.713013",
-        "instagram_story_id": "18197733904397005",
-        "facebook_id": "1318455601360516_122118970581541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118970581541219",
-        "facebook_story_id": "1633155254690059"
-    },
-    {
-        "id": "en_2026-12-12_1",
-        "date": "2026-12-12",
-        "slot": 1,
-        "lang": "en",
-        "selected_option": 0,
-        "layout_override": "",
-        "theme_suggestion": "",
-        "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-12_1-bg.jpg",
-        "review_action": "",
-        "review_note": "Post de 12 de dezembro publicado na madrugada de 13 dez pelos slots de 13 dez, por ordem dele (o publicador ficou bloqueado por uma execucao de pre-geracao encravada e passou da meia-noite). Registo movido para a entrada de 12 dez; slot de 13 dez libertado. Post ao vivo inalterado.",
-        "status": "published",
-        "generated_month": "2026-12",
-        "source_profile": "publico.pt",
-        "external_suggestions": [],
-        "options": [
-            {
-                "category": "SPORTS",
-                "title": "Debts of the \"big three\" to the banks already exceeded 400 million euros",
-                "title_en": "Debts of the \"big three\" to the banks already exceeded 400 million euros",
-                "highlight_text": "exceeded 400 million",
-                "overlay_description": "Big three bank debts above 400 million.",
-                "caption": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports",
-                "caption_narrative_en": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.",
-                "caption_instagram": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports",
-                "caption_facebook": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports",
-                "year": "2012",
-                "summary": "Big three bank debts above 400 million.",
-                "summary_en": "Big three bank debts above 400 million.",
-                "body": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.",
-                "body_en": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.",
-                "image_theme": "Estádio da Luz Lisboa",
-                "layout_preference": "template_1",
-                "breaking_candidate": false,
-                "networks": [
-                    "instagram",
-                    "facebook"
-                ],
-                "relevance": {
-                    "level": 3,
-                    "scores": {
-                        "impacto_historico": 55.0,
-                        "dimensao_impacto": 65.0,
-                        "consequencias": 55.0,
-                        "relevancia_posterior": 60.0,
-                        "dimensao_duracao": 55.0,
-                        "relevancia_mediatica": 75.0,
-                        "singularidade": 55.0
-                    },
-                    "weighted_score": 60.0,
-                    "justification": "The bank debt of Portugal’s three biggest football clubs.",
-                    "lang": "pt",
-                    "justification_en": "The bank debt of Portugal’s three biggest football clubs."
-                },
-                "article_url": "https://arquivo.pt/wayback/20191218120643id_/https://www.publico.pt/2012/12/12/desporto/noticia/dividas-dos-tres-grandes-aos-bancos-ja-superaram-os-400-milhoes-de-euros-1577082",
-                "source_news_date": "",
-                "source_news_date_verified": false,
-                "source_profile": "publico.pt",
-                "source_platform": "",
-                "image_url": "https://i.ibb.co/TBtKHjv9/post-en.jpg",
-                "image_delete_url": "https://ibb.co/ccQbNfg4/d7a559039adc67f37eee8b64c80abf6f",
-                "local_image_path": "site/images/approved/en_2026-12-12_1.jpg",
-                "background_source_url": "",
-                "local_background_path": "site/images/backgrounds/pt_2026-12-12_1-bg.jpg",
-                "caption_en": "Benfica, Sporting and FC Porto owed a combined 411.9 million euros to the banks, 59.8 million more than at the end of the previous season. Benfica had the largest bank debt, close to 200 million, followed by Sporting, with 116.4 million, and FC Porto, with 95.9 million.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2012.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports"
-            }
-        ],
-        "instagram_id": "18129289525927783",
-        "instagram_url": "https://www.instagram.com/p/Dg3oQ2noBxp/",
-        "published_at": "2026-12-13T00:50:23.382596",
-        "instagram_story_id": "18132598720867159",
-        "facebook_id": "1318455601360516_122118970257541219",
-        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122118970257541219",
-        "facebook_story_id": "1876809556658272"
     }
 ]
