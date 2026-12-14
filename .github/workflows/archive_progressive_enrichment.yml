@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       prefixes:
-        description: "Digest prefixes to process (for example 22 or 22,2A; blank selects one Base32 prefix by run number)"
+        description: "Digest prefixes to process (for example 22 or 22,2A; blank selects three Base32 prefixes by run number)"
         required: false
         default: ""
         type: string
@@ -70,8 +70,14 @@ jobs:
             selected="$(python - <<'PY'
           import os
           alphabet = "234567ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-          number = int(os.environ["GITHUB_RUN_NUMBER"]) % (len(alphabet) ** 2)
-          print(alphabet[number // len(alphabet)] + alphabet[number % len(alphabet)])
+          base = len(alphabet)
+          count = base * base
+          start = (int(os.environ["GITHUB_RUN_NUMBER"]) * 3) % count
+          prefixes = []
+          for offset in range(3):
+              number = (start + offset) % count
+              prefixes.append(alphabet[number // base] + alphabet[number % base])
+          print(",".join(prefixes))
           PY
           )"
             echo "value=$selected" >> "$GITHUB_OUTPUT"
@@ -95,6 +101,8 @@ jobs:
         id: embed
         env:
           NEWS_ROOT: ${{ runner.temp }}/archive-news
+          MAX_ITEMS: ${{ inputs.max_items || '10000' }}
+          PREFIXES: ${{ steps.prefix.outputs.value }}
         run: |
           if [ ! -f "$NEWS_ROOT/archive_news_metadata.sqlite" ]; then
             echo "skipped=true" >> "$GITHUB_OUTPUT"
@@ -103,10 +111,16 @@ jobs:
           fi
           echo "skipped=false" >> "$GITHUB_OUTPUT"
           echo "started=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+          max_articles="$(python - <<'PY'
+          import os
+          prefix_count = len([prefix for prefix in os.environ["PREFIXES"].split(",") if prefix.strip()])
+          print(int(os.environ["MAX_ITEMS"]) * prefix_count)
+          PY
+          )"
           python archive_semantic_index.py --root "$NEWS_ROOT" --download-model --skip-embeddings
           python archive_semantic_index.py \
             --root "$NEWS_ROOT" \
-            --max-articles "${{ inputs.max_items || '10000' }}" \
+            --max-articles "$max_articles" \
             --batch-size 8 \
             --threads 1
 

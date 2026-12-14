@@ -7,8 +7,9 @@ alfabeto `234567ABCDEFGHIJKLMNOPQRSTUVWXYZ`), processa apenas um número
 limitado de linhas vencidas e publica uma parte imutável em
 `processing_state/prefix=XX/part=RUN_ID.parquet`.
 
-O limite de uma execução controla memória, tempo e ritmo das chamadas. O workflow
-agenda uma execução de 10 000 representantes a cada três horas. Cada execução
+O limite de cada prefixo controla memória, tempo e ritmo das chamadas. O workflow
+agenda três prefixos, com até 10 000 representantes por prefixo, a cada três
+horas. Cada execução
 usa até 16 pedidos simultâneos, com um limitador global de 4 inícios de pedido
 por segundo. Este teto fica abaixo do limite publicado para as APIs do
 Arquivo.pt e bastante abaixo do limite do endpoint de replay ([limites oficiais](https://github.com/arquivo/pwa-technologies/wiki/APIs)).
@@ -38,10 +39,10 @@ continua separado da data original; nunca é usado para inventar a data de
 publicação.
 
 O workflow [archive_progressive_enrichment.yml](../.github/workflows/archive_progressive_enrichment.yml)
-processa um prefixo por execução, por ordem determinística baseada no número da
+processa três prefixos por execução, por ordem determinística baseada no número da
 execução, e aceita prefixos explícitos numa execução manual. O índice contém
 1 024 prefixos Base32; com oito execuções agendadas por dia, cada prefixo volta
-a ser visitado aproximadamente a cada 128 dias. O dataset ainda
+a ser visitado aproximadamente a cada 43 dias. O dataset ainda
 pode não existir durante a preparação inicial; nesse caso o comando termina
 sem erro e tenta novamente no agendamento seguinte.
 
@@ -59,9 +60,10 @@ poder publicar os shards e o índice factual. Os runners standard do GitHub são
 gratuitos em repositórios públicos ([documentação do GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job)).
 A estimativa de conclusão do arquivo depende da latência do replay, de páginas
 inválidas e de tentativas repetidas; o ritmo
-novo permite processar até 80 000 referências por dia quando todas as oito
-execuções terminam. À capacidade máxima teórica, os 44,4 milhões de digests
-seriam percorridos em cerca de 18 meses; a latência do replay, a sincronização
+novo permite processar até 240 000 referências por dia quando todas as oito
+execuções terminam e cada prefixo tem pelo menos 10 000 referências vencidas.
+À capacidade máxima teórica, os 44,4 milhões de digests seriam percorridos em
+cerca de seis meses; a latência do replay, a sincronização
 dos factos e as tentativas repetidas podem prolongar esse prazo. O total de
 referências elegíveis continua sem limite fixo.
 
