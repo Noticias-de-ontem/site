@@ -94,7 +94,7 @@ python archive_digest_index.py --root D:\arquivo_cdxj
 
 O progresso é gravado por ficheiro e offset. Se a execução parar, repete o mesmo comando para continuar. Podes limitar uma passagem inicial com `--max-files 100`; as passagens seguintes escolhem os ficheiros ainda pendentes. Se um CDXJ já inventariado mudar, o scanner interrompe para evitar um representante de digest incorreto. `--rebuild` recria apenas o índice derivado.
 
-O inventário é construído localmente a partir dos CDXJ e os ficheiros originais permanecem a fonte integral das capturas. A deduplicação global ainda não está ligada ao recuperador HTML.
+O inventário é construído localmente a partir dos CDXJ e os ficheiros originais permanecem a fonte integral das capturas. A fila de enriquecimento progressivo lê os representantes globais de digest e recupera as páginas pelo endpoint do Arquivo.pt. A seleção diária consulta as partições de capturas do dia-alvo em todos os anos e elimina apenas trabalho repetido por digest dentro desse conjunto; os factos já recuperados são lidos do índice factual separado.
 
 Depois de o scanner concluir todos os ficheiros, [archive_capture_export.py](../archive_capture_export.py) exporta o índice em Parquet comprimido, com memória DuckDB limitada a 128 MB e uma partição por ficheiro de origem. Pode publicar estes metadados no dataset público separado [MaNmAxImO/arquivo-pt-capture-index](https://huggingface.co/datasets/MaNmAxImO/arquivo-pt-capture-index):
 
@@ -103,4 +103,4 @@ python -m pip install -r requirements-archive-storage.txt
 python archive_capture_export.py --db D:\arquivo_cdxj --output D:\arquivo_cdxj\capture_index_export --upload
 ```
 
-O exportador exige um inventário completo, mantém os apontadores e offsets e não envia os CDXJ, artigos completos nem fotografias. O campo `page_state` começa como `pending` (ou `duplicate`/`invalid`); só o índice factual de notícias verificado afirma que uma página foi recuperada e tem data original confirmada. A exportação dá persistência durável aos resultados do inventário, mas ainda não liga automaticamente a consulta global de digests ao recuperador HTML nem às execuções diárias.
+O exportador exige correspondência do inventário por ficheiro e valida os totais de capturas, digests, duplicados, inválidos e representantes antes de publicar. Mantém os apontadores e offsets e não envia os CDXJ, artigos completos nem fotografias. O campo `page_state` começa como `pending` (ou `duplicate`/`invalid`); só o índice factual de notícias verificado afirma que uma página foi recuperada e tem data original confirmada. A exportação dá persistência durável aos resultados do inventário; a fila progressiva enriquece esse catálogo em separado e a seleção diária nunca espera que o processamento integral termine.
