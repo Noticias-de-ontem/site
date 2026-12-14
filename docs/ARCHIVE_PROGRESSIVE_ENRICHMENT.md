@@ -6,9 +6,10 @@ Cada execução lê um ou mais prefixos de digest, processa apenas um número
 limitado de linhas vencidas e atualiza o shard correspondente em
 `processing_state/prefix=XX.parquet`.
 
-O limite de uma execução controla memória, tempo e ritmo das chamadas. Não é
-um limite permanente de notícias elegíveis: os restantes digests continuam no
-dataset e serão tratados em execuções posteriores.
+O limite de uma execução controla memória, tempo e ritmo das chamadas. O valor
+predefinido é 5 000 representantes por execução, com uma pausa de um segundo
+entre pedidos de replay. Não é um limite permanente de notícias elegíveis: os
+restantes digests continuam no dataset e serão tratados em execuções posteriores.
 
 Os estados persistidos incluem `retrieved`, `validated`, `conflict`,
 `no_article` e `unavailable`, o número de tentativas, a próxima data de

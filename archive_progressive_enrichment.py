@@ -262,7 +262,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", default=os.getenv("HF_DATASET", DATASET))
     parser.add_argument("--prefixes", default=os.getenv("HF_PREFIXES", "00"))
-    parser.add_argument("--max-items", type=int, default=int(os.getenv("HF_MAX_ITEMS", "1000")))
+    parser.add_argument("--max-items", type=int, default=int(os.getenv("HF_MAX_ITEMS", "5000")))
     parser.add_argument("--pause", type=float, default=float(os.getenv("HF_REPLAY_PAUSE", "1.0")))
     parser.add_argument("--output-dir", type=Path, default=Path("progressive_state"))
     parser.add_argument("--news-db", type=Path, help="Opcional: índice factual local do runner.")
