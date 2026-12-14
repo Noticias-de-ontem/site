@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       prefixes:
-        description: "Digest prefixes to process (for example 00 or 00,01; blank selects one prefix by run number)"
+        description: "Digest prefixes to process (for example 22 or 22,2A; blank selects one Base32 prefix by run number)"
         required: false
         default: ""
         type: string
@@ -67,7 +67,13 @@ jobs:
           if [ -n "$REQUESTED_PREFIXES" ]; then
             echo "value=$REQUESTED_PREFIXES" >> "$GITHUB_OUTPUT"
           else
-            printf -v selected '%02x' $((GITHUB_RUN_NUMBER % 256))
+            selected="$(python - <<'PY'
+          import os
+          alphabet = "234567ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+          number = int(os.environ["GITHUB_RUN_NUMBER"]) % (len(alphabet) ** 2)
+          print(alphabet[number // len(alphabet)] + alphabet[number % len(alphabet)])
+          PY
+          )"
             echo "value=$selected" >> "$GITHUB_OUTPUT"
           fi
 

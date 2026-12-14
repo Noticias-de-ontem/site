@@ -2,7 +2,8 @@
 
 `archive_progressive_enrichment.py` recupera gradualmente as capturas
 representativas do dataset público `MaNmAxImO/arquivo-pt-capture-index`.
-Cada execução lê um ou mais prefixos de digest, processa apenas um número
+Cada execução lê um ou mais prefixos de digest Base32 (dois caracteres do
+alfabeto `234567ABCDEFGHIJKLMNOPQRSTUVWXYZ`), processa apenas um número
 limitado de linhas vencidas e publica uma parte imutável em
 `processing_state/prefix=XX/part=RUN_ID.parquet`.
 
@@ -38,9 +39,9 @@ publicação.
 
 O workflow [archive_progressive_enrichment.yml](../.github/workflows/archive_progressive_enrichment.yml)
 processa um prefixo por execução, por ordem determinística baseada no número da
-execução, e aceita prefixos explícitos numa execução manual. Com oito execuções
-agendadas por dia, cada prefixo volta a ser visitado aproximadamente a cada 32
-dias. O dataset ainda
+execução, e aceita prefixos explícitos numa execução manual. O índice contém
+1 024 prefixos Base32; com oito execuções agendadas por dia, cada prefixo volta
+a ser visitado aproximadamente a cada 128 dias. O dataset ainda
 pode não existir durante a preparação inicial; nesse caso o comando termina
 sem erro e tenta novamente no agendamento seguinte.
 

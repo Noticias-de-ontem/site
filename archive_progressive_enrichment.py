@@ -37,7 +37,8 @@ STATE_TYPES = (
     ("title", "VARCHAR"), ("summary", "VARCHAR"), ("error", "VARCHAR"),
     ("updated_at", "VARCHAR"),
 )
-PREFIX_RE = re.compile(r"^[0-9a-f]{2}$")
+PREFIX_ALPHABET = "234567ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+PREFIX_RE = re.compile(rf"^[{PREFIX_ALPHABET}]{{2}}$")
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")
 NON_NEWS_MIME_PREFIXES = ("image/", "audio/", "video/", "font/")
 NON_NEWS_MIMES = {
@@ -150,11 +151,11 @@ def _token():
 
 
 def _prefixes(value):
-    values = [part.strip().lower() for part in str(value or "").split(",") if part.strip()]
+    values = [part.strip().upper() for part in str(value or "").split(",") if part.strip()]
     if not values:
-        raise ValueError("Indica pelo menos um prefixo hexadecimal (por exemplo, 00 ou 00,01).")
+        raise ValueError("Indica pelo menos um prefixo Base32 de dois caracteres (por exemplo, 22 ou 22,2A).")
     if any(not PREFIX_RE.fullmatch(part) for part in values):
-        raise ValueError("Os prefixos têm de ter exatamente dois caracteres hexadecimais.")
+        raise ValueError("Os prefixos têm de usar dois caracteres do alfabeto Base32 do índice.")
     return list(dict.fromkeys(values))
 
 
@@ -431,7 +432,7 @@ def _upload_state_files(api, dataset, prefixes, output_dir, run_id):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", default=os.getenv("HF_DATASET", DATASET))
-    parser.add_argument("--prefixes", default=os.getenv("HF_PREFIXES", "00"))
+    parser.add_argument("--prefixes", default=os.getenv("HF_PREFIXES", "22"))
     parser.add_argument("--max-items", type=int, default=int(os.getenv("HF_MAX_ITEMS", "10000")))
     parser.add_argument("--pause", type=float, default=float(os.getenv("HF_REPLAY_PAUSE", "1.0")))
     parser.add_argument("--workers", type=int, default=int(os.getenv("HF_REPLAY_WORKERS", "1")),
