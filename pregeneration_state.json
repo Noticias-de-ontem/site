@@ -107,12 +107,23 @@
             "J'accuse…! de Émile Zola expõe o Caso Dreyfus.",
             "Firmado o Tratado de Madri, documento que definiu grande parte do território brasileiro.",
             "Assinada a Convenção sobre Armas Químicas (CWC).",
-            "Aprovado o segundo impeachment do presidente dos Estados Unidos Donald Trump sob acusação de incitamento à insurreição após invasão do Capitólio."
+            "Aprovado o segundo impeachment do presidente dos Estados Unidos Donald Trump sob acusação de incitamento à insurreição após invasão do Capitólio.",
+            "Um sismo atinge El Salvador, matando mais de 800 pessoas.",
+            "Logo após a decolagem, o voo Air Florida 90, um jato Boeing 737, colide com a ponte da 14th Street em Washington, D.C. e cai no rio Potomac, matando 78 pessoas incluindo quatro motoristas.",
+            "Confederação do Equador: Frei Caneca é fuzilado diante dos muros do Forte de São Tiago das Cinco Pontas, Recife, Pernambuco."
         ]
     },
     "pt": {
         "last_generated_month": "2027-01",
         "updated_at": "2026-11-22T18:36:42.034909",
-        "new_entries_added": true
+        "new_entries_added": true,
+        "incomplete_review_dates": {
+            "2027-01-13": {
+                "attempts": 1,
+                "status": "in_progress",
+                "updated_at": "2026-12-14T07:31:38.254309",
+                "reasons": []
+            }
+        }
     }
 }
