@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       prefixes:
-        description: "Digest prefixes to process (for example 22 or 22,2A; blank selects three Base32 prefixes by run number)"
+        description: "Digest prefixes to process (for example 22 or 22,2A; blank selects two Base32 prefixes by run number)"
         required: false
         default: ""
         type: string
@@ -72,9 +72,9 @@ jobs:
           alphabet = "234567ABCDEFGHIJKLMNOPQRSTUVWXYZ"
           base = len(alphabet)
           count = base * base
-          start = (int(os.environ["GITHUB_RUN_NUMBER"]) * 3) % count
+          start = (int(os.environ["GITHUB_RUN_NUMBER"]) * 2) % count
           prefixes = []
-          for offset in range(3):
+          for offset in range(2):
               number = (start + offset) % count
               prefixes.append(alphabet[number // base] + alphabet[number % base])
           print(",".join(prefixes))
