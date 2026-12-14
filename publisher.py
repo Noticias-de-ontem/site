@@ -1259,6 +1259,20 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             primary.add(canonical)
             ordered.append(art)
     ordered.extend(alternatives)
+    # Rotate the starting point by calendar day so transient failures at the
+    # front of a large candidate set cannot starve the remaining captures.
+    # replay_state still skips completed or cooling-down snapshots, and no
+    # candidate is removed from the set eligible to later editions.
+    if ordered:
+        try:
+            rotation_step = max(1, int(os.environ.get("ARQUIVO_REPLAY_MAX_PER_EDITION", "12000")))
+        except ValueError:
+            rotation_step = 12000
+        rotation = (datetime.now().date().toordinal() * rotation_step) % len(ordered)
+        if rotation:
+            ordered = ordered[rotation:] + ordered[:rotation]
+        print(f"[{lang}][Arquivo.pt] Início rotativo da pesquisa: {rotation}/{len(ordered)} candidatos.",
+              flush=True)
     print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
           f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
     from itertools import chain
