@@ -67,7 +67,7 @@ jobs:
         run: >-
           python archive_semantic_index.py
           --root archive_cdxj
-          --max-articles "${{ inputs.max_articles || '1000' }}"
+          --max-articles "${{ inputs.max_articles || '14000' }}"
           --batch-size 8
           --threads 1
 

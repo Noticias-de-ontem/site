@@ -10,8 +10,11 @@ prefixes and a bounded number of due rows, then uploads the corresponding
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
+import threading
 import tempfile
 import time
 import uuid
@@ -36,6 +39,100 @@ STATE_TYPES = (
 )
 PREFIX_RE = re.compile(r"^[0-9a-f]{2}$")
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")
+NON_NEWS_MIME_PREFIXES = ("image/", "audio/", "video/", "font/")
+NON_NEWS_MIMES = {
+    "application/javascript", "application/x-javascript", "application/wasm",
+    "text/css", "text/javascript",
+}
+UNSUPPORTED_MIME_PREFIXES = (
+    "application/pdf", "application/msword",
+    "application/vnd.openxmlformats-officedocument/",
+)
+MAX_REPLAY_BYTES = max(
+    64 * 1024,
+    int(os.getenv("ARQUIVO_REPLAY_HTML_MAX_BYTES", str(2 * 1024 * 1024))),
+)
+_REPLAY_THREADS = threading.local()
+
+
+class _RateLimiter:
+    """Keep replay request starts below the configured service-safe rate."""
+
+    def __init__(self, requests_per_second):
+        self.interval = 1.0 / max(0.1, min(4.0, float(requests_per_second)))
+        self.lock = threading.Lock()
+        self.next_start = 0.0
+
+    def wait(self):
+        with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next_start)
+            self.next_start = start + self.interval
+        delay = start - now
+        if delay > 0:
+            time.sleep(delay)
+
+
+def _session():
+    session = getattr(_REPLAY_THREADS, "session", None)
+    if session is None:
+        import requests
+
+        session = requests.Session()
+        session.headers.update({
+            "User-Agent": "NoticiasDeOntemArchiveIndexer/1.0 (+https://github.com/Noticias-de-ontem/site)",
+        })
+        _REPLAY_THREADS.session = session
+    return session
+
+
+def _read_replay_response(response, max_bytes=MAX_REPLAY_BYTES):
+    body = bytearray()
+    for chunk in response.iter_content(chunk_size=64 * 1024):
+        if not chunk:
+            continue
+        remaining = max_bytes - len(body)
+        body.extend(chunk[:remaining])
+        if len(chunk) >= remaining or len(body) >= max_bytes:
+            break
+    return bytes(body)
+
+
+def _fetch_bulk_page(item, limiter):
+    """Fetch one representative without retaining its full body in disk cache."""
+    import requests
+    from archive_news_index import ArchiveNewsIndex
+    from archive_page import extract_article
+
+    stamp = str(item.get("captured_at") or item.get("timestamp") or "")
+    url = str(item.get("url") or "")
+    if not re.fullmatch(r"\d{14}", stamp) or not url:
+        return None, "invalid_capture_reference"
+    base = "https://arquivo.pt/noFrame/replay/"
+    session = _session()
+    last_error = "no_article"
+    # The raw replay avoids rewriting links/assets. Fall back to the normal
+    # replay only when valid HTML did not yield an article from the raw body.
+    for replay_url in (f"{base}{stamp}id_/{url}", f"{base}{stamp}/{url}"):
+        limiter.wait()
+        try:
+            with session.get(replay_url, timeout=(6, 20), stream=True) as response:
+                if response.status_code != 200:
+                    last_error = f"http_{response.status_code}"
+                    return None, last_error
+                raw = _read_replay_response(response)
+            page = extract_article(
+                raw, url, stamp, item.get("domain", ""), max_bytes=MAX_REPLAY_BYTES,
+            )
+            if page:
+                return ArchiveNewsIndex.describe(page), ""
+            last_error = "no_article"
+        except requests.RequestException as exc:
+            last_error = type(exc).__name__
+            # Defer transient network failures to the next backoff window.
+            if replay_url.endswith(f"{stamp}id_/{url}"):
+                return None, last_error
+    return None, last_error
 
 
 def _token():
@@ -167,11 +264,13 @@ def _select_due(con, rep_paths, state_paths, limit, now):
     has_state = _prepare_latest_state(con, state_paths)
     state_join = "LEFT JOIN latest_state AS s ON s.digest=r.digest" if has_state else ""
     where = (
-        f"WHERE s.digest IS NULL OR (s.state NOT IN ('validated','retrieved','conflict','no_article','non_news') AND s.retry_at <= {int(now)})"
+        f"WHERE s.digest IS NULL OR (s.state NOT IN ('validated','retrieved','conflict','no_article','non_news','unsupported') AND s.retry_at <= {int(now)})"
         if has_state else "WHERE TRUE"
     )
+    previous_attempts = "coalesce(s.attempts,0)" if has_state else "0"
     return con.execute(f"""
-        SELECT r.digest, r.source_file, r.byte_offset, r.captured_at, r.url, r.mime
+        SELECT r.digest, r.source_file, r.byte_offset, r.captured_at, r.url, r.mime,
+               {previous_attempts} AS previous_attempts
         FROM {source} AS r
         {state_join}
         {where}
@@ -199,7 +298,7 @@ def _write_state_part(con, output_path, updates):
 
 
 def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
-                   run_id, news_db=None):
+                   run_id, news_db=None, workers=1, requests_per_second=1.0):
     import duckdb
 
     reps, state_paths = _remote_files(api, dataset, prefix)
@@ -218,57 +317,88 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
             print(f"[Enriquecimento] Prefixo {prefix}: nenhum digest pendente neste momento.", flush=True)
             con.close()
             return 0
-        try:
-            from publisher import fetch_archive_page
-        except Exception as exc:
-            con.close()
-            raise RuntimeError(f"Não foi possível carregar o recuperador Arquivo.pt: {exc}") from exc
         from archive_news_index import ArchiveNewsIndex
 
         news_index = ArchiveNewsIndex(news_db) if news_db else None
+        workers = max(1, min(16, int(workers)))
+        if workers == 1 and pause > 0:
+            requests_per_second = min(float(requests_per_second), 1.0 / float(pause))
+        limiter = _RateLimiter(requests_per_second)
         updates = []
-        for number, (digest, source_file, byte_offset, captured_at, url, mime) in enumerate(rows, 1):
-            if number > 1 and pause:
-                time.sleep(pause)
-            item = {"digest": digest, "source_file": source_file, "byte_offset": byte_offset,
-                    "captured_at": captured_at, "timestamp": captured_at, "url": url, "mime": mime,
-                    "domain": urlsplit(url).hostname or ""}
-            previous_attempts = 0
-            if local_state_paths:
-                previous_attempts = int(con.execute(
-                    "SELECT coalesce(attempts,0) FROM latest_state WHERE digest=? LIMIT 1",
-                    [digest]).fetchone()[0] or 0)
-            attempts = previous_attempts + 1
-            try:
-                page, status = fetch_archive_page(item)
-            except Exception as exc:
-                page, status = None, type(exc).__name__
-            if page:
-                article_key = ""
-                if news_index:
+        window_size = workers * 2
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for start in range(0, len(rows), window_size):
+                window = rows[start:start + window_size]
+                prepared = []
+                fetch_jobs = []
+                for (digest, source_file, byte_offset, captured_at, url, mime,
+                     previous_attempts) in window:
+                    item = {"digest": digest, "source_file": source_file,
+                            "byte_offset": byte_offset, "captured_at": captured_at,
+                            "timestamp": captured_at, "url": url, "mime": mime,
+                            "domain": urlsplit(url).hostname or ""}
+                    attempts = int(previous_attempts or 0) + 1
+                    base_mime = str(mime or "").split(";", 1)[0].strip().lower()
+                    if (base_mime.startswith(NON_NEWS_MIME_PREFIXES)
+                            or base_mime in NON_NEWS_MIMES):
+                        prepared.append((item, attempts, None, "non_news"))
+                    elif base_mime.startswith(UNSUPPORTED_MIME_PREFIXES):
+                        prepared.append((item, attempts, None, "unsupported"))
+                    else:
+                        future = pool.submit(_fetch_bulk_page, item, limiter)
+                        fetch_jobs.append((item, attempts, future))
+
+                for item, attempts, future in fetch_jobs:
                     try:
-                        article_key = news_index.key_for(page["url"], page["archive_capture_at"])
-                        news_index.put_many([page])
+                        page, status = future.result()
                     except Exception as exc:
-                        # The replay result is still useful even if optional
-                        # local fact persistence is unavailable.
-                        print(f"[Enriquecimento] Digest {digest[:12]}: falha a guardar factos ({type(exc).__name__}).", flush=True)
-                article_key = str(article_key or "")
-                page_state = {
-                    "metadata_available": "validated",
-                    "conflict": "conflict",
-                }.get(str(page.get("source_date_status") or ""), "retrieved")
-                updates.append(_state_row(
-                    item, page_state, attempts, 0, article_key=article_key,
-                    source_published_at=page.get("source_published_at", ""),
-                    title=page.get("title", ""), summary=page.get("summary", ""),
-                ))
-            else:
-                retry_at = _retry_after(status, attempts)
-                terminal = "no_article" if status == "no_article" else "unavailable"
-                updates.append(_state_row(item, terminal, attempts, retry_at, error=status))
-            if number % 25 == 0:
-                print(f"[Enriquecimento] Prefixo {prefix}: {number}/{len(rows)}", flush=True)
+                        page, status = None, type(exc).__name__
+                    prepared.append((item, attempts, page, status))
+
+                pages = [page for _item, _attempts, page, status in prepared
+                         if page and status != "non_news"]
+                persist_error = ""
+                if pages:
+                    if news_index:
+                        try:
+                            news_index.put_many(pages)
+                        except Exception as exc:
+                            persist_error = type(exc).__name__
+                            print(f"[Enriquecimento] Prefixo {prefix}: falha a guardar {len(pages)} factos ({persist_error}).", flush=True)
+                    else:
+                        persist_error = "fact_store_missing"
+
+                for item, attempts, page, status in prepared:
+                    if status == "non_news":
+                        updates.append(_state_row(item, "non_news", attempts - 1, 0,
+                                                  error="unsupported_media_type"))
+                    elif status == "unsupported":
+                        updates.append(_state_row(item, "unsupported", attempts - 1, 0,
+                                                  error="requires_document_parser"))
+                    elif page and not persist_error:
+                        article_key = news_index.key_for(page["url"], page["archive_capture_at"])
+                        page_state = {
+                            "metadata_available": "validated",
+                            "conflict": "conflict",
+                        }.get(str(page.get("source_date_status") or ""), "retrieved")
+                        updates.append(_state_row(
+                            item, page_state, attempts, 0, article_key=article_key,
+                            source_published_at=page.get("source_published_at", ""),
+                            title=page.get("title", ""), summary=page.get("summary", ""),
+                        ))
+                    elif page:
+                        updates.append(_state_row(
+                            item, "unavailable", attempts,
+                            _retry_after(persist_error, attempts), error=persist_error,
+                        ))
+                    else:
+                        retry_at = _retry_after(status, attempts)
+                        terminal = "no_article" if status == "no_article" else "unavailable"
+                        updates.append(_state_row(item, terminal, attempts, retry_at, error=status))
+                processed = min(start + len(window), len(rows))
+                print(f"[Enriquecimento] Prefixo {prefix}: {processed}/{len(rows)}", flush=True)
+        state_counts = Counter(row[6] for row in updates)
+        print(f"[Enriquecimento] Prefixo {prefix}: resultado por estado {dict(state_counts)}.", flush=True)
         out_path = temp_dir / "state.parquet"
         _write_state_part(con, out_path, updates)
         con.close()
@@ -300,8 +430,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", default=os.getenv("HF_DATASET", DATASET))
     parser.add_argument("--prefixes", default=os.getenv("HF_PREFIXES", "00"))
-    parser.add_argument("--max-items", type=int, default=int(os.getenv("HF_MAX_ITEMS", "5000")))
+    parser.add_argument("--max-items", type=int, default=int(os.getenv("HF_MAX_ITEMS", "10000")))
     parser.add_argument("--pause", type=float, default=float(os.getenv("HF_REPLAY_PAUSE", "1.0")))
+    parser.add_argument("--workers", type=int, default=int(os.getenv("HF_REPLAY_WORKERS", "1")),
+                        help="Máximo de pedidos Arquivo.pt em simultâneo (1–16).")
+    parser.add_argument("--requests-per-second", type=float,
+                        default=float(os.getenv("HF_REPLAY_REQUESTS_PER_SECOND", "4.0")),
+                        help="Limite global de início de pedidos por segundo (máximo 4).")
     parser.add_argument("--output-dir", type=Path, default=Path("progressive_state"))
     parser.add_argument("--run-id", default="", help="Identificador estável da execução e do shard publicado.")
     parser.add_argument("--news-db", type=Path, help="Opcional: índice factual local do runner.")
@@ -310,8 +445,10 @@ def main(argv=None):
     parser.add_argument("--upload-state", action="store_true",
                         help="Publicar os shards já existentes em --output-dir e terminar.")
     args = parser.parse_args(argv)
-    if args.max_items < 1 or args.pause < 0:
-        parser.error("--max-items tem de ser positivo e --pause não pode ser negativo.")
+    if (args.max_items < 1 or args.pause < 0 or args.workers < 1
+            or args.workers > 16 or args.requests_per_second <= 0
+            or args.requests_per_second > 4):
+        parser.error("--max-items tem de ser positivo, --pause não negativo, --workers entre 1 e 16 e --requests-per-second maior que 0 e até 4.")
     try:
         run_id = _resolve_run_id(args.output_dir, args.run_id, upload_state=args.upload_state)
     except (OSError, ValueError) as exc:
@@ -335,6 +472,7 @@ def main(argv=None):
         target = process_prefix(
             api, args.dataset, prefix, max_items=args.max_items, pause=args.pause,
             output_dir=args.output_dir, now=now, run_id=run_id, news_db=args.news_db,
+            workers=args.workers, requests_per_second=args.requests_per_second,
         )
         if target:
             total += 1

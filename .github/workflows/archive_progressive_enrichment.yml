@@ -11,15 +11,25 @@ on:
       max_items:
         description: "Maximum representatives this run replays per prefix"
         required: true
-        default: "5000"
+        default: "10000"
         type: string
       pause:
-        description: "Seconds between replay requests"
+        description: "Minimum delay in seconds between requests when workers=1"
         required: true
         default: "1"
         type: string
+      workers:
+        description: "Concurrent replay workers (1–16)"
+        required: true
+        default: "16"
+        type: string
+      requests_per_second:
+        description: "Global cap on replay request starts per second (maximum 4)"
+        required: true
+        default: "4"
+        type: string
   schedule:
-    - cron: "45 3 * * *"
+    - cron: "15 */3 * * *"
 
 concurrency:
   group: archive-progressive-enrichment
@@ -67,8 +77,10 @@ jobs:
           --dataset "$HF_DATASET"
           --prefixes "${{ steps.prefix.outputs.value }}"
           --run-id "${{ github.run_id }}"
-          --max-items "${{ inputs.max_items || '5000' }}"
+          --max-items "${{ inputs.max_items || '10000' }}"
           --pause "${{ inputs.pause || '1' }}"
+          --workers "${{ inputs.workers || '16' }}"
+          --requests-per-second "${{ inputs.requests_per_second || '4' }}"
           --output-dir "$RUNNER_TEMP/progressive-state"
           --news-db "$RUNNER_TEMP/archive-news/archive_news_metadata.sqlite"
           --skip-state-upload
@@ -88,7 +100,7 @@ jobs:
           python archive_semantic_index.py --root "$NEWS_ROOT" --download-model --skip-embeddings
           python archive_semantic_index.py \
             --root "$NEWS_ROOT" \
-            --max-articles "${{ inputs.max_items || '5000' }}" \
+            --max-articles "${{ inputs.max_items || '10000' }}" \
             --batch-size 8 \
             --threads 1
 
