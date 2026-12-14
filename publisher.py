@@ -1354,7 +1354,10 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
                     waiting = chain((entry,), waiting)
                     break
                 batch.append(entry)
-        batch.extend(islice(waiting, min(size, 100) if pending or batch else size))
+        # Keep each replay wave small even on a cold run. A single large batch
+        # can outlive the run time budget before the next budget check, leaving
+        # the remaining captures unprocessed until another execution.
+        batch.extend(islice(waiting, min(size, 100)))
         if not batch:
             if pending:
                 yield pending
