@@ -21,18 +21,22 @@ republishing the CDXJ records themselves.
   state, and page-processing state.
 - `digest_representatives/prefix=.../*.parquet`: one representative capture
   per distinct non-empty CDXJ content digest.
-- `processing_state/prefix=XX.parquet`: resumable replay outcomes for digest
-  representatives processed by the progressive enrichment workflow. These
-  rows contain request state, retry timing and (when available) extracted
+- `processing_state/prefix=XX/part=*.parquet`: immutable, resumable replay
+  outcomes for digest representatives processed by the progressive enrichment
+  workflow. Legacy `processing_state/prefix=XX.parquet` shards remain readable.
+  These rows contain request state, retry timing and (when available) extracted
   article metadata; they do not replace the complete capture inventory.
 
-  Replay states include `retrieved`, `validated`, `conflict`, `no_article` and
-  `unavailable`; they describe progressive processing, not editorial ranking.
+  Replay states include `retrieved`, `validated`, `conflict`, `no_article`,
+  `non_news`, `unsupported` and `unavailable`; they describe progressive
+  processing, not editorial ranking. States apply to a digest representative;
+  other captures with that digest inherit the same result through a digest join.
 
 `digest_state` describes only digest identification: `identified`, `duplicate`,
 or `invalid`. `page_state` is `pending`, `duplicate`, or `invalid`; it does not
 claim that a page has been recovered, is a news article, or has a verified
-publication date. Those facts belong in the separate verified-news dataset.
+publication date. Those facts belong in the replay state and the separate
+verified-news dataset.
 
 The dataset contains capture metadata and references only. It does not contain
 the CDXJ source files, full article text, or photographs. A digest identifies
