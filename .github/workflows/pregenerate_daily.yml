@@ -138,10 +138,26 @@ jobs:
             git rebase --abort 2>/dev/null || true
             git fetch origin "$GITHUB_REF_NAME"
             if ! git rebase "origin/$GITHUB_REF_NAME"; then
-              git rebase --abort 2>/dev/null || true
-              sleep 3
-              continue
+              conflicts="$(git diff --name-only --diff-filter=U)"
+              if [[ "$conflicts" != "pending_posts.json" ]]; then
+                git rebase --abort 2>/dev/null || true
+                sleep 3
+                continue
+              fi
+              git show :1:pending_posts.json > "$RUNNER_TEMP/queue-base.json"
+              git show :2:pending_posts.json > "$RUNNER_TEMP/queue-current.json"
+              git show :3:pending_posts.json > "$RUNNER_TEMP/queue-generated.json"
+              python scripts/merge_pending_posts.py \
+                --base "$RUNNER_TEMP/queue-base.json" \
+                --current "$RUNNER_TEMP/queue-current.json" \
+                --generated "$RUNNER_TEMP/queue-generated.json" \
+                --output pending_posts.json
+              git add pending_posts.json
+              GIT_EDITOR=true git rebase --continue
             fi
+            python -u build_site.py
+            git add -- review_pt.html
+            if ! git diff --cached --quiet; then git commit --amend --no-edit; fi
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
             sleep 3
           done
