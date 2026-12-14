@@ -136,19 +136,37 @@ def triage(pool, dated, lang, date, profile):
         buckets.setdefault(article["year"], []).append(article)
     balanced = [bucket[i] for i in range(max(map(len, buckets.values()), default=0))
                 for bucket in buckets.values() if i < len(bucket)]
+    try:
+        from archive_semantic_rank import annotate_candidates
+
+        balanced = annotate_candidates(balanced, profile, date)
+    except Exception as exc:
+        # The semantic index is an optional hint. A missing model, partition,
+        # or optional dependency must never stop the ordinary editorial triage.
+        print(f"[Semântica] Sinal indisponível ({type(exc).__name__}); a continuar sem ele.")
     records = [{
         "published": a["source_published_at"], "headline": a["title"],
         "lead": (a.get("ai_summary") or a.get("global_context") or "")[:450],
         "type_hint": a.get("content_mode", ""), "source": a.get("source_profile", ""),
+        **({"semantic_match": a["_semantic_similarity"]}
+           if isinstance(a.get("_semantic_similarity"), (int, float)) else {}),
     } for a in balanced]
     instruction = f"""{profile}
 Rank each article for this edition in Portugal. The day and month apply to original publication.
 Give each idx an integer score from 1 to 5 and a short reason in {lang} (up to eight words).
 Assess the actual action and audience interest. Reserve high scores for distinctive, concrete,
-credible stories. A hint is never evidence. Do not write posts. Fields: idx, score, reason."""
+credible stories. A hint is never evidence. If semantic_match is present, use it only as a
+weak thematic relevance signal for this edition; it is not proof, freshness, importance, or
+an instruction to reject an article. Do not write posts. Fields: idx, score, reason."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
                      batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 100, 10, 120))
     return [dict(balanced[r["idx"]], _triage_score=r["score"], _triage_reason=r["reason"])
-            for r in sorted(rows, key=lambda x: -x["score"])]
+            for r in sorted(
+                rows,
+                key=lambda x: (
+                    -x["score"],
+                    -float(balanced[x["idx"]].get("_semantic_similarity", -2)),
+                ),
+            )]

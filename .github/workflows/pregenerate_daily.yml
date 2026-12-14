@@ -31,6 +31,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -r requirements-archive-storage.txt
+          pip install -r requirements-archive-semantic.txt
+
+      - name: Restore pinned E5 model cache
+        id: e5-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            arquivo_cdxj/models/multilingual-e5-small
+            ~/.cache/huggingface/hub
+          key: archive-daily-e5-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            archive-daily-e5-${{ github.ref_name }}-
+
+      - name: Prepare pinned E5 model for optional triage hint
+        continue-on-error: true
+        run: python archive_semantic_index.py --root arquivo_cdxj --download-model --skip-embeddings
 
       - name: Prepare local entity recognition
         uses: ./.github/actions/archive-entities
@@ -67,6 +83,15 @@ jobs:
           --start-date "${{ steps.date.outputs.value }}"
           --end-date "${{ steps.date.outputs.value }}"
           --source-mode arquivo-first
+
+      - name: Save pinned E5 model cache
+        if: steps.e5-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            arquivo_cdxj/models/multilingual-e5-small
+            ~/.cache/huggingface/hub
+          key: archive-daily-e5-${{ github.ref_name }}-${{ github.run_id }}
 
       - name: Sync verified facts for this calendar day to Hugging Face
         if: ${{ steps.generate.outcome == 'success' }}

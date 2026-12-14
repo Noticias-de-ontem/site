@@ -55,11 +55,33 @@ python archive_semantic_index.py --root D:\arquivo_cdxj --skip-embeddings --uplo
 
 O workflow [.github/workflows/archive_semantic_index.yml](../.github/workflows/archive_semantic_index.yml) restaura os dados persistentes, calcula vetores pendentes e envia somente as partições atualizadas. Corre semanalmente e também pode ser iniciado manualmente. A geração diária sincroniza os factos do dia que acabou de processar.
 
+## Utilização no triage diário
+
+Quando as dependências opcionais e o modelo fixado estão disponíveis, o triage
+diário lê os vetores já publicados para as partições do dia e ano de cada
+candidata. Para páginas verificadas que ainda não têm vetor, calcula um vetor
+temporário em lotes pequenos. A consulta é construída novamente para cada
+edição a partir do perfil editorial e da data-alvo, e cada candidata recebe
+apenas um valor transitório `semantic_match` entre a candidata e esse contexto.
+
+Esse valor é uma pista temática fraca: não prova a notícia, não mede a
+atualidade ou a importância da pessoa envolvida e não substitui uma fonte de
+acontecimentos atuais. É enviado ao triage como contexto auxiliar e serve para
+desempatar resultados com a mesma pontuação; não elimina candidatos e não é
+guardado como classificação editorial. Os vetores e os seus bytes nunca entram
+nos prompts de redação nem nas publicações.
+
+Se o dataset, uma partição, o modelo ou a rede não estiverem disponíveis, o
+triage continua com a avaliação editorial habitual. A geração diária prepara
+o modelo E5 em CPU e usa cache do GitHub Actions, mas a semântica continua a
+ser uma melhoria opcional e limitada por blocos para caber num computador com
+8 GB de RAM.
+
 ## Limites atuais
 
 - O enriquecimento só cobre artigos já recuperados e com data original validada. O inventário completo de capturas mantém-se separado.
 - A deduplicação semântica usa URL canónico e data original. O digest CDXJ não substitui a validação do conteúdo ou da data.
-- A proximidade semântica serve para recuperar candidatos. Preferências editoriais, contexto atual e decisão de publicação continuam a ser calculados por edição.
+- A proximidade semântica serve como pista auxiliar no triage diário. Preferências editoriais, contexto atual e decisão de publicação continuam a ser calculados por edição; acontecimentos realmente atuais precisam de uma fonte atualizada.
 - O processamento semântico funciona no runner gratuito do GitHub Actions e persiste os checkpoints nas próprias partições Parquet. O computador local pode ser usado para execução manual, com limites de memória reduzidos.
 
 ## Inventário global de digests
