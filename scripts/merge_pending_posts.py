@@ -30,9 +30,13 @@ def _equal(left: Any, right: Any) -> bool:
     return left == right
 
 
+def _copy(value: Any) -> Any:
+    return MISSING if value is MISSING else deepcopy(value)
+
+
 def _identity(value: Any) -> str:
     if isinstance(value, dict):
-        for field in ("id", "article_url", "url"):
+        for field in ("id", "article_url", "source_url", "date_source_url", "url"):
             if value.get(field):
                 return f"{field}:{value[field]}"
     return "json:" + json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -46,11 +50,11 @@ def _indexed(values: list[Any]) -> dict[str, Any] | None:
 def _merge(base: Any, current: Any, generated: Any) -> Any:
     """Apply non-conflicting generated edits while preferring newer remote edits."""
     if _equal(generated, base):
-        return deepcopy(current)
+        return _copy(current)
     if _equal(current, base):
-        return deepcopy(generated)
+        return _copy(generated)
     if _equal(current, generated):
-        return deepcopy(current)
+        return _copy(current)
     if base is not MISSING and current is MISSING:
         return MISSING
     if base is not MISSING and generated is MISSING:
@@ -99,7 +103,7 @@ def _merge(base: Any, current: Any, generated: Any) -> Any:
 
     # Conflicting scalar edits and unidentifiable collections keep the remote
     # value, preserving the latest approval/editorial decision.
-    return deepcopy(current)
+    return _copy(current)
 
 
 def main() -> None:
