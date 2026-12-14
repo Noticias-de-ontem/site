@@ -78,6 +78,7 @@ jobs:
           # Bound live replay work per edition. Successfully processed snapshots
           # are cached; remaining records stay eligible in later runs.
           ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
+          ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "5400"
         run: >-
           python -u pregenerator.py --lang pt
           --start-date "${{ steps.date.outputs.value }}"

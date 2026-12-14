@@ -1295,6 +1295,11 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
         run_limit = max(1, int(os.environ.get("ARQUIVO_REPLAY_MAX_PER_EDITION", "12000")))
     except ValueError:
         run_limit = 12000
+    try:
+        time_limit = max(60, int(os.environ.get("ARQUIVO_REPLAY_TIME_BUDGET_SECONDS", "5400")))
+    except ValueError:
+        time_limit = 5400
+    replay_started = time.monotonic()
     pending = list(known)
     wanted = f"{month:02d}-{day:02d}"
     # Fresh runners may know verified facts from the public HF dataset without
@@ -1305,12 +1310,17 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
         for article in known
     }
     processed = deferred = replayed = 0
+    stop_reason = ""
 
     def unseen():
-        nonlocal processed, deferred, replayed
+        nonlocal processed, deferred, replayed, stop_reason
         ordered_iter = iter(ordered)
         while True:
             if replayed >= run_limit:
+                stop_reason = f"limite de {run_limit} capturas novas"
+                return
+            if time.monotonic() - replay_started >= time_limit:
+                stop_reason = f"limite de {time_limit} segundos"
                 return
             block = {}
             for candidate in islice(ordered_iter, min(900, run_limit - replayed)):
@@ -1348,8 +1358,8 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
         if not batch:
             if pending:
                 yield pending
-            if replayed >= run_limit:
-                print(f"[Arquivo.pt] Limite desta execução atingido: {replayed} novas capturas recuperadas; "
+            if stop_reason:
+                print(f"[Arquivo.pt] {stop_reason} atingido após {replayed} novas capturas recuperadas; "
                       "as restantes continuam elegíveis para execuções futuras.", flush=True)
             print(f"[Arquivo.pt] {processed} capturas já analisadas, {deferred} adiadas para nova tentativa.")
             return
