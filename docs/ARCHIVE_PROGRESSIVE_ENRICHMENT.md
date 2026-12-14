@@ -3,13 +3,22 @@
 `archive_progressive_enrichment.py` recupera gradualmente as capturas
 representativas do dataset público `MaNmAxImO/arquivo-pt-capture-index`.
 Cada execução lê um ou mais prefixos de digest, processa apenas um número
-limitado de linhas vencidas e atualiza o shard correspondente em
-`processing_state/prefix=XX.parquet`.
+limitado de linhas vencidas e publica uma parte imutável em
+`processing_state/prefix=XX/part=RUN_ID.parquet`.
 
 O limite de uma execução controla memória, tempo e ritmo das chamadas. O valor
 predefinido é 5 000 representantes por execução, com uma pausa de um segundo
 entre pedidos de replay. Não é um limite permanente de notícias elegíveis: os
 restantes digests continuam no dataset e serão tratados em execuções posteriores.
+
+Cada execução tem um `run-id` estável. O workflow usa o identificador da própria
+execução do GitHub e passa-o tanto ao processamento como ao upload posterior.
+Quando o script é usado manualmente, pode receber `--run-id`; sem esse argumento
+gera um identificador único e guarda-o em `.run-id` dentro de `--output-dir`, para
+que uma segunda chamada com `--upload-state` publique exatamente a mesma parte.
+As partes anteriores não são sobrescritas nem compactadas automaticamente.
+Ao consultar um prefixo, o DuckDB lê todas as partes desse prefixo e considera
+apenas o estado mais recente de cada digest pelo campo `updated_at`.
 
 Os estados persistidos incluem `retrieved`, `validated`, `conflict`,
 `no_article` e `unavailable`, o número de tentativas, a próxima data de

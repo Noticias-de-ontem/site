@@ -14,6 +14,7 @@ import os
 import re
 import tempfile
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -34,6 +35,7 @@ STATE_TYPES = (
     ("updated_at", "VARCHAR"),
 )
 PREFIX_RE = re.compile(r"^[0-9a-f]{2}$")
+RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")
 
 
 def _token():
@@ -71,15 +73,24 @@ def _remote_files(api, dataset, prefix):
         name = type(exc).__name__
         if "NotFound" in name or "Repository" in name or "HTTP" in name:
             print(f"[Enriquecimento] Dataset {dataset} ainda não está disponível ({name}); a adiar.", flush=True)
-            return (), None
+            return (), ()
         raise
     reps = tuple(sorted(
         item for item in files
         if item.startswith(f"digest_representatives/prefix={prefix}/")
         and item.endswith(".parquet")
     ))
-    state = next((item for item in files if item == f"processing_state/prefix={prefix}.parquet"), None)
-    return reps, state
+    # New runs append immutable parts. Keep recognizing the original single
+    # shard so a dataset created by an older revision remains resumable.
+    state_paths = sorted(
+        item for item in files
+        if item.startswith(f"processing_state/prefix={prefix}/part=")
+        and item.endswith(".parquet")
+    )
+    legacy = f"processing_state/prefix={prefix}.parquet"
+    if legacy in files:
+        state_paths.insert(0, legacy)
+    return reps, tuple(state_paths)
 
 
 def _download(api, dataset, filename, directory):
@@ -93,6 +104,20 @@ def _download(api, dataset, filename, directory):
 
 def _now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _resolve_run_id(output_dir, supplied, *, upload_state):
+    value = str(supplied or os.getenv("HF_RUN_ID") or os.getenv("GITHUB_RUN_ID") or "").strip()
+    marker = Path(output_dir) / ".run-id"
+    if not value and upload_state and marker.is_file():
+        value = marker.read_text(encoding="utf-8").strip()
+    if not value:
+        value = "manual-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:12]
+        Path(output_dir).mkdir(parents=True, exist_ok=True)
+        marker.write_text(value + "\n", encoding="utf-8")
+    if not RUN_ID_RE.fullmatch(value):
+        raise ValueError("O run-id só pode conter letras, números, '.', '_' e '-'.")
+    return value
 
 
 def _retry_after(status, attempts):
@@ -117,24 +142,34 @@ def _state_row(row, state, attempts, retry_at, *, article_key="", source_publish
     )
 
 
-def _existing_state(con, state_path):
-    if not state_path:
-        return None
-    # The state is queried in DuckDB rather than loaded into Python, so a
-    # prefix may grow without making the runner's memory grow with it.
-    return _quote(state_path)
+def _prepare_latest_state(con, state_paths):
+    """Create a bounded DuckDB view with the newest row for each digest."""
+    con.execute("DROP VIEW IF EXISTS latest_state")
+    if not state_paths:
+        return False
+    paths = ", ".join(_quote(path) for path in state_paths)
+    columns = ", ".join(STATE_COLUMNS)
+    con.execute(f"""
+        CREATE TEMP VIEW latest_state AS
+        SELECT {columns} FROM (
+            SELECT {columns}, row_number() OVER (
+                PARTITION BY digest ORDER BY updated_at DESC
+            ) AS state_rank
+            FROM read_parquet([{paths}])
+        ) WHERE state_rank=1
+    """)
+    return True
 
 
-def _select_due(con, rep_paths, state_path, limit, now):
+def _select_due(con, rep_paths, state_paths, limit, now):
     reps = ", ".join(_quote(path) for path in rep_paths)
     source = f"read_parquet([{reps}])"
-    state_join = ""
-    where = ""
-    if state_path:
-        state_join = f"LEFT JOIN read_parquet({_quote(state_path)}) AS s ON s.digest=r.digest"
-        where = f"WHERE s.digest IS NULL OR (s.state NOT IN ('validated','retrieved','conflict','no_article','non_news') AND s.retry_at <= {int(now)})"
-    else:
-        where = "WHERE TRUE"
+    has_state = _prepare_latest_state(con, state_paths)
+    state_join = "LEFT JOIN latest_state AS s ON s.digest=r.digest" if has_state else ""
+    where = (
+        f"WHERE s.digest IS NULL OR (s.state NOT IN ('validated','retrieved','conflict','no_article','non_news') AND s.retry_at <= {int(now)})"
+        if has_state else "WHERE TRUE"
+    )
     return con.execute(f"""
         SELECT r.digest, r.source_file, r.byte_offset, r.captured_at, r.url, r.mime
         FROM {source} AS r
@@ -145,7 +180,8 @@ def _select_due(con, rep_paths, state_path, limit, now):
     """).fetchall()
 
 
-def _merge_state(con, state_path, output_path, updates):
+def _write_state_part(con, output_path, updates):
+    """Write only this run's outcomes; prior parts remain immutable."""
     schema = ", ".join(f"{name} {kind}" for name, kind in STATE_TYPES)
     marks = ",".join("?" for _ in STATE_COLUMNS)
     con.execute(f"CREATE OR REPLACE TEMP TABLE updates ({schema})")
@@ -154,40 +190,30 @@ def _merge_state(con, state_path, output_path, updates):
             f"INSERT INTO updates VALUES ({marks})",
             updates[start:start + 500],
         )
-    if state_path:
-        old = f"SELECT {', '.join(STATE_COLUMNS)} FROM read_parquet({_quote(state_path)})"
-    else:
-        old = "SELECT " + ", ".join(
-            f"CAST(NULL AS {kind}) AS {name}" for name, kind in STATE_TYPES
-        ) + " WHERE FALSE"
     output_parent = Path(output_path).parent
     output_parent.mkdir(parents=True, exist_ok=True)
     con.execute(f"""
-        COPY (
-            SELECT {', '.join(STATE_COLUMNS)} FROM (
-                SELECT {', '.join(STATE_COLUMNS)},
-                       row_number() OVER (PARTITION BY digest ORDER BY updated_at DESC) AS rn
-                FROM ({old} UNION ALL SELECT {', '.join(STATE_COLUMNS)} FROM updates)
-            ) WHERE rn=1
-        ) TO {_quote(output_path)} (FORMAT PARQUET, COMPRESSION ZSTD)
+        COPY (SELECT {', '.join(STATE_COLUMNS)} FROM updates)
+        TO {_quote(output_path)} (FORMAT PARQUET, COMPRESSION ZSTD)
     """)
 
 
-def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now, news_db=None):
+def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
+                   run_id, news_db=None):
     import duckdb
 
-    reps, remote_state = _remote_files(api, dataset, prefix)
+    reps, state_paths = _remote_files(api, dataset, prefix)
     if not reps:
         print(f"[Enriquecimento] Prefixo {prefix}: nenhuma partição encontrada; a adiar.", flush=True)
         return 0
     with tempfile.TemporaryDirectory(prefix=f"archive-enrich-{prefix}-") as temp:
         temp_dir = Path(temp)
         rep_paths = [_download(api, dataset, name, temp_dir) for name in reps]
-        state_path = _download(api, dataset, remote_state, temp_dir) if remote_state else None
+        local_state_paths = tuple(_download(api, dataset, path, temp_dir) for path in state_paths)
         con = duckdb.connect(":memory:")
         con.execute("SET memory_limit='128MB'")
         con.execute("SET threads=1")
-        rows = _select_due(con, rep_paths, state_path, max_items, now)
+        rows = _select_due(con, rep_paths, local_state_paths, max_items, now)
         if not rows:
             print(f"[Enriquecimento] Prefixo {prefix}: nenhum digest pendente neste momento.", flush=True)
             con.close()
@@ -208,9 +234,9 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now, n
                     "captured_at": captured_at, "timestamp": captured_at, "url": url, "mime": mime,
                     "domain": urlsplit(url).hostname or ""}
             previous_attempts = 0
-            if state_path:
+            if local_state_paths:
                 previous_attempts = int(con.execute(
-                    f"SELECT coalesce(attempts,0) FROM read_parquet({_quote(state_path)}) WHERE digest=? LIMIT 1",
+                    "SELECT coalesce(attempts,0) FROM latest_state WHERE digest=? LIMIT 1",
                     [digest]).fetchone()[0] or 0)
             attempts = previous_attempts + 1
             try:
@@ -244,24 +270,25 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now, n
             if number % 25 == 0:
                 print(f"[Enriquecimento] Prefixo {prefix}: {number}/{len(rows)}", flush=True)
         out_path = temp_dir / "state.parquet"
-        _merge_state(con, state_path, out_path, updates)
+        _write_state_part(con, out_path, updates)
         con.close()
-        target = Path(output_dir) / f"prefix={prefix}.parquet"
+        target = Path(output_dir) / f"prefix={prefix}" / f"part={run_id}.parquet"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(out_path.read_bytes())
         print(f"[Enriquecimento] Prefixo {prefix}: {len(updates)} resultados preparados.", flush=True)
         return target
 
 
-def _upload_state_files(api, dataset, prefixes, output_dir):
+def _upload_state_files(api, dataset, prefixes, output_dir, run_id):
     uploaded = 0
     for prefix in prefixes:
-        target = Path(output_dir) / f"prefix={prefix}.parquet"
+        target = Path(output_dir) / f"prefix={prefix}" / f"part={run_id}.parquet"
         if not target.is_file():
             print(f"[Enriquecimento] Estado local ausente para {prefix}; nada a publicar.", flush=True)
             continue
         api.upload_file(
-            path_or_fileobj=str(target), path_in_repo=f"processing_state/prefix={prefix}.parquet",
+            path_or_fileobj=str(target),
+            path_in_repo=f"processing_state/prefix={prefix}/part={run_id}.parquet",
             repo_id=dataset, repo_type="dataset", commit_message=f"Update replay state for digest prefix {prefix}",
         )
         uploaded += 1
@@ -276,6 +303,7 @@ def main(argv=None):
     parser.add_argument("--max-items", type=int, default=int(os.getenv("HF_MAX_ITEMS", "5000")))
     parser.add_argument("--pause", type=float, default=float(os.getenv("HF_REPLAY_PAUSE", "1.0")))
     parser.add_argument("--output-dir", type=Path, default=Path("progressive_state"))
+    parser.add_argument("--run-id", default="", help="Identificador estável da execução e do shard publicado.")
     parser.add_argument("--news-db", type=Path, help="Opcional: índice factual local do runner.")
     parser.add_argument("--skip-state-upload", action="store_true",
                         help="Guardar shards localmente para publicar depois dos factos e embeddings.")
@@ -284,6 +312,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.max_items < 1 or args.pause < 0:
         parser.error("--max-items tem de ser positivo e --pause não pode ser negativo.")
+    try:
+        run_id = _resolve_run_id(args.output_dir, args.run_id, upload_state=args.upload_state)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     prefixes = _prefixes(args.prefixes)
     try:
         from huggingface_hub import HfApi
@@ -295,19 +327,19 @@ def main(argv=None):
             return 0
         raise
     if args.upload_state:
-        _upload_state_files(api, args.dataset, prefixes, args.output_dir)
+        _upload_state_files(api, args.dataset, prefixes, args.output_dir, run_id)
         return 0
     total = 0
     now = int(time.time())
     for prefix in prefixes:
         target = process_prefix(
             api, args.dataset, prefix, max_items=args.max_items, pause=args.pause,
-            output_dir=args.output_dir, now=now, news_db=args.news_db,
+            output_dir=args.output_dir, now=now, run_id=run_id, news_db=args.news_db,
         )
         if target:
             total += 1
     if not args.skip_state_upload:
-        _upload_state_files(api, args.dataset, prefixes, args.output_dir)
+        _upload_state_files(api, args.dataset, prefixes, args.output_dir, run_id)
     print(f"[Enriquecimento] Total de shards gerados: {total}; restantes permanecem na fila.", flush=True)
     return 0
 

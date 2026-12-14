@@ -66,6 +66,7 @@ jobs:
           python archive_progressive_enrichment.py
           --dataset "$HF_DATASET"
           --prefixes "${{ steps.prefix.outputs.value }}"
+          --run-id "${{ github.run_id }}"
           --max-items "${{ inputs.max_items || '5000' }}"
           --pause "${{ inputs.pause || '1' }}"
           --output-dir "$RUNNER_TEMP/progressive-state"
@@ -109,5 +110,6 @@ jobs:
           python archive_progressive_enrichment.py
           --dataset "$HF_DATASET"
           --prefixes "${{ steps.prefix.outputs.value }}"
+          --run-id "${{ github.run_id }}"
           --output-dir "$RUNNER_TEMP/progressive-state"
           --upload-state
