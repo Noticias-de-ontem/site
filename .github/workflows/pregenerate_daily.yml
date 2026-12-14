@@ -136,6 +136,7 @@ jobs:
           cd "$RUNNER_TEMP/editorial"
           for attempt in 1 2 3; do
             git rebase --abort 2>/dev/null || true
+            git restore --worktree -- .
             git fetch origin "$GITHUB_REF_NAME"
             if ! git rebase "origin/$GITHUB_REF_NAME"; then
               conflicts="$(git diff --name-only --diff-filter=U)"
@@ -153,9 +154,13 @@ jobs:
                 --generated "$RUNNER_TEMP/queue-generated.json" \
                 --output pending_posts.json
               git add pending_posts.json
-              GIT_EDITOR=true git rebase --continue
+              if ! GIT_EDITOR=true git rebase --continue; then
+                git rebase --abort 2>/dev/null || true
+                sleep 3
+                continue
+              fi
             fi
-            python -u build_site.py
+            python -u scripts/rebuild_review.py
             git add -- review_pt.html
             if ! git diff --cached --quiet; then git commit --amend --no-edit; fi
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi

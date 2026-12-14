@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Merge only newly generated review posts into a newer editorial queue."""
+"""Three-way merge generated review changes into a newer editorial queue."""
 
 from __future__ import annotations
 
 import argparse
 import json
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
+
+MISSING = object()
 
 
 def load_posts(path: Path) -> list[dict[str, Any]]:
@@ -21,6 +24,84 @@ def load_posts(path: Path) -> list[dict[str, Any]]:
     return value
 
 
+def _equal(left: Any, right: Any) -> bool:
+    if left is MISSING or right is MISSING:
+        return left is right
+    return left == right
+
+
+def _identity(value: Any) -> str:
+    if isinstance(value, dict):
+        for field in ("id", "article_url", "url"):
+            if value.get(field):
+                return f"{field}:{value[field]}"
+    return "json:" + json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _indexed(values: list[Any]) -> dict[str, Any] | None:
+    result = {_identity(value): value for value in values}
+    return result if len(result) == len(values) else None
+
+
+def _merge(base: Any, current: Any, generated: Any) -> Any:
+    """Apply non-conflicting generated edits while preferring newer remote edits."""
+    if _equal(generated, base):
+        return deepcopy(current)
+    if _equal(current, base):
+        return deepcopy(generated)
+    if _equal(current, generated):
+        return deepcopy(current)
+    if base is not MISSING and current is MISSING:
+        return MISSING
+    if base is not MISSING and generated is MISSING:
+        return deepcopy(current)
+
+    if all(value is MISSING or isinstance(value, dict) for value in (base, current, generated)):
+        base_map = {} if base is MISSING else base
+        current_map = {} if current is MISSING else current
+        generated_map = {} if generated is MISSING else generated
+        merged = {}
+        for key in base_map.keys() | current_map.keys() | generated_map.keys():
+            value = _merge(
+                base_map.get(key, MISSING),
+                current_map.get(key, MISSING),
+                generated_map.get(key, MISSING),
+            )
+            if value is not MISSING:
+                merged[key] = value
+        return merged
+
+    if all(value is MISSING or isinstance(value, list) for value in (base, current, generated)):
+        base_list = [] if base is MISSING else base
+        current_list = [] if current is MISSING else current
+        generated_list = [] if generated is MISSING else generated
+        base_map = _indexed(base_list)
+        current_map = _indexed(current_list)
+        generated_map = _indexed(generated_list)
+        if base_map is not None and current_map is not None and generated_map is not None:
+            base_order = [_identity(item) for item in base_list]
+            current_order = [_identity(item) for item in current_list]
+            generated_order = [_identity(item) for item in generated_list]
+            preferred_order = generated_order if current_order == base_order else current_order
+            identities = list(dict.fromkeys(
+                preferred_order + current_order + generated_order + base_order
+            ))
+            merged = []
+            for identity in identities:
+                value = _merge(
+                    base_map.get(identity, MISSING),
+                    current_map.get(identity, MISSING),
+                    generated_map.get(identity, MISSING),
+                )
+                if value is not MISSING:
+                    merged.append(value)
+            return merged
+
+    # Conflicting scalar edits and unidentifiable collections keep the remote
+    # value, preserving the latest approval/editorial decision.
+    return deepcopy(current)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", type=Path, required=True, help="Queue before generation")
@@ -32,18 +113,22 @@ def main() -> None:
     base = load_posts(args.base)
     current = load_posts(args.current)
     generated = load_posts(args.generated)
-    base_ids = {post["id"] for post in base}
+    base_by_id = {post["id"]: post for post in base}
+    generated_by_id = {post["id"]: post for post in generated}
     current_ids = {post["id"] for post in current}
-
-    # Keep every change from the remote queue. Add only posts created by this
-    # generation commit; this also avoids restoring posts removed remotely.
-    current.extend(
-        post
-        for post in generated
-        if post["id"] not in base_ids and post["id"] not in current_ids
+    merged = []
+    for post in current:
+        post_id = post["id"]
+        if post_id in base_by_id and post_id in generated_by_id:
+            merged.append(_merge(base_by_id[post_id], post, generated_by_id[post_id]))
+        else:
+            merged.append(post)
+    merged.extend(
+        post for post in generated
+        if post["id"] not in base_by_id and post["id"] not in current_ids
     )
     args.output.write_text(
-        json.dumps(current, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
 
