@@ -25,6 +25,14 @@ STATE_COLUMNS = (
     "state", "attempts", "retry_at", "article_key", "source_published_at",
     "title", "summary", "error", "updated_at",
 )
+STATE_TYPES = (
+    ("digest", "VARCHAR"), ("source_file", "VARCHAR"), ("byte_offset", "BIGINT"),
+    ("captured_at", "VARCHAR"), ("url", "VARCHAR"), ("mime", "VARCHAR"),
+    ("state", "VARCHAR"), ("attempts", "INTEGER"), ("retry_at", "BIGINT"),
+    ("article_key", "VARCHAR"), ("source_published_at", "VARCHAR"),
+    ("title", "VARCHAR"), ("summary", "VARCHAR"), ("error", "VARCHAR"),
+    ("updated_at", "VARCHAR"),
+)
 PREFIX_RE = re.compile(r"^[0-9a-f]{2}$")
 
 
@@ -138,17 +146,20 @@ def _select_due(con, rep_paths, state_path, limit, now):
 
 
 def _merge_state(con, state_path, output_path, updates):
-    con.execute(f"CREATE OR REPLACE TEMP TABLE updates AS SELECT * FROM (VALUES {','.join('(' + ','.join('?' for _ in STATE_COLUMNS) + ')' for _ in updates)}) AS t({','.join(STATE_COLUMNS)})", [value for row in updates for value in row])
+    schema = ", ".join(f"{name} {kind}" for name, kind in STATE_TYPES)
+    marks = ",".join("?" for _ in STATE_COLUMNS)
+    con.execute(f"CREATE OR REPLACE TEMP TABLE updates ({schema})")
+    for start in range(0, len(updates), 500):
+        con.executemany(
+            f"INSERT INTO updates VALUES ({marks})",
+            updates[start:start + 500],
+        )
     if state_path:
         old = f"SELECT {', '.join(STATE_COLUMNS)} FROM read_parquet({_quote(state_path)})"
     else:
-        old = "SELECT " + ", ".join(f"CAST(NULL AS {typ}) AS {name}" for name, typ in (
-            ("digest", "VARCHAR"), ("source_file", "VARCHAR"), ("byte_offset", "BIGINT"),
-            ("captured_at", "VARCHAR"), ("url", "VARCHAR"), ("mime", "VARCHAR"),
-            ("state", "VARCHAR"), ("attempts", "INTEGER"), ("retry_at", "BIGINT"),
-            ("article_key", "VARCHAR"), ("source_published_at", "VARCHAR"), ("title", "VARCHAR"),
-            ("summary", "VARCHAR"), ("error", "VARCHAR"), ("updated_at", "VARCHAR"),
-        )) + " WHERE FALSE"
+        old = "SELECT " + ", ".join(
+            f"CAST(NULL AS {kind}) AS {name}" for name, kind in STATE_TYPES
+        ) + " WHERE FALSE"
     output_parent = Path(output_path).parent
     output_parent.mkdir(parents=True, exist_ok=True)
     con.execute(f"""
