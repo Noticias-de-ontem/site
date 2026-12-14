@@ -108,7 +108,30 @@ jobs:
           if ! git diff --staged --quiet; then
             git commit -m "chore: update publish state"
             for attempt in 1 2 3; do
-              git pull --rebase --autostash origin "$GITHUB_REF"
+              git rebase --abort 2>/dev/null || true
+              git fetch origin "$GITHUB_REF_NAME"
+              if ! git rebase "origin/$GITHUB_REF_NAME"; then
+                conflicts="$(git diff --name-only --diff-filter=U)"
+                if [[ "$conflicts" != "pending_posts.json" ]]; then
+                  git rebase --abort 2>/dev/null || true
+                  sleep 3
+                  continue
+                fi
+                git show :1:pending_posts.json > "$RUNNER_TEMP/queue-base.json"
+                git show :2:pending_posts.json > "$RUNNER_TEMP/queue-current.json"
+                git show :3:pending_posts.json > "$RUNNER_TEMP/queue-published.json"
+                python scripts/merge_pending_posts.py \
+                  --base "$RUNNER_TEMP/queue-base.json" \
+                  --current "$RUNNER_TEMP/queue-current.json" \
+                  --generated "$RUNNER_TEMP/queue-published.json" \
+                  --output pending_posts.json
+                git add pending_posts.json
+                if ! GIT_EDITOR=true git rebase --continue; then
+                  git rebase --abort 2>/dev/null || true
+                  sleep 3
+                  continue
+                fi
+              fi
               if git push origin "HEAD:$GITHUB_REF"; then exit 0; fi
               sleep 3
             done
