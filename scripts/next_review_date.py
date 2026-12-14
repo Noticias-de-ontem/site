@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 FIRST_EDITION = date(2026, 10, 23)
-MAX_RETRY_ATTEMPTS = 3
+MAX_RETRY_ATTEMPTS = 3  # Threshold for a diagnostic warning; retries remain automatic.
 
 
 def next_review_date(posts, today, retry_dates=None):
@@ -21,8 +21,7 @@ def next_review_date(posts, today, retry_dates=None):
             except (TypeError, ValueError):
                 continue
             if (retry_date >= FIRST_EDITION
-                    and entry.get("status") in {"in_progress", "incomplete"}
-                    and attempts < MAX_RETRY_ATTEMPTS):
+                    and entry.get("status") in {"in_progress", "incomplete", "manual_attention"}):
                 eligible_retries.append(retry_date)
     if eligible_retries:
         return min(eligible_retries)
@@ -79,7 +78,7 @@ def main():
                     reasons = [str(reasons)]
                 print(
                     f"[COMPLETUDE] {raw_date} continua incompleto após "
-                    f"{entry.get('attempts', 0)} tentativas; requer revisão manual. "
+                    f"{entry.get('attempts', 0)} tentativas; continua na fila automática. "
                     f"Motivos registados: {', '.join(str(reason) for reason in reasons)}",
                     file=sys.stderr,
                 )

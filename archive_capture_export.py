@@ -78,13 +78,20 @@ def _complete(db_path):
         representative_count = db.execute(
             "SELECT count(*) FROM digest_representatives"
         ).fetchone()[0]
+        unique_digest_count = db.execute(
+            "SELECT count(DISTINCT digest) FROM captures WHERE digest<>''"
+        ).fetchone()[0]
         checks = {
             "capturas vs ficheiros": (capture_count, expected_records),
             "digest vs inventário": (digest_count or 0, expected_digests),
             "digest vs ficheiros": (_digests or 0, expected_digests),
             "duplicados vs ficheiros": (duplicate_count or 0, source_duplicates or 0),
             "inválidos vs ficheiros": (invalid_count or 0, source_invalid or 0),
-            "representantes de digest": (representative_count, expected_digests - (source_duplicates or 0)),
+            # Invalid captures can still carry a digest. Repeated invalid
+            # captures remain in the archive and are marked invalid, so they
+            # are not included in the duplicate counter. Compare the summary
+            # table with the actual number of distinct non-empty digests.
+            "representantes de digest": (representative_count, unique_digest_count),
         }
         for label, (actual, expected) in checks.items():
             if actual != expected:
@@ -106,9 +113,14 @@ def export_parquet(db_path, output_dir):
     (output_dir / "captures").mkdir(exist_ok=True)
     (output_dir / "digest_representatives").mkdir(exist_ok=True)
     (output_dir / "manifests").mkdir(exist_ok=True)
+    duckdb_temp = output_dir.parent / "duckdb_temp"
+    duckdb_temp.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(":memory:") as con:
-        con.execute("SET memory_limit='128MB'")
+        con.execute("SET memory_limit='512MB'")
+        escaped_temp_dir = str(duckdb_temp).replace("\\", "/").replace("'", "''")
+        con.execute(f"SET temp_directory='{escaped_temp_dir}'")
         con.execute("SET threads=1")
+        con.execute("SET preserve_insertion_order=false")
         con.execute("INSTALL sqlite")
         con.execute("LOAD sqlite")
         escaped_path = str(db_path).replace("'", "''")
@@ -127,7 +139,7 @@ def export_parquet(db_path, output_dir):
                      THEN replace(substr(source_file,6),'.cdxj','') ELSE 'unknown' END AS source_day
             FROM capture_db.main.captures
         ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
-                PARTITION_BY (source_year, source_day))""", [str(output_dir / "captures")])
+                PARTITION_BY (source_day))""", [str(output_dir / "captures")])
         con.execute("""COPY (
             SELECT digest, source_file, byte_offset, captured_at, url, mime,
                    substr(digest,1,2) AS prefix

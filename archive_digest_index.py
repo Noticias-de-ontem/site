@@ -59,11 +59,17 @@ def _parse(line):
 def _database(root):
     path = Path(root) / INDEX_NAME
     path.parent.mkdir(parents=True, exist_ok=True)
+    temp_dir = path.parent / ".archive_sqlite_temp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=60)
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA synchronous=NORMAL")
     db.execute(f"PRAGMA cache_size=-{SQLITE_CACHE_KIB}")
-    db.execute("PRAGMA temp_store=MEMORY")
+    # Large one-time indexes must spill to the archive volume instead of
+    # consuming RAM or filling the system drive's temporary directory.
+    db.execute("PRAGMA temp_store=FILE")
+    escaped_temp_dir = str(temp_dir).replace("'", "''")
+    db.execute(f"PRAGMA temp_store_directory='{escaped_temp_dir}'")
     db.executescript("""
         CREATE TEMP TABLE IF NOT EXISTS batch_captures (
             source_file TEXT NOT NULL, byte_offset INTEGER NOT NULL,
@@ -210,7 +216,18 @@ def build(root, *, max_files=None, rebuild=False):
     if max_files:
         files = files[:max(1, int(max_files))]
     if not files:
-        db.close()
+        try:
+            completed_count = db.execute(
+                "SELECT count(*) FROM source_files WHERE complete=1"
+            ).fetchone()[0]
+            if completed_count == len(all_files):
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS capture_digest "
+                    "ON captures(digest) WHERE digest<>''"
+                )
+        finally:
+            db.execute("PRAGMA wal_checkpoint(PASSIVE)")
+            db.close()
         print("[Digest] Todos os ficheiros CDXJ já têm estado global atualizado.", flush=True)
         return database_path
     completed = 0

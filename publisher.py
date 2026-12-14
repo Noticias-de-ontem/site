@@ -1277,6 +1277,10 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
     except ValueError:
         workers = 6
     size = max(1, max_items)
+    try:
+        run_limit = max(1, int(os.environ.get("ARQUIVO_REPLAY_MAX_PER_EDITION", "12000")))
+    except ValueError:
+        run_limit = 12000
     pending = list(known)
     wanted = f"{month:02d}-{day:02d}"
     # Fresh runners may know verified facts from the public HF dataset without
@@ -1286,14 +1290,16 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
         ArchiveNewsIndex.key_for(article.get("url", ""), article.get("archive_capture_at", ""))
         for article in known
     }
-    processed = deferred = 0
+    processed = deferred = replayed = 0
 
     def unseen():
-        nonlocal processed, deferred
+        nonlocal processed, deferred, replayed
         ordered_iter = iter(ordered)
         while True:
+            if replayed >= run_limit:
+                return
             block = {}
-            for candidate in islice(ordered_iter, 900):
+            for candidate in islice(ordered_iter, min(900, run_limit - replayed)):
                 key = ArchiveNewsIndex.key_for(candidate["url"], candidate["timestamp"])
                 if key not in visited:
                     block[key] = candidate
@@ -1307,6 +1313,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             deferred += len(later)
             for key, candidate in block.items():
                 if key not in done and key not in later:
+                    replayed += 1
                     yield key, candidate
 
     from itertools import islice, chain
@@ -1327,6 +1334,9 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
         if not batch:
             if pending:
                 yield pending
+            if replayed >= run_limit:
+                print(f"[Arquivo.pt] Limite desta execução atingido: {replayed} novas capturas recuperadas; "
+                      "as restantes continuam elegíveis para execuções futuras.", flush=True)
             print(f"[Arquivo.pt] {processed} capturas já analisadas, {deferred} adiadas para nova tentativa.")
             return
         failures = empty = missing = 0

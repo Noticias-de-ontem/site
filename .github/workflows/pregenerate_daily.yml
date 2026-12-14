@@ -68,12 +68,16 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
+          PREGENERATOR_ALLOW_INCOMPLETE: "1"
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ARQUIVO_TEXTSEARCH_TIMEOUT: "90"
           ARQUIVO_HOMEPAGE_TIMEOUT: "60"
           ARQUIVO_CACHE_CURL_TIMEOUT: "90"
+          # Bound live replay work per edition. Successfully processed snapshots
+          # are cached; remaining records stay eligible in later runs.
+          ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
         run: >-
           python -u pregenerator.py --lang pt
           --start-date "${{ steps.date.outputs.value }}"

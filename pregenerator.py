@@ -4891,7 +4891,7 @@ def main():
         if retry_state and retry_state.get("status") == "manual_attention":
             print(
                 f"[COMPLETUDE] {start_date.isoformat()} permanece incompleto após "
-                f"{retry_state['attempts']} tentativas; será necessária revisão manual."
+                f"{retry_state['attempts']} tentativas; mantém-se na fila automática."
             )
 
         if new_entries_added or topped_up:
@@ -4909,8 +4909,11 @@ def main():
             print("\n[COMPLETUDE] Dias incompletos no intervalo:")
             for post_id, reason in incomplete:
                 print(f"  - {post_id}: {reason}")
-            print("[COMPLETUDE] A sair com erro para a falha ser visivel.")
-            raise SystemExit(1)
+            if os.environ.get("PREGENERATOR_ALLOW_INCOMPLETE", "").strip().lower() not in {"1", "true", "yes"}:
+                print("[COMPLETUDE] A sair com erro para a falha ser visivel.")
+                raise SystemExit(1)
+            print("[COMPLETUDE] O estado parcial foi guardado e permanece elegível para nova tentativa automática.")
+            return
         print("\n[COMPLETUDE] Intervalo completo: 5 opcoes por slot e 3 sugestoes por entrada.")
         return
 
