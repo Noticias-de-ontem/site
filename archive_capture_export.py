@@ -1,6 +1,7 @@
 """Export the global CDXJ capture index as bounded, partitioned Parquet."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -35,8 +36,60 @@ def _complete(db_path):
             "SELECT name FROM sqlite_master WHERE type='table'")}
         if not required.issubset(present):
             raise RuntimeError("O índice de capturas não tem o esquema esperado.")
-        return db.execute("""SELECT count(*),sum(processing_state='duplicate'),
+        source_rows = {
+            row[0]: row[1:]
+            for row in db.execute("""SELECT path,size,records,digests,duplicates,invalid,complete
+                FROM source_files""")
+        }
+        inventory_path = Path(db_path).parent / "archive_inventory.sqlite"
+        if not inventory_path.is_file():
+            raise RuntimeError(f"Inventário original não encontrado: {inventory_path}")
+        expected_records = expected_digests = 0
+        with sqlite3.connect(f"file:{inventory_path}?mode=ro", uri=True, timeout=30) as inventory:
+            inventory_rows = inventory.execute("SELECT path,size,counts FROM inventory")
+            inventory_count = 0
+            for path, size, counts_json in inventory_rows:
+                inventory_count += 1
+                state = source_rows.get(path)
+                if state is None:
+                    raise RuntimeError(f"Ficheiro do inventário ausente no índice: {path}")
+                if state[0] != size or state[5] != 1:
+                    raise RuntimeError(f"Tamanho ou estado divergente para {path}.")
+                counts = json.loads(counts_json or "{}")
+                records = int(counts.get("records", 0))
+                digests = int(counts.get("digest", 0))
+                if (state[1], state[2]) != (records, digests):
+                    raise RuntimeError(
+                        f"Contagem divergente para {path}: índice={state[1]}/{state[2]}, "
+                        f"inventário={records}/{digests}."
+                    )
+                expected_records += records
+                expected_digests += digests
+        if inventory_count != len(source_rows):
+            raise RuntimeError(
+                f"Número de ficheiros divergente: índice={len(source_rows)}, inventário={inventory_count}."
+            )
+
+        capture_count, digest_count, duplicate_count, invalid_count = db.execute("""SELECT
+            count(*),sum(digest<>''),sum(processing_state='duplicate'),
             sum(processing_state='invalid') FROM captures""").fetchone()
+        _records, _digests, source_duplicates, source_invalid = db.execute("""SELECT
+            sum(records),sum(digests),sum(duplicates),sum(invalid) FROM source_files""").fetchone()
+        representative_count = db.execute(
+            "SELECT count(*) FROM digest_representatives"
+        ).fetchone()[0]
+        checks = {
+            "capturas vs ficheiros": (capture_count, expected_records),
+            "digest vs inventário": (digest_count or 0, expected_digests),
+            "digest vs ficheiros": (_digests or 0, expected_digests),
+            "duplicados vs ficheiros": (duplicate_count or 0, source_duplicates or 0),
+            "inválidos vs ficheiros": (invalid_count or 0, source_invalid or 0),
+            "representantes de digest": (representative_count, expected_digests - (source_duplicates or 0)),
+        }
+        for label, (actual, expected) in checks.items():
+            if actual != expected:
+                raise RuntimeError(f"Validação falhou ({label}): índice={actual}, esperado={expected}.")
+        return capture_count, duplicate_count or 0, invalid_count or 0
 
 
 def export_parquet(db_path, output_dir):
