@@ -1,11 +1,32 @@
 """Print the next archive date to add to the editorial review queue."""
 
 import json
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+FIRST_EDITION = date(2026, 10, 23)
+MAX_RETRY_ATTEMPTS = 3
 
-def next_review_date(posts, today):
+
+def next_review_date(posts, today, retry_dates=None):
+    eligible_retries = []
+    if isinstance(retry_dates, dict):
+        for raw_date, entry in retry_dates.items():
+            if not isinstance(entry, dict):
+                continue
+            try:
+                retry_date = date.fromisoformat(str(raw_date))
+                attempts = int(entry.get("attempts", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if (retry_date >= FIRST_EDITION
+                    and entry.get("status") in {"in_progress", "incomplete"}
+                    and attempts < MAX_RETRY_ATTEMPTS):
+                eligible_retries.append(retry_date)
+    if eligible_retries:
+        return min(eligible_retries)
+
     by_date = {}
     for post in posts:
         if not isinstance(post, dict) or post.get("lang", "pt") != "pt":
@@ -35,9 +56,34 @@ def next_review_date(posts, today):
 
 
 def main():
-    pending_path = Path(__file__).resolve().parents[1] / "pending_posts.json"
+    root = Path(__file__).resolve().parents[1]
+    pending_path = root / "pending_posts.json"
     posts = json.loads(pending_path.read_text(encoding="utf-8"))
-    print(next_review_date(posts, date.today()).isoformat())
+    state_path = root / "pregeneration_state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+    pt_state = state.get("pt", {}) if isinstance(state, dict) else {}
+    retries = pt_state.get("incomplete_review_dates", {}) if isinstance(pt_state, dict) else {}
+    if isinstance(retries, dict):
+        for raw_date, entry in sorted(retries.items()):
+            exhausted = False
+            if isinstance(entry, dict):
+                try:
+                    exhausted = int(entry.get("attempts", 0) or 0) >= MAX_RETRY_ATTEMPTS
+                except (TypeError, ValueError):
+                    exhausted = False
+            if isinstance(entry, dict) and (
+                    entry.get("status") == "manual_attention"
+                    or (entry.get("status") == "in_progress" and exhausted)):
+                reasons = entry.get("reasons") or []
+                if not isinstance(reasons, list):
+                    reasons = [str(reasons)]
+                print(
+                    f"[COMPLETUDE] {raw_date} continua incompleto após "
+                    f"{entry.get('attempts', 0)} tentativas; requer revisão manual. "
+                    f"Motivos registados: {', '.join(str(reason) for reason in reasons)}",
+                    file=sys.stderr,
+                )
+    print(next_review_date(posts, date.today(), retries).isoformat())
 
 
 if __name__ == "__main__":

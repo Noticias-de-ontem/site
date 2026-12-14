@@ -40,6 +40,7 @@ REVIEW_HTML_FILES = {
     "en": "review_en.html",
 }
 PREGENERATION_STATE_FILE = "pregeneration_state.json"
+MAX_REVIEW_RETRY_ATTEMPTS = 3
 
 import random
 
@@ -2498,6 +2499,53 @@ def save_pregeneration_state(state):
     save_json(PREGENERATION_STATE_FILE, state)
 
 
+def record_interval_review_attempt(lang, target_date, *, incomplete=None):
+    """Persist incomplete daily editions so the scheduler can retry them."""
+    state = load_pregeneration_state()
+    if not isinstance(state, dict):
+        state = {}
+    language_state = state.setdefault(lang, {})
+    if not isinstance(language_state, dict):
+        language_state = {}
+        state[lang] = language_state
+    retries = language_state.setdefault("incomplete_review_dates", {})
+    if not isinstance(retries, dict):
+        retries = {}
+        language_state["incomplete_review_dates"] = retries
+
+    key = target_date.isoformat()
+    previous = retries.get(key, {})
+    if not isinstance(previous, dict):
+        previous = {}
+    try:
+        previous_attempts = max(0, int(previous.get("attempts", 0) or 0))
+    except (TypeError, ValueError):
+        previous_attempts = 0
+    previous_reasons = previous.get("reasons")
+    if not isinstance(previous_reasons, list):
+        previous_reasons = []
+    if incomplete is None:
+        entry = {
+            "attempts": previous_attempts + 1,
+            "status": "in_progress",
+            "updated_at": datetime.now().isoformat(),
+            "reasons": previous_reasons,
+        }
+        retries[key] = entry
+    elif incomplete:
+        attempts = max(1, previous_attempts)
+        retries[key] = {
+            "attempts": attempts,
+            "status": "manual_attention" if attempts >= MAX_REVIEW_RETRY_ATTEMPTS else "incomplete",
+            "updated_at": datetime.now().isoformat(),
+            "reasons": sorted({str(reason) for _post_id, reason in incomplete}),
+        }
+    else:
+        retries.pop(key, None)
+    save_pregeneration_state(state)
+    return retries.get(key)
+
+
 def latest_month_in_pending(pending_posts, lang_filter=""):
     latest = None
     for post in pending_posts:
@@ -4819,6 +4867,7 @@ def main():
     if interval_mode:
         print("=== STARTING PREGENERATOR INTERVAL MODE ===")
         interval_lang = args.lang
+        record_interval_review_attempt(interval_lang, start_date)
         new_entries_added, interval_focus_month = generate_pending_posts_for_interval(
             pending_posts,
             interval_lang,
@@ -4835,6 +4884,15 @@ def main():
             end_date,
             source_mode=args.source_mode,
         )
+
+        retry_state = record_interval_review_attempt(
+            interval_lang, start_date, incomplete=incomplete,
+        )
+        if retry_state and retry_state.get("status") == "manual_attention":
+            print(
+                f"[COMPLETUDE] {start_date.isoformat()} permanece incompleto após "
+                f"{retry_state['attempts']} tentativas; será necessária revisão manual."
+            )
 
         if new_entries_added or topped_up:
             save_json(PENDING_POSTS_FILE, pending_posts)
