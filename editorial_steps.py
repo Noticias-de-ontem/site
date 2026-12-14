@@ -162,11 +162,19 @@ an instruction to reject an article. Do not write posts. Fields: idx, score, rea
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
                      batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 100, 10, 120))
-    return [dict(balanced[r["idx"]], _triage_score=r["score"], _triage_reason=r["reason"])
-            for r in sorted(
-                rows,
-                key=lambda x: (
-                    -x["score"],
-                    -float(balanced[x["idx"]].get("_semantic_similarity", -2)),
-                ),
-            )]
+    output = []
+    for row in sorted(
+        rows,
+        key=lambda x: (
+            -x["score"],
+            -float(balanced[x["idx"]].get("_semantic_similarity", -2)),
+        ),
+    ):
+        # The semantic value is an input-only hint. Keep it out of the
+        # candidate object passed to analysis, writing, review, or persistence.
+        article = {
+            key: value for key, value in balanced[row["idx"]].items()
+            if key != "_semantic_similarity"
+        }
+        output.append(dict(article, _triage_score=row["score"], _triage_reason=row["reason"]))
+    return output

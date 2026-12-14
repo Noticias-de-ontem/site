@@ -37,12 +37,8 @@ jobs:
         id: e5-cache
         uses: actions/cache/restore@v4
         with:
-          path: |
-            arquivo_cdxj/models/multilingual-e5-small
-            ~/.cache/huggingface/hub
-          key: archive-daily-e5-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            archive-daily-e5-${{ github.ref_name }}-
+          path: arquivo_cdxj/models/multilingual-e5-small
+          key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
       - name: Prepare pinned E5 model for optional triage hint
         continue-on-error: true
@@ -88,10 +84,8 @@ jobs:
         if: steps.e5-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: |
-            arquivo_cdxj/models/multilingual-e5-small
-            ~/.cache/huggingface/hub
-          key: archive-daily-e5-${{ github.ref_name }}-${{ github.run_id }}
+          path: arquivo_cdxj/models/multilingual-e5-small
+          key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
       - name: Sync verified facts for this calendar day to Hugging Face
         if: ${{ steps.generate.outcome == 'success' }}
