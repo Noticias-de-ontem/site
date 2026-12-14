@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T19:42:38+00:00",
+  "generated_at": "2026-12-14T20:01:44+00:00",
   "default_lang": "pt",
   "source_credit": "Dados recolhidos e contextualizados a partir do Arquivo.pt.",
   "instagram_profile_url": "https://www.instagram.com/noticiasdeontempt/",
@@ -840,7 +840,7 @@
         "relevancia_mediatica": 85.0,
         "singularidade": 65.0
       },
-      "relevance_weighted": 60.7,
+      "relevance_weighted": 57.5,
       "relevance_justification": "Transferência de João Rendeiro.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/joao-rendeiro-transferido-para-prisao-de",
@@ -894,7 +894,7 @@
       "network_posts": {
         "instagram": "https://www.instagram.com/p/Dg6NTcWjTMa/"
       },
-      "relevance_level": 3,
+      "relevance_level": 4,
       "relevance_scores": {
         "impacto_historico": 50.0,
         "dimensao_impacto": 60.0,
@@ -904,7 +904,7 @@
         "relevancia_mediatica": 80.0,
         "singularidade": 65.0
       },
-      "relevance_weighted": 56.4,
+      "relevance_weighted": 53.2,
       "relevance_justification": "Apreensão de cocaína no aeroporto.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/cinco-milhoes-de-euros-em-cocaina",
@@ -969,7 +969,7 @@
         "relevancia_mediatica": 70.0,
         "singularidade": 55.0
       },
-      "relevance_weighted": 57.1,
+      "relevance_weighted": 56.2,
       "relevance_justification": "Condenação por corrupção em Vila Verde.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/ex-presidente-da-camara-de-vila",
@@ -1034,7 +1034,7 @@
         "relevancia_mediatica": 75.0,
         "singularidade": 55.0
       },
-      "relevance_weighted": 60.0,
+      "relevance_weighted": 58.8,
       "relevance_justification": "Dívida bancária dos três grandes.",
       "source_type": "newspaper",
       "url_path": "noticia/desporto/dividas-dos-tres-grandes-aos-bancos",
@@ -1089,7 +1089,7 @@
         "instagram": "https://www.instagram.com/p/Dg1HgqcjH0a/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122142259286824703"
       },
-      "relevance_level": 3,
+      "relevance_level": 4,
       "relevance_scores": {
         "impacto_historico": 45.0,
         "dimensao_impacto": 50.0,
@@ -1099,7 +1099,7 @@
         "relevancia_mediatica": 85.0,
         "singularidade": 75.0
       },
-      "relevance_weighted": 56.4,
+      "relevance_weighted": 50.2,
       "relevance_justification": "Castelo Branco detido no aeroporto.",
       "source_type": "newspaper",
       "url_path": "noticia/sociedade/jose-castelo-branco-detido-por-tentar",
@@ -1164,7 +1164,7 @@
         "relevancia_mediatica": 80.0,
         "singularidade": 65.0
       },
-      "relevance_weighted": 70.0,
+      "relevance_weighted": 70.2,
       "relevance_justification": "Buscas da PJ ao antigo ministro das Finanças no inquérito às PPP rodoviárias.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/antigo-ministro-das-financas-alvo-de",
@@ -1554,7 +1554,7 @@
         "relevancia_mediatica": 85.0,
         "singularidade": 65.0
       },
-      "relevance_weighted": 60.7,
+      "relevance_weighted": 57.5,
       "relevance_justification": "Transferência de João Rendeiro.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/joao-rendeiro-transferido-para-prisao-de",
@@ -1608,7 +1608,7 @@
       "network_posts": {
         "instagram": "https://www.instagram.com/p/Dg6NTcWjTMa/"
       },
-      "relevance_level": 3,
+      "relevance_level": 4,
       "relevance_scores": {
         "impacto_historico": 50.0,
         "dimensao_impacto": 60.0,
@@ -1618,7 +1618,7 @@
         "relevancia_mediatica": 80.0,
         "singularidade": 65.0
       },
-      "relevance_weighted": 56.4,
+      "relevance_weighted": 53.2,
       "relevance_justification": "Apreensão de cocaína no aeroporto.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/cinco-milhoes-de-euros-em-cocaina",
@@ -1683,7 +1683,7 @@
         "relevancia_mediatica": 70.0,
         "singularidade": 55.0
       },
-      "relevance_weighted": 57.1,
+      "relevance_weighted": 56.2,
       "relevance_justification": "Condenação por corrupção em Vila Verde.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/ex-presidente-da-camara-de-vila",
@@ -1748,7 +1748,7 @@
         "relevancia_mediatica": 75.0,
         "singularidade": 55.0
       },
-      "relevance_weighted": 60.0,
+      "relevance_weighted": 58.8,
       "relevance_justification": "Dívida bancária dos três grandes.",
       "source_type": "newspaper",
       "url_path": "noticia/desporto/dividas-dos-tres-grandes-aos-bancos",
@@ -1803,7 +1803,7 @@
         "instagram": "https://www.instagram.com/p/Dg1HgqcjH0a/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122142259286824703"
       },
-      "relevance_level": 3,
+      "relevance_level": 4,
       "relevance_scores": {
         "impacto_historico": 45.0,
         "dimensao_impacto": 50.0,
@@ -1813,7 +1813,7 @@
         "relevancia_mediatica": 85.0,
         "singularidade": 75.0
       },
-      "relevance_weighted": 56.4,
+      "relevance_weighted": 50.2,
       "relevance_justification": "Castelo Branco detido no aeroporto.",
       "source_type": "newspaper",
       "url_path": "noticia/sociedade/jose-castelo-branco-detido-por-tentar",
@@ -1878,7 +1878,7 @@
         "relevancia_mediatica": 80.0,
         "singularidade": 65.0
       },
-      "relevance_weighted": 70.0,
+      "relevance_weighted": 70.2,
       "relevance_justification": "Buscas da PJ ao antigo ministro das Finanças no inquérito às PPP rodoviárias.",
       "source_type": "newspaper",
       "url_path": "noticia/justica/antigo-ministro-das-financas-alvo-de",
