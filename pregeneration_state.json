@@ -110,7 +110,10 @@
             "Aprovado o segundo impeachment do presidente dos Estados Unidos Donald Trump sob acusação de incitamento à insurreição após invasão do Capitólio.",
             "Um sismo atinge El Salvador, matando mais de 800 pessoas.",
             "Logo após a decolagem, o voo Air Florida 90, um jato Boeing 737, colide com a ponte da 14th Street em Washington, D.C. e cai no rio Potomac, matando 78 pessoas incluindo quatro motoristas.",
-            "Confederação do Equador: Frei Caneca é fuzilado diante dos muros do Forte de São Tiago das Cinco Pontas, Recife, Pernambuco."
+            "Confederação do Equador: Frei Caneca é fuzilado diante dos muros do Forte de São Tiago das Cinco Pontas, Recife, Pernambuco.",
+            "Um falso alerta de emergência de um ataque de míssil iminente no Havaí causou pânico generalizado no estado.",
+            "Golpe de Estado em Togo resulta no assassinato do presidente Sylvanus Olympio.",
+            "Promulgada pelo Papa Eugênio IV a bula papal Sicut dudum, proibindo a escravização dos nativos guanches das Ilhas Canárias pelos espanhóis."
         ]
     },
     "pt": {
@@ -119,9 +122,9 @@
         "new_entries_added": true,
         "incomplete_review_dates": {
             "2027-01-13": {
-                "attempts": 1,
+                "attempts": 2,
                 "status": "in_progress",
-                "updated_at": "2026-12-14T07:31:38.254309",
+                "updated_at": "2026-12-14T12:43:39.629540",
                 "reasons": []
             }
         }
