@@ -30,6 +30,10 @@ que uma segunda chamada com `--upload-state` publique exatamente a mesma parte.
 As partes anteriores não são sobrescritas nem compactadas automaticamente.
 Ao consultar um prefixo, o DuckDB lê todas as partes desse prefixo e considera
 apenas o estado mais recente de cada digest pelo campo `updated_at`.
+O próximo prefixo e a fila de prefixos com mais linhas vencidas ou novas
+tentativas próximas são guardados em `processing_state/prefix_cursor.json`.
+O cursor só avança depois da publicação dos shards de estado; execuções
+agendadas substituídas ou interrompidas não fazem o ciclo saltar prefixos.
 
 Os estados persistidos incluem `retrieved`, `validated`, `conflict`,
 `no_article`, `non_news`, `unsupported` e `unavailable`, o número de tentativas,
@@ -39,10 +43,14 @@ continua separado da data original; nunca é usado para inventar a data de
 publicação.
 
 O workflow [archive_progressive_enrichment.yml](../.github/workflows/archive_progressive_enrichment.yml)
-processa um prefixo por execução, por ordem determinística baseada no número da
-execução, e aceita prefixos explícitos numa execução manual. O índice contém
+processa um prefixo por execução, num ciclo persistente de prefixos Base32, e
+aceita prefixos explícitos numa execução manual. Lotes que ainda tenham linhas
+vencidas e prefixos cuja próxima tentativa já venceu voltam à fila antes de
+continuar o ciclo, com rotação entre prefixos em fila para não deixar um lote
+grande bloquear os restantes. O índice contém
 1 024 prefixos Base32; com seis execuções agendadas por dia, cada prefixo volta
-a ser visitado aproximadamente a cada 171 dias. O dataset ainda
+a ser visitado aproximadamente a cada 171 dias num ciclo sem backlog de
+repetições. A fila de novas tentativas pode alterar esse intervalo. O dataset ainda
 pode não existir durante a preparação inicial; nesse caso o comando termina
 sem erro e tenta novamente no agendamento seguinte.
 
@@ -60,17 +68,18 @@ poder publicar os shards e o índice factual. Os runners standard do GitHub são
 gratuitos em repositórios públicos ([documentação do GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job)).
 A estimativa de conclusão do arquivo depende da latência do replay, de páginas
 inválidas e de tentativas repetidas; o ritmo
-novo permite processar até 60 000 referências por dia quando todas as seis
-execuções terminam e cada prefixo tem pelo menos 10 000 referências vencidas.
-À capacidade máxima teórica, os 44,4 milhões de digests seriam percorridos em
-cerca de 24 meses; a latência do replay, a sincronização
-dos factos e as tentativas repetidas podem prolongar esse prazo. O total de
-referências elegíveis continua sem limite fixo.
+sem novas tentativas permite processar até 60 000 referências por dia quando
+todas as seis execuções terminam e cada prefixo tem pelo menos 10 000
+referências vencidas. À capacidade máxima teórica, os 44,4 milhões de digests
+seriam percorridos em cerca de 24 meses; prefixos com lotes parciais, a latência
+do replay, a sincronização dos factos e as tentativas repetidas podem prolongar
+esse prazo. O total de referências elegíveis continua sem limite fixo.
 
 A execução de validação de 14 de dezembro de 2026 processou 10 000 representantes
-do prefixo `22` em 1h48m, incluindo replay, embeddings e publicação. O workflow
-regista agora o pico de memória por processo (`/usr/bin/time -v`) para confirmar
-o orçamento de RAM nas próximas execuções.
+do prefixo `22` em 1h48m, incluindo replay, embeddings e publicação; 5 919
+ficaram indisponíveis e serão reprocessados segundo a fila e os intervalos de
+tentativa. O workflow regista agora o pico de memória por processo
+(`/usr/bin/time -v`) para confirmar o orçamento de RAM nas próximas execuções.
 
 O script legado `scripts/popular_indice_diario.py` cria um resumo separado com
 25 entradas por dia e não é importado pelo workflow diário de produção. Esse

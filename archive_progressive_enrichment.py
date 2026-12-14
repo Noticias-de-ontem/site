@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+import io
+import json
 import os
 import re
 import threading
@@ -39,6 +41,8 @@ STATE_TYPES = (
 )
 PREFIX_ALPHABET = "234567ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 PREFIX_RE = re.compile(rf"^[{PREFIX_ALPHABET}]{{2}}$")
+PREFIX_CURSOR_PATH = "processing_state/prefix_cursor.json"
+INITIAL_PREFIX = "22"
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")
 NON_NEWS_MIME_PREFIXES = ("image/", "audio/", "video/", "font/")
 NON_NEWS_MIMES = {
@@ -159,6 +163,136 @@ def _prefixes(value):
     return list(dict.fromkeys(values))
 
 
+def _prefix_index(prefix):
+    prefix = _prefixes(prefix)[0]
+    base = len(PREFIX_ALPHABET)
+    return PREFIX_ALPHABET.index(prefix[0]) * base + PREFIX_ALPHABET.index(prefix[1])
+
+
+def _prefix_at(index):
+    base = len(PREFIX_ALPHABET)
+    count = base * base
+    index = int(index) % count
+    return PREFIX_ALPHABET[index // base] + PREFIX_ALPHABET[index % base]
+
+
+def _load_prefix_cursor(api, dataset):
+    from huggingface_hub import hf_hub_download
+
+    try:
+        path = hf_hub_download(
+            repo_id=dataset,
+            filename=PREFIX_CURSOR_PATH,
+            repo_type="dataset",
+            token=api.token,
+            force_download=True,
+        )
+    except Exception as exc:
+        if type(exc).__name__ in ("EntryNotFoundError", "RemoteEntryNotFoundError"):
+            return {"next_prefix": INITIAL_PREFIX, "retry_prefixes": {},
+                    "last_prefix": INITIAL_PREFIX}
+        raise
+    with open(path, "r", encoding="utf-8") as handle:
+        cursor = json.load(handle)
+    next_prefix = _prefixes(cursor.get("next_prefix", INITIAL_PREFIX))[0]
+    retry_prefixes = cursor.get("retry_prefixes", {})
+    if not isinstance(retry_prefixes, dict):
+        raise ValueError("O cursor de prefixos tem retry_prefixes inválido.")
+    normalized_retries = {}
+    for prefix, status in retry_prefixes.items():
+        normalized = _prefixes(prefix)[0]
+        if not isinstance(status, dict):
+            raise ValueError(f"O estado de repetição do prefixo {normalized} é inválido.")
+        normalized_retries[normalized] = {
+            "more_due": bool(status.get("more_due", False)),
+            "retry_at": max(0, int(status.get("retry_at", 0) or 0)),
+        }
+    last_prefix = _prefixes(cursor.get("last_prefix", next_prefix))[0]
+    return {"next_prefix": next_prefix, "retry_prefixes": normalized_retries,
+            "last_prefix": last_prefix}
+
+
+def _select_next_prefix(api, dataset, now=None):
+    cursor = _load_prefix_cursor(api, dataset)
+    now = int(time.time()) if now is None else int(now)
+    due = [
+        (prefix, status)
+        for prefix, status in cursor["retry_prefixes"].items()
+        if status["more_due"] or status["retry_at"] <= now
+    ]
+    if due:
+        # Rotate among equally urgent prefixes. Without this, a single prefix
+        # with more than one batch due could monopolize every scheduled run.
+        last_index = _prefix_index(cursor["last_prefix"])
+        prefix_count = len(PREFIX_ALPHABET) ** 2
+        due.sort(key=lambda item: (
+            not item[1]["more_due"],
+            0 if item[1]["more_due"] else item[1]["retry_at"],
+            (_prefix_index(item[0]) - last_index - 1) % prefix_count,
+        ))
+        return due[0][0]
+    return cursor["next_prefix"]
+
+
+def _write_prefix_summary(output_dir, prefix, run_id, *, more_due, retry_at):
+    directory = Path(output_dir) / f"prefix={prefix}"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"cursor-summary-{run_id}.json"
+    path.write_text(json.dumps({
+        "prefix": prefix,
+        "more_due": bool(more_due),
+        "retry_at": max(0, int(retry_at or 0)),
+        "run_id": run_id,
+    }, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
+def _advance_prefix_cursor(api, dataset, prefix, output_dir, run_id, now=None):
+    prefix = _prefixes(prefix)[0]
+    now = int(time.time()) if now is None else int(now)
+    summary_path = Path(output_dir) / f"prefix={prefix}" / f"cursor-summary-{run_id}.json"
+    if not summary_path.is_file():
+        raise FileNotFoundError(f"Resumo de progresso ausente para o prefixo {prefix}.")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary.get("prefix") != prefix or str(summary.get("run_id")) != str(run_id):
+        raise ValueError("O resumo de progresso não corresponde à execução atual.")
+
+    cursor = _load_prefix_cursor(api, dataset)
+    if cursor["next_prefix"] == prefix:
+        cursor["next_prefix"] = _prefix_at(_prefix_index(prefix) + 1)
+    elif prefix not in cursor["retry_prefixes"]:
+        raise ValueError(
+            f"O cursor aponta para {cursor['next_prefix']}, não para o prefixo processado {prefix}."
+        )
+
+    retry_at = max(0, int(summary.get("retry_at", 0) or 0))
+    if summary.get("more_due") or retry_at > now:
+        cursor["retry_prefixes"][prefix] = {
+            "more_due": bool(summary.get("more_due")),
+            "retry_at": retry_at,
+        }
+    else:
+        cursor["retry_prefixes"].pop(prefix, None)
+
+    payload = {
+        "version": 1,
+        "next_prefix": cursor["next_prefix"],
+        "retry_prefixes": cursor["retry_prefixes"],
+        "last_prefix": prefix,
+        "last_run_id": str(run_id),
+        "updated_at": _now_iso(),
+    }
+    api.upload_file(
+        path_or_fileobj=io.BytesIO((json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")),
+        path_in_repo=PREFIX_CURSOR_PATH,
+        repo_id=dataset,
+        repo_type="dataset",
+        commit_message=f"Advance progressive archive prefix cursor after {prefix}",
+    )
+    print(f"[Enriquecimento] Cursor: próximo={cursor['next_prefix']}; prefixo={prefix}; "
+          f"mais_vencidos={bool(summary.get('more_due'))}; retry_at={retry_at}.", flush=True)
+
+
 def _quote(path):
     return "'" + str(path).replace("'", "''") + "'"
 
@@ -270,15 +404,45 @@ def _select_due(con, rep_paths, state_paths, limit, now):
         if has_state else "WHERE TRUE"
     )
     previous_attempts = "coalesce(s.attempts,0)" if has_state else "0"
-    return con.execute(f"""
+    rows = con.execute(f"""
         SELECT r.digest, r.source_file, r.byte_offset, r.captured_at, r.url, r.mime,
                {previous_attempts} AS previous_attempts
         FROM {source} AS r
         {state_join}
         {where}
         ORDER BY r.digest
-        LIMIT {int(limit)}
+        LIMIT {int(limit) + 1}
     """).fetchall()
+    more_due = len(rows) > int(limit)
+    return rows[:int(limit)], more_due, has_state
+
+
+def _minimum_retry_at(con, updates, has_state, now):
+    con.execute("CREATE OR REPLACE TEMP TABLE changed_states (digest VARCHAR, state VARCHAR, retry_at BIGINT)")
+    if updates:
+        con.executemany(
+            "INSERT INTO changed_states VALUES (?, ?, ?)",
+            [(str(row[0]), str(row[6]), int(row[8])) for row in updates],
+        )
+    if has_state:
+        query = """
+            SELECT min(retry_at) FROM (
+                SELECT s.state, s.retry_at
+                FROM latest_state AS s
+                LEFT JOIN changed_states AS c ON c.digest=s.digest
+                WHERE c.digest IS NULL
+                UNION ALL
+                SELECT state, retry_at FROM changed_states
+            )
+            WHERE state IN ('unavailable','unsupported') AND retry_at > ?
+        """
+    else:
+        query = """
+            SELECT min(retry_at) FROM changed_states
+            WHERE state IN ('unavailable','unsupported') AND retry_at > ?
+        """
+    value = con.execute(query, [int(now)]).fetchone()[0]
+    return max(0, int(value or 0))
 
 
 def _write_state_part(con, output_path, updates):
@@ -306,6 +470,7 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
     reps, state_paths = _remote_files(api, dataset, prefix)
     if not reps:
         print(f"[Enriquecimento] Prefixo {prefix}: nenhuma partição encontrada; a adiar.", flush=True)
+        _write_prefix_summary(output_dir, prefix, run_id, more_due=False, retry_at=0)
         return 0
     with tempfile.TemporaryDirectory(prefix=f"archive-enrich-{prefix}-") as temp:
         temp_dir = Path(temp)
@@ -314,10 +479,12 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
         con = duckdb.connect(":memory:")
         con.execute("SET memory_limit='128MB'")
         con.execute("SET threads=1")
-        rows = _select_due(con, rep_paths, local_state_paths, max_items, now)
+        rows, more_due, has_state = _select_due(con, rep_paths, local_state_paths, max_items, now)
         if not rows:
             print(f"[Enriquecimento] Prefixo {prefix}: nenhum digest pendente neste momento.", flush=True)
+            retry_at = _minimum_retry_at(con, [], has_state, now)
             con.close()
+            _write_prefix_summary(output_dir, prefix, run_id, more_due=False, retry_at=retry_at)
             return 0
         from archive_news_index import ArchiveNewsIndex
 
@@ -402,17 +569,19 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
                 print(f"[Enriquecimento] Prefixo {prefix}: {processed}/{len(rows)}", flush=True)
         state_counts = Counter(row[6] for row in updates)
         print(f"[Enriquecimento] Prefixo {prefix}: resultado por estado {dict(state_counts)}.", flush=True)
+        retry_at = _minimum_retry_at(con, updates, has_state, now)
         out_path = temp_dir / "state.parquet"
         _write_state_part(con, out_path, updates)
         con.close()
         target = Path(output_dir) / f"prefix={prefix}" / f"part={run_id}.parquet"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(out_path.read_bytes())
+        _write_prefix_summary(output_dir, prefix, run_id, more_due=more_due, retry_at=retry_at)
         print(f"[Enriquecimento] Prefixo {prefix}: {len(updates)} resultados preparados.", flush=True)
         return target
 
 
-def _upload_state_files(api, dataset, prefixes, output_dir, run_id):
+def _upload_state_files(api, dataset, prefixes, output_dir, run_id, advance_cursor_from=""):
     uploaded = 0
     for prefix in prefixes:
         target = Path(output_dir) / f"prefix={prefix}" / f"part={run_id}.parquet"
@@ -426,6 +595,10 @@ def _upload_state_files(api, dataset, prefixes, output_dir, run_id):
         )
         uploaded += 1
     print(f"[Enriquecimento] {uploaded} shards de estado publicados.", flush=True)
+    if advance_cursor_from:
+        if advance_cursor_from not in prefixes:
+            raise ValueError("O prefixo do cursor não faz parte dos prefixos processados.")
+        _advance_prefix_cursor(api, dataset, advance_cursor_from, output_dir, run_id)
     return uploaded
 
 
@@ -442,6 +615,10 @@ def main(argv=None):
                         help="Limite global de início de pedidos por segundo (máximo 4).")
     parser.add_argument("--output-dir", type=Path, default=Path("progressive_state"))
     parser.add_argument("--run-id", default="", help="Identificador estável da execução e do shard publicado.")
+    parser.add_argument("--select-next-prefix", action="store_true",
+                        help="Imprimir o próximo prefixo automático indicado pelo cursor persistente.")
+    parser.add_argument("--advance-cursor-from", default="",
+                        help="Avançar o cursor após publicar o estado deste prefixo automático.")
     parser.add_argument("--news-db", type=Path, help="Opcional: índice factual local do runner.")
     parser.add_argument("--skip-state-upload", action="store_true",
                         help="Guardar shards localmente para publicar depois dos factos e embeddings.")
@@ -453,11 +630,6 @@ def main(argv=None):
             or args.requests_per_second > 4):
         parser.error("--max-items tem de ser positivo, --pause não negativo, --workers entre 1 e 16 e --requests-per-second maior que 0 e até 4.")
     try:
-        run_id = _resolve_run_id(args.output_dir, args.run_id, upload_state=args.upload_state)
-    except (OSError, ValueError) as exc:
-        parser.error(str(exc))
-    prefixes = _prefixes(args.prefixes)
-    try:
         from huggingface_hub import HfApi
         api = HfApi(token=_token())
     except Exception as exc:
@@ -466,8 +638,20 @@ def main(argv=None):
             print(f"[Enriquecimento] Dataset indisponível ({name}); a adiar sem falhar o workflow.", flush=True)
             return 0
         raise
+    if args.select_next_prefix:
+        try:
+            print(_select_next_prefix(api, args.dataset), flush=True)
+        except Exception as exc:
+            parser.error(f"Não foi possível ler o cursor progressivo ({type(exc).__name__}: {exc}).")
+        return 0
+    try:
+        run_id = _resolve_run_id(args.output_dir, args.run_id, upload_state=args.upload_state)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    prefixes = _prefixes(args.prefixes)
     if args.upload_state:
-        _upload_state_files(api, args.dataset, prefixes, args.output_dir, run_id)
+        _upload_state_files(api, args.dataset, prefixes, args.output_dir, run_id,
+                            advance_cursor_from=args.advance_cursor_from)
         return 0
     total = 0
     now = int(time.time())
@@ -480,7 +664,8 @@ def main(argv=None):
         if target:
             total += 1
     if not args.skip_state_upload:
-        _upload_state_files(api, args.dataset, prefixes, args.output_dir, run_id)
+        _upload_state_files(api, args.dataset, prefixes, args.output_dir, run_id,
+                            advance_cursor_from=args.advance_cursor_from)
     print(f"[Enriquecimento] Total de shards gerados: {total}; restantes permanecem na fila.", flush=True)
     return 0
 

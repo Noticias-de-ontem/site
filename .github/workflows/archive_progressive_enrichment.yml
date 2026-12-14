@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       prefixes:
-        description: "Digest prefixes to process (for example 22 or 22,2A; blank selects one Base32 prefix by run number)"
+        description: "Digest prefixes to process (for example 22 or 22,2A; blank selects the next prefix from the persistent cursor)"
         required: false
         default: ""
         type: string
@@ -66,17 +66,11 @@ jobs:
         run: |
           if [ -n "$REQUESTED_PREFIXES" ]; then
             echo "value=$REQUESTED_PREFIXES" >> "$GITHUB_OUTPUT"
+            echo "advance_from=" >> "$GITHUB_OUTPUT"
           else
-            selected="$(python - <<'PY'
-          import os
-          alphabet = "234567ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-          base = len(alphabet)
-          count = base * base
-          number = int(os.environ["GITHUB_RUN_NUMBER"]) % count
-          print(alphabet[number // base] + alphabet[number % base])
-          PY
-          )"
+            selected="$(python archive_progressive_enrichment.py --dataset "$HF_DATASET" --select-next-prefix)"
             echo "value=$selected" >> "$GITHUB_OUTPUT"
+            echo "advance_from=$selected" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Replay due representatives
@@ -140,4 +134,5 @@ jobs:
           --prefixes "${{ steps.prefix.outputs.value }}"
           --run-id "${{ github.run_id }}"
           --output-dir "$RUNNER_TEMP/progressive-state"
+          --advance-cursor-from "${{ steps.prefix.outputs.advance_from }}"
           --upload-state

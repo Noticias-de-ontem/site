@@ -633,10 +633,7 @@ def _hf_capture_files_for_day(repo_id, month, day, years, revision):
     except ImportError:
         return []
     api = HfApi(token=os.environ.get("HF_TOKEN") or None)
-    prefixes = {
-        f"captures/source_year={int(year):04d}/source_day={month:02d}-{int(day):02d}/"
-        for year in years
-    }
+    prefix = f"captures/source_day={month:02d}-{int(day):02d}/"
     try:
         # List the repository once. A day can be absent for some years, and
         # that is a normal empty partition rather than a remote-source error.
@@ -647,7 +644,7 @@ def _hf_capture_files_for_day(repo_id, month, day, years, revision):
         )
         return sorted({
             path for path in paths
-            if path.endswith(".parquet") and any(path.startswith(prefix) for prefix in prefixes)
+            if path.endswith(".parquet") and path.startswith(prefix)
         })
     except Exception as exc:
         # A missing repository, authentication failure, or network error is
@@ -690,12 +687,14 @@ def iter_hf_capture_records_for_day(month, day, years):
     if not local_paths:
         return
     quoted = ", ".join("'" + path.replace("'", "''") + "'" for path in local_paths)
+    year_values = ", ".join(f"'{int(year):04d}'" for year in sorted(set(years)))
     sql = f"""
         WITH captures AS (
             SELECT source_file, byte_offset, captured_at, url, digest, mime,
                    source_year, source_day
             FROM read_parquet([{quoted}], hive_partitioning=true)
             WHERE source_day = '{int(month):02d}-{int(day):02d}'
+              AND source_year IN ({year_values})
         ), ranked AS (
             SELECT *, row_number() OVER (
                 PARTITION BY digest
