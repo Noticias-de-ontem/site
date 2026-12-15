@@ -1,24 +1,125 @@
-"""Read-only quality summary for one Portuguese review date."""
+"""Read-only quality summary for one Portuguese review date.
+
+The audit deliberately stays deterministic.  It checks the evidence and the
+artifacts that are present in the queue, while leaving semantic judgements to
+the editorial pipeline.  Missing legacy metadata is reported as a warning so
+that old publications do not become indistinguishable from a failed new
+edition.
+"""
 
 import argparse
 import json
+import re
+import unicodedata
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
-from summarize_shadow_approval import summarize
+try:  # Running the file directly puts ``scripts`` on sys.path.
+    from summarize_shadow_approval import summarize
+except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` in tests.
+    from scripts.summarize_shadow_approval import summarize
 
 EDITORIAL_PIPELINE_VERSION = "2026-12-15.2"
 
+_TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
+_EN_TEXT_FIELDS = ("title_en", "summary_en", "body_en", "caption_en")
+_TEXT_ARTIFACT_RE = re.compile(
+    r"(?:\ufffd|\.\.\.|…|Ã[\u0080-\u00ff]|Â[\u0080-\u00bf]|"
+    r"â(?:€|€™|€œ|€\x9d)|ð[\u0080-\u00ff])"
+)
+_TRUNCATED_TITLE_RE = re.compile(r"(?:\.\.\.|…|\s(?:e|ou|de|do|da|dos|das|para|com|por)$)", re.IGNORECASE)
+_STOPWORDS = {
+    "a", "ao", "aos", "as", "com", "da", "das", "de", "do", "dos", "e",
+    "em", "na", "nas", "no", "nos", "o", "os", "para", "pela", "pelas",
+    "pelo", "pelos", "por", "que", "se", "um", "uma", "uns", "umas",
+}
 
-def audit_day(posts, target):
+
+def _fold(value):
+    """Return a conservative token-normalized string for deterministic checks."""
+    text = unicodedata.normalize("NFKD", str(value or "").casefold())
+    return "".join(char for char in text if not unicodedata.combining(char))
+
+
+def _tokens(value):
+    return {
+        token for token in re.findall(r"[a-z0-9À-ÿ]{3,}", _fold(value))
+        if token not in _STOPWORDS and not token.isdigit()
+    }
+
+
+def _has_text_artifact(value):
+    return bool(_TEXT_ARTIFACT_RE.search(str(value or "")))
+
+
+def _source_title_matches(option):
+    """Check identity words without claiming a semantic fact check.
+
+    The source excerpt may be a long article and can legitimately use a
+    different headline.  A source headline, when available, is the useful
+    deterministic identity signal.  Two meaningful shared tokens is the
+    minimum, with one token accepted for very short headlines.
+    """
+    source_headline = str(option.get("source_headline") or "").strip()
+    title = str(option.get("title") or "").strip()
+    if not source_headline or not title:
+        return None
+    source_tokens = _tokens(source_headline)
+    title_tokens = _tokens(title)
+    if not source_tokens or not title_tokens:
+        return None
+    shared = source_tokens & title_tokens
+    required = 1 if min(len(source_tokens), len(title_tokens)) <= 2 else 2
+    return len(shared) >= required
+
+
+def _is_local_reference(value):
+    value = str(value or "").strip()
+    return bool(value) and not re.match(r"^[a-z][a-z0-9+.-]*://", value, re.IGNORECASE)
+
+
+def _path_exists(value, root):
+    path = Path(str(value))
+    if not path.is_absolute():
+        path = root / path
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def _translation_pair(posts, post):
+    if post.get("lang", "pt") != "pt":
+        return None
+    wanted = str(post.get("id") or "").replace("pt_", "en_", 1)
+    return next((candidate for candidate in posts
+                 if isinstance(candidate, dict) and candidate.get("id") == wanted), None)
+
+
+def audit_day(posts, target, *, project_root=None):
+    """Audit the two slots for ``target`` without mutating the queue.
+
+    ``issues`` are deterministic failures that make an edition unsafe to
+    publish. ``warnings`` identify evidence that the queue cannot prove, most
+    commonly metadata absent from a legacy publication.  Only issues affect
+    ``complete`` and ``--strict``.
+    """
     entries = [post for post in posts if isinstance(post, dict)
                and post.get("lang", "pt") == "pt" and post.get("date") == target.isoformat()]
     by_slot = defaultdict(list)
     issues = []
+    warnings = []
     unique_stories = set()
     verified_dates = 0
     images_present = 0
+    images_with_provenance = 0
+    source_matches = 0
+    source_checks = 0
+    clean_text_options = 0
+    translation_pairs_checked = 0
+    translation_pairs_matching = 0
+    root = Path(project_root or Path.cwd())
     for post in entries:
         slot = int(post.get("slot", 0) or 0)
         by_slot[slot].append(post)
@@ -35,6 +136,26 @@ def audit_day(posts, target):
             title = str(option.get("title") or "").strip()
             if not title:
                 issues.append(f"slot_{slot}_has_empty_title")
+            else:
+                if _TRUNCATED_TITLE_RE.search(title):
+                    issues.append(f"slot_{slot}_has_truncated_title")
+                generated_text = [option.get(field) for field in _TEXT_FIELDS]
+                generated_text.extend(option.get(field) for field in _EN_TEXT_FIELDS
+                                      if option.get(field))
+                if any(_has_text_artifact(value) for value in generated_text):
+                    issues.append(f"slot_{slot}_has_text_encoding_or_truncation_artifact")
+                else:
+                    clean_text_options += 1
+
+            source_match = _source_title_matches(option)
+            if source_match is False:
+                issues.append(f"slot_{slot}_option_source_title_mismatch")
+            elif source_match is True:
+                source_matches += 1
+                source_checks += 1
+            elif option.get("source_headline"):
+                warnings.append(f"slot_{slot}_option_source_title_not_checkable")
+
             url = str(option.get("article_url") or "").strip().rstrip("/").casefold()
             year = str(option.get("year") or "").strip()
             story_key = ("url", url, year) if url else ("title", title.casefold(), year)
@@ -55,6 +176,49 @@ def audit_day(posts, target):
                 images_present += 1
             else:
                 issues.append(f"slot_{slot}_option_missing_image_reference")
+
+            local_image = option.get("local_image_path")
+            local_background = option.get("local_background_path")
+            if local_image and not _path_exists(local_image, root):
+                issues.append(f"slot_{slot}_option_local_image_missing")
+            if local_background and not _path_exists(local_background, root):
+                issues.append(f"slot_{slot}_option_local_background_missing")
+            if (option.get("image_url") or local_image or local_background):
+                if option.get("background_source_url"):
+                    images_with_provenance += 1
+                else:
+                    # A published legacy image may predate provenance fields.
+                    # It remains visible in the report without failing a new
+                    # edition unless it is still pending in the current queue.
+                    if str(post.get("status", "pending")).lower() in {
+                            "pending", "in_progress", "incomplete", "manual_attention"}:
+                        issues.append(f"slot_{slot}_option_missing_image_provenance")
+                    else:
+                        warnings.append(f"slot_{slot}_published_image_provenance_unknown")
+
+        pair = _translation_pair(posts, post)
+        if pair is not None and str(post.get("status", "pending")).lower() in {
+                "approved", "published", "in_progress", "incomplete", "manual_attention"}:
+            translation_pairs_checked += 1
+            try:
+                pt_index = int(post.get("selected_option", 0) or 0)
+                en_index = int(pair.get("selected_option", 0) or 0)
+                pt_option = (post.get("options") or [])[pt_index]
+                en_option = (pair.get("options") or [])[en_index]
+            except (TypeError, ValueError, IndexError):
+                issues.append(f"slot_{slot}_translation_selected_option_missing")
+            else:
+                same_source = (
+                    str(pt_option.get("article_url") or "").rstrip("/").casefold()
+                    == str(en_option.get("article_url") or "").rstrip("/").casefold()
+                    and str(pt_option.get("year") or "") == str(en_option.get("year") or "")
+                )
+                if same_source:
+                    translation_pairs_matching += 1
+                else:
+                    issues.append(f"slot_{slot}_translation_source_mismatch")
+                if not str(en_option.get("title") or "").strip():
+                    issues.append(f"slot_{slot}_translation_missing_title")
     if sorted(by_slot) != [1, 2] or any(len(by_slot[slot]) != 1 for slot in by_slot):
         issues.append("day_does_not_have_exactly_one_entry_per_slot")
     if len(unique_stories) != 10:
@@ -76,8 +240,14 @@ def audit_day(posts, target):
         "distinct_stories_across_slots": len(unique_stories),
         "options_with_verified_target_date": verified_dates,
         "options_with_image_reference": images_present,
+        "options_with_image_provenance": images_with_provenance,
+        "options_with_source_title_match": source_matches,
+        "options_with_clean_text": clean_text_options,
+        "translation_pairs_checked": translation_pairs_checked,
+        "translation_pairs_matching": translation_pairs_matching,
         "complete": not issues,
         "issues": sorted(set(issues)),
+        "warnings": sorted(set(warnings)),
     }
 
 
@@ -91,8 +261,9 @@ def main():
     posts = json.loads(Path(args.posts).read_text(encoding="utf-8"))
     if not isinstance(posts, list):
         raise SystemExit("pending_posts.json must contain a list")
+    project_root = Path(args.posts).resolve().parent
     report = {
-        "days": [audit_day(posts, target) for target in args.date],
+        "days": [audit_day(posts, target, project_root=project_root) for target in args.date],
         "shadow_approval_window": summarize(posts, max(args.date), 30),
         "automatic_approval_enabled": False,
     }

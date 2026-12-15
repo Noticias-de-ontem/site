@@ -1,0 +1,90 @@
+import unittest
+from datetime import date
+
+from scripts.audit_editorial_day import audit_day
+
+
+def _option(index, *, article_day="2021-12-15", title=None, **extra):
+    year = article_day[:4]
+    title = title or f"Decisão pública relevante número {index}"
+    option = {
+        "title": title,
+        "summary": f"Resumo factual da decisão pública relevante número {index}.",
+        "caption": f"A decisão pública relevante número {index} teve impacto concreto.",
+        "overlay_description": f"Decisão pública relevante número {index}.",
+        "source_headline": title,
+        "editorial_source_excerpt": title,
+        "article_url": f"https://example.test/noticia-{index}",
+        "year": year,
+        "source_news_date": article_day,
+        "source_news_date_verified": True,
+        "source_date_evidence": "metadata: publicação na data indicada",
+        "image_url": f"https://example.test/image-{index}.jpg",
+        "background_source_url": "https://commons.wikimedia.org/wiki/File:Example.jpg",
+    }
+    option.update(extra)
+    return option
+
+
+def _posts(*, status="pending", bad=None, with_translation=False):
+    target = "2026-12-15"
+    bad = bad or {}
+    slots = []
+    counter = 0
+    for slot in (1, 2):
+        options = []
+        for _ in range(5):
+            counter += 1
+            options.append(_option(counter, **bad.get(counter, {})))
+        slots.append({
+            "id": f"pt_{target}_{slot}", "date": target, "slot": slot,
+            "lang": "pt", "status": status,
+            "editorial_pipeline_version": "2026-12-15.2",
+            "selected_option": 0, "options": options,
+            "external_suggestions": [{"title": f"Contexto {slot}-{i}"} for i in range(3)],
+        })
+    if with_translation:
+        chosen = slots[0]["options"][0]
+        slots.append({
+            "id": f"en_{target}_1", "date": target, "slot": 1, "lang": "en",
+            "status": status, "selected_option": 0,
+            "options": [{**chosen, "title": "A relevant public decision"}],
+        })
+    return slots
+
+
+class AuditEditorialDayTests(unittest.TestCase):
+    target = date(2026, 12, 15)
+
+    def test_quality_fields_are_reported_for_a_complete_day(self):
+        report = audit_day(_posts(), self.target)
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["options_with_verified_target_date"], 10)
+        self.assertEqual(report["options_with_image_provenance"], 10)
+        self.assertEqual(report["options_with_source_title_match"], 10)
+        self.assertEqual(report["options_with_clean_text"], 10)
+
+    def test_encoding_and_truncated_title_are_critical(self):
+        posts = _posts(bad={1: {"title": "Notícia truncada…"},
+                           2: {"summary": "Texto com � acento danificado"}})
+        report = audit_day(posts, self.target)
+        self.assertFalse(report["complete"])
+        self.assertIn("slot_1_has_truncated_title", report["issues"])
+        self.assertIn("slot_1_has_text_encoding_or_truncation_artifact", report["issues"])
+
+    def test_missing_provenance_is_a_warning_for_published_legacy_data(self):
+        posts = _posts(status="published", bad={1: {"background_source_url": ""}})
+        report = audit_day(posts, self.target)
+        self.assertTrue(report["complete"])
+        self.assertIn("slot_1_published_image_provenance_unknown", report["warnings"])
+
+    def test_translation_pair_must_point_to_same_source(self):
+        posts = _posts(status="approved", with_translation=True)
+        posts[-1]["options"][0]["article_url"] = "https://example.test/other"
+        report = audit_day(posts, self.target)
+        self.assertFalse(report["complete"])
+        self.assertIn("slot_1_translation_source_mismatch", report["issues"])
+
+
+if __name__ == "__main__":
+    unittest.main()
