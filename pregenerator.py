@@ -1434,6 +1434,13 @@ def _is_stale_or_non_action_story(option, current_date=None):
         title)
     if old_story and procedural_election and not concluded_action:
         return True
+    unresolved_leadership_vote = (
+        re.search(r"\b(?:escolhem|votam|vao a votos)\b", title)
+        and re.search(r"\b(?:sucessor|sucessora|lider|lideranca|secretario-geral|presidente)\b", title)
+        and not re.search(r"\b(?:eleit[oa]|venceu|ganhou|reeleit[oa]|vencedor|vencedora)\b", title)
+    )
+    if old_story and unresolved_leadership_vote:
+        return True
     routine_capture = re.search(
         r"\b(?:homem|mulher|individuo|foragido|suspeito)\b.*\b(?:detido|detida|capturado|capturada)\b"
         r"|\b(?:detido|detida|capturado|capturada)\b.*\b(?:foragido|foragida)\b", title)
