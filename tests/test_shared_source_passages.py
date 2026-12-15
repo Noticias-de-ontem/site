@@ -4,6 +4,12 @@ import pregenerator
 
 
 class SharedSourcePassagesTest(unittest.TestCase):
+    def test_historical_election_opening_without_result_is_excluded(self):
+        from datetime import date
+        self.assertTrue(pregenerator._is_stale_or_non_action_story(
+            dict(title="Eleições internas começam com militantes inscritos", year="2020"),
+            date(2026, 12, 15)))
+
     def test_routine_capture_without_public_consequence_is_excluded(self):
         self.assertTrue(pregenerator._is_stale_or_non_action_story(
             dict(title="Homem foragido detido para cumprir pena")))

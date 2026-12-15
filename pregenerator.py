@@ -1428,6 +1428,12 @@ def _is_stale_or_non_action_story(option, current_date=None):
         return True
     if statement_only and not concrete_action:
         return True
+    procedural_election = re.search(
+        r"\b(?:eleicao|eleicoes|votacao|votacoes)\b.*\b(?:comecam|comeca|iniciam|inicia|arrancam|arranca)\b"
+        r"|\b(?:comecam|comeca|iniciam|inicia|arrancam|arranca)\b.*\b(?:eleicao|eleicoes|votacao|votacoes)\b",
+        title)
+    if old_story and procedural_election and not concluded_action:
+        return True
     routine_capture = re.search(
         r"\b(?:homem|mulher|individuo|foragido|suspeito)\b.*\b(?:detido|detida|capturado|capturada)\b"
         r"|\b(?:detido|detida|capturado|capturada)\b.*\b(?:foragido|foragida)\b", title)
