@@ -115,7 +115,7 @@ class NvidiaModelError(Exception):
     pass
 
 
-DEFAULT_NVIDIA_MODEL = "minimaxai/minimax-m3.1-flash"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 LEGACY_NVIDIA_MODELS = {
     "nvidia/nemotron-3-super-120b-a12b",
     "openai/gpt-oss-20b",
@@ -244,7 +244,7 @@ def load_nvidia_api_keys(key_file=NVIDIA_KEY_FILE):
 class NvidiaKeyPool:
     def __init__(self, api_keys, starting_model=None, starting_key_index=0):
         if starting_model is None:
-            starting_model = os.environ.get("NVIDIA_MODEL")
+            starting_model = os.environ.get("NVIDIA_MODEL") or DEFAULT_NVIDIA_MODEL
         raw_keys = list(api_keys)
         if starting_key_index > 0 and starting_key_index < len(raw_keys):
             self.api_keys = raw_keys[starting_key_index:] + raw_keys[:starting_key_index]
@@ -331,7 +331,11 @@ class NvidiaKeyPool:
                 print("[IA] A respeitar a pausa da NVIDIA. A usar Gemini para este pedido.")
                 return _gemini_chat_json(prompt, timeout=timeout)
             except RuntimeError as exc:
-                raise NvidiaModelError("NVIDIA em pausa e Gemini indisponível; repetir numa execução futura.") from exc
+                if time.monotonic() < _NVIDIA_RETRY_AT:
+                    raise NvidiaModelError("NVIDIA em pausa e Gemini indisponível; repetir numa execução futura.") from exc
+                # A normal cooldown is finite. If Gemini is unavailable, wait
+                # for NVIDIA's scheduled slot instead of abandoning the edition.
+                use_alternative = False
         
         # Rotate only when the caller asks for the default pool. Explicitly
         # selected current models must be honored as-is.

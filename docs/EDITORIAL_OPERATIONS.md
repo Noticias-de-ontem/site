@@ -102,3 +102,13 @@ quando existirem decisões confirmadas.
 Após 12 respostas consecutivas de limitação ou timeout do Arquivo.pt, a recuperação
 interrompe a ronda e usa os artigos já verificados. As tentativas ficam registadas
 para execuções futuras. A interrupção não elimina capturas do índice.
+
+## Disponibilidade dos modelos
+
+No teste real, o modelo Nemotron Lightning concluiu a triagem de 120 artigos.
+O modelo MiniMax configurado no ambiente local excedeu o tempo de resposta e o
+Gemini devolveu erros 503 e 429. O modelo predefinido do código passou a ser
+Nemotron Lightning. Uma configuração explícita de `NVIDIA_MODEL` continua a
+prevalecer. As tentativas incompletas são retomadas a partir dos resultados
+validados guardados. Uma falha temporária do Gemini durante a pausa normal da
+NVIDIA permite aguardar o próximo pedido NVIDIA.

@@ -75,6 +75,18 @@ class EditorialStepsTests(unittest.TestCase):
                 pool.chat_json("two")
             self.assertEqual(nvidia.call_count, 1)
 
+    def test_failed_alternative_during_normal_cooldown_can_wait_for_nvidia(self):
+        reply = SimpleNamespace(status_code=200, json=lambda: {"choices": [{"message": {"content": "{}"}}]})
+        with patch.dict(os.environ, {"GEMINI_API_KEY":"test", "EDITORIAL_AI_PROVIDER":"nvidia"}), \
+             patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv, "_NVIDIA_INTERVAL", 60), \
+             patch.object(nv, "_NVIDIA_LAST_REQUEST_STARTED", 495), \
+             patch.object(nv, "_gemini_chat_json", side_effect=RuntimeError("unavailable")), \
+             patch.object(nv.requests, "post", return_value=reply) as nvidia, \
+             patch("time.monotonic", return_value=500), patch("time.sleep") as sleep:
+            self.assertEqual(nv.NvidiaKeyPool(["test"]).chat_json("one"), "{}")
+            nvidia.assert_called_once()
+            sleep.assert_called_once()
+
     def test_duplicates_bad_ids_and_omissions_are_never_valid(self):
         rows = [{"idx": 0}, {"idx": 0}, {"idx": 2}, {"idx": True}, {"idx": 5}, {"idx": "1"}]
         self.assertEqual(unique_rows({"items": rows}, range(4), lambda r: True), {2: {"idx": 2}})
