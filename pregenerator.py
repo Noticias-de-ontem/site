@@ -1649,6 +1649,22 @@ for the caption. Reject only if a faithful correction is impossible."""
     return result
 
 
+def _restore_supported_source_headline(draft, source, lang, date):
+    """Use a complete source headline when a generated headline fails validation."""
+    if (_is_valid_option_title(draft.get("title", ""))
+            and _source_supports_generated_headline(draft)[0]):
+        return draft
+    title = normalize_text(source.get("_source_headline", ""))
+    if not _is_valid_option_title(title):
+        return draft
+    repaired = dict(draft, title=title)
+    if (_has_accidental_english_in_portuguese(repaired, lang)
+            or _is_stale_or_non_action_story(repaired, date)
+            or not _source_supports_generated_headline(repaired)[0]):
+        return draft
+    if repaired.get("highlight_text", "").casefold() not in title.casefold():
+        repaired["highlight_text"] = ""
+    return repaired
 def _draft_selected_once(options, lang, date, *, repair=False):
     prompt = f"""{_edition_profile(date, lang)}
 Write the review text for these already vetted sources, entirely in European Portuguese.
@@ -1693,6 +1709,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
             draft[key] = _restore_source_diacritics(normalize_text(row.get(key) or ""), option["_source_context"])
         draft["breaking_candidate"] = row.get("breaking_candidate") is True
         draft["networks"] = normalize_networks(row.get("networks"), draft["category"], draft["relevance"]["level"])
+        draft = _restore_supported_source_headline(draft, option, lang, date)
         if (not _is_valid_option_title(draft["title"]) or len(draft["title"]) > 70
                 or _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft)
                 or _is_stale_or_non_action_story(draft, date) or _planned_campaign_spending(draft)

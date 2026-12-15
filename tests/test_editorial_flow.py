@@ -270,6 +270,18 @@ class EditorialFlowTests(unittest.TestCase):
                                                 summary="Antigo", caption="Antigo")], [{}], "pt", target)
         self.assertEqual(result[0]["title"], "Título")
 
+    def test_source_headline_fallback_still_checks_the_evidence(self):
+        target = date(2026, 12, 15)
+        source = dict(_source_headline="Parlamento aprova novo regime de apoios às famílias")
+        draft = dict(title="Governo corta apoios às famílias", _source_headline=source["_source_headline"],
+                     _source_context="O Parlamento aprovou um novo regime de apoios às famílias.",
+                     year="2020", article_url="https://example.org/news", highlight_text="corta")
+        repaired = p._restore_supported_source_headline(draft, source, "pt", target)
+        self.assertEqual(repaired["title"], source["_source_headline"])
+        self.assertEqual(repaired["highlight_text"], "")
+        self.assertEqual(p._restore_supported_source_headline(draft, dict(_source_headline="Título..."),
+                                                              "pt", target), draft)
+
     def test_only_the_chosen_approved_item_is_finalized(self):
         def entry(slot, status):
             return dict(id=f"pt_2026-12-11_{slot}", date="2026-12-11", slot=slot, lang="pt",
