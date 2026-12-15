@@ -39,7 +39,7 @@ on:
         type: boolean
 
 concurrency:
-  group: editorial-generation-${{ github.ref }}
+  group: editorial-generation-interval-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

@@ -24,7 +24,7 @@ on:
           - "true"
 
 concurrency:
-  group: editorial-publication-${{ github.ref }}
+  group: editorial-image-cleanup-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

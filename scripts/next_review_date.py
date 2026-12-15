@@ -10,7 +10,8 @@ from zoneinfo import ZoneInfo
 FIRST_EDITION = date(2026, 10, 23)
 MAX_RETRY_ATTEMPTS = 3  # Threshold for a diagnostic warning; retries remain automatic.
 RETRY_COOLDOWN_HOURS = max(6, int(os.getenv("PREGENERATOR_RETRY_COOLDOWN_HOURS", "12")))
-EDITORIAL_PIPELINE_VERSION = "2026-12-15.1"
+EDITORIAL_PIPELINE_VERSION = "2026-12-15.2"
+RESERVE_DAYS = max(1, int(os.getenv("EDITORIAL_RESERVE_DAYS", "14")))
 
 
 def _retry_due(entry, now=None):
@@ -23,7 +24,8 @@ def _retry_due(entry, now=None):
     now = now or datetime.now().astimezone()
     if last.tzinfo is None:
         last = last.astimezone()
-    return now - last >= timedelta(hours=RETRY_COOLDOWN_HOURS)
+    hours = max(RETRY_COOLDOWN_HOURS, 48) if entry.get("status") == "manual_attention" else RETRY_COOLDOWN_HOURS
+    return now - last >= timedelta(hours=hours)
 
 
 def next_review_date(posts, today, retry_dates=None):
@@ -37,7 +39,8 @@ def next_review_date(posts, today, retry_dates=None):
                 attempts = int(entry.get("attempts", 0) or 0)
             except (TypeError, ValueError):
                 continue
-            if (retry_date >= FIRST_EDITION and _retry_due(entry)
+            if (max(FIRST_EDITION, today) <= retry_date < today + timedelta(days=RESERVE_DAYS)
+                    and _retry_due(entry)
                     and entry.get("status") in {"in_progress", "incomplete", "manual_attention"}):
                 eligible_retries.append(retry_date)
     if eligible_retries:
@@ -56,7 +59,7 @@ def next_review_date(posts, today, retry_dates=None):
     # Reparar primeiro dias futuros já iniciados que ficaram com um slot ou
     # opções em falta. Datas passadas não devem bloquear a fila editorial atual.
     missing_suggestions = None
-    for post_date in sorted(d for d in by_date if d >= today):
+    for post_date in sorted(d for d in by_date if today <= d < today + timedelta(days=RESERVE_DAYS)):
         day_posts = by_date[post_date]
         active = [post for post in day_posts if str(post.get("status", "pending")).lower() == "pending"]
         if not active:
@@ -65,17 +68,22 @@ def next_review_date(posts, today, retry_dates=None):
             return post_date
         present_slots = {int(post.get("slot", 0) or 0) for post in day_posts}
         incomplete = present_slots != {1, 2} or any(len(post.get("options") or []) < 5 for post in active)
-        incomplete = incomplete or any(len(post.get("external_suggestions") or []) < 3 for post in active)
         if incomplete and _retry_due((retry_dates or {}).get(post_date.isoformat())):
             return post_date
         if not missing_suggestions and any(len(post.get("external_suggestions") or []) < 3 for post in active):
             missing_suggestions = post_date
     if missing_suggestions:
         return missing_suggestions
-    return max(max(by_date) + timedelta(days=1), today) if by_date else today
+    # Fill gaps even when an unrelated edition already exists farther ahead.
+    for offset in range(RESERVE_DAYS):
+        target = today + timedelta(days=offset)
+        slots = {int(p.get("slot", 0) or 0) for p in by_date.get(target, [])}
+        if slots != {1, 2}:
+            return target
+    return None
 
 
-def next_incomplete_review_date(posts, retry_dates=None):
+def next_incomplete_review_date(posts, retry_dates=None, today=None):
     """Return only a known incomplete day; never propose a fresh edition."""
     candidates = set()
     if isinstance(retry_dates, dict):
@@ -87,7 +95,7 @@ def next_incomplete_review_date(posts, retry_dates=None):
                 value = date.fromisoformat(str(raw_date))
             except ValueError:
                 continue
-            if value >= FIRST_EDITION and _retry_due(entry):
+            if value >= max(FIRST_EDITION, today or FIRST_EDITION) and _retry_due(entry):
                 candidates.add(value)
 
     by_date = {}
@@ -98,7 +106,7 @@ def next_incomplete_review_date(posts, retry_dates=None):
             post_date = date.fromisoformat(str(post.get("date", "")))
         except ValueError:
             continue
-        if post_date >= FIRST_EDITION:
+        if post_date >= max(FIRST_EDITION, today or FIRST_EDITION):
             by_date.setdefault(post_date, []).append(post)
     for post_date, day_posts in by_date.items():
         active = [p for p in day_posts if str(p.get("status", "pending")).lower() == "pending"]
@@ -153,10 +161,11 @@ def main():
                     file=sys.stderr,
                 )
     if args.incomplete_only:
-        target = next_incomplete_review_date(posts, retries)
+        target = next_incomplete_review_date(posts, retries, datetime.now(ZoneInfo("Europe/Lisbon")).date())
         print(target.isoformat() if target else "")
     else:
-        print(next_review_date(posts, datetime.now(ZoneInfo("Europe/Lisbon")).date(), retries).isoformat())
+        target = next_review_date(posts, datetime.now(ZoneInfo("Europe/Lisbon")).date(), retries)
+        print(target.isoformat() if target else "")
 
 
 if __name__ == "__main__":

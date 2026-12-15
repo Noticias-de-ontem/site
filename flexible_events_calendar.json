@@ -87,7 +87,7 @@
       "fc porto campeão",
       "sporting campeão"
     ],
-    "prompt_instructions": "Reta final da Liga Portuguesa: utiliza prioritariamente um post da bolsa condicional (conditional_posts_pool.json) com trigger 'fim_campeonato'.",
+    "prompt_instructions": "Reta final da Liga Portuguesa: pesquisa no arquivo notícias com ligação comprovada ao acontecimento atual.",
     "slots": [
       "morning",
       "afternoon"
@@ -108,7 +108,7 @@
       "jamor",
       "taça da liga"
     ],
-    "prompt_instructions": "Dia seguinte a uma final da Taça: utiliza prioritariamente um post da bolsa condicional com trigger 'final_taca'.",
+    "prompt_instructions": "Dia seguinte a uma final da Taça: pesquisa no arquivo notícias com ligação comprovada ao acontecimento atual.",
     "slots": [
       "morning"
     ],
@@ -126,7 +126,7 @@
       "sporting vence fc porto",
       "clássico sporting porto"
     ],
-    "prompt_instructions": "Dia seguinte a jogo Sporting vs FC Porto: utiliza post da bolsa condicional com trigger 'classico_sporting_porto'.",
+    "prompt_instructions": "Pesquisa no arquivo notícias com ligação comprovada ao acontecimento atual.",
     "slots": [
       "morning"
     ],
@@ -144,7 +144,7 @@
       "benfica e sporting",
       "dérbi de lisboa"
     ],
-    "prompt_instructions": "Dia seguinte a dérbi Benfica vs Sporting: utiliza post da bolsa condicional com trigger 'derby_benfica_sporting'.",
+    "prompt_instructions": "Pesquisa no arquivo notícias com ligação comprovada ao acontecimento atual.",
     "slots": [
       "morning"
     ],
@@ -163,7 +163,7 @@
       "presidente do brasil",
       "eleições no brasil"
     ],
-    "prompt_instructions": "Eleições no Brasil: utiliza post da bolsa condicional com trigger 'eleicoes_brasil'.",
+    "prompt_instructions": "Eleições no Brasil: pesquisa no arquivo notícias com ligação comprovada à fase atual do acontecimento.",
     "slots": [
       "afternoon"
     ],

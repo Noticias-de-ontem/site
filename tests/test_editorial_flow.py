@@ -166,11 +166,14 @@ class EditorialFlowTests(unittest.TestCase):
     def test_daily_run_repairs_missing_pt_options_before_suggestions(self):
         from scripts.next_review_date import next_review_date
         first, later = date(2026, 12, 12), date(2026, 12, 13)
-        posts = [dict(date=first.isoformat(), slot=i, lang="pt", options=[{}]*5) for i in (1, 2)]
-        posts.extend([dict(date=later.isoformat(), slot=1, lang="pt", options=[{}]*5),
+        posts = [dict(date=first.isoformat(), slot=i, lang="pt", options=[{}]*5,
+                      editorial_pipeline_version=p.EDITORIAL_PIPELINE_VERSION) for i in (1, 2)]
+        posts.extend([dict(date=later.isoformat(), slot=1, lang="pt", options=[{}]*5,
+                           editorial_pipeline_version=p.EDITORIAL_PIPELINE_VERSION),
                       dict(date=later.isoformat(), slot=2, lang="en", options=[{}]*5)])
         self.assertEqual(next_review_date(posts, first), later)
-        posts.append(dict(date=later.isoformat(), slot=2, lang="pt", options=[{}]*5))
+        posts.append(dict(date=later.isoformat(), slot=2, lang="pt", options=[{}]*5,
+                          editorial_pipeline_version=p.EDITORIAL_PIPELINE_VERSION))
         self.assertEqual(next_review_date(posts, first), first)
         for post in posts:
             post["external_suggestions"] = [{}]*3
@@ -196,7 +199,7 @@ class EditorialFlowTests(unittest.TestCase):
     def test_external_suggestions_share_three_slots_between_context_and_anniversaries(self):
         contextual = [{"title": f"Atualidade {i}", "suggestion_type": "contextual"} for i in range(4)]
         anniversary = [{"title": f"Efeméride {i}", "suggestion_type": "anniversary"} for i in range(4)]
-        with patch.object(p, "generate_contextual_pool_suggestions", return_value=contextual), \
+        with patch.object(p, "generate_archive_contextual_suggestions", return_value=contextual), \
              patch.object(p, "generate_external_day_suggestions", return_value=anniversary):
             rows = p.generate_day_suggestions(date(2026, 12, 11), "pt")
         self.assertEqual(len(rows), 3)
@@ -299,6 +302,7 @@ class EditorialFlowTests(unittest.TestCase):
 
     def test_selected_history_contains_no_unchosen_titles(self):
         posts = [dict(id="pt_2026-10-23_1", date="2026-10-23", slot=1, lang="pt", status="approved",
+                      human_choice_confirmed=True,
                       selected_option=0, options=[{"title": "Escolhida", "year": "2001"},
                                                   {"title": "Não escolhida", "year": "1999"}])]
         history = p.build_selected_history(posts)
@@ -325,7 +329,7 @@ class EditorialFlowTests(unittest.TestCase):
              patch.object(p, "_is_stale_or_non_action_story", return_value=False), \
              patch.object(p, "_planned_campaign_spending", return_value=False), \
              patch.object(p, "_source_supports_generated_headline", return_value=(True, "")):
-            result = p._draft_selected(options, "pt", date(2026, 12, 11))
+            result = p._draft_selected_once(options, "pt", date(2026, 12, 11))
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["article_url"], "https://example.org/1")
 
@@ -341,7 +345,7 @@ class EditorialFlowTests(unittest.TestCase):
         def draft(items, *_):
             return [item for item in items if item["title"] != "Manchete 3"]
         with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
-             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a: batch) as triage, \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a,**kw: (batch, [])) as triage, \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
              patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a: batch), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
@@ -350,7 +354,7 @@ class EditorialFlowTests(unittest.TestCase):
                                               current_date=target, further_batches=reserve())
         self.assertEqual(len(rows), 10)
         self.assertNotIn("Manchete 3", [item["title"] for item in rows])
-        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [9, 4])
+        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [13])
         self.assertEqual([len(c.args[0]) for c in writing.call_args_list], [10, 1])
 
     def test_all_dated_waves_triaged_before_deep_analysis_of_best(self):
@@ -372,7 +376,7 @@ class EditorialFlowTests(unittest.TestCase):
             return {1: items[:5], 2: items[5:10]}
         with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
              patch.object(p, "batch_size", return_value=12), \
-             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*args: batch) as triage, \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*args,**kw: (batch, [])) as triage, \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*args: batch) as analysis, \
              patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*args: batch), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
@@ -382,7 +386,7 @@ class EditorialFlowTests(unittest.TestCase):
                                                 discovery_batches=discovery())
         self.assertEqual(len(result), 10)
         self.assertTrue(consumed_reserve)
-        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [24, 1])
+        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [25])
         analysis.assert_called_once()
         self.assertEqual(len(analysis.call_args.args[0]), 12)
         self.assertEqual(result[0]["title"], "Manchete 24")
@@ -391,6 +395,7 @@ class EditorialFlowTests(unittest.TestCase):
         source = dict(year="2020", source_published_at="2020-12-11", title="Primeira notícia",
                       url="https://example.org/article")
         later = dict(source, year="2021", source_published_at="2021-12-11", title="Segunda notícia")
-        with patch.object(p, "triage", side_effect=lambda pool, items, *args: items):
-            rows = p._triage_all_dated_candidates([source, source, later], "pt", date(2026, 12, 11))
+        with patch.object(p, "triage", side_effect=lambda pool, items, *args, **kwargs: (items, [])):
+            rows, deferred = p._triage_all_dated_candidates([source, source, later], "pt", date(2026, 12, 11))
         self.assertEqual(rows, [source, later])
+        self.assertEqual(deferred, [])

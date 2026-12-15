@@ -111,15 +111,15 @@ Modos de fonte: `local` (blocos `pt/*.json` recolhidos), `local-first`, `arquivo
 
 ## Preparar posts e revisão
 
-A fila é preparada pelo workflow Pregenerate One Review Day, uma data por execução. Antes de acrescentar uma data nova, verifica se há dias futuros iniciados com slots ou opções por completar. Para validar alterações editoriais, começa por um dia e revê o resultado; se estiver alinhado, experimenta um lote curto de 3–7 dias. Só depois de confirmar a qualidade alarga para uma reserva de cerca de dois meses.
+A fila é preparada pelo workflow Pregenerate One Review Day, uma data por execução. Antes de acrescentar uma data nova, verifica se há dias futuros iniciados com slots ou opções por completar. Para validar alterações editoriais, começa por um dia e revê o resultado; se estiver alinhado, experimenta um lote curto de 3–7 dias. O agendamento preenche gradualmente uma reserva de até 14 dias. A recuperação verifica edições incompletas a cada seis horas.
 
 Para cada data, a recolha percorre todas as ondas de capturas elegíveis que consegue descobrir nos CDXJ e nos apontadores de datas alternativas. Não existe um corte editorial permanente de 30 notícias por dia nem uma redução dos registos apresentados no site. `ARQUIVO_REVIEW_BATCH_SIZE` controla apenas quantas páginas são recuperadas por onda; `ARQUIVO_REVIEW_CANDIDATES` continua aceite como nome antigo desta configuração. O fluxo avalia todas as ondas recuperadas, confirma a data original e só depois escolhe e redige dez opções. Os CDXJ guardam capturas, não datas editoriais: uma página sem data de publicação já indexada e sem uma pista de data no URL exige uma varredura adicional para ser descoberta.
 
 A seleção dá prioridade a impacto coletivo em Portugal e a histórias com consequências claras. Notícias nacionais ou locais podem entrar com uma dimensão menor quando forem reconhecíveis para o público português; as internacionais precisam de relevo substancialmente superior. Pontuações históricas pré-calculadas e bónus fixos por ano não são reutilizados nesta seleção. Títulos e legendas continuam factuais e proporcionais.
 
-As sugestões externas incluem efemérides verificadas no dia exato e, quando há ligação concreta, notícias históricas da bolsa associadas a acontecimentos atuais. O contexto recente é obtido sem chave pela API DOC do GDELT; a IA tem de explicar a ligação. Ambas aparecem na mesma lista de sugestões por dia. As versões em inglês continuam a ser criadas depois da aprovação da versão portuguesa. A geração usa as chaves NVIDIA configuradas e a análise visual usa Gemini; as quotas gratuitas variam. O workflow não introduz um fornecedor pago alternativo nem inicia a geração de um lote de dois meses.
+As sugestões externas incluem efemérides verificadas no dia exato e, quando há ligação concreta, notícias históricas da bolsa associadas a acontecimentos atuais. O contexto recente combina feeds de RTP, SIC Notícias e Público com a API DOC do GDELT. A IA identifica a fase e explica a ligação. Ambas aparecem na mesma lista de sugestões por dia. As versões em inglês continuam a ser criadas depois da aprovação da versão portuguesa. A geração usa as chaves NVIDIA configuradas e a análise visual usa Gemini; as quotas gratuitas variam. O workflow não introduz um fornecedor pago alternativo nem inicia a geração de um lote de dois meses.
 
-No GitHub, os workflows agendados só correm a partir da branch predefinida. O workflow diário está configurado para main; durante o desenvolvimento em teste, as alterações não geram uma fila nova automaticamente.
+A operação e os modos de aprovação estão descritos em [Operação editorial](docs/EDITORIAL_OPERATIONS.md). No GitHub, os workflows agendados só correm a partir da branch predefinida. O workflow diário está configurado para main; durante o desenvolvimento em teste, as alterações não geram uma fila nova automaticamente.
 
 Alternativa direta ao `popular_site`:
 
@@ -157,7 +157,7 @@ Reconstruídas em cada `build_site.py`: notícias cobertas e intervalo temporal 
 ## Workflows principais
 
 - `Pregenerate PT Review Queue` / `Pregenerate PT Interval Review Queue` — fila editorial;
-- `Daily Instagram Publisher` — publica posts aprovados no Instagram e no Facebook e reconstrói o site (disparo por cron-job.org, não pelo schedule do GitHub);
+- `Daily Instagram Publisher` — publica posts aprovados no Instagram e no Facebook e reconstrói o site (cron-job.org e agendamento de recuperação do GitHub);
 - `Deploy Website` — gera e publica no GitHub Pages;
 - `Sync Dynamic Website` — envia o retrato público para a API;
 - `Cleanup Used ImgBB Images` — limpeza de imagens usadas;

@@ -1,0 +1,74 @@
+import os
+import unittest
+from datetime import date
+from unittest.mock import patch
+
+from editorial_approval import approval_mode, eligible_option, translation_fingerprint
+from editorial_preferences import train, preference_hint
+from scripts.next_review_date import next_review_date, next_incomplete_review_date
+from scripts.summarize_shadow_approval import summarize
+from publication_ledger import PublicationLedger
+
+
+class EditorialAutomationTests(unittest.TestCase):
+    def test_only_confirmed_human_decisions_train(self):
+        post = {"id": "a", "date": "2026-12-10", "lang": "pt", "status": "published",
+                "human_choice_confirmed": True, "approval_source": "automatic",
+                "options": [{"title": "Decisão pública relevante"}]}
+        self.assertEqual(train([post])["positives"], 0)
+        post["approval_source"] = "human"
+        self.assertEqual(train([post])["positives"], 1)
+        self.assertIsNone(preference_hint(post["options"][0], train([post])))
+
+    def test_explicit_rejection_and_relative_choice(self):
+        options = [{"title": "Decisão pública relevante"}, {"title": "Comunicação de rotina"}]
+        post = {"id": "a", "date": "2026-12-10", "status": "approved", "human_choice_confirmed": True,
+                "selected_option": 0, "options": options,
+                "review_events": [{"actor": "human", "action": "option_selected", "selected_option": 0}]}
+        model = train([post])
+        self.assertEqual(model["negatives"], 0)
+        self.assertEqual(model["comparisons"], 1)
+        self.assertGreater(preference_hint(options[0], model), preference_hint(options[1], model))
+
+    def test_switch_and_option_evidence(self):
+        with patch.dict(os.environ, {"EDITORIAL_APPROVAL_MODE": "autonomous", "EDITORIAL_PUBLICATION_SUSPENDED": "true"}):
+            self.assertEqual(approval_mode(), "manual")
+        day = date(2026, 12, 15)
+        option = {"title": "Parlamento aprova medida com impacto público", "source_news_date": "2022-12-15",
+                  "source_news_date_verified": True, "source_date_evidence": "metadata", "article_url": "https://example.org/a",
+                  "source_headline": "Título original", "editorial_source_excerpt": "Fonte factual",
+                  "independent_editorial_review": {"edition": str(day), "source_match": True, "current_relevance": True, "interest": 95},
+                  "audience_scope": "portugal", "summary": "Resumo", "caption": "Texto", "image_url": "https://example.org/image",
+                  "background_source_url": "https://example.org/source"}
+        self.assertTrue(eligible_option(option, day, "partial"))
+        option["source_news_date_verified"] = False
+        self.assertFalse(eligible_option(option, day, "autonomous"))
+
+    def test_fingerprint_changes_with_copy(self):
+        self.assertNotEqual(translation_fingerprint({"title": "A"}, {"title": "B"}),
+                            translation_fingerprint({"title": "A"}, {"title": "C"}))
+
+    def test_reserve_fills_gaps_and_ignores_expired_retries(self):
+        today = date(2026, 12, 15)
+        self.assertEqual(next_review_date([{"date": "2027-01-20", "slot": 1}], today), today)
+        self.assertIsNone(next_incomplete_review_date([], {"2026-12-14": {"status": "incomplete"}}, today))
+
+    def test_shadow_never_counts_automatic_or_old_recommendations(self):
+        post = {"date": "2026-12-15", "status": "published", "human_choice_confirmed": True,
+                "approval_source": "automatic", "shadow_review_completed": True,
+                "shadow_recommendation": {"title": "A", "edition": "2026-12-15", "algorithm_version": "independent-interest-v2"},
+                "options": [{"title": "A"}]}
+        self.assertEqual(summarize([post], date(2026, 12, 15))["confirmed_comparisons"], 0)
+
+    def test_ledger_reuses_confirmation_and_holds_uncertain_requests(self):
+        ledger = PublicationLedger.__new__(PublicationLedger)
+        ledger.ensure_branch = lambda: None
+        ledger.read = lambda path: ({"status": "confirmed", "revision": "a", "result": {"success": True}}, "sha")
+        send = lambda: self.fail("A confirmed publication must not be sent again")
+        self.assertEqual(ledger.publish("2026-12-15/1/pt/instagram/feed", "a", send, lambda: None,
+                                        lambda r: r["success"]), {"success": True})
+        ledger.read = lambda path: ({"status": "sending", "revision": "a"}, "sha")
+        self.assertIsNone(ledger.publish("2026-12-15/1/pt/instagram/feed", "a", send, lambda: None,
+                                         lambda r: r["success"]))
+        self.assertIsNone(ledger.publish("2026-12-15/1/pt/instagram/feed", "b", send, lambda: None,
+                                         lambda r: r["success"]))

@@ -31,6 +31,9 @@ def summarize(posts, as_of, window_days=30):
         recommendation = post.get("shadow_recommendation")
         if (post_date < start or post_date > as_of or post_date < FIRST_EDITION
                 or not isinstance(recommendation, dict) or not recommendation.get("title")
+                or recommendation.get("algorithm_version") != "independent-interest-v2"
+                or recommendation.get("edition") != post_date.isoformat()
+                or post.get("approval_source") == "automatic"
                 or post.get("human_choice_confirmed") is not True
                 or post.get("shadow_review_completed") is not True
                 or str(post.get("status", "")).lower() not in {"approved", "published"}):

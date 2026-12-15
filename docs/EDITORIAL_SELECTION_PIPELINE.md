@@ -21,7 +21,7 @@ As sugestões de efemérides usam a Wikipédia como uma fonte de candidatos e pe
 
 Apenas escolhas que a pessoa confirma explicitamente alimentam preferências futuras. Opções não escolhidas não são rótulos negativos e o estado `published` por si só não prova quem escolheu a notícia. O ficheiro [Decisões editoriais a confirmar](EDITORIAL_DECISIONS_TO_CONFIRM.md) lista 75 escolhas desde o lançamento em 23 de outubro de 2026; todas estão por confirmar.
 
-As recomendações em modo sombra são apenas observacionais. A aprovação automática permanece desativada. O relatório exige 30 dias cobertos, concordância mínima de 90% e zero erros críticos; mesmo atingir esse patamar não ativa a publicação automática.
+O modo predefinido é shadow. A aprovação parcial ou autónoma pode ser ativada através da variável EDITORIAL_APPROVAL_MODE depois de 30 dias cobertos, concordância mínima de 90% e zero erros críticos. A suspensão está disponível através de EDITORIAL_PUBLICATION_SUSPENDED. Ver [Operação editorial](EDITORIAL_OPERATIONS.md).
 
 ## Execução sem computador local
 

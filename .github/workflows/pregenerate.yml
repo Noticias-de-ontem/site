@@ -17,7 +17,7 @@ on:
         type: string
 
 concurrency:
-  group: editorial-generation-${{ github.ref }}
+  group: editorial-generation-manual-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

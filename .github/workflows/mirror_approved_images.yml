@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: editorial-publication-${{ github.ref }}
+  group: editorial-preparation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -58,6 +58,8 @@ jobs:
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'shadow' }}
+          EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
         run: python -u pregenerator.py --finalize-approved
 
       - name: Save approved source and translation progress

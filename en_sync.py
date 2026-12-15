@@ -577,7 +577,7 @@ def sync_approved_pt_to_en(
             "review_action": "",
             "review_note": f"Synced from {pt_entry.get('id')}",
             "status": "approved",
-            "approval_source": "human_sync",
+            "approval_source": "automatic" if pt_entry.get("approval_source") == "automatic" else "human_sync",
             "generated_month": pt_entry.get("generated_month") or date_str[:7],
             "source_profile": str(pt_entry.get("source_profile") or pt_opt.get("source_profile") or ""),
             "external_suggestions": [],

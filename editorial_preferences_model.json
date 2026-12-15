@@ -1,0 +1,17 @@
+{
+  "comparisons": 0,
+  "criterion_weights": {
+    "clarity_strength": 0.1,
+    "concrete_impact": 0.15,
+    "edition_relevance": 0.15,
+    "originality": 0.05,
+    "portugal_interest": 0.25,
+    "recognition": 0.1,
+    "surprise_curiosity": 0.2
+  },
+  "event_counts": {},
+  "negatives": 0,
+  "positives": 0,
+  "version": 1,
+  "weights": {}
+}

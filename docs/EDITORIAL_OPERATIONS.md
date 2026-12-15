@@ -1,0 +1,87 @@
+# Operação editorial
+
+## Arquivo e seleção
+
+O inventário de capturas e o índice de artigos verificados são publicados em
+datasets separados no Hugging Face. O inventário conserva os apontadores para
+as capturas. A data editorial vem da página recuperada e exige evidência própria.
+O processo progressivo continua pelos prefixos ainda por processar. Uma captura
+inventariada ainda não equivale a uma notícia lida ou avaliada.
+
+A classificação local começa com os pesos 25/20/15/15/10/10/5. A triagem distribui
+aproximadamente 65% pelos melhores sinais, 20% pela cobertura de fontes, décadas
+e temas e 15% pela exploração. O histórico de triagem ajuda a recuperar artigos
+anteriormente pouco valorizados. Os grupos de 120, 36 e 16 são orçamentos iniciais
+de triagem, análise e revisão. O processo pede mais grupos quando necessário.
+As métricas por edição ficam no relatório da execução diária.
+
+A originalidade considera publicações reais recentes. A aprendizagem de preferências
+usa apenas escolhas humanas confirmadas desde 23 de outubro de 2026 e rejeições
+explícitas. Uma seleção deliberada pode fornecer comparações relativas entre opções.
+As alternativas não escolhidas ficam sem classificação negativa. O modelo semanal
+ajusta os pesos com regularização quando existem dados suficientes para comparar.
+Os eventos de edição de títulos, mudança de imagem e pedido de regeneração ficam
+registados para inspeção. As contagens desses eventos acompanham o modelo.
+
+## Contexto
+
+Os feeds de RTP, SIC Notícias e Público são combinados com GDELT. São aceites
+registos observados ou publicados nos últimos três dias. A pesquisa consulta o
+índice de artigos verificados sem restringir o mês da notícia histórica. Compara
+acontecimentos individuais e guarda a fase e as fontes usadas na ligação. As
+sugestões de contexto e as efemérides da Wikipédia e da IA partilham três lugares.
+O contexto das opções pendentes do próprio dia é atualizado duas vezes por dia.
+A cobertura cresce com a recuperação do arquivo. O conteúdo de todas as capturas
+ainda não foi recuperado.
+
+## Aprovação e publicação
+
+`EDITORIAL_APPROVAL_MODE` aceita `manual`, `shadow`, `partial` e `autonomous`.
+O valor predefinido é `shadow`. A recomendação usa a revisão editorial independente.
+O relatório compara recomendações com decisões humanas confirmadas durante 30 dias.
+Os modos de aprovação exigem pelo menos 90% de concordância, cobertura de 30 dias
+e zero erros críticos assinalados. Uma alteração explícita da variável ativa esses
+modos. `EDITORIAL_PUBLICATION_SUSPENDED=true` suspende a aprovação automática e
+bloqueia a publicação de opções aprovadas automaticamente.
+
+Na data da edição, uma nova revisão verifica a evidência e a relevância. Uma opção
+sem evidência, imagem atribuída ou revisão válida é substituída por outra da reserva.
+A preparação produz os textos PT e EN. Uma revisão independente verifica a sua
+correspondência factual e guarda uma assinatura dos textos. Se a revisão rejeitar
+uma tradução, a opção volta à fila e fica registada para não ser escolhida de novo.
+Falhas temporárias do fornecedor permitem nova tentativa.
+
+O publicador guarda uma intenção e a confirmação de cada publicação na branch
+`editorial-operations`, criada no primeiro uso em GitHub Actions. Depois de uma
+interrupção, procura a legenda no fornecedor quando existe uma consulta segura.
+Se o resultado continuar incerto, mantém a operação por reconciliar. As stories
+sem identificação recuperável exigem confirmação no fornecedor antes de uma nova
+tentativa. A auditoria diária assinala operações incertas. A branch precisa de
+permissão de escrita para o token do workflow. Esta solução usa GitHub como estado
+durável e evita exigir uma conta D1.
+
+## Agendamento e recuperação
+
+Os workflows de recuperação do arquivo, vetores, contexto, geração, preparação,
+aprovação, publicação e auditoria têm grupos de concorrência próprios. O agendamento
+diário preenche lacunas nos próximos 14 dias. A recuperação volta a verificar
+edições incompletas a cada seis horas. Após várias tentativas, o estado assinala
+atenção e aumenta o intervalo para 48 horas. Datas passadas permanecem no histórico.
+O agendamento nativo do publicador serve de recuperação quando o agendador externo
+falha. Os horários do GitHub podem sofrer atrasos.
+
+O funcionamento normal usa runners e serviços remotos. As quotas gratuitas e as
+condições dos fornecedores podem mudar. A auditoria diária publica um relatório
+como artefacto e falha quando encontra problemas. O funcionamento automático
+precisa de workflows ativos na branch principal e dos segredos existentes.
+
+## Comparação de modelos
+
+`scripts/compare_archive_encoders.py` compara E5 e MiniLM em amostras limitadas.
+O parâmetro `--download-minilm` descarrega a revisão fixada para o diretório do
+arquivo indicado por `--root`. A medida de recuperação de um título abreviado
+avalia a pesquisa e precisa de validação editorial própria.
+`scripts/compare_editorial_ranking.py` compara a ordenação com e sem vetores em
+sete edições. As escolhas não confirmadas não contam como avaliação humana.
+
+Esta implementação não contacta o Arquivo.pt nem a FCT para pedir colaboração.

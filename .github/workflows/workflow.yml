@@ -1,11 +1,9 @@
 name: Daily Instagram Publisher
 
 on:
-  # O cron nativo do GitHub foi movido para o cron-job.org para garantir
-  # o cumprimento pontual do horario (o GitHub schedule sofria atrasos de varias horas).
-  # Para reativar o fallback nativo no GitHub se necessario, descomentar as linhas abaixo:
-  # schedule:
-  #   - cron: '0 7-19 * * *'
+  # Fallback when the external scheduler misses a publication.
+  schedule:
+    - cron: '17 7-20 * * *'
 
   # Permite correr manualmente ou via webhook/API externa (ex: cron-job.org)
   workflow_dispatch:
@@ -52,8 +50,9 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Publisher Script
-        timeout-minutes: 15
+        timeout-minutes: 35
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUNBUFFERED: "1"
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
@@ -82,6 +81,8 @@ jobs:
           TARGET_SLOT: ${{ inputs.slot || 'auto' }}
           FORCE_PUBLISH: ${{ inputs.force || 'false' }}
           PUBLISH_IMMEDIATE: "1"
+          EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'shadow' }}
+          EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
         run: python -u publisher.py
 
       - name: Build static site

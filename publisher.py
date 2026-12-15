@@ -39,7 +39,10 @@ from http_cache import cached_get
 
 # Kill switch for any future automatic approval mode. Shadow recommendations
 # remain non-publishing while this default is off.
-AUTO_APPROVAL_ENABLED = os.getenv("AUTO_APPROVAL_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
+AUTO_APPROVAL_ENABLED = (
+    os.getenv("EDITORIAL_APPROVAL_MODE", "shadow").strip().lower() in {"partial", "autonomous"}
+    and os.getenv("EDITORIAL_PUBLICATION_SUSPENDED", "false").strip().lower() not in {"1", "true", "yes"}
+)
 
 EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_pt.txt").read_text(encoding="utf-8").strip()
 EDITORIAL_PROFILE_EN = Path(__file__).with_name("perfil_editorial_en.txt").read_text(encoding="utf-8").strip()
@@ -1598,6 +1601,11 @@ def _archive_pair_ready(posts, date_str, slot_idx):
     by_id = {entry.get("id"): entry for entry in posts if isinstance(entry, dict)}
     pair = [by_id.get(f"{lang}_{date_str}_{slot_idx}", {}) for lang in ("pt", "en")]
     pt, en = map(_selected_for_publication, pair)
+    if any(entry.get("approval_source") == "automatic" for entry in pair):
+        from editorial_approval import translation_fingerprint
+        fingerprint = translation_fingerprint(pt, en)
+        if not AUTO_APPROVAL_ENABLED or any(entry.get("translation_review_fingerprint") != fingerprint for entry in pair):
+            return False
     if not any(item.get("source_news_date_verified") for item in (pt, en)):
         return True  # Legacy and independently authored entries.
     if any(entry.get("status") not in {"approved", "published"} or entry.get("review_action")
@@ -1762,7 +1770,8 @@ def publish_to_instagram(image_url, caption, lang):
                     return {"success": True, "id": instagram_id, "permalink": permalink}
                 print(f"[{lang}] Instagram feed (tentativa {_attempt}/3): Erro ao publicar:", pub_data)
         except Exception as e:
-            print(f"[{lang}] Instagram feed (tentativa {_attempt}/3): Excecao API: {e}")
+            print(f"[{lang}] Instagram feed: resposta incerta ({type(e).__name__}).")
+            return {"success": False}
         if _attempt < 3:
             print(f"[{lang}] Instagram feed: a retentar apenas o feed, na mesma run, em 20 s...")
             _time.sleep(20)
@@ -1885,7 +1894,8 @@ def publish_instagram_story(image_url, lang):
                     return pub_data["id"]
                 print(f"[{lang}] Story Instagram (tentativa {_attempt}/3): erro ao publicar:", pub_data)
         except Exception as e:
-            print(f"[{lang}] Story Instagram (tentativa {_attempt}/3): excecao API: {e}")
+            print(f"[{lang}] Story Instagram: resposta incerta ({type(e).__name__}).")
+            return False
         if _attempt < 3:
             print(f"[{lang}] Story Instagram: a retentar apenas a story, na mesma run, em 20 s...")
             _time.sleep(20)
@@ -1932,6 +1942,43 @@ def _day_targets(state, lang, local_date_str, weekday):
     m = weighted_target_mins(8 * 60, 13 * 60 + 30, weekday)
     e = weighted_target_mins(17 * 60, 21 * 60 + 30, weekday)
     return f"{m // 60:02d}:{m % 60:02d}", f"{e // 60:02d}:{e % 60:02d}"
+
+
+def _reconcile_feed(platform, lang, caption):
+    """Look for the exact caption after an interrupted publication."""
+    if not caption:
+        return None
+    if platform == "facebook":
+        cfg = BUFFER_CHANNELS.get(lang) or {}
+        page_id = os.environ.get("FB_PAGE_ID" if lang == "pt" else "FB_PAGE_ID_EN", "") or cfg.get("page_id")
+        token = os.environ.get(cfg.get("page_token_env", ""), "")
+        found = _find_facebook_post_by_message(page_id, token, caption, attempts=1) if page_id and token else None
+        return dict(found, success=True) if found else None
+    credentials = IG_CREDENTIALS.get(lang) or {}
+    if not credentials.get("token") or not credentials.get("user_id"):
+        return None
+    try:
+        response = requests.get(f"https://graph.facebook.com/v25.0/{credentials['user_id']}/media",
+                                params={"fields": "id,caption,permalink", "limit": 50,
+                                        "access_token": credentials["token"]}, timeout=30)
+        response.raise_for_status()
+        for item in response.json().get("data", []):
+            if normalize_text(item.get("caption", "")) == normalize_text(caption):
+                return {"success": True, "id": item["id"], "permalink": item.get("permalink", "")}
+    except (requests.RequestException, ValueError, KeyError):
+        return None
+    return None
+
+
+def _guarded_social_action(day, slot, lang, platform, kind, image, send, caption=""):
+    import hashlib
+    from publication_ledger import guarded_publish
+
+    key = f"{day}/{slot}/{lang}/{platform}/{kind}"
+    revision = hashlib.sha256(f"{image}\n{caption}".encode()).hexdigest()
+    return guarded_publish(key, revision, send,
+                           lambda: _reconcile_feed(platform, lang, caption) if kind == "feed" else None,
+                           lambda result: bool(result.get("success")) if isinstance(result, dict) else bool(result))
 
 
 def main():
@@ -2270,9 +2317,11 @@ def main():
                 # A funcao da story faz, ela propria, 3 tentativas imediatas.
                 story_result = False
                 if pname == "instagram":
-                    story_result = publish_instagram_story(public_image_url, lang)
+                    story_result = _guarded_social_action(local_date_str, pslot, lang, pname, "story", public_image_url,
+                        lambda: publish_instagram_story(public_image_url, lang))
                 elif pname == "facebook":
-                    story_result = publish_facebook_story(public_image_url, lang)
+                    story_result = _guarded_social_action(local_date_str, pslot, lang, pname, "story", public_image_url,
+                        lambda: publish_facebook_story(public_image_url, lang))
                 if story_result:
                     if approved_entry:
                         approved_entry[f"{pname}_story_id"] = str(story_result)
@@ -2301,10 +2350,12 @@ def main():
             publish_result = {}
 
             if pname == "instagram":
-                publish_result = publish_to_instagram(public_image_url, final_caption, lang)
+                publish_result = _guarded_social_action(local_date_str, pslot, lang, pname, "feed", public_image_url,
+                    lambda: publish_to_instagram(public_image_url, final_caption, lang), final_caption)
                 publish_success = bool(publish_result.get("success")) if isinstance(publish_result, dict) else bool(publish_result)
             elif pname == "facebook":
-                publish_result = publish_to_buffer(final_caption, public_image_url, lang)
+                publish_result = _guarded_social_action(local_date_str, pslot, lang, pname, "feed", public_image_url,
+                    lambda: publish_to_buffer(final_caption, public_image_url, lang), final_caption)
                 publish_success = publish_result is not None
 
             if publish_success:
@@ -2343,9 +2394,11 @@ def main():
                 story_result = False
                 if approved_entry and not approved_entry.get(f"{pname}_story_id"):
                     if pname == "instagram":
-                        story_result = publish_instagram_story(public_image_url, lang)
+                        story_result = _guarded_social_action(local_date_str, pslot, lang, pname, "story", public_image_url,
+                            lambda: publish_instagram_story(public_image_url, lang))
                     elif pname == "facebook":
-                        story_result = publish_facebook_story(public_image_url, lang)
+                        story_result = _guarded_social_action(local_date_str, pslot, lang, pname, "story", public_image_url,
+                            lambda: publish_facebook_story(public_image_url, lang))
                     if story_result:
                         approved_entry[f"{pname}_story_id"] = str(story_result)
                         with open("pending_posts.json", "w", encoding="utf-8") as pf:
@@ -2612,7 +2665,8 @@ def publish_to_buffer(message, image_url, lang):
                 print(f"[{lang}] Facebook (Buffer): o Buffer confirma que o post ja foi agendado/publicado; a marcar como concluido.")
                 return {"success": True, "id": "buffer_duplicate_ok", "permalink": fallback_permalink}
         except Exception as exc:
-            print(f"[{lang}] Facebook (Buffer) (tentativa {_attempt}/3): Excecao:", exc)
+            print(f"[{lang}] Facebook (Buffer): resposta incerta ({type(exc).__name__}).")
+            return None
         if _attempt < 3:
             print(f"[{lang}] Facebook (Buffer): a retentar apenas o feed, na mesma run, em 20 s...")
             _time.sleep(20)
@@ -2643,7 +2697,7 @@ def publish_facebook_story(image_url, lang="pt"):
         page_token = ""
     if not page_id or not page_token:
         print(f"[{lang}] Story Facebook: credenciais nao configuradas para '{lang}'; story ignorada.")
-        return "skipped_no_credentials"
+        return False
     image_url = story_image_9x16_url(image_url, lang=lang)
     import requests as _r
     import time as _time
@@ -2672,7 +2726,8 @@ def publish_facebook_story(image_url, lang="pt"):
                     return story_id
                 print(f"Story Facebook (tentativa {_attempt}/3): erro ao publicar:", data)
         except Exception as exc:
-            print(f"Story Facebook (tentativa {_attempt}/3): excecao API: {exc}")
+            print(f"Story Facebook: resposta incerta ({type(exc).__name__}).")
+            return False
         if _attempt < 3:
             print("Story Facebook: a retentar apenas a story, na mesma run, em 20 s...")
             _time.sleep(20)

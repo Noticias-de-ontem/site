@@ -8,6 +8,7 @@ import re
 import socket
 import unicodedata
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 from urllib.parse import unquote, urlparse
 
@@ -44,7 +45,7 @@ REVIEW_HTML_FILES = {
 }
 PREGENERATION_STATE_FILE = "pregeneration_state.json"
 MAX_REVIEW_RETRY_ATTEMPTS = 3
-EDITORIAL_PIPELINE_VERSION = "2026-12-15.1"
+EDITORIAL_PIPELINE_VERSION = "2026-12-15.2"
 
 import random
 
@@ -1500,6 +1501,7 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
         option = dict(title=article["title"], summary=row["fact"], category=row["category"].upper(),
                       year=str(article["year"]), editorial_tier="high", audience_scope=row["audience_scope"],
                       audience_interest_score=row["audience_interest_score"], audience_interest_rationale=row["reason"],
+                      editorial_local_criteria=(article.get("_local_editorial_rank") or {}).get("criteria", {}),
                       relevance=normalize_relevance(row["relevance"], lang), article_url=source,
                       source_platform=article.get("source_platform", ""), source_profile=article.get("source_profile", ""),
                       source_news_date=_source_publication_date_matches(article, date),
@@ -1530,8 +1532,9 @@ memory, even without an unresolved issue. For events whose relevance depended on
 check whether that situation is still active. Temporary disruption, national scale, or prominence at
 the time alone is insufficient. Reject it when the source shows no current or lasting public significance.
 Use only that item's evidence. Return idx, edition (copy {current_date.isoformat()} exactly),
-verdict (accept, reject or uncertain), source_match (boolean), current_relevance (boolean)
-and reason in Portuguese. Never reward a story merely to fill the list.
+verdict (accept, reject or uncertain), source_match (boolean), current_relevance (boolean),
+independent_interest (integer 0 to 100 for the Portuguese audience) and reason in Portuguese.
+Score the concrete public interest independently of previous rankings. Never reward a story merely to fill the list.
 The calendar check is already complete. All these pages were published on the requested
 day and month, in earlier years. years_before_edition is a positive, precomputed interval.
 Do not recalculate it, classify these publication dates as future dates or compare articles.
@@ -1565,6 +1568,12 @@ Evaluate whether the event itself still matters to a reader on {current_date.iso
             row = row[0]
         if row["verdict"] == "accept" and row["source_match"] and row["current_relevance"]:
             option["current_relevance_rationale"] = row["reason"]
+            score = row.get("independent_interest")
+            if type(score) is int and 0 <= score <= 100:
+                option["independent_editorial_review"] = {
+                    "edition": current_date.isoformat(), "interest": score,
+                    "source_match": True, "current_relevance": True, "reason": row["reason"],
+                }
             accepted.append(option)
         else:
             print(f"[Revisão] {option['title'][:60]} — {row['reason']}")
@@ -1660,6 +1669,8 @@ with the concrete development. Reject the item if the evidence cannot support a 
             print(f"[Redação] Texto inválido ou sem suporte: {draft['title'][:70]}")
             continue
         draft["conditional_trigger"] = ""
+        draft["source_headline"] = option["_source_headline"]
+        draft["editorial_source_excerpt"] = option["_source_context"][:1600]
         results.append({k: v for k, v in draft.items() if not k.startswith("_")})
     return results
 
@@ -1788,6 +1799,21 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     size = batch_size("PREGENERATOR_REVIEW_BATCH_SIZE", 12, 5, 16)
     seen_urls, seen_titles = set(), set()
     queue, deferred_candidates, audited, drafted = [], [], [], {}
+    lane_counts = {}
+    def count_lanes(items):
+        for item in items:
+            lane = item.get("_triage_lane", "strong")
+            lane_counts[lane] = lane_counts.get(lane, 0) + 1
+    def report(complete):
+        path = Path("temp_pregen/editorial_batches") / current_date.isoformat() / "selection_metrics.json"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"edition": current_date.isoformat(), "verified_sources": len(seen_titles),
+                                        "externally_triaged": sum(lane_counts.values()), "lanes": lane_counts,
+                                        "deep_analyses": analyzed_count, "independent_reviews": reviewed_count,
+                                        "drafts": len(drafted), "complete": complete}, indent=2) + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"[Seleção] Métricas indisponíveis ({type(exc).__name__}).")
     def enqueue(wave):
         nonlocal deferred_candidates
         fresh = []
@@ -1806,10 +1832,11 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             triaged, deferred = _triage_all_dated_candidates(
                 fresh, lang, current_date,
                 history_titles=[item.get("title", "") for item in history
-                                if item.get("human_confirmed") is True and item.get("date")
+                                if item.get("date") and item["date"] < current_date
                                 and item["date"] >= current_date - timedelta(days=30)],
             )
             queue.extend(triaged)
+            count_lanes(triaged)
             deferred_candidates.extend(deferred)
 
     all_current_sources = [source for wave in chain((news_items,), further_batches) for source in wave]
@@ -1864,12 +1891,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     triaged, remaining = _triage_all_dated_candidates(
                         deferred, lang, current_date,
                         history_titles=[item.get("title", "") for item in history
-                                        if item.get("human_confirmed") is True and item.get("date")
+                                        if item.get("date") and item["date"] < current_date
                                         and item["date"] >= current_date - timedelta(days=30)],
                         already_prepared=True,
                     )
                     deferred_candidates = remaining
                     queue.extend(triaged)
+                    count_lanes(triaged)
                     queue[start:] = sorted(queue[start:], key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
                     continue
                 if not exhausted:
@@ -1904,6 +1932,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         pending = [o for o in chosen if o["article_url"] not in drafted]
         if not pending:
             print(f"[Seleção] {len(queue)} triadas, {start} análises aprofundadas, 10 opções prontas.")
+            report(True)
             return chosen
         for draft in _draft_selected(pending, lang, current_date):
             if (_fold_search_token(draft["title"]) not in occupied_titles
@@ -1914,6 +1943,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         print(f"[Redação] {len(drafted)} textos válidos, {len(rejected)} por substituir.")
     print(f"[Seleção] Sem conjunto completo após {len(seen_titles)} fontes distintas, "
           f"{len(audited)} passaram a auditoria. Progresso guardado.")
+    report(False)
     return []
 
 
@@ -2227,7 +2257,8 @@ def get_current_portugal_news_context():
                 fields = {local_name(child.tag): child for child in list(entry)}
                 title_node = fields.get("title")
                 title = normalize_text(title_node.text if title_node is not None else "")
-                description_node = fields.get("description") or fields.get("summary") or fields.get("encoded")
+                description_node = next((fields[key] for key in ("description", "summary", "encoded")
+                                         if key in fields and fields[key].text), None)
                 raw_summary = description_node.text if description_node is not None else ""
                 summary = normalize_text(re.sub(r"<[^>]+>", " ", html_lib.unescape(raw_summary or "")))[:900]
                 link_node = fields.get("link")
@@ -2284,8 +2315,21 @@ def get_current_portugal_news_context():
     except (requests.RequestException, ValueError, TypeError) as exc:
         print(f"[pregen][Contexto atual] GDELT indisponível ({type(exc).__name__}).")
 
-    _CURRENT_CONTEXT_HEADLINES = context[:120]
-    print(f"[pregen][Contexto atual] {len(context)} títulos agregados de RSS e GDELT.")
+    today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
+    groups = {}
+    for article in context:
+        try:
+            observed = datetime.strptime(article["seen_date"], "%Y-%m-%d").date()
+        except (KeyError, ValueError):
+            continue
+        if not today - timedelta(days=3) <= observed <= today:
+            continue
+        groups.setdefault(article["source"], []).append(article)
+    for group in groups.values():
+        group.sort(key=lambda a: a["seen_date"], reverse=True)
+    _CURRENT_CONTEXT_HEADLINES = [group[i] for i in range(max(map(len, groups.values()), default=0))
+                                 for group in groups.values() if i < len(group)][:120]
+    print(f"[pregen][Contexto atual] {len(_CURRENT_CONTEXT_HEADLINES)} títulos recentes agregados de RSS e GDELT.")
     return _CURRENT_CONTEXT_HEADLINES
 
 
@@ -2296,9 +2340,7 @@ def generate_archive_contextual_suggestions(date_obj, lang, existing_options=Non
         return []
 
     pool = []
-    query = "Notícias atuais e acontecimentos relevantes: " + " | ".join(
-        f"{article['title']}. {article.get('summary', '')[:300]}" for article in current_articles[:24]
-    )
+    queries = [f"{article['title']}. {article.get('summary', '')[:300]}" for article in current_articles[:24]]
     root = os.getenv("ARQUIVO_CDXJ_DIR", "arquivo_cdxj")
     top_k = batch_size("CONDITIONAL_ARCHIVE_CANDIDATE_K", 80, 20, 120)
     seen_archive_keys = set()
@@ -2339,22 +2381,18 @@ def generate_archive_contextual_suggestions(date_obj, lang, existing_options=Non
     semantic_count = 0
     lexical_count = 0
     try:
-        from archive_semantic_index import search as search_archive
+        from archive_semantic_index import search_context
 
-        semantic_limit = max(1, (top_k * 4) // 5)
-        semantic_count = add_retrieved(search_archive(root, query, limit=semantic_limit, threads=1),
-                                       "semantic", semantic_limit)
+        retrieved = search_context(root, queries, per_query=4)
+        for result in retrieved:
+            if len(pool) >= top_k:
+                break
+            add_retrieved([result], "event_search", 1)
+        semantic_count = len(pool)
     except Exception as exc:
         print(f"[pregen][Arquivo semântico] Pesquisa indisponível ({type(exc).__name__}).")
 
-    try:
-        from archive_semantic_index import search_lexical
-
-        lexical_limit = max(1, top_k - semantic_count)
-        lexical_count = add_retrieved(search_lexical(root, query, limit=max(lexical_limit, top_k), chunk_size=512),
-                                      "lexical", lexical_limit)
-    except Exception as exc:
-        print(f"[pregen][Arquivo lexical] Fallback indisponível ({type(exc).__name__}).")
+    # search_context also searches articles without vectors using lexical matching.
     print(f"[pregen][Arquivo] {semantic_count} candidatos semânticos e {lexical_count} lexicais.")
 
     if not pool:
@@ -2406,9 +2444,9 @@ Relaciona acontecimentos atuais documentados com notícias históricas recuperad
 
 Só propõe uma ligação se for concreta, explicável e sustentada pelas fontes indicadas. Usa source_url para identificar a fonte histórica e url para identificar a fonte atual. Não forces ligações por coincidência de palavras nem uses a data de publicação/observação como se fosse a data do acontecimento. Quando o tema tiver várias fases, identifica se a ligação se refere a preparação, campanha, debate, decisão, resultado ou consequência; não inventes uma fase que as fontes não documentem.
 Não trates a pontuação antiga como verdade atual. Dá prioridade a impacto coletivo em Portugal; notícias internacionais só entram se forem de relevo substancialmente superior.
-Devolve no máximo 3 pares. Cada par tem de apontar para um índice da bolsa e um índice de notícia atual. Explica a ligação em uma frase curta, sem acrescentar factos que não estejam nos dois registos. Escreve a justificação em {lang.upper()}.
+Devolve no máximo 3 pares de acontecimentos distintos. Cada par tem de apontar para um índice da bolsa e um índice de notícia atual. Identifica o acontecimento com um nome curto e a fase documentada entre preparação, campanha, debate, decisão, resultado, consequência e outra. Explica a ligação em uma frase curta, sem acrescentar factos que não estejam nos dois registos. Escreve a justificação em {lang.upper()}.
 
-Devolve apenas JSON: {{"matches":[{{"pool_index":0,"current_index":0,"reason":"..."}}]}}
+Devolve apenas JSON: {{"matches":[{{"pool_index":0,"current_index":0,"event_name":"...","phase":"...","reason":"..."}}]}}
 
 Bolsa histórica:
 {json.dumps(pool_payload, ensure_ascii=False)}
@@ -2420,7 +2458,7 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
     if not nvidia_pool.has_keys() or NVIDIA_DISABLED:
         return []
     try:
-        payload = json.loads(nvidia_pool.chat_json(prompt, model=NVIDIA_MODEL, timeout=150) or "{}")
+        payload = json.loads(nvidia_pool.chat_json(prompt, timeout=150) or "{}")
         save_key_status_to_file()
     except Exception as exc:
         print(f"[pregen][Contexto atual] Não foi possível relacionar a bolsa: {exc}")
@@ -2430,6 +2468,7 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
     suggestions = []
     used_pool = set()
     used_current = set()
+    used_events = set()
     for match in matches:
         if not isinstance(match, dict):
             continue
@@ -2443,7 +2482,11 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
         if pool_idx in used_pool or current_idx in used_current:
             continue
         reason = normalize_text(match.get("reason", ""))
-        if len(reason) < 20 or len(reason) > 360:
+        event_name = normalize_text(match.get("event_name", ""))
+        phase = normalize_text(match.get("phase", "")).casefold()
+        event_key = _fold_search_token(event_name)
+        if (len(reason) < 20 or len(reason) > 360 or not event_key or event_key in used_events
+                or phase not in {"preparação", "campanha", "debate", "decisão", "resultado", "consequência", "outra"}):
             continue
 
         _overlap, source_item, option, title, trigger, summary = shortlist[pool_idx]
@@ -2463,6 +2506,8 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
             "summary": reason,
             "trigger": trigger,
             "relevance_reason": reason,
+            "event_name": event_name,
+            "event_phase": phase,
             "current_event_title": current_article["title"],
             "current_event_url": current_article["url"],
             "current_context_seen_date": current_article.get("seen_date", ""),
@@ -2471,6 +2516,7 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
         })
         used_pool.add(pool_idx)
         used_current.add(current_idx)
+        used_events.add(event_key)
         if len(suggestions) >= 3:
             break
     return suggestions
@@ -2562,6 +2608,7 @@ def normalize_pending_post(post):
                         "source_type", "date_evidence",
                         "current_event_title", "current_event_url", "current_context_seen_date",
                         "current_context_date_kind",
+                        "event_name", "event_phase",
                         "trigger", "relevance_reason",
                     )
                     if k in suggestion
@@ -4356,6 +4403,12 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             }
         });
 
+        document.addEventListener("focusin", (e) => {
+            if (e.target?.dataset && (e.target.dataset.optField || e.target.dataset.field)) {
+                e.target.dataset.previousValue = String(e.target.value || "");
+            }
+        });
+
         document.addEventListener("input", (e) => {
             const target = e.target;
             const postIndex = Number(target.dataset.postIndex);
@@ -4382,13 +4435,14 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             if (target.dataset.optField === "title") {
                 const option = (post.options || [])[Number(post.selected_option || 0)];
                 recordEditorialEvent(post, "title_edited", {
-                    before: target.defaultValue || "", after: String(target.value || ""),
+                    before: target.dataset.previousValue || "", after: String(target.value || ""),
                     option_title: option?.title || ""
                 });
                 markDirty(true);
                 refreshJsonPreview();
             } else if (target.dataset.field === "manual_background_url") {
                 recordEditorialEvent(post, "image_source_changed", {
+                    before: target.dataset.previousValue || "", after: String(target.value || ""),
                     image_url: String(target.value || "")
                 });
                 markDirty(true);
@@ -4467,12 +4521,13 @@ def _story_tokens(text):
 
 
 def build_selected_history(pending_posts, lang="pt"):
-    """Build preference history only from explicitly confirmed human choices."""
+    """Track published stories for repetition and confirmed choices for preferences."""
     history = []
     for p in editorial_queue(pending_posts):
         if (p.get("lang", "pt") != lang
                 or str(p.get("status", "pending")).lower() not in {"approved", "published"}
-                or p.get("human_choice_confirmed") is not True):
+                or (str(p.get("status")).lower() != "published"
+                    and (p.get("human_choice_confirmed") is not True or p.get("approval_source") == "automatic"))):
             continue
         opts = p.get("options") or []
         sel = int(p.get("selected_option", 0) or 0)
@@ -4494,20 +4549,29 @@ def build_selected_history(pending_posts, lang="pt"):
                 "topic": p_topic,
                 "tokens": p_toks,
                 "title": c_opt.get("title", ""),
-                "human_confirmed": True,
+                "human_confirmed": p.get("human_choice_confirmed") is True and p.get("approval_source") != "automatic",
             })
     return history
 
 
 def shadow_recommendation(options, lang="pt"):
-    """Record the first-ranked slot option for later comparison, without approval."""
+    """Record a choice from the independent review for later comparison."""
     if lang != "pt" or not options:
         return None
-    option = options[0]
+    reviewed = [(i, o, o.get("independent_editorial_review") or {}) for i, o in enumerate(options)]
+    reviewed = [(i, o, r) for i, o, r in reviewed
+                if r.get("source_match") is True and r.get("current_relevance") is True
+                and type(r.get("interest")) is int]
+    if not reviewed:
+        return None
+    index, option, review = max(reviewed, key=lambda row: row[2]["interest"])
     return {
         "mode": "shadow",
-        "algorithm_version": "ranked-slot-choice-v1",
-        "decision_method": "primeira opção elegível após ordenação e diversificação",
+        "algorithm_version": "independent-interest-v2",
+        "selected_option": index,
+        "interest": review["interest"],
+        "edition": review.get("edition"),
+        "decision_method": "avaliação editorial independente das opções da edição",
         "title": option.get("title", ""),
         "year": str(option.get("year", "")),
         "article_url": option.get("article_url", ""),
@@ -5103,8 +5167,22 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
     return new_entries_added, focus_month
 
 
+def _verify_translation(portuguese, english, edition):
+    """Check factual correspondence independently before automatic publication."""
+    fields = ("title", "summary", "body", "caption")
+    record = {"portuguese": {k: portuguese.get(k, "") for k in fields},
+              "english": {k: english.get(k, "") for k in fields}}
+    prompt = """Compare the Portuguese and English versions. Check names, numbers, dates, roles,
+scope, attribution, legal status and uncertainty. Both versions must describe the same facts.
+Return idx, equivalent (boolean) and reason. Return false when any factual claim differs."""
+    rows = decisions(nvidia_pool, "translation_audit", edition, "pt", prompt, [record],
+                     lambda r: type(r.get("equivalent")) is bool and _has_text(r, "reason"),
+                     1, independent=True, allow_unresolved=True)
+    return rows[0]["equivalent"] if rows else None
+
+
 def finalize_approved_editions(posts):
-    """Prepare only the selected, human-approved option. Never enqueue a draft for publication."""
+    """Prepare selected editions and check translations before automatic publication."""
     by_id = {post.get("id"): post for post in posts}
     changed = False
     unresolved = []
@@ -5155,6 +5233,25 @@ def finalize_approved_editions(posts):
                 or not translated_options[translated_idx].get("image_url")):
             unresolved.append(post.get("id"))
             continue
+        if post.get("approval_source") == "automatic":
+            from editorial_approval import translation_fingerprint
+            english = translated_options[translated_idx]
+            fingerprint = translation_fingerprint(option, english)
+            if candidate.get("translation_review_fingerprint") != fingerprint:
+                result = _verify_translation(option, english, datetime.fromisoformat(post["date"]).date())
+                if result is not True:
+                    if result is False:
+                        candidate["status"] = "pending"
+                        candidate["approval_source"] = ""
+                        rejected = set(candidate.get("automatic_rejected_urls") or [])
+                        rejected.add(option["article_url"])
+                        candidate["automatic_rejected_urls"] = sorted(rejected)
+                        persist_pt_progress()
+                    unresolved.append(post["id"])
+                    continue
+                candidate["translation_review_fingerprint"] = fingerprint
+                persist_pt_progress()
+            translated["translation_review_fingerprint"] = fingerprint
         if old != translated:
             if old:
                 posts[posts.index(old)] = translated

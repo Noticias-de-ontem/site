@@ -64,14 +64,15 @@ def _clamp(value):
     return max(0.0, min(100.0, float(value)))
 
 
-def _local_editorial_scores(item, document_frequency, population, history_titles):
+def _local_editorial_scores(item, document_frequency, population, history_titles, weights=None):
     """Cheap per-edition ranking hints; these never prove eligibility or facts."""
     title = str(item.get("title") or "")
     context = str(item.get("ai_summary") or item.get("global_context") or item.get("summary") or "")
     text = _fold(f"{title} {context}")
     words = _words(title)
     semantic = item.get("_semantic_similarity")
-    semantic_score = _clamp((float(semantic) + 1.0) * 50.0) if isinstance(semantic, (int, float)) else 50.0
+    semantic_score = _clamp((float(semantic) + 1.0) * 50.0) if isinstance(semantic, (int, float)) else (
+        65.0 if re.search(r"\b(portugal|portugues[ae]s?|nacional|lisboa|assembleia da republica)\b", text) else 50.0)
 
     rarity = [math.log((population + 1) / (document_frequency.get(word, 0) + 1))
               for word in set(words)]
@@ -119,12 +120,13 @@ def _local_editorial_scores(item, document_frequency, population, history_titles
         "clarity_strength": clarity,
         "originality": originality,
     }
-    total = sum(scores[name] * weight for name, weight in LOCAL_EDITORIAL_WEIGHTS.items())
+    total = sum(scores[name] * weight for name, weight in (weights or LOCAL_EDITORIAL_WEIGHTS).items())
     return {"version": LOCAL_EDITORIAL_VERSION, "score": round(total, 2), "criteria": scores}
 
 
 def _prepare_local_candidates(dated, profile, date, history_titles=()):
     from archive_semantic_rank import annotate_candidates
+    from editorial_preferences import load_model, preference_hint
 
     balanced = [dict(item) for item in dated]
     try:
@@ -132,10 +134,19 @@ def _prepare_local_candidates(dated, profile, date, history_titles=()):
     except Exception as exc:
         print(f"[Semântica] Sinal indisponível ({type(exc).__name__}); a continuar com sinais locais.")
     frequency = Counter(word for item in balanced for word in set(_words(item.get("title", ""))))
+    model = load_model()
     for item in balanced:
         item["_local_editorial_rank"] = _local_editorial_scores(
-            item, frequency, len(balanced), history_titles
+            item, frequency, len(balanced), history_titles, model.get("criterion_weights")
         )
+        hint = preference_hint(item, model)
+        if hint is not None:
+            rank = item["_local_editorial_rank"]
+            rank["preference_hint"] = round(hint, 4)
+            # Keep factual validation independent of the preference estimate.
+            evidence = max(model.get("negatives", 0), model.get("comparisons", 0))
+            strength = min(1.0, min(model["positives"], evidence) / 20)
+            rank["score"] = round(_clamp(rank["score"] + (hint - 0.5) * 10 * strength), 2)
     return balanced
 
 
@@ -152,7 +163,12 @@ def _coverage_key(item):
     )
 
 
-def _select_triage_group(candidates, limit, edition_key):
+def _article_identity(item):
+    value = item.get("canonical_url") or item.get("url") or item.get("title", "")
+    return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
+
+
+def _select_triage_group(candidates, limit, edition_key, previous_scores=None):
     """Select a reproducible 65/20/15 mix while retaining every deferred item."""
     candidates = list(candidates)
     if len(candidates) <= limit:
@@ -171,21 +187,28 @@ def _select_triage_group(candidates, limit, edition_key):
     # Greedily pick high-scoring candidates from the least represented source,
     # decade and category buckets, improving coverage without fixed quotas.
     counts = Counter(_coverage_key(item) for item in selected)
+    topics = Counter(_fold(term) for item in selected for term in (item.get("topic_terms") or [])[:6])
     for _ in range(min(coverage_n, len(remaining))):
         candidate = max(remaining, key=lambda item: (
-            -counts[_coverage_key(item)], rank(item),
+            -counts[_coverage_key(item)] - sum(topics[_fold(t)] for t in (item.get("topic_terms") or [])[:6]) / 6,
+            rank(item),
             str(item.get("canonical_url") or item.get("url") or ""),
         ))
         selected.append(candidate)
         candidate["_triage_lane"] = "coverage"
         counts[_coverage_key(candidate)] += 1
+        topics.update(_fold(term) for term in (candidate.get("topic_terms") or [])[:6])
         remaining.remove(candidate)
 
     # Deterministic exploration samples lower-ranked records; reruns use the
     # same order but all unselected records remain available for later waves.
-    remaining.sort(key=lambda item: hashlib.sha256(
-        f"{edition_key}|{item.get('canonical_url') or item.get('url') or item.get('title','')}".encode("utf-8")
-    ).hexdigest())
+    previous_scores = previous_scores or {}
+    def exploration_order(item):
+        prior = previous_scores.get(_article_identity(item), {})
+        low = prior.get("score", 5) <= 2 and prior.get("edition") != edition_key
+        return (not low, hashlib.sha256(
+            f"{edition_key}|{_article_identity(item)}".encode("utf-8")).hexdigest())
+    remaining.sort(key=exploration_order)
     for item in remaining[:explore_n]:
         item["_triage_lane"] = "exploration"
         selected.append(item)
@@ -333,7 +356,14 @@ def triage(pool, dated, lang, date, profile, *, history_titles=(), group_limit=L
     """Locally rank every candidate, then externally triage one stratified wave."""
     prepared = ([dict(item) for item in dated] if already_prepared else
                 _prepare_local_candidates(dated, profile, date, history_titles))
-    selected, deferred = _select_triage_group(prepared, int(group_limit), date.isoformat())
+    history_path = Path("temp_pregen/editorial_batches/exploration") / f"{date:%m-%d}.json"
+    try:
+        prior_scores = json.loads(history_path.read_text(encoding="utf-8"))
+        if not isinstance(prior_scores, dict):
+            prior_scores = {}
+    except (OSError, ValueError):
+        prior_scores = {}
+    selected, deferred = _select_triage_group(prepared, int(group_limit), date.isoformat(), prior_scores)
     records = [{
         "published": a["source_published_at"], "headline": a["title"],
         "lead": (a.get("ai_summary") or a.get("global_context") or "")[:450],
@@ -377,6 +407,17 @@ evidence, freshness or importance. Do not write posts. Fields: idx, score, reaso
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
                      batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 120, 10, 120))
+    for row in rows:
+        prior_scores[_article_identity(selected[row["idx"]])] = {"edition": date.isoformat(), "score": row["score"]}
+    if rows:
+        try:
+            history_path.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile("w", encoding="utf-8", dir=history_path.parent, delete=False) as handle:
+                json.dump(prior_scores, handle, sort_keys=True)
+                temporary = handle.name
+            os.replace(temporary, history_path)
+        except OSError as exc:
+            print(f"[Triagem] Histórico de exploração indisponível ({type(exc).__name__}).")
     output = []
     for row in sorted(
         rows,

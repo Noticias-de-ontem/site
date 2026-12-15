@@ -8,7 +8,7 @@ from pathlib import Path
 
 from summarize_shadow_approval import summarize
 
-EDITORIAL_PIPELINE_VERSION = "2026-12-15.1"
+EDITORIAL_PIPELINE_VERSION = "2026-12-15.2"
 
 
 def audit_day(posts, target):

@@ -285,6 +285,81 @@ def search_lexical(root, text, *, limit=20, chunk_size=512):
             for score, article in best]
 
 
+def search_context(root, queries, *, per_query=4, chunk_size=512):
+    """Search individual current events in one bounded pass through verified articles."""
+    import heapq
+    import unicodedata
+    from archive_news_index import SCHEMA_VERSION
+
+    def tokens(text):
+        value = unicodedata.normalize("NFKD", str(text or "").casefold())
+        return {word for word in re.findall(r"[a-z0-9]{4,}", "".join(
+            char for char in value if not unicodedata.combining(char)))
+                if word not in {"para", "como", "mais", "pela", "pelo", "sobre", "entre", "apos",
+                                "contra", "durante", "antes", "depois", "este", "esta", "hoje", "with", "from"}}
+
+    queries = [str(q)[:2400] for q in queries[:24]]
+    database = Path(root) / INDEX_DB
+    if not queries or not database.is_file():
+        return []
+    query_tokens = [tokens(q) for q in queries]
+    try:
+        tokenizer, session = _open_encoder(root, threads=1)
+        vectors = _encode(tokenizer, session, [f"query: {q}" for q in queries]).astype(np.float32) / 127.0
+    except Exception:
+        vectors = None
+    limit = max(1, min(12, int(per_query)))
+    lexical = [[] for _ in queries]
+    semantic = [[] for _ in queries]
+
+    def offer(heap, score, sequence, raw):
+        entry = (float(score), sequence, raw)
+        if len(heap) < limit:
+            heapq.heappush(heap, entry)
+        elif entry[:2] > heap[0][:2]:
+            heapq.heapreplace(heap, entry)
+
+    db = sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=30)
+    try:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='article_embeddings'").fetchone():
+            vectors = None
+        cursor = db.execute("""SELECT a.payload,e.vector FROM articles a
+            LEFT JOIN article_embeddings e ON e.article_key=a.key AND e.model_version=?
+            WHERE a.extractor=? AND a.source_published_at<>'' AND a.date_evidence<>''""",
+            (MODEL_VERSION, SCHEMA_VERSION)) if vectors is not None else db.execute("""SELECT payload,NULL
+            FROM articles WHERE extractor=? AND source_published_at<>'' AND date_evidence<>''""", (SCHEMA_VERSION,))
+        sequence = 0
+        while rows := cursor.fetchmany(max(32, min(2048, int(chunk_size)))):
+            for raw, vector in rows:
+                sequence += 1
+                try:
+                    article = json.loads(raw)
+                    title = tokens(article.get("title"))
+                    context = tokens(article.get("global_context") or article.get("summary"))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                for i, query in enumerate(query_tokens):
+                    hits = 2 * len(query & title) + len(query & context)
+                    if title & query and hits >= 3:
+                        offer(lexical[i], hits / max(6, 2 * len(query)), sequence, raw)
+                if vectors is not None and vector:
+                    value = np.frombuffer(vector, dtype=np.int8).astype(np.float32) / 127.0
+                    if value.shape == vectors.shape[1:]:
+                        for i, score in enumerate(vectors @ value):
+                            offer(semantic[i], score, sequence, raw)
+    finally:
+        db.close()
+    result = []
+    # Interleave the queries so one widely reported event cannot fill the list.
+    ranked = [sorted(heap, reverse=True) for pair in zip(semantic, lexical) for heap in pair]
+    for position in range(limit):
+        for heap in ranked:
+            if position < len(heap):
+                score, _, raw = heap[position]
+                result.append({"similarity": score, "article": json.loads(raw)})
+    return result
+
+
 def _partition_path(day, year):
     return f"articles/calendar_day={day}/year={year}.parquet"
 
