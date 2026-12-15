@@ -5,10 +5,12 @@ import os
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 FIRST_EDITION = date(2026, 10, 23)
 MAX_RETRY_ATTEMPTS = 3  # Threshold for a diagnostic warning; retries remain automatic.
 RETRY_COOLDOWN_HOURS = max(6, int(os.getenv("PREGENERATOR_RETRY_COOLDOWN_HOURS", "12")))
+EDITORIAL_PIPELINE_VERSION = "2026-12-15.1"
 
 
 def _retry_due(entry, now=None):
@@ -59,6 +61,8 @@ def next_review_date(posts, today, retry_dates=None):
         active = [post for post in day_posts if str(post.get("status", "pending")).lower() == "pending"]
         if not active:
             continue
+        if any(post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION for post in active):
+            return post_date
         present_slots = {int(post.get("slot", 0) or 0) for post in day_posts}
         incomplete = present_slots != {1, 2} or any(len(post.get("options") or []) < 5 for post in active)
         incomplete = incomplete or any(len(post.get("external_suggestions") or []) < 3 for post in active)
@@ -99,6 +103,11 @@ def next_incomplete_review_date(posts, retry_dates=None):
     for post_date, day_posts in by_date.items():
         active = [p for p in day_posts if str(p.get("status", "pending")).lower() == "pending"]
         if not active:
+            continue
+        if any(p.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION for p in active):
+            entry = (retry_dates or {}).get(post_date.isoformat())
+            if _retry_due(entry):
+                candidates.add(post_date)
             continue
         present_slots = {int(p.get("slot", 0) or 0) for p in day_posts}
         if (present_slots != {1, 2}
@@ -147,7 +156,7 @@ def main():
         target = next_incomplete_review_date(posts, retries)
         print(target.isoformat() if target else "")
     else:
-        print(next_review_date(posts, date.today(), retries).isoformat())
+        print(next_review_date(posts, datetime.now(ZoneInfo("Europe/Lisbon")).date(), retries).isoformat())
 
 
 if __name__ == "__main__":

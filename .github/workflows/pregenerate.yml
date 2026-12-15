@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   pregenerate:
+    if: github.ref_name == 'teste'
     runs-on: ubuntu-latest
 
     permissions:
@@ -82,10 +83,11 @@ jobs:
           --download-model --skip-embeddings
 
       - name: Run Pregenerator Script (intervalo manual)
-        timeout-minutes: 300
+        timeout-minutes: 330
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
+          PREGENERATOR_ALLOW_INCOMPLETE: "1"
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -101,6 +103,28 @@ jobs:
             --start-date "${{ inputs.start_date }}" \
             --end-date "$END_DATE" \
             --source-mode arquivo-first
+
+      - name: Audit the generated interval without changing the queue
+        if: always()
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+        run: |
+          END_DATE="${END_DATE:-$START_DATE}"
+          mapfile -t DATES < <(python - "$START_DATE" "$END_DATE" <<'PY'
+          from datetime import date, timedelta
+          import sys
+          current, final = map(date.fromisoformat, sys.argv[1:3])
+          while current <= final:
+              print(current.isoformat())
+              current += timedelta(days=1)
+          PY
+          )
+          ARGS=()
+          for target in "${DATES[@]}"; do ARGS+=(--date "$target"); done
+          python scripts/audit_editorial_day.py "${ARGS[@]}" --posts pending_posts.json \
+            --strict > "$RUNNER_TEMP/review-quality.json"
+          cat "$RUNNER_TEMP/review-quality.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save archived news metadata index
         if: always()

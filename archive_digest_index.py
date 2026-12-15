@@ -113,7 +113,7 @@ def _flush(db, relative, state):
         db.executemany("INSERT INTO batch_captures VALUES (?,?,?,?,?,?,?,?)", state)
         digest_rows = sorted(
             ((row[4], row[0], row[1], row[2], row[3], row[5])
-             for row in state if row[4]),
+             for row in state if row[4] and row[3]),
             key=lambda row: row[0],
         )
         db.executemany("INSERT OR IGNORE INTO batch_digests VALUES (?,?,?,?,?,?)", digest_rows)

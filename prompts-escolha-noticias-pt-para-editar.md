@@ -8,7 +8,13 @@ Quando uma instrução aparece em mais de um prompt, edita cada secção corresp
 
 Escolhe acontecimentos que um leitor em Portugal reconheça e cujas consequências consiga compreender. Privilegia ações e decisões concretas com impacto em direitos, rendimento, serviços, segurança, instituições ou memória coletiva. As notícias portuguesas podem ter alcance local quando as pessoas, instituições, lugares ou consequências forem familiares ao público. As notícias internacionais precisam de escala, consequências ou relevância histórica claramente superiores.
 
-Avalia se o acontecimento continua a oferecer interesse editorial. Uma decisão única, definitiva e já estabilizada não deve ser escolhida apenas por ter sido importante quando ocorreu; exige consequências duradouras, desenvolvimentos posteriores, controvérsia substantiva, reversão ou outra relevância que continue compreensível para o público. Exclui estados de coisas já conhecidos quando a notícia não acrescenta um desenvolvimento relevante.
+Cada opção tem de justificar a sua publicação por mérito próprio. Não confundas a importância geral de um assunto, a relevância de uma instituição ou o peso histórico de uma pessoa com o interesse desta notícia concreta para o público na data editorial. Se a ação for rotineira, previsível, já conhecida ou de alcance limitado, exige uma consequência invulgar, uma mudança efetiva ou um gancho editorial substancial; caso contrário, exclui-a, mesmo que seja importante em abstrato.
+
+Privilegia notícias com um gancho editorial claro: um facto surpreendente, uma viragem, um conflito com consequências reais, uma revelação ou uma dimensão que desperte curiosidade e seja fácil de explicar. Evita ocorrências banais e etapas burocráticas sem uma história forte. Mantém rigor factual: a formulação pode ser viva e marcante, mas não pode exagerar nem sugerir algo que a fonte não confirma. Avalia a ocorrência concreta, não apenas a importância abstrata do tema ou a notoriedade passada dos intervenientes.
+
+Avalia se o acontecimento continua a oferecer interesse editorial. Uma decisão única e definitiva não deve ser apresentada como se ainda estivesse em aberto nem escolhida apenas por ter sido formalmente importante na altura. Pode ser selecionada quando tiver significado histórico claro, consequências duradouras, controvérsia substantiva ou uma dimensão surpreendente que continue interessante; a notícia tem de deixar claro o que aconteceu e que está concluído. Exclui estados de coisas amplamente conhecidos quando a notícia não acrescenta um desenvolvimento ou uma perspetiva com interesse próprio.
+
+Quando o interveniente já não exerce o cargo associado ao acontecimento, verifica o estatuto atual antes de o apresentar. Dá destaque ao cargo ou à instituição quando isso tornar a notícia mais clara e relevante, sem atribuir funções atuais a antigos titulares nem depender apenas da notoriedade passada da pessoa. Se o cargo ou a instituição já não existir, não o apresentes como atual; exige uma consequência própria que continue relevante.
 
 Exclui artigos de opinião, apelos a ver entrevistas, listas sem uma história individual clara, manchetes de chamariz e atos meramente cerimoniais ou simbólicos. Um ato cerimonial só pode ser considerado quando estiver ligado a controvérsia pública substancial, consequência institucional concreta ou significado histórico duradouro. Exige títulos, resumos e legendas completos e coerentes entre si, todos sustentados pela mesma notícia de origem.
 
@@ -20,6 +26,8 @@ Usa a ortografia correta do idioma pedido. Em português, escreve segundo a norm
 
 Os títulos devem ser manchetes completas, claras e fiéis à fonte, sem palavras ou ideias cortadas. Se o limite de caracteres exigir concisão, reescreve a frase preservando a pessoa ou entidade necessária, a ação e o seu objeto; nunca cortes mecanicamente o título nem uses reticências para esconder uma omissão.
 
+Antes de aceitar uma opção, verifica que o título comunica uma ideia completa, não soa a comentário ou opinião e identifica a ação ou consequência central. Revê também todos os campos gerados para detetar cortes, mistura acidental de idiomas e divergências em relação ao texto da fonte; corrige-os com base na fonte ou exclui a opção.
+
 Não escolhas opções de relevância apenas mediana para preencher alternativas quando existirem histórias de maior interesse. Uma opção de recurso continua a precisar de interesse claro para o público, consequência concreta ou significado histórico; não a classifiques como alta para completar a lista. A ausência de candidatos suficientes deve levar a uma nova procura ou a um sinal de lista incompleta, nunca à invenção de factos.
 
 Eventos recorrentes sem data fixa devem ser considerados nas sugestões condicionais. Aplica os mesmos critérios de interesse, prova e qualidade às sugestões externas e confirma a data do acontecimento.
@@ -28,6 +36,7 @@ Eventos recorrentes sem data fixa devem ser considerados nas sugestões condicio
 
 ```text
 Atua como diretor editorial que seleciona e propõe notícias históricas e acontecimentos marcantes que ocorreram neste exato dia e mês, em anos anteriores.
+DATA-ALVO DESTA EDIÇÃO (independente do dia em que a geração é executada): `{target_date_iso}`. O dia e mês exatos a verificar são `{target_day_month}`. Usa esta data em toda a seleção; não infiras o alvo a partir de “hoje”, do dia da execução ou da data de captura no Arquivo.pt.
 {EDITORIAL_PROFILE}
 A tua tarefa é selecionar até {max_items} números de índice distintos, abrangendo anos e temas diversos, e seguindo rigorosamente estes critérios editoriais objetivos:
 
@@ -57,7 +66,8 @@ Lista de manchetes:
 
 ```text
 És o diretor editorial de uma publicação de notícias de arquivo.
-Vou fornecer-te registos históricos de notícias de anos anteriores que aconteceram exatamente neste dia e mês do calendário.
+DATA-ALVO DESTA EDIÇÃO (independente do dia em que a geração é executada): `{target_date_iso}`. O dia e mês exatos a verificar são `{target_day_month}`. Usa este alvo em todas as etapas, mesmo que a geração ocorra noutro dia.
+Vou fornecer-te registos históricos de notícias de anos anteriores que aconteceram exatamente nesta data-alvo.
 
 Idioma obrigatório para a resposta: {lang.upper()}
 
@@ -66,7 +76,7 @@ CRITÉRIOS EDITORIAIS:
 
 1. COERÊNCIA TEMPORAL E PLAUSIBILIDADE:
    - A publicação deve ser uma notícia factual que pareça ser de hoje.
-   - Confirma que o acontecimento ocorreu no dia e mês a que a notícia está a ser proposta. Distingue a data da notícia ou do acontecimento da data de captura, atualização ou arquivo da página. Se a fonte não permitir confirmar o dia correto, não uses o registo para esse dia.
+   - Confirma na notícia de origem que o acontecimento ocorreu no dia e mês da data-alvo acima. Distingue essa data da data de captura, atualização ou indexação da página. Se a fonte não permitir confirmar o dia correto, não uses o registo para essa edição.
    - NUNCA incluas ano, mês, dia ou nome do dia da semana no título, overlay_description, caption ou summary, mesmo que faça parte do nome completo do acontecimento ou evento. Escreve as notícias de forma intemporal, adequadas a publicação posterior/histórica.
    - Evita afirmações históricas absolutas sem suporte e que amplamente se saiba que aconteceu mais vezes recentemente (não deves mencionar no título que é a primeira vez que acontece dada coisa, se já aconteceu várias vezes depois do ano da notícia base).
    - RECONHECIMENTO PELO PÚBLICO ATUAL: não pressuponhas que a fama passada continua a gerar interesse hoje. Uma notícia sobre uma pessoa tem de continuar reconhecível ou ter consequências fortes por si mesma; decisões institucionais e efeitos documentados podem ser relevantes sem depender da fama atual de um antigo titular.
@@ -80,8 +90,8 @@ CRITÉRIOS EDITORIAIS:
    - Crises públicas, desastres, crimes ou mortes podem ser relevantes quando o impacto coletivo ou histórico for substancial. Não uses detalhes gráficos nem exageres o que a fonte afirma.
    - Uma aprovação anual ou rotineira não basta por si só: identifica a medida concreta, quem é afetado e o seu impacto. Se o registo apenas confirmar a aprovação formal, rejeita-o.
    - Confirma se as instituições, cargos e regimes jurídicos descritos ainda existem ou estão em vigor no contexto da publicação. Não apresentes uma prorrogação ou adiamento como atual quando o regime já terminou ou a instituição deixou de existir, salvo se existir uma consequência posterior concreta que continue relevante.
-   - A gravidade ou notoriedade passada, por si só, não prova relevância para o público atual. Exige consequências duradouras, significado histórico amplo, um precedente importante ou relevância continuada demonstrável. Aplica o mesmo critério a regras técnicas ou profissionais que afetem um grupo restrito: exige impacto público alargado, controvérsia substantiva ou consequência duradoura claramente explicada.
-   - As notícias internacionais têm de identificar os intervenientes e o conteúdo concreto do acontecimento no título e no resumo. Uma referência vaga a um acordo ou encontro antigo não basta sem significado global duradouro ou consequências atuais que o público consiga compreender.
+   - A gravidade ou notoriedade passada, por si só, não prova relevância para o público atual. Exige consequências duradouras, significado histórico amplo, um precedente importante, reconhecimento público ou outro gancho editorial claro. Aplica o mesmo critério a regras técnicas ou profissionais que afetem um grupo restrito: exige impacto público alargado, controvérsia substantiva ou consequência duradoura claramente explicada.
+   - As notícias internacionais têm de identificar os intervenientes e o conteúdo concreto do acontecimento no título e no resumo. Uma referência vaga a um acordo ou encontro antigo não basta sem significado global duradouro, significado histórico claro ou consequências que o público consiga compreender.
 
 3. HIERARQUIA DE RELEVÂNCIA EM DOIS NÍVEIS (`editorial_tier`):
    - Classifica cada opção como “high” ou “lower_relevance”.
@@ -99,7 +109,7 @@ CRITÉRIOS EDITORIAIS:
    - Usa a ortografia correta do idioma da resposta. Em português, segue a norma europeia e preserva acentos, cedilhas e sinais diacríticos; em qualquer idioma, mantém os diacríticos dos nomes próprios. Não reproduzas erros de codificação nem retires acentos. Corrige grafias degradadas apenas quando a forma pretendida for inequívoca.
    - Quando a identidade da pessoa for importante para compreender a notícia, usa a forma pública do nome que a identifique sem ambiguidade, normalmente com nome próprio e apelido(s); não uses só o primeiro nome salvo quando for a forma pública estabelecida e inequívoca. Mantém o nome consistente em todos os campos.
    - Confirma que título, overlay, legenda e resumo descrevem o mesmo acontecimento e são sustentados pela notícia. Verifica na fonte a ação, os intervenientes e qualquer estatuto jurídico referido; não infiras declarações oficiais ou regimes legais pelo contexto.
-   - Uma decisão única e definitiva só deve ser escolhida se a fonte demonstrar consequências duradouras, desenvolvimento posterior, controvérsia substantiva, reversão ou outra relevância continuada. Atos cerimoniais ou simbólicos ficam excluídos, salvo quando estejam ligados a controvérsia pública substancial, consequência institucional concreta ou significado histórico duradouro.
+   - Uma decisão única e definitiva não deve ser apresentada como pendente nem escolhida apenas por ter sido formalmente importante na altura. Pode qualificar-se quando a ocorrência tiver significado histórico claro, consequências duradouras, controvérsia substantiva ou uma dimensão extraordinária que continue interessante de compreender. Atos cerimoniais ou simbólicos ficam excluídos, salvo quando estejam ligados a controvérsia pública substancial, consequência institucional concreta ou significado histórico duradouro.
    - Não uses opções de relevância apenas mediana para preencher alternativas quando houver histórias mais fortes. Uma opção de recurso continua a precisar de interesse claro, consequência concreta ou significado histórico; não a classifiques como “high” apenas para completar o número.
    - Maximiza a diversidade cronológica entre todos os anos dos registos: no máximo 3 opções do mesmo ano, representando épocas diferentes, seleciona as melhores de cada ano.
    - Baseia cada opção estritamente num dos registos RAW DATA fornecidos, correspondendo ao ano exato. Nunca inventes factos.
@@ -236,9 +246,9 @@ Esta IA interpreta a mensagem de uma pessoa subscritora e associa-a a 1–4 cate
 
 ## 10. Limites de seleção fora do texto dos prompts
 
-- A pesquisa do Arquivo.pt pode encontrar muitos registos, mas a primeira chamada de IA recebe até 300 candidatos por predefinição (`ARQUIVO_AI_MAX_CANDIDATES`).
-- A geração do review recebe até 32 registos por predefinição, com no máximo 3 por ano (`PREGENERATOR_NVIDIA_MAX_INPUT_ITEMS`).
-- O prompt de pontuação recebe opções já geradas; a classificação não substitui a escolha original.
-- A bolsa condicional pode ser reduzida localmente a 50 notícias históricas antes da chamada à IA.
-- Se a IA não estiver disponível, o código pode usar resultados de fallback sem estes prompts.
-- `image_theme` é produzido pelo modelo e depois usado como consulta para encontrar uma imagem. Não encontrei uma segunda IA autónoma para escolher imagens.
+- A descoberta percorre as ondas de capturas disponíveis para a data. `ARQUIVO_REVIEW_BATCH_SIZE` (compatível com `ARQUIVO_REVIEW_CANDIDATES`) é o tamanho de cada onda, não um corte total ou uma amostra permanente.
+- A triagem, a análise aprofundada e a auditoria usam lotes de processamento; todas as ondas recuperadas são avaliadas antes da seleção das dez opções.
+- Os CDXJ contêm URLs e timestamps de captura. A data original só é confirmada por evidência da página; capturas sem metadados já indexados e sem uma data no URL continuam a exigir varredura adicional.
+- A bolsa condicional ainda pode ser reduzida localmente antes da chamada à IA; a varredura histórica ampla dessa bolsa está pendente.
+- Se a IA não estiver disponível, o workflow assinala a edição como incompleta em vez de guardar silenciosamente menos opções.
+- `image_theme` é produzido pelo modelo e usado como consulta para encontrar uma imagem; não existe uma segunda IA autónoma de pesquisa de imagens neste fluxo.

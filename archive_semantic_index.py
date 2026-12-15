@@ -230,6 +230,61 @@ def search(root, text, *, limit=20, month_day=None, threads=1, chunk_size=1024):
     return [{"similarity": score, "article": article} for score, article in best]
 
 
+def search_lexical(root, text, *, limit=20, chunk_size=512):
+    """Find verified articles without vectors using a bounded-memory lexical fallback.
+
+    This is request-time retrieval only; the score is never written to the
+    archive index and does not establish editorial relevance.
+    """
+    import unicodedata
+    from archive_news_index import SCHEMA_VERSION
+
+    def tokens(value):
+        normalized = unicodedata.normalize("NFKD", str(value or "").casefold())
+        normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+        return {word for word in re.findall(r"[a-z0-9]{3,}", normalized) if word not in {
+            "para", "como", "mais", "pela", "pelo", "sobre", "entre", "apos", "contra",
+            "durante", "antes", "depois", "onde", "quando", "este", "esta", "isso",
+            "novo", "nova", "hoje", "ontem", "ainda", "the", "and", "with", "from",
+            "this", "that", "for", "into", "after", "before", "over", "under",
+        }}
+
+    query = tokens(str(text)[:12000])
+    if len(query) < 2:
+        return []
+    database = Path(root) / INDEX_DB
+    if not database.is_file():
+        return []
+    best = []
+    db = sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=10)
+    try:
+        cursor = db.execute("""SELECT payload FROM articles
+            WHERE extractor=? AND source_published_at<>'' AND date_evidence<>''""",
+            (SCHEMA_VERSION,))
+        while rows := cursor.fetchmany(max(64, min(2048, int(chunk_size)))):
+            for (raw,) in rows:
+                try:
+                    article = json.loads(raw)
+                except (TypeError, ValueError):
+                    continue
+                title_tokens = tokens(article.get("title", ""))
+                context_tokens = tokens(article.get("global_context") or article.get("summary", ""))
+                title_hits = len(query & title_tokens)
+                context_hits = len(query & context_tokens)
+                weighted_hits = 2 * title_hits + context_hits
+                if title_hits == 0 or weighted_hits < 3:
+                    continue
+                similarity = min(0.79, 0.79 * weighted_hits / max(6, 2 * len(query)))
+                best.append((similarity, article))
+            best.sort(key=lambda pair: pair[0], reverse=True)
+            del best[max(1, int(limit)):]
+        cursor.close()
+    finally:
+        db.close()
+    return [{"similarity": score, "article": article, "retrieval_method": "lexical"}
+            for score, article in best]
+
+
 def _partition_path(day, year):
     return f"articles/calendar_day={day}/year={year}.parquet"
 

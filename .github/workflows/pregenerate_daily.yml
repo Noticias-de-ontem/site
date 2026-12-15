@@ -7,12 +7,13 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: editorial-${{ github.event.schedule == '0 */6 * * *' && 'recovery' || 'generation' }}-${{ github.ref }}
+  group: editorial-generation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   pregenerate:
-    if: github.ref_name == 'main'
+    # Scheduled events run on the default branch; test branch runs are manual.
+    if: (github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -90,7 +91,7 @@ jobs:
       - name: Generate the day's review
         id: generate
         if: steps.date.outputs.value != ''
-        timeout-minutes: 300
+        timeout-minutes: 330
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
@@ -104,12 +105,35 @@ jobs:
           # Bound live replay work per edition. Successfully processed snapshots
           # are cached; remaining records stay eligible in later runs.
           ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
-          ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "5400"
+          ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "14400"
         run: >-
           python -u pregenerator.py --lang pt
           --start-date "${{ steps.date.outputs.value }}"
           --end-date "${{ steps.date.outputs.value }}"
           --source-mode arquivo-first
+
+      - name: Audit the day's review without changing the queue
+        if: always() && steps.date.outputs.value != ''
+        env:
+          TARGET_DATE: ${{ steps.date.outputs.value }}
+        run: >-
+          python scripts/audit_editorial_day.py
+          --date "$TARGET_DATE"
+          --posts pending_posts.json
+          --strict
+          > "$RUNNER_TEMP/review-quality.json"
+
+      - name: Add quality summary to the workflow run
+        if: always() && steps.date.outputs.value != ''
+        run: cat "$RUNNER_TEMP/review-quality.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preserve quality report
+        if: always() && steps.date.outputs.value != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-quality-${{ steps.date.outputs.value }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/review-quality.json
+          if-no-files-found: ignore
 
       - name: Save pinned E5 model cache
         if: steps.date.outputs.value != '' && steps.e5-cache.outputs.cache-hit != 'true'

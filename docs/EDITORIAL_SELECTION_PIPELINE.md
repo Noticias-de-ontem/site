@@ -1,0 +1,44 @@
+# Arquitetura editorial e operação
+
+## Objetivo
+
+A fila diária usa a coleção completa de capturas do Arquivo.pt como universo pesquisável. Não existe um corte editorial permanente de 30, 600 ou 2 400 notícias por dia. Limites numéricos e temporais configuram apenas cada execução; capturas e candidatos não processados mantêm-se elegíveis e o estado de leitura permite continuar em execuções posteriores.
+
+## Seleção das notícias principais
+
+1. O índice CDXJ guarda URLs, digests e horas de captura. Estes dados identificam páginas a recuperar, mas não determinam a data da notícia. A elegibilidade editorial exige a data original da página com evidência verificável e separada da data de captura.
+2. Para cada edição, a primeira classificação local ordena todos os candidatos com data original confirmada que já estão disponíveis. Usa critérios explícitos de interesse em Portugal, impacto concreto, surpresa, relevância na data editorial, reconhecimento, clareza e originalidade. A pontuação local é apenas uma ordem de pesquisa: não prova factos nem elimina registos.
+3. A triagem externa recebe uma seleção estratificada (65% melhores sinais, 20% cobertura de anos/temas, 15% exploração). Todos os outros candidatos ficam numa reserva progressiva. A IA aprofunda os melhores e pede mais candidatos quando ainda não há dez histórias distintas que passem a revisão independente.
+4. Cada dia só fica completo com dois slots, cinco opções por slot e dez histórias distintas. As verificações finais cobrem data-alvo, evidência, qualidade e integridade do texto. Uma execução incompleta mantém o dia pendente para recuperação; não substitui opções antigas por uma lista curta.
+5. A data-alvo é incluída em cada etapa editorial, independentemente do dia em que a execução ocorre. O código verifica a data de publicação original antes da triagem; a data do acontecimento descrito é tratada como informação separada.
+6. Cada ficha pendente tem uma versão do processo editorial. O agendador regenera primeiro as datas pendentes da versão anterior e só substitui os dados antigos depois de gerar uma ficha completa. O review esconde opções pendentes desatualizadas e datas passadas, mas mantém todos os registos no JSON para evitar apagar acidentalmente decisões ou histórico.
+
+## Sugestões
+
+As sugestões de efemérides usam a Wikipédia como uma fonte de candidatos e pedem à IA que proponha acontecimentos próprios. Uma proposta própria só entra com URL direta, data histórica exata e evidência consultável. As sugestões ligadas a acontecimentos atuais usam o índice de notícias verificadas, pesquisa semântica quando o vetor está disponível e preenchimento lexical para artigos sem vetor. As propostas ficam dentro da ficha de sugestões do dia.
+
+## Preferências e aprovação
+
+Apenas escolhas que a pessoa confirma explicitamente alimentam preferências futuras. Opções não escolhidas não são rótulos negativos e o estado `published` por si só não prova quem escolheu a notícia. O ficheiro [Decisões editoriais a confirmar](EDITORIAL_DECISIONS_TO_CONFIRM.md) lista 75 escolhas desde o lançamento em 23 de outubro de 2026; todas estão por confirmar.
+
+As recomendações em modo sombra são apenas observacionais. A aprovação automática permanece desativada. O relatório exige 30 dias cobertos, concordância mínima de 90% e zero erros críticos; mesmo atingir esse patamar não ativa a publicação automática.
+
+## Execução sem computador local
+
+A geração diária, a recuperação de dias incompletos, a recuperação progressiva de capturas e a criação de vetores executam em GitHub Actions. Hugging Face conserva os índices factuais, vetores e estado de recuperação. O modelo semântico E5 é opcional para a triagem; quando não está disponível, a ordenação local e a procura lexical continuam funcionais.
+
+A geração processa um dia por edição. Cada execução pode recuperar até 12 000 capturas e gastar até quatro horas nessa recuperação. Estes são limites operacionais para respeitar APIs e quotas gratuitas; o cursor e os dados factuais permitem continuar depois. Os prompts usam pausas, modelos de recurso e validação de respostas para lidar com limites da NVIDIA/Gemini.
+
+## Limites que continuam visíveis
+
+- O índice factual cobre artigos que já foram recuperados e verificados; ainda não representa o texto de cada captura CDXJ. A varredura progressiva continua a aumentar essa cobertura.
+- Uma edição pode precisar de mais de uma execução quando a recuperação encontra poucos artigos com data original comprovada ou quando a auditoria editorial rejeita candidatos. A fila não deve forçar dez notícias fracas para esconder essa falta.
+- O teste local de dezembro mostrou que uma janela de 90 minutos encontrou sete histórias elegíveis após analisar 218 fontes distintas para 15 de dezembro. Por isso, a execução diária foi ampliada para quatro horas, e o relatório de qualidade regista a completude de cada data sem alterar a fila.
+- A unidade local e `D:\arquivo_cdxj` servem para inspeção e testes iniciais. A operação normal futura não depende de um computador local ligado.
+
+## Trabalho manual necessário
+
+1. Rever a lista de escolhas publicadas desde 23 de outubro e marcar apenas as que reconhece como escolhas suas. Não é necessário marcar as restantes.
+2. Rever as novas fichas no `review_pt.html` e aprovar ou rejeitar cada opção como habitualmente.
+3. Confirmar no GitHub que os segredos `HF_TOKEN`, `NVIDIA_API_KEY`, `GEMINI_API_KEY` e `IMGBB_API_KEY` continuam configurados; o `.env` local não é copiado para Actions.
+4. Não é necessário contactar o Arquivo.pt/FCT para esta implementação.

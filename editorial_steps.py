@@ -332,13 +332,33 @@ def triage(pool, dated, lang, date, profile, *, history_titles=(), group_limit=L
     instruction = f"""{profile}
 Rank each article for this edition in Portugal. The day and month apply to original publication.
 Return an integer triage score from 1 to 5 and a short reason in {lang} (up to eight words).
+
+Give comparative priority to concrete events with substantial public consequences, including
+consequential public decisions, major institutional or political turning points, landmark judicial
+outcomes, broad disruption to essential services, and major conflicts or agreements. This is a
+ranking priority, never an automatic pass: judge the exact event, its evidence, and its interest to
+readers on the target edition date.
+
+Portuguese national or local stories may qualify at a smaller scale when the people, institutions,
+places, or consequences are familiar to readers in Portugal. International stories need much greater
+scale, durable global or cross-border consequences, or a particularly strong link to Portugal. Rank
+remote local stories from elsewhere below concrete Portuguese or European alternatives when such
+alternatives are present.
+
+Give low scores or reject as weak: routine administrative or procedural steps; internal party
+contests and list disputes; personal views, accusations, warnings, or speculation without a concrete
+result; private celebrity coverage, promotions, and commercial publicity; preliminary competition
+stages; minor sectoral curiosities; routine studies without consequential findings; and local
+incidents without wider public impact. Public crises, disasters, crimes, or deaths qualify only when
+their collective or historical impact is substantial. Do not confuse a past officeholder's name or
+former public prominence with present audience interest.
+
 The local_editorial_score is an experimental, free first-pass ordering hint based on the stated
 editorial weights. It is not a factual finding, an eligibility decision, or permission to reject
 other archive records. The selection_lane marks stronger candidates, coverage candidates or
 exploration candidates. Judge each source independently and assess its actual action and reader
-interest. Reserve high scores for concrete, surprising, credible stories; international stories
-need a substantially higher public-interest threshold. A semantic hint is never evidence, freshness
-or importance. Do not write posts. Fields: idx, score, reason."""
+interest. Reserve high scores for concrete, surprising, credible stories. A semantic hint is never
+evidence, freshness or importance. Do not write posts. Fields: idx, score, reason."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
