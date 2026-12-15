@@ -1423,7 +1423,8 @@ def _is_stale_or_non_action_story(option, current_date=None):
         r"continua (?:por|sem)|por aplicar|aguarda|pendente|sem regulamentacao)\w*\b",
         text,
     )
-    if unrealized_status or (proposed_action and not concluded_action):
+    scheduled_only = re.search(r"\b(?:vai|vao|ira|irao|will)\s+\w+", title)
+    if unrealized_status or ((proposed_action or scheduled_only) and not concluded_action):
         return True
     if statement_only and not concrete_action:
         return True
@@ -1860,6 +1861,18 @@ def _same_reported_event(a, b):
     if (a.get("source_news_date") and b.get("source_news_date")
             and a["source_news_date"] != b["source_news_date"]):
         return False
+    if a.get("source_news_date") and a["source_news_date"] == b.get("source_news_date"):
+        contexts = [_fold_search_token(item.get("_source_context") or item.get("editorial_source_excerpt")
+                                       or item.get("summary", "")) for item in (a, b)]
+        titles = [_story_tokens(item.get("_source_headline") or item.get("source_headline")
+                                or item.get("title", "")) for item in (a, b)]
+        # Reports may lead with different consequences of the same formal act.
+        # Require a shared act and shared headline entities on the same day.
+        acts = ("mocao de censura", "voto de confianca", "eleicoes presidenciais",
+                "eleicoes legislativas", "reforma constitucional", "acordo de paz")
+        if len(titles[0] & titles[1]) >= 2 and any(
+                act in contexts[0] and act in contexts[1] for act in acts):
+            return True
     if (a.get("source_news_date") and a["source_news_date"] == b.get("source_news_date")
             and _named_actions(a.get("_source_headline") or a.get("title"))
             & _named_actions(b.get("_source_headline") or b.get("title"))):
