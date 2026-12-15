@@ -2074,7 +2074,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     reconsider = reconsideration_queue[:4]
                     del reconsideration_queue[:4]
                     reconsider = [a for a in reconsider if not any(
-                        _same_reported_event(a, old) for old in audited + existing_options)]
+                        _same_reported_event(a, old) for old in (*audited, *existing_options))]
                     if reconsider:
                         audited.extend(_red_team_editorial_review(
                             reconsider, lang, current_date, reconsider=True))
