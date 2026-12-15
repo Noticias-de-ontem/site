@@ -124,6 +124,11 @@ def _load_remote_vectors(root: Path, candidates: list[dict], wanted: set[str]) -
             local_paths.append(str(hf_hub_download(
                 repo_id=repo, filename=remote, repo_type="dataset",
                 revision=revision, cache_dir=cache_dir,
+                # The daily selector must not make a serial HTTP request for
+                # every year. The archive index workflow publishes vectors;
+                # optionally fetch missing partitions outside the daily path.
+                local_files_only=os.getenv("ARQUIVO_SEMANTIC_FETCH_REMOTE", "0").lower() not in {"1", "true", "yes"},
+                etag_timeout=3,
             )))
         except Exception:
             # Missing partitions are normal while progressive enrichment runs.
@@ -226,10 +231,14 @@ def annotate_candidates(candidates: Iterable[dict], profile: str, target_date: d
     vectors.update(_load_remote_vectors(root, items, missing))
     missing = [key for key in keys if key not in vectors]
     query_text = f"{profile}\nEdição de referência: {target_date.isoformat()}"
-    computed, query = _encode_missing(
-        root, items, missing, query_text
-    )
+    # Missing vectors do not make a story ineligible. Score all such stories
+    # with the local editorial signals and let progressive enrichment fill the
+    # index. On-demand encoding is an explicit option for an index run.
+    compute_missing = os.getenv("ARQUIVO_SEMANTIC_COMPUTE_MISSING", "0").lower() in {"1", "true", "yes"}
+    computed, query = _encode_missing(root, items, missing if compute_missing else [], query_text)
     vectors.update(computed)
+    if not vectors:
+        return items
     if query is None:
         # If persisted vectors exist, still calculate the current query alone.
         try:
