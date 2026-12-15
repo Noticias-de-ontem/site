@@ -305,6 +305,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 # Abort this run on provider failure; completed rows are already
                 # durable and the workflow can resume after the cooldown.
                 raise RuntimeError(f"{stage}: serviço de IA indisponível; progresso guardado.") from exc
+            if stage == "proofread" and isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
+                for row in parsed["items"]:
+                    if isinstance(row, dict) and isinstance(row.get("idx"), str) and row["idx"].isdigit():
+                        row["idx"] = int(row["idx"])
             accepted = unique_rows(parsed, range(len(ids)), valid)
             if len(accepted) < len(ids):
                 print(f"[{stage}] {len(ids)-len(accepted)} decisões ausentes, repetidas ou inválidas.")

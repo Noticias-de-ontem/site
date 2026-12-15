@@ -103,6 +103,16 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(result), 24)
         self.assertEqual(pool.sizes, [24, 12, 12])
 
+    def test_proofreading_accepts_numeric_string_index(self):
+        class Pool:
+            models = ["test"]
+            def chat_json(self, prompt, timeout):
+                return '{"items":[{"idx":"0","verdict":"keep"}]}'
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            rows = decisions(Pool(), "proofread", date(2026, 12, 15), "pt", "proofread",
+                             [{"name": "A"}], lambda r: r.get("verdict") == "keep", 1)
+        self.assertEqual(rows[0]["idx"], 0)
+
     def test_duplicates_bad_ids_and_omissions_are_never_valid(self):
         rows = [{"idx": 0}, {"idx": 0}, {"idx": 2}, {"idx": True}, {"idx": 5}, {"idx": "1"}]
         self.assertEqual(unique_rows({"items": rows}, range(4), lambda r: True), {2: {"idx": 2}})
