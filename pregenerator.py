@@ -3152,7 +3152,7 @@ def regenerate_marked_posts(pending_posts):
 
 def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     pending_posts = list(editorial_queue(pending_posts))
-    embedded_posts = json.dumps(pending_posts, ensure_ascii=False).replace("</", "<\\/")
+    embedded_posts = json.dumps(pending_posts, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     review_today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     today_key = review_today.isoformat()
     month_options = json.dumps(sorted({
