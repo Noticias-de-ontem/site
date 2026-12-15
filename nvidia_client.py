@@ -330,8 +330,8 @@ class NvidiaKeyPool:
             try:
                 print("[IA] A respeitar a pausa da NVIDIA. A usar Gemini para este pedido.")
                 return _gemini_chat_json(prompt, timeout=timeout)
-            except RuntimeError:
-                use_alternative = False
+            except RuntimeError as exc:
+                raise NvidiaModelError("NVIDIA em pausa e Gemini indisponível; repetir numa execução futura.") from exc
         
         # Rotate only when the caller asks for the default pool. Explicitly
         # selected current models must be honored as-is.
@@ -404,7 +404,10 @@ class NvidiaKeyPool:
                                 return _gemini_chat_json(prompt, timeout=timeout)
                             except RuntimeError as alternative_error:
                                 print(f"[Gemini] Alternativa indisponível ({type(alternative_error).__name__}).")
-                        raise NvidiaModelError(str(net_err))
+                        # A network timeout affects the endpoint, not just this model.
+                        # Stop this run instead of waiting through every model in the pool.
+                        _NVIDIA_RETRY_AT = time.monotonic() + 300
+                        raise RuntimeError("Serviço NVIDIA indisponível; progresso preservado para nova tentativa.") from net_err
 
                     if response.status_code >= 500:
                         print(f"\n[NVIDIA] Erro de servidor ({response.status_code}) para {model_to_use} na chave #{self.current_index + 1}.")

@@ -58,6 +58,23 @@ class EditorialStepsTests(unittest.TestCase):
             self.assertEqual(gemini.call_count,2)
             sleep.assert_not_called()
 
+    def test_network_timeout_and_failed_fallback_do_not_rotate_all_models(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY":"test", "EDITORIAL_AI_PROVIDER":"nvidia"}), \
+             patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv, "_NVIDIA_INTERVAL", None), \
+             patch.object(nv, "_NVIDIA_LAST_REQUEST_STARTED", 0), \
+             patch.object(nv.requests, "post", side_effect=nv.requests.exceptions.ReadTimeout()) as nvidia, \
+             patch.object(nv, "_gemini_chat_json", side_effect=RuntimeError("unavailable")), \
+             patch("time.monotonic", return_value=500), patch("time.sleep"):
+            pool = nv.NvidiaKeyPool(["test"])
+            with self.assertRaises(RuntimeError):
+                pool.chat_json("one")
+            self.assertEqual(nvidia.call_count, 1)
+            self.assertEqual(pool.current_model_index, 0)
+            self.assertGreater(nv._NVIDIA_RETRY_AT, 500)
+            with self.assertRaises(nv.NvidiaModelError):
+                pool.chat_json("two")
+            self.assertEqual(nvidia.call_count, 1)
+
     def test_duplicates_bad_ids_and_omissions_are_never_valid(self):
         rows = [{"idx": 0}, {"idx": 0}, {"idx": 2}, {"idx": True}, {"idx": 5}, {"idx": "1"}]
         self.assertEqual(unique_rows({"items": rows}, range(4), lambda r: True), {2: {"idx": 2}})
