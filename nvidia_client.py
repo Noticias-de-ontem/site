@@ -9,6 +9,8 @@ _NVIDIA_REQUEST_LOCK = threading.Lock()
 _NVIDIA_LAST_REQUEST_STARTED = 0.0
 _NVIDIA_INTERVAL = None
 _GEMINI_INTERVAL = None
+_GEMINI_MODEL_RETRY_AT = {}
+_GEMINI_HEALTHY_MODEL = None
 _NVIDIA_RETRY_AT = 0.0
 
 
@@ -126,7 +128,7 @@ _GEMINI_LAST_REQUEST_STARTED = 0.0
 
 def _gemini_chat_json(prompt, timeout=120):
     """Use a free Gemini model when NVIDIA's configured model pool is exhausted."""
-    global _GEMINI_LAST_REQUEST_STARTED, _GEMINI_INTERVAL
+    global _GEMINI_LAST_REQUEST_STARTED, _GEMINI_INTERVAL, _GEMINI_HEALTHY_MODEL
     from gemini_vision import api_key
 
     key = api_key()
@@ -145,8 +147,13 @@ def _gemini_chat_json(prompt, timeout=120):
         ).split(",")
         if value.strip()
     ]
+    if _GEMINI_HEALTHY_MODEL in models:
+        models.remove(_GEMINI_HEALTHY_MODEL)
+        models.insert(0, _GEMINI_HEALTHY_MODEL)
     last_error = None
     for model in models:
+        if time.monotonic() < _GEMINI_MODEL_RETRY_AT.get(model, 0):
+            continue
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
@@ -172,13 +179,16 @@ def _gemini_chat_json(prompt, timeout=120):
                 if wait > 0:
                     time.sleep(wait)
                 _GEMINI_LAST_REQUEST_STARTED = time.monotonic()
-            with urllib.request.urlopen(request, timeout=max(30, float(timeout))) as response:
+            request_timeout = max(30, min(float(timeout), float(os.environ.get("GEMINI_MAX_REQUEST_TIMEOUT_SECONDS", "60"))))
+            with urllib.request.urlopen(request, timeout=request_timeout) as response:
                 data = json.load(response)
             parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
             content = "".join(str(part.get("text") or "") for part in parts).strip()
             repaired = _repair_model_json(content)
             json.loads(repaired)
             _GEMINI_INTERVAL = _interval("EDITORIAL_GEMINI", cooldown, 10, _GEMINI_INTERVAL, success=True)
+            _GEMINI_HEALTHY_MODEL = model
+            _GEMINI_MODEL_RETRY_AT.pop(model, None)
             print(f"[Gemini] Resposta editorial gerada com {model}.")
             return repaired
         except urllib.error.HTTPError as exc:
@@ -191,16 +201,17 @@ def _gemini_chat_json(prompt, timeout=120):
                     )
                 except (TypeError, ValueError):
                     backoff = 30.0
-                print(f"[Gemini] {model} atingiu um limite (HTTP 429); cooldown de {backoff:.0f}s antes do próximo modelo.")
-                _GEMINI_INTERVAL = _interval("EDITORIAL_GEMINI", cooldown, 10, _GEMINI_INTERVAL, retry_after=backoff)
-                time.sleep(backoff)
+                print(f"[Gemini] {model} atingiu um limite (HTTP 429); pausa de {backoff:.0f}s para este modelo.")
+                _GEMINI_MODEL_RETRY_AT[model] = time.monotonic() + backoff
                 continue
             if exc.code in (404, 500, 503):
                 print(f"[Gemini] {model} indisponível (HTTP {exc.code}); a tentar o modelo seguinte.")
+                _GEMINI_MODEL_RETRY_AT[model] = time.monotonic() + 120
                 continue
-            raise RuntimeError(f"Gemini API HTTP {exc.code}.") from exc
+            raise RuntimeError(f"Gemini API HTTP {exc.code}.") from None
         except Exception as exc:
             last_error = exc
+            _GEMINI_MODEL_RETRY_AT[model] = time.monotonic() + 120
             print(f"[Gemini] Falha em {model} ({type(exc).__name__}). A tentar o modelo seguinte.")
 
     raise RuntimeError(f"Todos os modelos Gemini configurados falharam ({type(last_error).__name__}).")
