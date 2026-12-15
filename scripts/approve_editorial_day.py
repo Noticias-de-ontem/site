@@ -41,6 +41,76 @@ verified (boolean), and reason. If evidence is insufficient return verified=fals
     return [row["idx"] for row in rows if row["verified"]]
 
 
+def build_reserve_recovery(posts):
+    """Build a bounded callback that retrieves candidates beyond five options.
+
+    The callback keeps a per-edition reserve in memory for the current workflow
+    run. It uses the same progressive archive selector as daily generation and
+    renders only the candidate requested by the approval planner. A later
+    recovery round therefore continues through the remaining ranked sources
+    without rebuilding the complete review queue.
+    """
+    cache = {}
+
+    def recover(post, excluded_urls, edition):
+        key = (post.get("lang", "pt"), edition.isoformat())
+        state = cache.get(key)
+        if state is None:
+            from pregenerator import (
+                PREGENERATOR_SOURCE_MODE,
+                _edition_batches,
+                build_selected_history,
+                prepare_options_for_review,
+                rank_all_stories_for_day,
+            )
+
+            waves = _edition_batches(edition, "pt", PREGENERATOR_SOURCE_MODE)
+            first_wave = next(waves, [])
+            if not first_wave:
+                cache[key] = {"candidates": [], "matching_news": []}
+                return []
+            existing = [
+                option
+                for entry in posts
+                if entry.get("lang", "pt") == "pt" and entry.get("date") == edition.isoformat()
+                for option in entry.get("options") or []
+            ]
+            ranked = rank_all_stories_for_day(
+                first_wave,
+                "pt",
+                selected_history=build_selected_history(posts, lang="pt"),
+                current_date=edition,
+                discovery_batches=waves,
+                existing_options=existing,
+            )
+            cache[key] = {
+                "candidates": list(ranked or []),
+                "matching_news": first_wave,
+                "prepare": prepare_options_for_review,
+            }
+            state = cache[key]
+
+        candidates = state["candidates"]
+        while candidates:
+            candidate = candidates.pop(0)
+            article_url = candidate.get("article_url")
+            if not article_url or article_url in excluded_urls:
+                continue
+            prepared = state["prepare"](
+                [candidate],
+                "pt",
+                edition.isoformat(),
+                matching_news=state["matching_news"],
+                selected_option_index=0,
+                render_all=True,
+            )
+            if prepared:
+                return prepared
+        return []
+
+    return recover
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--posts", default="pending_posts.json")
@@ -50,7 +120,7 @@ def main():
     posts = json.loads(path.read_text(encoding="utf-8"))
     today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     mode = approval_mode()
-    choices = approval_plan(posts, today, mode, refresh)
+    choices = approval_plan(posts, today, mode, refresh, recover=build_reserve_recovery(posts))
     if args.apply:
         for post, index in choices:
             post.update(selected_option=index, status="approved", approval_source="automatic",

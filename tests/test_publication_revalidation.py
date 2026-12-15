@@ -1,5 +1,8 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
+import json
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from editorial_approval import (
@@ -34,6 +37,27 @@ def make_option(day="2022-12-15", title="Parlamento aprova medida relevante"):
 
 
 class PublicationRevalidationTests(unittest.TestCase):
+    def test_publisher_runs_independent_reviewer_for_a_prepared_reserve(self):
+        from publisher import get_approved_post
+
+        edition = "2026-12-15"
+        option = make_option()
+        entry = {
+            "id": f"pt_{edition}_1", "date": edition, "slot": 1,
+            "lang": "pt", "status": "approved", "selected_option": 0,
+            "approval_source": "human", "options": [option],
+        }
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "pending.json"
+            path.write_text(json.dumps([entry]), encoding="utf-8")
+            with patch("publisher._archive_pair_ready", return_value=True), \
+                 patch("publisher._independent_publication_verifier", return_value={"verified": True, "reason": "fresh"}) as verifier:
+                result, rows = get_approved_post("pt", 1, edition, path)
+        self.assertIsNotNone(result)
+        self.assertEqual(verifier.call_count, 1)
+        self.assertEqual(result["publication_revalidation_status"], "passed")
+        self.assertEqual(rows[0]["publication_revalidation_status"], "passed")
+
     def test_revalidation_requires_exact_date_and_recent_independent_check(self):
         edition = date(2026, 12, 15)
         option = make_option()

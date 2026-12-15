@@ -20,6 +20,16 @@ def _revalidation_max_age():
     return max(1, min(value, 24 * 14))
 
 
+def _max_editorial_title_length():
+    """Use the selection pipeline's visual/editorial ceiling when available."""
+    try:
+        from pregenerator import MAX_EDITORIAL_TITLE_LENGTH
+        return int(MAX_EDITORIAL_TITLE_LENGTH)
+    except (ImportError, AttributeError, TypeError, ValueError):
+        # Older queues predate the shared constant and retain the former gate.
+        return 70
+
+
 def _parse_revalidation_time(value):
     if not value:
         return None
@@ -79,7 +89,7 @@ def publication_revalidation_status(option, edition, *, now=None, checked_at=Non
             or review.get("current_relevance") is not True):
         return False, "independent relevance review is missing or negative"
     title = str(option.get("title") or "").strip()
-    if not 10 <= len(title) <= 70 or "\ufffd" in title or title.endswith(("…", "...")):
+    if not 10 <= len(title) <= _max_editorial_title_length() or "\ufffd" in title or title.endswith(("…", "...")):
         return False, "headline is incomplete"
     if not option.get("summary") or not option.get("caption"):
         return False, "copy is incomplete"

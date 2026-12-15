@@ -44,6 +44,25 @@ AUTO_APPROVAL_ENABLED = (
     and os.getenv("EDITORIAL_PUBLICATION_SUSPENDED", "false").strip().lower() not in {"1", "true", "yes"}
 )
 
+# The publisher may request PT and EN for the same slot in one run. Cache the
+# independent reserve check for that process only so the pair does not consume
+# two provider calls. It is intentionally not persisted across runs.
+_PUBLICATION_REVALIDATION_CACHE = {}
+
+
+def _independent_publication_verifier(option, edition):
+    """Run the same independent reviewer used by the approval workflow."""
+    key = (edition.isoformat(), str(option.get("article_url") or ""))
+    if key in _PUBLICATION_REVALIDATION_CACHE:
+        return _PUBLICATION_REVALIDATION_CACHE[key]
+    from scripts.approve_editorial_day import refresh
+
+    verified = 0 in set(refresh([option], edition))
+    result = {"verified": verified,
+              "reason": "independent publication review passed" if verified else "independent publication review rejected"}
+    _PUBLICATION_REVALIDATION_CACHE[key] = result
+    return result
+
 EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_pt.txt").read_text(encoding="utf-8").strip()
 EDITORIAL_PROFILE_EN = Path(__file__).with_name("perfil_editorial_en.txt").read_text(encoding="utf-8").strip()
 CONDITIONAL_EDITORIAL_PROFILE = Path(__file__).with_name("perfil_editorial_condicional_pt.txt").read_text(encoding="utf-8").strip()
@@ -1638,6 +1657,17 @@ def _archive_pair_ready(posts, date_str, slot_idx):
     )
 
 
+def _persist_publication_revalidation_state(filepath, pending_posts):
+    """Persist a deferred reason so the next run can retry deterministically."""
+    try:
+        path = Path(filepath)
+        temporary = path.with_name(path.name + ".revalidation.tmp")
+        temporary.write_text(json.dumps(pending_posts, ensure_ascii=False, indent=4), encoding="utf-8")
+        os.replace(temporary, path)
+    except (OSError, TypeError, ValueError) as exc:
+        print(f"[Publicação] Não foi possível guardar o estado de revalidação: {type(exc).__name__}.")
+
+
 def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
     if not os.path.exists(filepath):
         return None, []
@@ -1688,7 +1718,10 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
             # through the reserve flag or environment variable.
             if status == "approved":
                 try:
-                    from editorial_approval import publication_revalidation_status
+                    from editorial_approval import (
+                        publication_revalidation_status,
+                        revalidate_option_for_publication,
+                    )
 
                     option_to_check = opt
                     stamp = post.get("publication_revalidated_at") or option_to_check.get("publication_revalidated_at")
@@ -1710,6 +1743,27 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
                     )
                     if not has_revalidation_fields and not requires_fresh:
                         return post, pending_posts
+                    if has_revalidation_fields:
+                        # This is deliberately executed at publication time,
+                        # even for a manual choice. The approval workflow may
+                        # have run days earlier while the entry was in reserve.
+                        # Provider errors propagate and leave the post pending.
+                        verified, verifier_reason = revalidate_option_for_publication(
+                            option_to_check,
+                            date.fromisoformat(date_str),
+                            _independent_publication_verifier,
+                        )
+                        if not verified:
+                            post["publication_revalidation_status"] = "blocked"
+                            post["publication_revalidation_reason"] = verifier_reason
+                            _persist_publication_revalidation_state(filepath, pending_posts)
+                            print(f"[{target_id}] Revisão independente antes da publicação falhou: {verifier_reason}.")
+                            return None, pending_posts
+                        stamp = option_to_check.get("publication_revalidated_at") or stamp
+                        post["publication_revalidated_at"] = stamp
+                        post["publication_revalidation_version"] = option_to_check.get(
+                            "publication_revalidation_version"
+                        )
                     # The automatic reviewer records the PT decision. Reuse its
                     # stamp for the matching EN pair after synchronization.
                     if not stamp:
@@ -1726,14 +1780,16 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
                     if not ok:
                         post["publication_revalidation_status"] = "blocked"
                         post["publication_revalidation_reason"] = reason
+                        _persist_publication_revalidation_state(filepath, pending_posts)
                         print(f"[{target_id}] Revalidação antes da publicação falhou: {reason}.")
                         return None, pending_posts
                     post["publication_revalidation_status"] = "passed"
                     post["publication_revalidation_reason"] = reason
-                except (TypeError, ValueError) as exc:
+                except Exception as exc:
                     post["publication_revalidation_status"] = "blocked"
                     post["publication_revalidation_reason"] = type(exc).__name__
-                    print(f"[{target_id}] Data inválida para revalidação antes da publicação.")
+                    _persist_publication_revalidation_state(filepath, pending_posts)
+                    print(f"[{target_id}] Revalidação antes da publicação indisponível: {type(exc).__name__}.")
                     return None, pending_posts
             return post, pending_posts
     return None, pending_posts
