@@ -4,6 +4,10 @@ import pregenerator
 
 
 class SharedSourcePassagesTest(unittest.TestCase):
+    def test_routine_capture_without_public_consequence_is_excluded(self):
+        self.assertTrue(pregenerator._is_stale_or_non_action_story(
+            dict(title="Homem foragido detido para cumprir pena")))
+
     def test_evaluative_review_requires_a_concrete_event(self):
         review = dict(title="Livro sobre história da imprensa",
                       editorial_source_excerpt="É um livro muito útil para conhecer a história.")

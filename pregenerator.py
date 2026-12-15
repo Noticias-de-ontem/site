@@ -1428,6 +1428,11 @@ def _is_stale_or_non_action_story(option, current_date=None):
         return True
     if statement_only and not concrete_action:
         return True
+    routine_capture = re.search(
+        r"\b(?:homem|mulher|individuo|foragido|suspeito)\b.*\b(?:detido|detida|capturado|capturada)\b"
+        r"|\b(?:detido|detida|capturado|capturada)\b.*\b(?:foragido|foragida)\b", title)
+    if routine_capture and re.search(r"\b(?:cumprir|cumprimento de) (?:uma |a |de )?pena\b", title):
+        return True
     excerpt = _fold_search_token(option.get("_source_context") or option.get("editorial_source_excerpt") or "")
     evaluative_review = re.search(
         r"\b(?:e|sao) (?:um|uma|uns|umas) (?:livro|obra|filme|documentario|serie)"
@@ -1787,8 +1792,9 @@ with the concrete development. Reject the item if the evidence cannot support a 
 def _source_excerpt_draft(option, lang, edition):
     """Recover a faithful draft from the verified source after writing fails."""
     title = normalize_text(option.get("_source_headline", ""))
+    title = normalize_text(_RELATIVE_TIME_RE.sub("", title))
     excerpt = normalize_text(option.get("_source_context", ""))
-    if not _is_valid_option_title(title) or not excerpt:
+    if not _is_valid_option_title(title) or not excerpt or _WEEKDAY_RE.search(title):
         return None
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])", excerpt)
     for sentence in sentences:
