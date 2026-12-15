@@ -1557,7 +1557,7 @@ def _has_text(row, *fields):
     return all(isinstance(row.get(k), str) and row[k].strip() for k in fields)
 
 
-def _red_team_editorial_review(options, lang, current_date):
+def _red_team_editorial_review(options, lang, current_date, *, reconsider=False):
     """Separate evidence for each story. Reconsider uncertainty one source at a time."""
     if not options:
         return []
@@ -1580,6 +1580,13 @@ The calendar check is already complete. All these pages were published on the re
 day and month, in earlier years. years_before_edition is a positive, precomputed interval.
 Do not recalculate it, classify these publication dates as future dates or compare articles.
 Evaluate whether the event itself still matters to a reader on {current_date.isoformat()}."""
+    if reconsider:
+        prompt += """
+Reconsider this previously screened candidate independently. A documented measure of a
+structural social condition can retain value as a historical baseline for the Portuguese
+public. Do not claim that a past statistic still describes the present. Accept only if the
+specific evidence supports substantial collective interest on the edition date. Keep the
+same factual, relevance and international-interest thresholds. Reject routine updates."""
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400], fact=a["summary"],
                     published=a["source_news_date"], date_evidence=a["source_date_evidence"],
                     years_before_edition=current_date.year - int(a["source_news_date"][:4]),
@@ -1593,7 +1600,8 @@ Evaluate whether the event itself still matters to a reader on {current_date.iso
                 and type(row.get("independent_interest")) is int and 0 <= row["independent_interest"] <= 100
                 and all(type(row.get(k)) is bool for k in ("source_match", "current_relevance")))
 
-    rows = decisions(nvidia_pool, "audit", current_date, lang, prompt, records, valid,
+    stage = "audit_reconsider" if reconsider else "audit"
+    rows = decisions(nvidia_pool, stage, current_date, lang, prompt, records, valid,
                      batch_size("PREGENERATOR_FINAL_AUDIT_BATCH_SIZE", 4, 1, 5), independent=True,
                      allow_unresolved=True)
     accepted = []
@@ -1601,7 +1609,7 @@ Evaluate whether the event itself still matters to a reader on {current_date.iso
         option = options[row["idx"]]
         evidence = records[row["idx"]]
         if row["verdict"] == "uncertain":
-            row = decisions(nvidia_pool, "audit_single", current_date, lang,
+            row = decisions(nvidia_pool, stage + "_single", current_date, lang,
                             prompt + "\nResolve this single uncertainty; reject if still in doubt.",
                             [dict(evidence, uncertainty=row["reason"])], valid, 1,
                             independent=True, allow_unresolved=True)
@@ -1941,6 +1949,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     size = batch_size("PREGENERATOR_REVIEW_BATCH_SIZE", 12, 5, 16)
     seen_urls, seen_titles = set(), set()
     queue, deferred_candidates, audited, drafted = [], [], [], {}
+    reconsideration_queue = []
     lane_counts = {}
     def count_lanes(items):
         for item in items:
@@ -2014,9 +2023,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 del awaiting_independent_review[:take]
                 if batch_to_review:
                     reviewed_count += len(batch_to_review)
-                    audited.extend(a for a in _red_team_editorial_review(
-                        batch_to_review, lang, current_date
-                    ) if not any(_same_reported_event(a, old) for old in existing_options))
+                    reviewed = _red_team_editorial_review(batch_to_review, lang, current_date)
+                    accepted_urls = {a["article_url"] for a in reviewed}
+                    reconsideration_queue.extend(a for a in batch_to_review
+                        if a["article_url"] not in accepted_urls and a.get("audience_interest_score", 0) >= 75)
+                    audited.extend(a for a in reviewed
+                        if not any(_same_reported_event(a, old) for old in existing_options))
                     continue
 
             if analyzed_count >= analysis_budget:
@@ -2056,6 +2068,16 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     queue.extend(unresolved_analysis)
                     unresolved_analysis = []
                     retried_analysis = True
+                    continue
+                if exhausted and reconsideration_queue:
+                    reconsideration_queue.sort(key=lambda a: a.get("audience_interest_score", 0), reverse=True)
+                    reconsider = reconsideration_queue[:4]
+                    del reconsideration_queue[:4]
+                    reconsider = [a for a in reconsider if not any(
+                        _same_reported_event(a, old) for old in audited + existing_options)]
+                    if reconsider:
+                        audited.extend(_red_team_editorial_review(
+                            reconsider, lang, current_date, reconsider=True))
                     continue
                 if exhausted and not awaiting_independent_review:
                     break
