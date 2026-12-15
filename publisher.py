@@ -1323,6 +1323,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
     }
     processed = deferred = replayed = 0
     stop_reason = ""
+    recent_overload = []
 
     def unseen():
         nonlocal processed, deferred, replayed, stop_reason
@@ -1410,12 +1411,17 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
             print(f"[Arquivo.pt] {pos + len(part)}/{len(batch)} capturas, {len(pending)} páginas do dia, "
                   f"{empty} sem artigo, {missing} indisponíveis (404), {failures} falhas temporárias.", flush=True)
-            overloaded = sum(status in ("http_429", "http_503", "ReadTimeout") for _, status, _ in attempts)
-            if overloaded >= max(1, (len(part) + 1) // 2):
+            failed_keys = {key for key, status, _ in attempts
+                           if status in ("http_429", "http_503", "ReadTimeout")}
+            recent_overload.extend(key in failed_keys for key, _ in part)
+            recent_overload = recent_overload[-12:]
+            overloaded = sum(recent_overload)
+            if len(recent_overload) >= 6 and overloaded >= (len(recent_overload) + 1) // 2:
                 workers = max(1, workers // 2)
                 print(f"[Arquivo.pt] {overloaded} pedidos limitados ou demorados. A reduzir para {workers} em simultâneo.")
                 if pos + len(part) < len(batch):
                     time.sleep(min(10, max(0, time_limit - (time.monotonic() - replay_started))))
+                recent_overload.clear()
             pos += len(part)
         print(f"[Arquivo.pt] {pos} novas capturas, {empty} sem conteúdo, {missing} indisponíveis (404), "
               f"{failures} falhas temporárias, "
