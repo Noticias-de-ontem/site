@@ -105,11 +105,14 @@ jobs:
 
       - name: Export and publish the resumable checkpoint
         env:
-          ALLOW_INCOMPLETE: ${{ inputs.allow_incomplete || 'true' }}
+          # An explicit false must survive. The schedule has no input and
+          # therefore receives the safe default in the shell below.
+          ALLOW_INCOMPLETE: ${{ inputs.allow_incomplete }}
         run: |
           export_dir="$RUNNER_TEMP/archive-capture-index"
           rm -rf "$export_dir"
           args=(--db arquivo_cdxj --output "$export_dir" --dataset "$HF_DATASET" --upload)
+          if [ -z "$ALLOW_INCOMPLETE" ]; then ALLOW_INCOMPLETE=true; fi
           if [ "$ALLOW_INCOMPLETE" = "true" ]; then args+=(--allow-incomplete); fi
           python -u archive_capture_export.py "${args[@]}"
 

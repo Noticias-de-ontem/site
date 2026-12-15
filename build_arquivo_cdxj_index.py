@@ -1371,7 +1371,7 @@ def process_source(source, args, domains, state):
     return written
 
 
-def selected_sources(args):
+def selected_sources(args, state=None):
     if args.input_dir:
         return iter_local_sources(args.input_dir)
 
@@ -1386,9 +1386,68 @@ def selected_sources(args):
         selected = remote
     else:
         return []
-    if args.max_sources:
-        selected = selected[:max(1, int(args.max_sources))]
-    return selected
+    if not args.max_sources:
+        return selected
+
+    limit = max(1, int(args.max_sources))
+    state = state if isinstance(state, dict) else {}
+    processed = state.get("processed") if isinstance(state.get("processed"), dict) else {}
+    in_progress = state.get("in_progress") if isinstance(state.get("in_progress"), dict) else {}
+    failed = state.get("failed") if isinstance(state.get("failed"), dict) else {}
+    skipped = state.get("skipped") if isinstance(state.get("skipped"), dict) else {}
+
+    def key(item):
+        return source_key_for(item)
+
+    retry_keys = set(in_progress) | set(failed)
+    processed_keys = set(processed)
+    skipped_keys = set(skipped)
+    fresh = [item for item in selected if key(item) not in processed_keys | retry_keys | skipped_keys]
+    retry = [item for item in selected if key(item) in retry_keys]
+    checked = [item for item in selected if key(item) in processed_keys and key(item) not in retry_keys]
+    # A removed collection must not consume every bounded pass. If it becomes
+    # available again it is still eligible through the retry state, while new
+    # collections are always preferred over already checked ones.
+    cursor = state.get("source_selection_cursor", 0)
+    try:
+        cursor = max(0, int(cursor))
+    except (TypeError, ValueError):
+        cursor = 0
+
+    def rotated(items):
+        if not items:
+            return []
+        start = cursor % len(items)
+        return items[start:] + items[:start]
+
+    # Once a source has failed, reserve at most half a pass for retries so a
+    # persistent outage cannot starve the remaining unprocessed collections.
+    retry_quota = min(len(retry), limit // 2 if (fresh or checked) else limit)
+    fresh_order = rotated(fresh)
+    retry_order = rotated(retry)
+    checked_order = rotated(checked)
+    if fresh:
+        fresh_part = fresh_order[: limit - retry_quota]
+        retry_part = retry_order[:retry_quota]
+        chosen = fresh_part + retry_part
+        if len(chosen) < limit:
+            chosen += fresh_order[len(fresh_part): len(fresh_part) + limit - len(chosen)]
+        if len(chosen) < limit:
+            chosen += retry_order[len(retry_part): len(retry_part) + limit - len(chosen)]
+        if len(chosen) < limit:
+            chosen += checked_order[: limit - len(chosen)]
+    elif checked:
+        retry_part = retry_order[:retry_quota]
+        chosen = retry_part + checked_order[: limit - len(retry_part)]
+        if len(chosen) < limit:
+            chosen += retry_order[len(retry_part): len(retry_part) + limit - len(chosen)]
+    else:
+        chosen = retry_order[:limit]
+    # Persist a small round-robin cursor with the same state file used for
+    # byte checkpoints. This makes failed and already processed collections
+    # move across bounded runs instead of repeating the manifest prefix.
+    state["source_selection_cursor"] = cursor + len(chosen)
+    return chosen
 
 
 def main():
@@ -1437,7 +1496,7 @@ def main():
         print("[CDXJ] Migração do estado concluída.")
         return
 
-    sources = selected_sources(args)
+    sources = selected_sources(args, state)
     if not sources:
         print("Nenhuma fonte CDXJ selecionada.")
         print("Exemplos:")

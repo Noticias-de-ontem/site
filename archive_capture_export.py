@@ -208,6 +208,42 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
     return output_dir
 
 
+def manifest_regresses(local_manifest, remote_manifest):
+    """Return whether an upload would replace a more complete checkpoint."""
+    if not isinstance(remote_manifest, dict):
+        return False
+    for field in ("source_files", "complete_source_files", "captures"):
+        try:
+            local_value = int((local_manifest or {}).get(field, 0) or 0)
+            remote_value = int(remote_manifest.get(field, 0) or 0)
+        except (TypeError, ValueError):
+            return True
+        if local_value < remote_value:
+            return True
+    return False
+
+
+def _remote_manifest(dataset, token):
+    from huggingface_hub import hf_hub_download
+
+    try:
+        path = hf_hub_download(
+            repo_id=dataset,
+            repo_type="dataset",
+            filename="index_manifest.json",
+            token=token,
+        )
+    except Exception as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status == 404 or exc.__class__.__name__ in {"EntryNotFoundError", "RepositoryNotFoundError"}:
+            return None
+        raise RuntimeError(f"Não foi possível validar o manifesto remoto antes da publicação: {exc}") from exc
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"Manifesto remoto inválido: {exc}") from exc
+
+
 def publish(output_dir, dataset=DEFAULT_DATASET):
     from huggingface_hub import HfApi
 
@@ -217,6 +253,16 @@ def publish(output_dir, dataset=DEFAULT_DATASET):
         raise FileNotFoundError(card)
     shutil.copyfile(card, output_dir / "README.md")
     token = _read_token()
+    manifest_path = output_dir / "index_manifest.json"
+    if not manifest_path.is_file():
+        raise RuntimeError("O export não tem index_manifest.json; publicação interrompida para proteger o dataset.")
+    local_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    remote_manifest = _remote_manifest(dataset, token)
+    if manifest_regresses(local_manifest, remote_manifest):
+        raise RuntimeError(
+            "O checkpoint local é menor do que o manifesto já publicado; "
+            "a publicação foi interrompida para evitar perda de partições."
+        )
     api = HfApi(token=token)
     api.create_repo(repo_id=dataset, repo_type="dataset", private=False, exist_ok=True)
     api.upload_folder(
