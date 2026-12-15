@@ -1625,6 +1625,13 @@ title, overlay_description, summary and caption. Use one paragraph without hasht
 for the caption. Reject only if a faithful correction is impossible."""
     records = [dict(evidence[row["idx"]], copy={k: row[k] for k in fields}) for row in submitted]
     def valid(row):
+        verdict = row.get("verdict")
+        if isinstance(verdict, str):
+            row["verdict"] = verdict.strip().lower()
+        elif verdict is None and _has_text(row, *fields):
+            # Some models return the complete corrected copy without the label.
+            # Treat it as a correction and keep the normal source/copy checks.
+            row["verdict"] = "correct"
         return (row.get("verdict") in ("keep", "reject") or
                 (row.get("verdict") == "correct" and _has_text(row, *fields)))
     checked = decisions(nvidia_pool, "proofread", date, lang, prompt, records, valid, 5,

@@ -257,6 +257,19 @@ class EditorialFlowTests(unittest.TestCase):
         with patch.object(p, "decisions", side_effect=verify):
             self.assertEqual(p._red_team_editorial_review([item], "pt", target), [item])
 
+    def test_proofread_accepts_complete_unlabelled_correction_only(self):
+        target = date(2026, 12, 15)
+        def verify(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+            correction = dict(title="Título", overlay_description="Descrição", summary="Resumo", caption="Texto")
+            self.assertTrue(valid(correction))
+            self.assertEqual(correction["verdict"], "correct")
+            self.assertFalse(valid(dict(title="Título")))
+            return [dict(correction, idx=0)]
+        with patch.object(p, "decisions", side_effect=verify):
+            result = p._proofread_drafts([dict(idx=0, title="Antigo", overlay_description="Antiga",
+                                                summary="Antigo", caption="Antigo")], [{}], "pt", target)
+        self.assertEqual(result[0]["title"], "Título")
+
     def test_only_the_chosen_approved_item_is_finalized(self):
         def entry(slot, status):
             return dict(id=f"pt_2026-12-11_{slot}", date="2026-12-11", slot=slot, lang="pt",
