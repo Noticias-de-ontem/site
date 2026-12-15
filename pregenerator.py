@@ -1650,11 +1650,10 @@ for the caption. Reject only if a faithful correction is impossible."""
             continue
         row = dict(submitted[edit["idx"]])
         if edit["verdict"] == "correct":
-            if not _is_valid_option_title(edit["title"]):
+            if len(normalize_text(edit["title"])) > MAX_EDITORIAL_TITLE_LENGTH:
                 # An overlong correction must not discard an otherwise valid
                 # draft. All downstream source and copy checks still apply.
-                if (len(normalize_text(edit["title"])) > MAX_EDITORIAL_TITLE_LENGTH
-                        and _is_valid_option_title(row["title"])):
+                if _is_valid_option_title(row["title"]):
                     result.append(row)
                 continue
             row.update({field: edit[field] for field in fields})
