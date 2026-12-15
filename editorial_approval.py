@@ -3,9 +3,127 @@
 import os
 import hashlib
 import json
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from scripts.summarize_shadow_approval import summarize
+
+
+PUBLICATION_REVALIDATION_VERSION = "publication-revalidation-v1"
+_DEFAULT_REVALIDATION_MAX_AGE_HOURS = 36
+
+
+def _revalidation_max_age():
+    try:
+        value = int(os.getenv("EDITORIAL_REVALIDATION_MAX_AGE_HOURS", str(_DEFAULT_REVALIDATION_MAX_AGE_HOURS)))
+    except (TypeError, ValueError):
+        value = _DEFAULT_REVALIDATION_MAX_AGE_HOURS
+    return max(1, min(value, 24 * 14))
+
+
+def _parse_revalidation_time(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _option_revalidation_time(option, checked_at=None):
+    """Return the most recent independent check recorded for an option."""
+    review = option.get("independent_editorial_review") or {}
+    values = [
+        checked_at,
+        option.get("publication_revalidated_at"),
+        option.get("current_relevance_checked_at"),
+        option.get("context_refreshed_at"),
+        review.get("checked_at"),
+        review.get("reviewed_at"),
+    ]
+    parsed = [_parse_revalidation_time(value) for value in values]
+    parsed = [value for value in parsed if value is not None]
+    return max(parsed) if parsed else None
+
+
+def publication_revalidation_status(option, edition, *, now=None, checked_at=None,
+                                    require_fresh=False):
+    """Validate the immutable facts required immediately before publication.
+
+    This check intentionally does not infer a story's relevance from its title.
+    A fresh independent reviewer must set ``current_relevance`` and, when
+    ``require_fresh`` is true, record a timestamp no older than the configured
+    reserve window. The function returns ``(ok, reason)`` so callers can keep a
+    durable reason for a deferred publication.
+    """
+    if not isinstance(option, dict):
+        return False, "option is not an object"
+    try:
+        published = date.fromisoformat(str(option.get("source_news_date", ""))[:10])
+    except ValueError:
+        return False, "source date is invalid"
+    if published.year >= edition.year or (published.month, published.day) != (edition.month, edition.day):
+        return False, "source date does not match the target edition"
+    if (option.get("source_news_date_verified") is not True
+            or not option.get("source_date_evidence")
+            or not option.get("article_url")
+            or not option.get("source_headline")
+            or not option.get("editorial_source_excerpt")):
+        return False, "source evidence is incomplete"
+
+    review = option.get("independent_editorial_review") or {}
+    if (review.get("edition") != edition.isoformat()
+            or review.get("source_match") is not True
+            or review.get("current_relevance") is not True):
+        return False, "independent relevance review is missing or negative"
+    title = str(option.get("title") or "").strip()
+    if not 10 <= len(title) <= 70 or "\ufffd" in title or title.endswith(("…", "...")):
+        return False, "headline is incomplete"
+    if not option.get("summary") or not option.get("caption"):
+        return False, "copy is incomplete"
+    if not option.get("image_url") or not option.get("background_source_url"):
+        return False, "image attribution is incomplete"
+
+    if require_fresh:
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=timezone.utc)
+        checked = _option_revalidation_time(option, checked_at=checked_at)
+        if checked is None:
+            return False, "publication revalidation timestamp is missing"
+        if current.astimezone(timezone.utc) - checked > timedelta(hours=_revalidation_max_age()):
+            return False, "publication revalidation has expired"
+    return True, "ok"
+
+
+def revalidate_option_for_publication(option, edition, verifier=None, *, now=None):
+    """Run local checks and an optional independent verifier.
+
+    ``verifier`` receives ``(option, edition)`` and may return a boolean or a
+    mapping with a boolean ``verified`` field. Provider errors are propagated so
+    callers can defer publication instead of silently approving stale material.
+    """
+    ok, reason = publication_revalidation_status(option, edition)
+    if not ok:
+        return False, reason
+    if verifier is not None:
+        result = verifier(option, edition)
+        if isinstance(result, dict):
+            verified = result.get("verified") is True
+            reason = str(result.get("reason") or reason)
+        else:
+            verified = result is True
+        if not verified:
+            return False, reason or "independent verifier rejected the option"
+        stamp = now or datetime.now(timezone.utc)
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        option["publication_revalidated_at"] = stamp.astimezone(timezone.utc).isoformat()
+        option["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
+        option["publication_revalidation_reason"] = reason
+    return True, reason
 
 
 def translation_fingerprint(portuguese, english):
@@ -44,11 +162,14 @@ def eligible_option(option, edition, mode):
     )
 
 
-def approval_plan(posts, edition, mode, refresh):
+def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_rounds=2):
     """Return choices only after the observed threshold and fresh independent review.
 
     refresh receives candidate options and returns the indices it verified. An
-    unavailable reviewer leaves the edition pending.
+    unavailable reviewer leaves the edition pending. ``recover`` is an optional
+    bounded callback with signature ``(post, excluded_urls, edition)``. It may
+    append new, verified reserve candidates when all five displayed options are
+    rejected. A provider exception never triggers automatic approval.
     """
     if mode not in {"partial", "autonomous"}:
         return []
@@ -77,12 +198,64 @@ def approval_plan(posts, edition, mode, refresh):
                       and eligible_option(o, edition, mode)]
         candidates.sort(key=lambda pair: pair[1]["independent_editorial_review"]["interest"], reverse=True)
         candidates = [(i, o) for i, o in candidates if o.get("article_url") not in used]
-        if not candidates:
-            continue
-        verified = set(refresh([o for _, o in candidates], edition))
-        choice = next(((i, o) for j, (i, o) in enumerate(candidates) if j in verified), None)
-        if choice:
-            i, option = choice
-            used.add(option["article_url"])
-            choices.append((post, i))
+        recovery_round = 0
+        while recovery_round <= max(0, int(max_recovery_rounds)):
+            if not candidates:
+                verified = set()
+            else:
+                try:
+                    result = refresh([o for _, o in candidates], edition)
+                    if isinstance(result, dict):
+                        result = result.get("verified_indices", result.get("verified", []))
+                    verified = {
+                        index for index in result or []
+                        if type(index) is int and 0 <= index < len(candidates)
+                    }
+                except Exception as exc:
+                    # A rate limit, timeout, or malformed provider response is
+                    # a reason to retry later, never a reason to approve.
+                    post["automatic_revalidation_error"] = type(exc).__name__
+                    break
+            choice = next(((i, o) for j, (i, o) in enumerate(candidates) if j in verified), None)
+            if choice:
+                i, option = choice
+                stamp = datetime.now(timezone.utc).isoformat()
+                option["publication_revalidated_at"] = stamp
+                option["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
+                post["publication_revalidated_at"] = stamp
+                post["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
+                used.add(option["article_url"])
+                choices.append((post, i))
+                break
+
+            if candidates:
+                rejected_urls = post.setdefault("automatic_rejected_urls", [])
+                for _index, rejected in candidates:
+                    url = rejected.get("article_url")
+                    if url and url not in rejected_urls:
+                        rejected_urls.append(url)
+            if recover is None or recovery_round >= max(0, int(max_recovery_rounds)):
+                break
+            try:
+                recovered = recover(post, set(used) | set(post.get("automatic_rejected_urls") or []), edition) or []
+            except Exception as exc:
+                post["automatic_recovery_error"] = type(exc).__name__
+                break
+            if not isinstance(recovered, (list, tuple)):
+                break
+            existing_urls = {o.get("article_url") for o in options if isinstance(o, dict)}
+            added = []
+            for candidate in recovered:
+                if (isinstance(candidate, dict) and candidate.get("article_url")
+                        and candidate["article_url"] not in existing_urls):
+                    options.append(candidate)
+                    existing_urls.add(candidate["article_url"])
+                    added.append(candidate)
+            if not added:
+                break
+            recovery_round += 1
+            candidates = [(i, o) for i, o in enumerate(options)
+                          if isinstance(o, dict) and o.get("article_url") not in post.get("automatic_rejected_urls", [])
+                          and o.get("article_url") not in used and eligible_option(o, edition, mode)]
+            candidates.sort(key=lambda pair: pair[1]["independent_editorial_review"]["interest"], reverse=True)
     return choices

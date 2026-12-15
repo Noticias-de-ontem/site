@@ -1,0 +1,126 @@
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
+
+from editorial_approval import (
+    PUBLICATION_REVALIDATION_VERSION,
+    approval_plan,
+    publication_revalidation_status,
+    revalidate_option_for_publication,
+)
+
+
+def make_option(day="2022-12-15", title="Parlamento aprova medida relevante"):
+    return {
+        "title": title,
+        "summary": "Medida com efeito concreto para o público.",
+        "caption": "A decisão teve impacto documentado.",
+        "image_url": "https://example.org/image.jpg",
+        "background_source_url": "https://example.org/photo",
+        "source_news_date": day,
+        "source_news_date_verified": True,
+        "source_date_evidence": "meta:pubdate",
+        "article_url": "https://example.org/article",
+        "source_headline": "Parlamento aprova medida relevante",
+        "editorial_source_excerpt": "O parlamento aprovou a medida relevante.",
+        "audience_scope": "portugal",
+        "independent_editorial_review": {
+            "edition": "2026-12-15",
+            "source_match": True,
+            "current_relevance": True,
+            "interest": 95,
+        },
+    }
+
+
+class PublicationRevalidationTests(unittest.TestCase):
+    def test_revalidation_requires_exact_date_and_recent_independent_check(self):
+        edition = date(2026, 12, 15)
+        option = make_option()
+        checked = datetime(2026, 12, 15, 10, tzinfo=timezone.utc)
+        self.assertEqual(
+            publication_revalidation_status(
+                option, edition, now=checked, require_fresh=True
+            ),
+            (False, "publication revalidation timestamp is missing"),
+        )
+        option["publication_revalidated_at"] = checked.isoformat()
+        self.assertEqual(
+            publication_revalidation_status(
+                option, edition, now=checked + timedelta(hours=37), require_fresh=True
+            ),
+            (False, "publication revalidation has expired"),
+        )
+        option["source_news_date"] = "2022-12-14"
+        self.assertEqual(
+            publication_revalidation_status(option, edition),
+            (False, "source date does not match the target edition"),
+        )
+
+    def test_independent_verifier_stamps_successful_reserve_option(self):
+        option = make_option()
+        now = datetime(2026, 12, 15, 12, tzinfo=timezone.utc)
+        ok, reason = revalidate_option_for_publication(
+            option, date(2026, 12, 15), lambda _option, _edition: {"verified": True, "reason": "atualizado"}, now=now
+        )
+        self.assertTrue(ok)
+        self.assertEqual(reason, "atualizado")
+        self.assertEqual(option["publication_revalidation_version"], PUBLICATION_REVALIDATION_VERSION)
+        self.assertEqual(option["publication_revalidated_at"], now.isoformat())
+
+    def test_automatic_plan_recovers_a_candidate_after_all_displayed_options_fail(self):
+        edition = date(2026, 12, 15)
+        posts = []
+        for slot in (1, 2):
+            options = []
+            for idx in range(5):
+                option = make_option(title=f"Parlamento aprova medida relevante {slot}-{idx}")
+                option["article_url"] = f"https://example.org/{slot}-{idx}"
+                options.append(option)
+            posts.append({
+                "id": f"pt_{edition}_{slot}", "date": edition.isoformat(), "slot": slot,
+                "lang": "pt", "status": "pending", "options": options,
+            })
+
+        def refresh(options, _edition):
+            return [0] if len(options) == 1 else []
+
+        def recover(post, excluded, _edition):
+            option = make_option(title=f"Recuperada para o slot {post['slot']}")
+            option["article_url"] = f"https://example.org/recovered-{post['slot']}"
+            self.assertNotIn(option["article_url"], excluded)
+            return [option]
+
+        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+            choices = approval_plan(posts, edition, "partial", refresh, recover=recover)
+        self.assertEqual([(post["slot"], index) for post, index in choices], [(1, 5), (2, 5)])
+        self.assertTrue(all(post.get("publication_revalidated_at") for post, _index in choices))
+
+    def test_provider_failure_does_not_trigger_recovery_or_approval(self):
+        edition = date(2026, 12, 15)
+        post = {
+            "id": f"pt_{edition}_1", "date": edition.isoformat(), "slot": 1,
+            "lang": "pt", "status": "pending", "options": [make_option()],
+        }
+        second = {
+            "id": f"pt_{edition}_2", "date": edition.isoformat(), "slot": 2,
+            "lang": "pt", "status": "pending", "options": [make_option(title="Outra medida pública relevante")],
+        }
+        recovered = []
+
+        def refresh(_options, _edition):
+            raise TimeoutError("provider unavailable")
+
+        def recover(*_args):
+            recovered.append(True)
+            return [make_option(title="Nunca deve ser usada")]
+
+        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+            choices = approval_plan([post, second], edition, "partial", refresh, recover=recover)
+        self.assertEqual(choices, [])
+        self.assertEqual(recovered, [])
+        self.assertEqual(post["automatic_revalidation_error"], "TimeoutError")
+
+
+if __name__ == "__main__":
+    unittest.main()

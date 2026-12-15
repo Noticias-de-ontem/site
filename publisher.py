@@ -9,7 +9,7 @@ import unicodedata
 import gzip
 import hashlib
 import html
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 from zoneinfo import ZoneInfo
@@ -1680,6 +1680,61 @@ def get_approved_post(lang, slot_idx, date_str, filepath="pending_posts.json"):
             if status == "approved" and not _archive_pair_ready(pending_posts, date_str, slot_idx):
                 print(f"[{target_id}] Preparação PT/EN incompleta. Publicação adiada.")
                 return None, pending_posts
+            # A reserve edition can sit approved for several days. Recheck the
+            # immutable source facts immediately before using it, and require a
+            # recent independent timestamp for automatic approvals. Human
+            # choices still pass the same factual and image checks, while the
+            # stronger freshness requirement remains opt-in for those entries
+            # through the reserve flag or environment variable.
+            if status == "approved":
+                try:
+                    from editorial_approval import publication_revalidation_status
+
+                    option_to_check = opt
+                    stamp = post.get("publication_revalidated_at") or option_to_check.get("publication_revalidated_at")
+                    requires_fresh = (
+                        post.get("approval_source") == "automatic"
+                        or post.get("publication_revalidation_required") is True
+                        or os.getenv("EDITORIAL_REQUIRE_PUBLICATION_REVALIDATION", "false").strip().lower()
+                        in {"1", "true", "yes"}
+                    )
+                    # Preserve the historical hand-authored queue format. It
+                    # predates source-evidence fields and is already guarded by
+                    # the PT/EN pair checks above. New reserve entries and all
+                    # automatic approvals carry the evidence fields and pass
+                    # through the stricter gate below.
+                    has_revalidation_fields = any(
+                        option_to_check.get(field)
+                        for field in ("source_date_evidence", "source_headline",
+                                      "editorial_source_excerpt", "background_source_url")
+                    )
+                    if not has_revalidation_fields and not requires_fresh:
+                        return post, pending_posts
+                    # The automatic reviewer records the PT decision. Reuse its
+                    # stamp for the matching EN pair after synchronization.
+                    if not stamp:
+                        pt_entry = next((item for item in pending_posts
+                                         if item.get("id") == f"pt_{date_str}_{slot_idx}"), None)
+                        if isinstance(pt_entry, dict):
+                            stamp = pt_entry.get("publication_revalidated_at")
+                    ok, reason = publication_revalidation_status(
+                        option_to_check,
+                        date.fromisoformat(date_str),
+                        checked_at=stamp,
+                        require_fresh=requires_fresh,
+                    )
+                    if not ok:
+                        post["publication_revalidation_status"] = "blocked"
+                        post["publication_revalidation_reason"] = reason
+                        print(f"[{target_id}] Revalidação antes da publicação falhou: {reason}.")
+                        return None, pending_posts
+                    post["publication_revalidation_status"] = "passed"
+                    post["publication_revalidation_reason"] = reason
+                except (TypeError, ValueError) as exc:
+                    post["publication_revalidation_status"] = "blocked"
+                    post["publication_revalidation_reason"] = type(exc).__name__
+                    print(f"[{target_id}] Data inválida para revalidação antes da publicação.")
+                    return None, pending_posts
             return post, pending_posts
     return None, pending_posts
 
