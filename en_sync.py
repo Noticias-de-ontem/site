@@ -1,6 +1,7 @@
 """Sincronização automática de paridade PT -> EN e validação de URLs de notícias."""
 
 import json
+import os
 import re
 import shutil
 import unicodedata
@@ -254,7 +255,7 @@ def english_copy_complete(option, need_caption_en=True):
     return len(option["body_en"].split()) >= 180 and not _has_weekday_or_incomplete(option["body_en"])
 
 
-def ensure_option_en_fields(option, pool=None, need_caption_en=False):
+def ensure_option_en_fields(option, pool=None, need_caption_en=False, edition_date=None):
     """Garante que uma opção PT tem title_en, summary_en, body_en e justification_en completos."""
     if not isinstance(option, dict) or not option.get("title"):
         return False
@@ -277,7 +278,7 @@ def ensure_option_en_fields(option, pool=None, need_caption_en=False):
     if has_title_en and has_summary_en and has_body_en and (has_just_en or not relevance.get("justification")) and (not need_caption_en or has_caption_en):
         return False
 
-    if not pool.has_keys():
+    if not pool.has_keys() and os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1":
         return False
 
     level = relevance.get("level") or 4
@@ -316,7 +317,11 @@ Return ONLY valid JSON with these exact keys:
     changed = False
     for attempt in range(3):
         try:
-            raw = pool.chat_json(prompt, timeout=180)
+            if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" and edition_date:
+                from editorial_runtime import get_runtime
+                raw = get_runtime(edition_date).request("translation", prompt, pool)
+            else:
+                raw = pool.chat_json(prompt, timeout=180)
             data = json.loads(raw or "{}")
             if not isinstance(data, dict):
                 continue
@@ -408,7 +413,7 @@ def sync_approved_pt_to_en(
         pt_opt["caption"] = pt_opt["caption_instagram"]
 
         # Garantir tradução EN completa
-        ensure_option_en_fields(pt_opt, pool=pool, need_caption_en=True)
+        ensure_option_en_fields(pt_opt, pool=pool, need_caption_en=True, edition_date=date_str)
 
         title_en = str(pt_opt.get("title_en") or "").strip()
         summary_en = str(pt_opt.get("summary_en") or "").strip()

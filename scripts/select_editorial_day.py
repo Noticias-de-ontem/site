@@ -1,0 +1,69 @@
+"""Select one day and retry technical failures only after their cooldown."""
+import json
+import os
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
+
+
+def select(posts, states, today, recovery=False):
+    end = today + timedelta(days=RESERVE_DAYS)
+    if recovery:
+        for day in sorted(states):
+            if not today <= day < end:
+                continue
+            state = states[day]
+            if state.get("status") != "recovery_pending":
+                continue
+            try:
+                due = datetime.fromisoformat(state["retry_after"])
+            except (KeyError, ValueError):
+                continue
+            if due <= datetime.now(timezone.utc):
+                return day
+        return None
+    requested = sorted({date.fromisoformat(p["date"]) for p in posts
+                        if p.get("lang", "pt") == "pt"
+                        and p.get("review_action") in {"regenerate", "refresh_image"}
+                        and p.get("date", "") >= today.isoformat()
+                        and p.get("date", "") < end.isoformat()
+                        and states.get(date.fromisoformat(p["date"]), {}).get("status") != "attention_required"})
+    if requested:
+        return requested[0]
+    candidates = list(posts)
+    for day, state in states.items():
+        if today <= day < end and state.get("status") in {"recovery_pending", "attention_required"}:
+            # Prevent the normal scheduler from bypassing the retry policy.
+            candidates = [p for p in candidates if p.get("date") != str(day) or p.get("lang") != "pt"]
+            candidates.extend({"date": str(day), "lang": "pt", "slot": slot, "status": "skip"}
+                              for slot in (1, 2))
+    return next_review_date(candidates, today)
+
+
+def main():
+    today = max(FIRST_EDITION, datetime.now(ZoneInfo("Europe/Lisbon")).date())
+    explicit = os.getenv("TARGET_INPUT", "").strip()
+    if explicit:
+        day = date.fromisoformat(explicit)
+        if day < FIRST_EDITION:
+            raise SystemExit("Data anterior ao lançamento.")
+        print(day)
+        return
+    posts = json.loads((ROOT / "pending_posts.json").read_text(encoding="utf-8"))
+    states = {}
+    for path in (ROOT / "editorial_runs").glob("*.json"):
+        try:
+            states[date.fromisoformat(path.stem)] = json.loads(path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+    day = select(posts, states, today, recovery=True) or select(posts, states, today)
+    print(day or "")
+
+
+if __name__ == "__main__":
+    main()

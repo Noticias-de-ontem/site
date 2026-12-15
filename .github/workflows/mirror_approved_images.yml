@@ -48,6 +48,7 @@ jobs:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
             temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
@@ -58,6 +59,10 @@ jobs:
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
+          EDITORIAL_RUNTIME_ENABLED: "1"
           EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'shadow' }}
           EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
         run: python -u pregenerator.py --finalize-approved
@@ -69,6 +74,7 @@ jobs:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
             temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Mirror approved images

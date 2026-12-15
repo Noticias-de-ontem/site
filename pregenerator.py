@@ -17,6 +17,7 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
+from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, edition_date, editorial_queue
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
 from social_networks import networks_prompt_rules, normalize_networks
@@ -830,9 +831,9 @@ def _approved_source_context(option):
     return (page["title"] + "\n" + page["global_context"])[:6500]
 
 
-def generate_option_body_with_ai(option):
+def generate_option_body_with_ai(option, edition_date=None):
     """Gera o artigo detalhado (200-800 palavras) em PT e EN apenas para a opção selecionada do slot."""
-    if not option or not option.get("title") or not nvidia_pool.has_keys():
+    if not option or not option.get("title") or (not nvidia_pool.has_keys() and os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1"):
         return ""
     existing_body = normalize_text(option.get("body", ""))
     if len(existing_body.split()) < 200:
@@ -864,7 +865,11 @@ Se a evidência for insuficiente para o artigo, devolve body vazio.
 Responde APENAS JSON válido: {{"body": "artigo completo"}}"""
         for attempt in range(2):
             try:
-                response = nvidia_pool.chat_json(prompt, timeout=180)
+                if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" and edition_date:
+                    from editorial_runtime import get_runtime
+                    response = get_runtime(edition_date).request("draft_article", prompt, nvidia_pool)
+                else:
+                    response = nvidia_pool.chat_json(prompt, timeout=180)
                 payload = json.loads(response or "{}")
                 body_text = normalize_text(payload.get("body") or "")
                 if (
@@ -878,7 +883,7 @@ Responde APENAS JSON válido: {{"body": "artigo completo"}}"""
             except Exception as exc:
                 print(f"[pregen] geração de body falhou (tentativa {attempt + 1}): {exc}")
     if existing_body:
-        ensure_option_en_fields(option, pool=nvidia_pool, need_caption_en=True)
+        ensure_option_en_fields(option, pool=nvidia_pool, need_caption_en=True, edition_date=edition_date)
     return existing_body
 
 
@@ -1311,6 +1316,18 @@ def _is_high_quality_candidate(option):
     return audience_interest >= 75
 
 
+def _safe_lower_interest(option):
+    try:
+        score = float(option.get("audience_interest_score", 0))
+        rel = option.get("relevance") or {}
+        if option.get("audience_scope") == "portugal":
+            return 60 <= score < 75
+        return (option.get("audience_scope") == "international" and 75 <= score < 86
+                and float(rel.get("weighted_score", 0)) >= 80 and int(rel.get("level", 5)) <= 2)
+    except (ValueError, TypeError):
+        return False
+
+
 def _eligible_for_independent_review(option):
     """Use a wider preliminary screen before the independent interest decision."""
     try:
@@ -1544,7 +1561,7 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
     unresolved_indices = []
     rows = decisions(
         nvidia_pool, "analysis", date, lang, prompt, inputs, valid,
-        batch_size("PREGENERATOR_ANALYSIS_BATCH_SIZE", 12, 6, 16),
+        batch_size("PREGENERATOR_ANALYSIS_BATCH_SIZE", EDITORIAL_CONFIG["analysis_batch"], 6, 16),
         allow_unresolved=True, unresolved_indices=unresolved_indices,
     )
     if unresolved_sources is not None:
@@ -1558,6 +1575,7 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
         option = dict(title=article["title"], summary=row["fact"], category=row["category"].upper(),
                       year=str(article["year"]), editorial_tier="high", audience_scope=row["audience_scope"],
                       audience_interest_score=row["audience_interest_score"], audience_interest_rationale=row["reason"],
+                      editorial_analysis_model=row.get("_model", ""),
                       editorial_local_criteria=(article.get("_local_editorial_rank") or {}).get("criteria", {}),
                       relevance=normalize_relevance(row["relevance"], lang), article_url=source,
                       source_platform=article.get("source_platform", ""), source_profile=article.get("source_profile", ""),
@@ -1607,12 +1625,15 @@ Do not recalculate it, classify these publication dates as future dates or compa
 Evaluate whether the event itself still matters to a reader on {current_date.isoformat()}."""
     if reconsider:
         prompt += """
-Reconsider this previously screened candidate independently. A documented measure of a
+Reconsider this previously screened candidate independently.
+If factually safe and moderately interesting, accept with its honest independent score.
+Such alternatives are marked for manual review only. Never inflate scores. A documented measure of a
 structural social condition can retain value as a historical baseline for the Portuguese
 public. Do not claim that a past statistic still describes the present. Accept only if the
 specific evidence supports substantial collective interest on the edition date. Keep the
 same factual, relevance and international-interest thresholds. Reject routine updates."""
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400], fact=a["summary"],
+                    _analysis_model=a.get("editorial_analysis_model", ""),
                     published=a["source_news_date"], date_evidence=a["source_date_evidence"],
                     years_before_edition=current_date.year - int(a["source_news_date"][:4]),
                     risk=a["_risk"], domain=a["source_profile"]) for a in options]
@@ -1643,13 +1664,18 @@ same factual, relevance and international-interest thresholds. Reject routine up
             row = row[0]
         independently_scored = dict(option, audience_interest_score=row.get("independent_interest"))
         if (row["verdict"] == "accept" and row["source_match"] and row["current_relevance"]
-                and _is_high_quality_candidate(independently_scored)):
+                and (_is_high_quality_candidate(independently_scored)
+                     or (reconsider and _safe_lower_interest(independently_scored)))):
+            option["editorial_tier"] = "lower_relevance" if _safe_lower_interest(independently_scored) else "high"
             option["current_relevance_rationale"] = row["reason"]
             score = row.get("independent_interest")
             if type(score) is int and 0 <= score <= 100:
                 option["independent_editorial_review"] = {
                     "edition": current_date.isoformat(), "interest": score,
                     "source_match": True, "current_relevance": True, "reason": row["reason"],
+                    "model": row.get("_model", ""),
+                    "same_provider_fallback": bool(row.get("_model") and option.get("editorial_analysis_model")
+                        and row["_model"].split(":", 1)[0] == option["editorial_analysis_model"].split(":", 1)[0]),
                 }
             accepted.append(option)
         else:
@@ -1975,7 +2001,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     from itertools import chain
     if not current_date:
         raise ValueError("A seleção exige a data da edição.")
-    if not nvidia_pool.has_keys():
+    if not nvidia_pool.has_keys() and os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1":
         raise RuntimeError("Sem serviço de IA configurado para a seleção editorial.")
     history = selected_history or []
     occupied_urls = {canonical_article_url(o["article_url"]) for o in existing_options if o.get("article_url")}
@@ -1984,6 +2010,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     seen_urls, seen_titles = set(), set()
     queue, deferred_candidates, audited, drafted = [], [], [], {}
     reconsideration_queue = []
+    low_triage_reserve = []
     lane_counts = {}
     def count_lanes(items):
         for item in items:
@@ -2024,15 +2051,16 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             count_lanes(triaged)
             deferred_candidates.extend(deferred)
 
-    all_current_sources = [source for wave in chain((news_items,), further_batches) for source in wave]
-    enqueue(all_current_sources)
+    # Consume archive waves lazily so a warm index can complete an edition
+    # without waiting for every possible replay.
+    discovery = iter(discovery_batches)
+    enqueue([source for wave in chain((news_items,), further_batches) for source in wave])
 
     # Rank across the whole edition, then spend detailed calls only where
     # needed. Any later wave can contribute the highest-ranked article.
     queue.sort(key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
     print(f"[Triagem] {len(queue)} decisões para {len(seen_titles)} fontes distintas.")
     start = 0
-    discovery = iter(discovery_batches)
     exhausted = False
     initial_analysis_budget = batch_size("PREGENERATOR_DEEP_ANALYSIS_BUDGET", 36, 12, 1200)
     initial_review_budget = batch_size("PREGENERATOR_INDEPENDENT_REVIEW_BUDGET", 16, 8, 1200)
@@ -2046,6 +2074,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     while True:
         # Keep alternate sources available if the first version fails drafting.
         pool = [drafted.get(a["article_url"], a) for a in _distinct_reports(audited)]
+        pool.sort(key=lambda a: a.get("editorial_tier") == "lower_relevance")
+        high = [a for a in pool if a.get("editorial_tier") != "lower_relevance"]
+        lower = [a for a in pool if a.get("editorial_tier") == "lower_relevance"]
+        pool = high + lower[:max(0, min(2, 10 - len(high)))] if len(high) >= 8 else high
         slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2]) if len(pool) >= 10 else {}
         chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
         if len(chosen) != 10:
@@ -2060,7 +2092,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     reviewed = _red_team_editorial_review(batch_to_review, lang, current_date)
                     accepted_urls = {a["article_url"] for a in reviewed}
                     reconsideration_queue.extend(a for a in batch_to_review
-                        if a["article_url"] not in accepted_urls and a.get("audience_interest_score", 0) >= 75)
+                        if a["article_url"] not in accepted_urls and (a.get("audience_interest_score", 0) >= 75 or _safe_lower_interest(a)))
                     audited.extend(a for a in reviewed
                         if not any(_same_reported_event(a, old) for old in existing_options))
                     continue
@@ -2096,6 +2128,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                         enqueue(new_pages)
                         queue[start:] = sorted(queue[start:], key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
                         continue
+                if exhausted and low_triage_reserve:
+                    queue.extend(sorted(low_triage_reserve, key=lambda a: -a.get("_triage_score", 0)))
+                    low_triage_reserve.clear()
+                    continue
                 if exhausted and unresolved_analysis and not retried_analysis:
                     # Invalid model rows remain eligible. Retry them once after
                     # other candidates have been considered, using the cache.
@@ -2119,6 +2155,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             print(f"[Seleção] {start + 1}–{start + len(batch)}/{len(queue)}; "
                   f"{analyzed_count}/{analysis_budget} análises; {len(pool)} histórias distintas validadas.")
             start += len(batch)
+            if not exhausted:
+                low_triage_reserve.extend(a for a in batch if a.get("_triage_score", 3) < 3)
+                batch = [a for a in batch if a.get("_triage_score", 3) >= 3]
             available = [a for a in batch if canonical_article_url(a.get("source_url") or a.get("url")) not in occupied_urls]
             if available:
                 analyzed_count += len(available)
@@ -2341,7 +2380,7 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
     candidates.sort(key=anniversary_rank, reverse=True)
 
     fallback = _distinct_external_suggestions([], candidates)
-    if not nvidia_pool.has_keys() or NVIDIA_DISABLED:
+    if os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1" and (not nvidia_pool.has_keys() or NVIDIA_DISABLED):
         if fallback:
             _record_used_external_titles(lang, [item["title"] for item in fallback])
         return fallback
@@ -2383,7 +2422,12 @@ Titles already used or shown for this date:
 {json.dumps([normalize_text(o.get("title", "")) for o in existing_options or []], ensure_ascii=False)}
 """
     try:
-        payload = json.loads(nvidia_pool.chat_json(prompt, timeout=150) or "{}")
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            from editorial_runtime import get_runtime
+            response = get_runtime(date_obj).request("suggestions", prompt, nvidia_pool)
+        else:
+            response = nvidia_pool.chat_json(prompt, timeout=150)
+        payload = json.loads(response or "{}")
         if not isinstance(payload, dict):
             raise ValueError("IA devolveu um formato que não é um objeto JSON")
         chosen = []
@@ -2714,10 +2758,15 @@ Notícias atuais recentes de Portugal:
 {json.dumps(article_payload, ensure_ascii=False)}
 source_published_or_seen_date é apenas a data de publicação ou observação do registo atual. Não a confundas com a data confirmada do acontecimento histórico.
 """
-    if not nvidia_pool.has_keys() or NVIDIA_DISABLED:
+    if os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1" and (not nvidia_pool.has_keys() or NVIDIA_DISABLED):
         return []
     try:
-        payload = json.loads(nvidia_pool.chat_json(prompt, timeout=150) or "{}")
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            from editorial_runtime import get_runtime
+            response = get_runtime(date_obj).request("suggestions_context", prompt, nvidia_pool)
+        else:
+            response = nvidia_pool.chat_json(prompt, timeout=150)
+        payload = json.loads(response or "{}")
         save_key_status_to_file()
     except Exception as exc:
         print(f"[pregen][Contexto atual] Não foi possível relacionar a bolsa: {exc}")
@@ -4200,6 +4249,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         <div class="option-copy">
                             <div class="option-head-line">
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
+                                ${opt.editorial_tier === "lower_relevance" ? '<span class="pill">Interesse moderado · revisão manual</span>' : ""}
                                 ${opt.category ? `<span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${escapeHtml(opt.category)}</span>` : ""}
                                 <span class="pill rel-${optLevel}" style="padding:0.12rem 0.5rem; font-size:0.7rem;">L${optLevel}${optScore ? ` · ${optScore}` : ""}</span>
                                 ${optWayback ? `<span style="color:var(--success); font-size:0.74rem; font-weight:700;">Arquivo.pt ✓</span>` : ""}
@@ -4834,6 +4884,7 @@ def shadow_recommendation(options, lang="pt"):
     reviewed = [(i, o, o.get("independent_editorial_review") or {}) for i, o in enumerate(options)]
     reviewed = [(i, o, r) for i, o, r in reviewed
                 if r.get("source_match") is True and r.get("current_relevance") is True
+                and o.get("editorial_tier") != "lower_relevance"
                 and type(r.get("interest")) is int]
     if not reviewed:
         return None
@@ -5485,7 +5536,7 @@ def finalize_approved_editions(posts):
                 changed = True
 
         try:
-            generate_option_body_with_ai(option)
+            generate_option_body_with_ai(option, edition_date=post["date"])
         except (requests.RequestException, OSError, ValueError, RuntimeError) as exc:
             print(f"[Aprovação] {post['id']} pendente ({type(exc).__name__}).")
         persist_pt_progress()

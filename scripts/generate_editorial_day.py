@@ -1,0 +1,131 @@
+"""Generate one edition, committing the queue only after a complete audit."""
+import argparse
+import json
+import os
+import signal
+import sys
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+
+class Deadline(BaseException):
+    pass
+
+
+def stop_at_deadline(*_):
+    raise Deadline()
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--date", required=True, type=date.fromisoformat)
+    args = parser.parse_args()
+    day = args.date
+    from pregenerator import (FIRST_EDITION, generate_pending_posts_for_interval,
+                              regenerate_marked_posts, refresh_marked_post_images)
+    from editorial_runtime import get_runtime, ProviderFailure, run_seconds
+    from audit_editorial_day import audit_day
+    if day < FIRST_EDITION:
+        parser.error("Data anterior ao lançamento.")
+    os.environ["EDITORIAL_RUNTIME_ENABLED"] = "1"
+    # The workflow has already restored the verified index from Hugging Face.
+    os.environ["PREGENERATOR_SKIP_HF_SYNC"] = "1"
+    runtime = get_runtime(day)
+    queue = ROOT / "pending_posts.json"
+    state_path = ROOT / "editorial_runs" / (day.isoformat() + ".json")
+    original = json.loads(queue.read_text(encoding="utf-8"))
+    if state_path.exists():
+        previous = json.loads(state_path.read_text(encoding="utf-8"))
+        requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt"
+                        and p.get("review_action") for p in original)
+        if previous.get("status") == "ready" and not requested and audit_day(original, day, project_root=ROOT)["complete"]:
+            print(f"{day}: edição já verificada.")
+            return 0
+    state = {"date": str(day), "version": 1, "status": "in_progress", "stage": "discovery"}
+    write_json(state_path, state)
+    if hasattr(signal, "SIGALRM"):
+        signal.signal(signal.SIGALRM, stop_at_deadline)
+        signal.alarm(run_seconds())
+    try:
+        for attempt in range(1, 4):
+            posts = json.loads(json.dumps(original))
+            state["attempt"] = attempt
+            try:
+                targets = [p for p in posts if p.get("date") == str(day) and p.get("lang", "pt") == "pt"]
+                if any(p.get("review_action") == "refresh_image" for p in targets):
+                    refresh_marked_post_images(targets)
+                if any(p.get("review_action") == "regenerate" for p in targets):
+                    regenerate_marked_posts(targets)
+                if any(p.get("review_action") for p in targets):
+                    state["status"] = "attention_required"
+                    state["error"] = "requested_refresh_incomplete"
+                    break
+                # The existing generator preserves approved/published slots.
+                generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")
+                report = audit_day(posts, day, project_root=ROOT)
+                state["audit"] = report
+                if not report["complete"]:
+                    events = runtime.state.get("events", [])
+                    last_result = events[-1]["result"] if events else ""
+                    if last_result and last_result != "ok":
+                        if last_result in {"temporary", "rate_limit", "invalid_json"} and attempt < 3:
+                            time.sleep(30 * attempt)
+                            continue
+                        state["status"] = "recovery_pending"
+                        state["error"] = last_result
+                    else:
+                        if attempt < 3:
+                            continue
+                        state["status"] = "attention_required"
+                    break
+                write_json(queue, posts)
+                state["status"] = "ready"
+                state.pop("error", None)
+                state["stage"] = "ready"
+                break
+            except RuntimeError as exc:
+                cause = exc
+                while cause.__cause__ is not None:
+                    cause = cause.__cause__
+                kind = cause.kind if isinstance(cause, ProviderFailure) else "technical_error"
+                state["error"] = kind
+                if kind in {"credentials", "invalid_request", "daily_quota", "budget_exhausted", "no_available_provider"} or attempt == 3:
+                    state["status"] = ("attention_required" if kind in {
+                        "credentials", "invalid_request", "no_available_provider"} else "recovery_pending")
+                    break
+                time.sleep(30 * attempt)
+    except Deadline:
+        state["status"] = "recovery_pending"
+        state["error"] = "deadline"
+    except Exception as exc:
+        state["status"] = "recovery_pending"
+        state["error"] = type(exc).__name__
+        raise
+    finally:
+        if hasattr(signal, "SIGALRM"):
+            signal.alarm(0)
+        if state["status"] == "recovery_pending":
+            state["retry_after"] = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+        state["requests"] = runtime.state["requests"]
+        if state["status"] != "ready":
+            state["stage"] = runtime.state.get("current_stage", state["stage"])
+        runtime.save()
+        write_json(state_path, state)
+        print(json.dumps({k: v for k, v in state.items() if k != "audit"}, ensure_ascii=False))
+    return 0 if state["status"] == "ready" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

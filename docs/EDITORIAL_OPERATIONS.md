@@ -1,3 +1,31 @@
+# Geração editorial diária
+
+O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execução agendada corre na branch predefinida do repositório. Na branch `teste` pode ser executada manualmente com a data pretendida. A execução manual não publica nas redes sociais.
+
+## Processo
+
+1. Restaura o índice verificado do Hugging Face. Uma falha interrompe a geração e regista a data em `editorial_runs/`.
+2. Descobre candidatos no arquivo e ordena-os localmente com sinais de baixo custo. A pesquisa pode alargar-se a outros candidatos quando os primeiros não chegam. O arquivo não tem um limite permanente de notícias elegíveis.
+3. Executa a triagem, análise factual, auditoria, redação e revisão. As respostas válidas ficam em cache por data e por identidade da configuração.
+4. Prepara dois slots de cinco opções e três sugestões externas. Até duas opções de interesse moderado podem aparecer assinaladas para revisão manual quando existem pelo menos oito opções de interesse elevado e a evidência factual foi validada. A aprovação automática exclui essas opções.
+5. A auditoria determinística verifica a edição antes de atualizar a fila. Uma edição incompleta deixa a fila anterior intacta. A preparação dos textos aprovados em PT e EN continua no workflow de preparação após aprovação.
+
+O estado da data guarda o resultado e o relatório de auditoria. As métricas de pedidos, modelos, duração e utilização da cache ficam em `temp_pregen/editorial_runtime/` e são incluídas no artefacto da execução. Os dados intermédios são reutilizados através da cache do GitHub Actions. A concorrência por branch impede duas execuções deste workflow em simultâneo.
+
+## Modelos e limites
+
+Os modelos e limites estão em `editorial_models.json`. A ordem dos fornecedores pode mudar na auditoria para privilegiar um fornecedor diferente do usado na análise. Quando isso não é possível, a revisão regista `same_provider_fallback`.
+
+Configure as chaves existentes como secrets do GitHub Actions. Cloudflare é opcional. Para o ativar, crie os secrets `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` com acesso a Workers AI e a variável `CLOUDFLARE_FREE_ONLY=1` apenas se a conta estiver no plano gratuito. O código não altera planos nem ativa faturação. Uma conta paga pode cobrar utilização acima da franquia, pelo que a verificação do plano é necessária antes de ativar esta opção.
+
+Erros temporários são repetidos dentro da execução com limites de rondas e tempo. Quotas diárias e limites de orçamento deixam a edição para recuperação posterior. Erros de credenciais ou pedidos inválidos exigem atenção. Consulte `editorial_runs/<data>.json` e o artefacto do workflow para identificar o estágio e a causa.
+
+## Testes locais
+
+Execute `python -m pytest -q`. Para uma execução real, configure as credenciais e restaure previamente o índice verificado no diretório `arquivo_cdxj`. O comando `python scripts/generate_editorial_day.py --date AAAA-MM-DD` altera a fila e os ficheiros locais de revisão. Use uma cópia de trabalho isolada para ensaios.
+
+---
+
 # Operação editorial
 
 ## Arquivo e seleção

@@ -24,18 +24,9 @@ CACHE_FILE = ROOT / "gemini_photo_cache.json"
 # Cada modelo tem quota própria na free tier (quotaId "...PerModel"): quando
 # um esgota (dia) ou falha (404), passa ao seguinte; aliases como
 # "gemini-flash-latest" apontam para o mesmo modelo e não trazem quota nova.
-DEFAULT_MODELS = [
-    "gemini-3.8-flash",
-    "gemini-3.7-flash",
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-3.1-pro-preview",
-    "gemini-2.5-pro",
-]
+from editorial_runtime import CONFIG
+DEFAULT_MODELS = [entry.split(":", 1)[1] for entry in CONFIG["models"]["vision"]]
+
 ANALYSIS_MAX_EDGE = 832
 ANALYSIS_JPEG_QUALITY = 82
 REQUEST_TIMEOUT = 12
@@ -287,6 +278,12 @@ def _throttle():
     _last_call_monotonic = time.monotonic()
 
 
+def _photo_cache_key(source, news_title=""):
+    digest = hashlib.sha256(Path(source).read_bytes())
+    digest.update(json.dumps(["vision-v2", news_title, DEFAULT_MODELS], ensure_ascii=False).encode("utf-8"))
+    return "sha256:" + digest.hexdigest()
+
+
 def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
     """Analisa uma foto e devolve o dicionário de enquadramentos (ou None).
 
@@ -301,7 +298,7 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
         return None
 
     cache = _load_cache() if use_cache else {}
-    cache_key = f"{Path(source).name}:{Path(source).stat().st_size}"
+    cache_key = _photo_cache_key(source, news_title)
     cached = cache.get(cache_key)
     if use_cache and isinstance(cached, dict) and cached.get("_final"):
         return cached.get("_final")

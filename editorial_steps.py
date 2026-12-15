@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from nvidia_client import _gemini_chat_json, NvidiaModelError, NvidiaQuotaExceeded
+from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 
 
 LOCAL_EDITORIAL_WEIGHTS = {
@@ -243,7 +244,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     provider = os.getenv("EDITORIAL_AI_PROVIDER", "nvidia").lower()
     secondary = independent and provider == "nvidia" and bool(os.getenv("GEMINI_API_KEY"))
-    identity = _digest([3, stage, date.isoformat(), lang, instruction, provider,
+    from editorial_runtime import CONFIG
+    identity = _digest([4, CONFIG, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, instruction, provider,
                         getattr(pool, "models", []), os.getenv("NVIDIA_MODEL"),
                         os.getenv("EDITORIAL_GEMINI_MODELS"), secondary])
     root = Path("temp_pregen/editorial_batches") / date.isoformat() / stage / identity[:24]
@@ -267,6 +269,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         except (OSError, ValueError, TypeError):
             continue
     missing = [i for i in range(len(records)) if i not in results]
+    if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+        from editorial_runtime import get_runtime
+        get_runtime(date).cache_counts(stage, len(results), len(missing))
     print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.")
     for attempt in range(3):
         if not missing:
@@ -288,7 +293,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                       + json.dumps(data, ensure_ascii=False, separators=(",", ":")))
             print(f"[{stage}] {len(ids)} artigos, tentativa {attempt + 1}.")
             try:
-                if secondary:
+                if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+                    from editorial_runtime import get_runtime
+                    prior = {str(records[i].get("_analysis_model", "")).split(":", 1)[0]
+                             for i in ids} - {""} if independent else set()
+                    raw = get_runtime(date).request(stage, prompt, pool, avoid_providers=prior)
+                elif secondary:
                     try:
                         raw = _gemini_chat_json(prompt, timeout=150)
                     except Exception as exc:
@@ -310,6 +320,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     if isinstance(row, dict) and isinstance(row.get("idx"), str) and row["idx"].isdigit():
                         row["idx"] = int(row["idx"])
             accepted = unique_rows(parsed, range(len(ids)), valid)
+            if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+                from editorial_runtime import get_runtime
+                event = get_runtime(date).state["events"][-1]
+                for row in accepted.values():
+                    row["_model"] = event["model"]
             if len(accepted) < len(ids):
                 print(f"[{stage}] {len(ids)-len(accepted)} decisões ausentes, repetidas ou inválidas.")
             for local, row in accepted.items():
@@ -415,7 +430,7 @@ evidence, freshness or importance. Do not write posts. Fields: idx, score, reaso
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
-                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 24, 10, 120))
+                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", EDITORIAL_CONFIG["triage_batch"], 10, 120))
     for row in rows:
         prior_scores[_article_identity(selected[row["idx"]])] = {"edition": date.isoformat(), "score": row["score"]}
     if rows:

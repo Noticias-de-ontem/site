@@ -1,0 +1,127 @@
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+import editorial_runtime as runtime
+from editorial_approval import eligible_option
+from pregenerator import _safe_lower_interest, shadow_recommendation
+from scripts.select_editorial_day import select
+
+
+class Pool:
+    api_keys = ["test"]
+
+    def has_keys(self):
+        return True
+
+
+@pytest.mark.parametrize(("status", "body", "kind"), [
+    (401, "", "credentials"), (410, "", "model_unavailable"),
+    (408, "", "temporary"), (429, "requests per day", "daily_quota"),
+    (429, "capacity", "rate_limit"), (503, "", "temporary"),
+])
+def test_failure_classification(status, body, kind):
+    assert runtime.failure_kind(status, body) == kind
+
+
+def test_fallback_is_saved_and_budget_is_enforced(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("CLOUDFLARE_FREE_ONLY", raising=False)
+    monkeypatch.setitem(runtime.CONFIG, "max_requests_per_day", 2)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [
+        "gemini:first", "nvidia:second",
+    ])
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        if model == "first":
+            raise runtime.ProviderFailure("daily_quota")
+        return '{"items":[]}'
+
+    runner = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
+    assert runner.request("analysis", "prompt", Pool(), send) == '{"items":[]}'
+    assert calls == ["first", "second"]
+    restored = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        restored.request("analysis", "prompt", Pool(), send)
+    assert restored.state["events"][-1]["model"] == "nvidia:second"
+
+
+def test_cloudflare_requires_explicit_free_account_opt_in(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.delenv("CLOUDFLARE_FREE_ONLY", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["cloudflare:model"])
+    runner = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
+    with pytest.raises(runtime.ProviderFailure, match="no_available_provider"):
+        runner.request("triage", "prompt", Pool(), lambda *args: "{}")
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    assert runner.request("triage", "prompt", Pool(), lambda *args: "{}") == "{}"
+
+
+def test_moderate_options_are_never_automatically_recommended_or_approved():
+    option = {"audience_scope": "portugal", "audience_interest_score": 65,
+              "editorial_tier": "lower_relevance",
+              "independent_editorial_review": {"interest": 65, "source_match": True,
+                                                "current_relevance": True}}
+    assert _safe_lower_interest(option)
+    assert shadow_recommendation([option]) is None
+    assert not eligible_option(option, {}, "automatic")
+    assert not _safe_lower_interest(dict(option, audience_scope="international"))
+
+
+def test_scheduler_prioritizes_requests_and_retries_only_when_due():
+    today = date(2026, 12, 15)
+    posts = [{"date": str(today), "lang": "pt", "slot": 1,
+              "review_action": "regenerate"}]
+    assert select(posts, {}, today) == today
+    state = {"status": "recovery_pending",
+             "retry_after": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
+    assert select(posts, {today: state}, today, recovery=True) is None
+    state["retry_after"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    assert select(posts, {today: state}, today, recovery=True) == today
+
+
+@pytest.mark.parametrize("count", [5, 10, 36, 120, 241])
+def test_stratified_selection_preserves_every_record(count):
+    from editorial_steps import _select_triage_group
+
+    records = [{"url": f"https://example.org/{i}", "year": str(1990 + i % 30),
+                "_local_editorial_rank": {"score": i % 100}} for i in range(count)]
+    selected, reserve = _select_triage_group(records, 120, "2026-12-15")
+    assert len(selected) == min(count, 120)
+    assert len({id(r) for r in selected + reserve}) == count
+
+
+def test_audit_prefers_a_different_provider(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", ["nvidia:first", "gemini:second"])
+    runner = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(provider)
+        return "{}"
+
+    runner.request("audit", "prompt", Pool(), send, avoid_providers={"nvidia"})
+    assert calls == ["gemini"]
+
+
+def test_same_provider_review_cannot_be_automatically_approved():
+    option = {"independent_editorial_review": {"same_provider_fallback": True}}
+    assert not eligible_option(option, date(2026, 12, 15), "autonomous")
+
+
+def test_invalid_model_request_can_fall_back_and_json_is_repaired(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first", "nvidia:second"])
+    runner = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
+
+    def send(provider, model, prompt, pool):
+        if provider == "gemini":
+            raise runtime.ProviderFailure("invalid_request")
+        return '<think>reason</think>```json\n{"items":[]}\n```'
+
+    assert '"items"' in runner.request("analysis", "prompt", Pool(), send)
+    assert [event["result"] for event in runner.state["events"]] == ["invalid_request", "ok"]

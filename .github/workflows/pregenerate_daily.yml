@@ -3,8 +3,12 @@ name: Pregenerate One Review Day
 on:
   schedule:
     - cron: '15 7 * * *'
-    - cron: '0 */6 * * *'
   workflow_dispatch:
+    inputs:
+      target_date:
+        description: Data da edição (YYYY-MM-DD), opcional
+        required: false
+        type: string
 
 concurrency:
   group: editorial-generation-daily-${{ github.ref }}
@@ -23,16 +27,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Choose next date or incomplete-only recovery
+      - name: Choose one edition
         id: date
         env:
-          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          TARGET_INPUT: ${{ inputs.target_date }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$EVENT_SCHEDULE" == "0 */6 * * *" ]]; then
-            echo "value=$(python scripts/next_review_date.py --incomplete-only)" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=$(python scripts/next_review_date.py)" >> "$GITHUB_OUTPUT"
-          fi
+          value=$(python scripts/select_editorial_day.py)
+          echo "value=$value" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -74,19 +75,29 @@ jobs:
             arquivo_cdxj/models/multilingual-e5-small/
             ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
 
       - name: Restore verified archive articles and embeddings from Hugging Face
+        id: restore
         if: steps.date.outputs.value != ''
-        continue-on-error: true
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET: MaNmAxImO/arquivo-pt-news-index
         run: >-
           python archive_semantic_index.py --root arquivo_cdxj
           --dataset "$HF_DATASET" --restore-dataset --skip-embeddings
+
+      - name: Verify the restored edition index
+        id: verify
+        if: steps.restore.outcome == 'success'
+        run: python scripts/verify_editorial_index.py "${{ steps.date.outputs.value }}"
+
+      - name: Record archive restore failure
+        if: always() && (steps.restore.outcome == 'failure' || steps.verify.outcome == 'failure')
+        run: python scripts/record_editorial_failure.py "${{ steps.date.outputs.value }}" archive_restore_failed
 
       - name: Generate the day's review
         id: generate
@@ -95,7 +106,9 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
-          PREGENERATOR_ALLOW_INCOMPLETE: "1"
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -105,12 +118,8 @@ jobs:
           # Bound live replay work per edition. Successfully processed snapshots
           # are cached; remaining records stay eligible in later runs.
           ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
-          ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "14400"
-        run: >-
-          python -u pregenerator.py --lang pt
-          --start-date "${{ steps.date.outputs.value }}"
-          --end-date "${{ steps.date.outputs.value }}"
-          --source-mode arquivo-first
+          ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "600"
+        run: python -u scripts/generate_editorial_day.py --date "${{ steps.date.outputs.value }}"
 
       - name: Audit the day's review without changing the queue
         if: always() && steps.date.outputs.value != ''
@@ -134,7 +143,8 @@ jobs:
           name: review-quality-${{ steps.date.outputs.value }}-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/review-quality.json
-            temp_pregen/editorial_batches/${{ steps.date.outputs.value }}/selection_metrics.json
+            temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/${{ steps.date.outputs.value }}.json
           if-no-files-found: ignore
 
       - name: Save pinned E5 model cache
@@ -145,7 +155,7 @@ jobs:
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
       - name: Sync verified facts for this calendar day to Hugging Face
-        if: ${{ steps.generate.outcome == 'success' }}
+        if: ${{ steps.generate.outcome == 'success' && github.ref_name == 'main' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET: MaNmAxImO/arquivo-pt-news-index
@@ -169,21 +179,26 @@ jobs:
             arquivo_cdxj/models/multilingual-e5-small/
             ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build review page
-        if: steps.date.outputs.value != ''
-        run: python -u build_site.py
+        if: always() && steps.generate.outcome == 'success'
+        run: python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"
 
       - name: Save review queue
         if: always() && steps.date.outputs.value != ''
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json; do
+          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json editorial_runs; do
             if [ -e "$path" ]; then git add -- "$path"; fi
           done
-          if [ -d images/review ]; then git add -f -- images/review; fi
+          if [ "${{ steps.generate.outcome }}" = "success" ]; then
+            for dir in images/review images/backgrounds; do
+              if [ -d "$dir" ]; then git add -f -- "$dir"; fi
+            done
+          fi
           if git diff --cached --quiet; then exit 0; fi
           # Only queue/editorial files belong in this commit; build_site.py may
           # also have changed tracked site output in the checkout.
@@ -220,8 +235,11 @@ jobs:
                 continue
               fi
             fi
-            python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"
-            git add -- review_pt.html
+            if [ "${{ steps.generate.outcome }}" = "success" ]; then
+              python scripts/reconcile_editorial_state.py "${{ steps.date.outputs.value }}"
+              python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"
+              git add -- review_pt.html "editorial_runs/${{ steps.date.outputs.value }}.json"
+            fi
             if ! git diff --cached --quiet; then git commit --amend --no-edit; fi
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
             sleep 3

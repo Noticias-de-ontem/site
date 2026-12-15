@@ -45,6 +45,8 @@ def _parse_revalidation_time(value):
 def _option_revalidation_time(option, checked_at=None):
     """Return the most recent independent check recorded for an option."""
     review = option.get("independent_editorial_review") or {}
+    if review.get("same_provider_fallback") is True:
+        return False
     values = [
         checked_at,
         option.get("publication_revalidated_at"),
@@ -151,6 +153,8 @@ def approval_mode():
 
 def eligible_option(option, edition, mode):
     """Require independent evidence, complete copy and an attributed image."""
+    if option.get("editorial_tier") == "lower_relevance":
+        return False
     review = option.get("independent_editorial_review") or {}
     try:
         published = date.fromisoformat(str(option.get("source_news_date", ""))[:10])

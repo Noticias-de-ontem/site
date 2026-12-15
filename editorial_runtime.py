@@ -1,0 +1,184 @@
+"""Bounded editorial API requests and resumable, secret-free diagnostics."""
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import requests
+
+CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
+
+
+class ProviderFailure(RuntimeError):
+    def __init__(self, kind, retry_at=0):
+        super().__init__(kind)
+        self.kind, self.retry_at = kind, retry_at
+
+
+def failure_kind(status, body=""):
+    if status in (401, 403):
+        return "credentials"
+    if status in (404, 410):
+        return "model_unavailable"
+    if status == 408:
+        return "temporary"
+    if status == 429:
+        return "daily_quota" if any(s in body.lower() for s in ("per day", "daily", "perday", "per_day", "requestsperday", "rpd")) else "rate_limit"
+    if status >= 500:
+        return "temporary"
+    return "invalid_request"
+
+
+def run_seconds():
+    try:
+        return max(1, min(16800, int(os.getenv("EDITORIAL_RUN_SECONDS", "16800"))))
+    except ValueError:
+        return 16800
+
+
+class EditorialRuntime:
+    def __init__(self, day, root=Path("temp_pregen/editorial_runtime"), clock=time.time):
+        self.path = Path(root).resolve() / (str(day) + ".json")
+        self.clock = clock
+        try:
+            self.state = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.state = {"requests": 0, "providers": {}, "stages": {}, "events": []}
+        if not isinstance(self.state, dict):
+            self.state = {}
+        for key, default in (("requests", 0), ("providers", {}), ("stages", {}), ("events", [])):
+            self.state.setdefault(key, default)
+        utc_day = datetime.now(timezone.utc).date().isoformat()
+        if self.state.get("budget_day") != utc_day:
+            self.state.update(budget_day=utc_day, requests=0, stages={}, events=[])
+        self.started = time.monotonic()
+        self.deadline = time.monotonic() + run_seconds()
+
+    def save(self):
+        self.state["elapsed_seconds"] = round(time.monotonic() - self.started, 2)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self.path.with_suffix(".tmp")
+        temp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+        temp.replace(self.path)
+
+    def cache_counts(self, stage, hits, misses):
+        counts = self.state.setdefault("cache", {}).setdefault(stage, {"hits": 0, "misses": 0})
+        counts["hits"] += hits
+        counts["misses"] += misses
+        self.save()
+
+    def request(self, stage, prompt, pool, transport=None, *, avoid_providers=()):
+        role = ("suggestions" if "suggestions" in stage else "audit" if "audit" in stage else "proofread" if "proofread" in stage
+                else "draft" if "draft" in stage else "translation" if "translat" in stage
+                else "triage" if stage == "triage" else "analysis")
+        preferred = os.getenv("EDITORIAL_AI_PROVIDER", "").lower()
+        models = sorted(CONFIG["models"][role], key=lambda entry: (
+            entry.split(":", 1)[0] in avoid_providers,
+            bool(preferred) and entry.split(":", 1)[0] != preferred))
+        last = ProviderFailure("no_available_provider")
+        for _ in range(CONFIG["attempts"]):
+            attempted = False
+            for entry in models:
+                provider, model = entry.split(":", 1)
+                if provider == "cloudflare" and not (os.getenv("CLOUDFLARE_FREE_ONLY") == "1" and os.getenv("CLOUDFLARE_ACCOUNT_ID") and os.getenv("CLOUDFLARE_API_TOKEN")):
+                    continue
+                if provider == "gemini" and not os.getenv("GEMINI_API_KEY"):
+                    continue
+                if provider == "nvidia" and not getattr(pool, "api_keys", []):
+                    continue
+                state = self.state["providers"].setdefault(entry, {})
+                if state.get("retry_at", 0) > self.clock():
+                    last = ProviderFailure(state.get("last_kind", "rate_limit"),
+                                           state["retry_at"] - self.clock())
+                    continue
+                if self.state["requests"] >= CONFIG["max_requests_per_day"] or time.monotonic() >= self.deadline:
+                    self.save()
+                    raise ProviderFailure("budget_exhausted")
+                provider_state = self.state["providers"].setdefault("provider:" + provider, {})
+                wait = max(0, state.get("next_at", 0) - self.clock(),
+                           provider_state.get("next_at", 0) - self.clock())
+                if wait > 0:
+                    if time.monotonic() + wait >= self.deadline:
+                        raise ProviderFailure("budget_exhausted")
+                    time.sleep(wait)
+                attempted = True
+                self.state["requests"] += 1
+                self.state["current_stage"] = stage
+                self.state["stages"][stage] = self.state["stages"].get(stage, 0) + 1
+                state["next_at"] = self.clock() + CONFIG.get(provider + "_cooldown", 12)
+                provider_state["next_at"] = state["next_at"]
+                self.save()
+                try:
+                    result = (transport or self._send)(provider, model, prompt, pool)
+                    try:
+                        json.loads(result)
+                    except (ValueError, TypeError):
+                        from nvidia_client import _repair_model_json
+                        result = _repair_model_json(re.sub(r"<think>.*?</think>", "", result or "", flags=re.S))
+                        json.loads(result)
+                    self.state["events"].append({"stage": stage, "model": entry, "result": "ok"})
+                    self.save()
+                    return result
+                except ProviderFailure as exc:
+                    last = exc
+                except (requests.RequestException, TimeoutError):
+                    last = ProviderFailure("temporary")
+                except (ValueError, KeyError, TypeError):
+                    last = ProviderFailure("invalid_json")
+                delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600,
+                         "rate_limit": 60, "temporary": 30, "invalid_json": 0}.get(last.kind, 3600)
+                state["retry_at"] = self.clock() + max(delay, last.retry_at)
+                state["last_kind"] = last.kind
+                self.state["events"].append({"stage": stage, "model": entry, "result": last.kind})
+                self.save()
+            if not attempted:
+                break
+        raise last
+
+    @staticmethod
+    def _send(provider, model, prompt, pool):
+        timeout = CONFIG["timeout_seconds"]
+        messages = [{"role": "user", "content": prompt}]
+        if provider == "nvidia":
+            # Use the selected model explicitly, avoiding an untracked model rotation.
+            key = pool.api_keys[pool.current_index % len(pool.api_keys)]
+            url = "https://integrate.api.nvidia.com/v1/chat/completions"
+            headers = {"Authorization": "Bearer " + key}
+            payload = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": CONFIG["max_output_tokens"]}
+        elif provider == "gemini":
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
+            payload = {"contents": [{"parts": [{"text": prompt}]}],
+                       "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": CONFIG["max_output_tokens"]}}
+        else:
+            url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/run/{model}"
+            headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
+            payload = {"messages": messages, "max_tokens": CONFIG["max_output_tokens"]}
+        response = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        if not response.ok:
+            try:
+                retry = float(response.headers.get("Retry-After", 0))
+            except ValueError:
+                retry = 0
+            raise ProviderFailure(failure_kind(response.status_code, response.text), retry)
+        data = response.json()
+        if provider == "gemini":
+            return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+        if provider == "cloudflare":
+            result = data["result"]
+            value = result.get("response") if "response" in result else result["choices"][0]["message"]["content"]
+            return json.dumps(value) if isinstance(value, dict) else value
+        return data["choices"][0]["message"]["content"]
+
+
+_runtime = None
+
+
+def get_runtime(day):
+    global _runtime
+    expected = Path("temp_pregen/editorial_runtime").resolve() / (str(day) + ".json")
+    if _runtime is None or _runtime.path != expected:
+        _runtime = EditorialRuntime(day)
+    return _runtime

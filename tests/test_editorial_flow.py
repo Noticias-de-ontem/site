@@ -321,7 +321,7 @@ class EditorialFlowTests(unittest.TestCase):
             return dict(id=f"pt_2026-12-11_{slot}", date="2026-12-11", slot=slot, lang="pt",
                         selected_option=1, options=[{}, {"source_news_date_verified": True}], status=status)
         posts = [entry(1, "approved"), entry(2, "pending")]
-        def prepare(opt):
+        def prepare(opt, **kwargs):
             opt.update(body="texto " * 201 + "fim.", body_en="text " * 185 + "end.", title_en="Headline",
                        summary_en="Description", caption_narrative_en="Caption")
         def sync(pair, **kw):
@@ -337,7 +337,7 @@ class EditorialFlowTests(unittest.TestCase):
         with patch.object(p, "generate_option_body_with_ai", side_effect=prepare) as draft, \
              patch.object(p, "sync_approved_pt_to_en", side_effect=sync):
             self.assertEqual(p.finalize_approved_editions(posts), (True, []))
-            draft.assert_called_once_with(posts[0]["options"][1])
+            draft.assert_called_once_with(posts[0]["options"][1], edition_date="2026-12-11")
         self.assertEqual(len(posts), 3)
         self.assertEqual(posts[0]["options"][0], {})
         self.assertNotIn("body", posts[1]["options"][1])
@@ -345,7 +345,7 @@ class EditorialFlowTests(unittest.TestCase):
     def test_incomplete_translation_never_becomes_an_approved_pair(self):
         posts = [dict(id="pt_2026-12-11_1", date="2026-12-11", slot=1, lang="pt", status="approved",
                       options=[{"source_news_date_verified": True}])]
-        def partial_body(option):
+        def partial_body(option, **kwargs):
             option["body"] = "texto " * 210
             raise RuntimeError("temporary translation failure")
         with patch.object(p, "generate_option_body_with_ai", side_effect=partial_body), \
@@ -357,7 +357,7 @@ class EditorialFlowTests(unittest.TestCase):
     def test_partial_english_sync_keeps_pt_progress_without_adding_english_pair(self):
         posts = [dict(id="pt_2026-12-11_1", date="2026-12-11", slot=1, lang="pt", status="approved",
                       options=[{"source_news_date_verified": True}])]
-        def prepare(option):
+        def prepare(option, **kwargs):
             option.update(body="texto " * 210, body_en="text " * 204 + "complete.",
                           title_en="Headline", summary_en="Description",
                           caption_narrative_en="Caption")

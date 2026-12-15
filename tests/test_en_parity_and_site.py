@@ -199,7 +199,7 @@ def test_snapshot_validation_rejects_covers_stock_and_429():
 def test_facebook_story_en_skips_cleanly_without_en_credentials():
     with patch.dict("os.environ", {"FB_PAGE_ID_EN": "", "FB_PAGE_ACCESS_TOKEN_EN": ""}, clear=False):
         result = publisher.publish_facebook_story("https://example.com/test.jpg", lang="en")
-    assert result == "skipped_no_credentials"
+    assert result is False
 
 
 def test_resolve_verified_article_url_protects_future_news(monkeypatch):

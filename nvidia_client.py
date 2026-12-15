@@ -115,7 +115,9 @@ class NvidiaModelError(Exception):
     pass
 
 
-DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+from editorial_runtime import CONFIG as EDITORIAL_MODELS
+
+DEFAULT_NVIDIA_MODEL = EDITORIAL_MODELS["default_nvidia_model"]
 LEGACY_NVIDIA_MODELS = {
     "nvidia/nemotron-3-super-120b-a12b",
     "openai/gpt-oss-20b",
@@ -143,7 +145,9 @@ def _gemini_chat_json(prompt, timeout=120):
         value.strip()
         for value in os.environ.get(
             "EDITORIAL_GEMINI_MODELS",
-            "gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.1-flash-lite",
+            ",".join(dict.fromkeys(entry.split(":", 1)[1]
+                for role in ("triage", "analysis", "vision")
+                for entry in EDITORIAL_MODELS["models"][role] if entry.startswith("gemini:"))),
         ).split(",")
         if value.strip()
     ]
@@ -252,11 +256,7 @@ class NvidiaKeyPool:
             self.api_keys = raw_keys
         self.exhausted = [False] * len(self.api_keys)
         self.current_index = 0
-        default_models = [
-            "minimaxai/minimax-m3.1-flash",
-            "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        ]
+        default_models = list(EDITORIAL_MODELS["legacy_nvidia_models"])
         if starting_model in LEGACY_NVIDIA_MODELS:
             starting_model = DEFAULT_NVIDIA_MODEL
         if starting_model and starting_model in default_models:
