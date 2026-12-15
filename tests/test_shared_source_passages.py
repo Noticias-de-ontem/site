@@ -4,6 +4,16 @@ import pregenerator
 
 
 class SharedSourcePassagesTest(unittest.TestCase):
+    def test_evaluative_review_requires_a_concrete_event(self):
+        review = dict(title="Livro sobre história da imprensa",
+                      editorial_source_excerpt="É um livro muito útil para conhecer a história.")
+        self.assertTrue(pregenerator._is_stale_or_non_action_story(review))
+        release = dict(review, title="Editora lança livro sobre história da imprensa")
+        # A reported launch is a concrete development.
+        release["title"] = "Editora apresentou livro sobre história da imprensa"
+        release["editorial_source_excerpt"] = "A editora apresentou o livro ontem."
+        self.assertFalse(pregenerator._is_stale_or_non_action_story(release))
+
     def test_differently_titled_reports_with_shared_passage(self):
         passage = " ".join(f"palavra{i}" for i in range(50))
         # Source tokens can contain digits, as do dates and quantities in reports.

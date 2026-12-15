@@ -1428,6 +1428,13 @@ def _is_stale_or_non_action_story(option, current_date=None):
         return True
     if statement_only and not concrete_action:
         return True
+    excerpt = _fold_search_token(option.get("_source_context") or option.get("editorial_source_excerpt") or "")
+    evaluative_review = re.search(
+        r"\b(?:e|sao) (?:um|uma|uns|umas) (?:livro|obra|filme|documentario|serie)"
+        r" (?:muito |particularmente )?(?:util|excelente|notavel|magnific[oa]|imperdivel|"
+        r"interessante|extraordinari[oa]|brilhante|essencial)\b", excerpt)
+    if evaluative_review and not concluded_action:
+        return True
     generic_study = re.search(r"\b(?:estudo|relatorio|inquerito)\b", title)
     recommendation = re.search(r"\b(?:defende|recomenda|sugere|propoe|aconselha)\w*\b", title)
     if generic_study and recommendation and not concrete_action:
