@@ -3,12 +3,12 @@
     "instagram": {
       "followers": 233,
       "profile_url": "https://www.instagram.com/noticiasdeontempt/",
-      "updated_at": "2026-12-15T21:31:28+00:00",
+      "updated_at": "2026-12-15T22:40:47+00:00",
       "username": "noticiasdeontempt"
     }
   },
   "publications": {
-    "count": 99,
+    "count": 100,
     "post_ids": [
       "en_2026-11-02_1",
       "en_2026-11-03_1",
@@ -108,8 +108,9 @@
       "pt_2026-12-13_1",
       "pt_2026-12-13_2",
       "pt_2026-12-14_1",
-      "pt_2026-12-14_2"
+      "pt_2026-12-14_2",
+      "pt_2026-12-15_1"
     ],
-    "updated_at": "2026-12-14T00:58:26+00:00"
+    "updated_at": "2026-12-15T22:40:47+00:00"
   }
 }
