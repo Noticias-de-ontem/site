@@ -2095,6 +2095,38 @@ def render_breaking_template(category, title, description, highlight_text, lang,
     return canvas
 
 
+def _editorial_illustration(category, title):
+    """Create an abstract, clearly attributed fallback when no photo is available."""
+    import hashlib
+
+    seed = int.from_bytes(hashlib.sha256(str(title).encode("utf-8")).digest()[:8], "big")
+    palettes = {
+        "POLÍTICA": (38, 77, 104), "ECONOMIA": (30, 95, 88),
+        "DESPORTO": (46, 86, 70), "CULTURA": (94, 58, 102),
+        "CIÊNCIA": (42, 75, 120), "SAÚDE": (37, 91, 103),
+        "SOCIEDADE": (78, 70, 105), "MUNDO": (48, 71, 108),
+    }
+    base = palettes.get(str(category).upper(), (40, 77, 96))
+    width, height = 540, 675
+    yy, xx = np.mgrid[0:height, 0:width]
+    light = np.clip(1.0 - ((xx - width * .30) / width) ** 2
+                    - ((yy - height * .20) / height) ** 2, 0, 1)
+    rng = np.random.default_rng(seed)
+    grain = rng.normal(0, 2.0, (height, width))
+    pixels = np.stack([np.clip(12 + c * (.35 + .65 * light) + grain, 0, 255)
+                       for c in base], axis=-1).astype("uint8")
+    canvas = Image.fromarray(pixels, "RGB").convert("RGBA")
+    overlay = Image.new("RGBA", canvas.size)
+    draw = ImageDraw.Draw(overlay)
+    offset = int(seed % 80)
+    for n in range(16):
+        x = width * .56 + n * 12 + offset
+        draw.arc((x - 185, -100 + n * 6, x + 135, 340 + n * 9),
+                 70, 255, fill=(110, 211, 221, 35), width=2)
+    canvas = Image.alpha_composite(canvas, overlay)
+    return canvas.convert("RGB").resize(TARGET_SIZE, Image.Resampling.LANCZOS)
+
+
 def create_image_with_text(
     category_to_draw,
     title_to_draw,
@@ -2167,7 +2199,9 @@ def create_image_with_text(
             if background_image is not None:
                 break
         if background_image is None:
-            print(f"[{lang}] AVISO: sem foto de fundo apos todas as consultas e fontes; o post vai sair com fundo preto.")
+            background_image = _editorial_illustration(category_to_draw, title_to_draw)
+            background_source_url = "generated:editorial-illustration-v1"
+            print(f"[{lang}] Sem fotografia disponível. A usar uma ilustração editorial identificada.")
 
     resolved_layout = resolve_layout_name(
         layout_name=layout_name,

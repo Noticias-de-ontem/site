@@ -3135,6 +3135,10 @@ def prepare_options_for_review(
         cat = option.get("category", "")
         option["caption_instagram"] = format_standard_caption(option.get("caption", ""), year, cat, platform="instagram", lang=lang)
         option["caption_facebook"] = format_standard_caption(option.get("caption", ""), year, cat, platform="facebook", lang=lang)
+        if option.get("background_source_url", "").startswith("generated:"):
+            label = "Imagem ilustrativa." if lang == "pt" else "Illustration."
+            for field in ("caption_instagram", "caption_facebook"):
+                option[field] = label + "\n" + option[field]
         option["caption"] = option["caption_instagram"]
         prepared_options.append(option)
     return prepared_options
