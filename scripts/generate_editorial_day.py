@@ -122,7 +122,7 @@ def main():
         if hasattr(signal, "SIGALRM"):
             signal.alarm(0)
         if state["status"] == "recovery_pending":
-            state["retry_after"] = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+            state["retry_after"] = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
         state["requests"] = runtime.state["requests"]
         if state["status"] != "ready":
             state["stage"] = runtime.state.get("current_stage", state["stage"])

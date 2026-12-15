@@ -61,7 +61,13 @@ def main():
             states[date.fromisoformat(path.stem)] = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             continue
-    day = select(posts, states, today, recovery=True) or select(posts, states, today)
+    recovery = select(posts, states, today, recovery=True)
+    day = recovery or select(posts, states, today)
+    if recovery is None and any(
+            today <= target < today + timedelta(days=RESERVE_DAYS)
+            and value.get("status") == "recovery_pending"
+            for target, value in states.items()):
+        day = None
     print(day or "")
 
 
