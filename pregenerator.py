@@ -1768,6 +1768,35 @@ with the concrete development. Reject the item if the evidence cannot support a 
     return results
 
 
+def _source_excerpt_draft(option, lang, edition):
+    """Recover a faithful draft from the verified source after writing fails."""
+    title = normalize_text(option.get("_source_headline", ""))
+    excerpt = normalize_text(option.get("_source_context", ""))
+    if not _is_valid_option_title(title) or not excerpt:
+        return None
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])", excerpt)
+    for sentence in sentences:
+        sentence = normalize_text(sentence)
+        if (not 35 <= len(sentence) <= 340 or sentence[-1:] not in ".!?"
+                or _WEEKDAY_RE.search(sentence) or _RELATIVE_TIME_RE.search(sentence)
+                or re.search(r'[“”"]', sentence)):
+            continue
+        draft = dict(option, title=title, summary=sentence, overlay_description=sentence,
+                     caption=sentence, image_theme=title, highlight_text="", layout_preference="template_1",
+                     conditional_trigger="", breaking_candidate=False)
+        draft = _use_documented_office_in_headline(draft)
+        if (_is_stale_or_non_action_story(draft, edition) or _planned_campaign_spending(draft)
+                or _has_accidental_english_in_portuguese(draft, lang)
+                or _has_internal_editorial_artifact(draft)
+                or not _source_supports_generated_headline(draft)[0]):
+            continue
+        draft["networks"] = normalize_networks(None, draft["category"], draft["relevance"]["level"])
+        draft["source_headline"] = option["_source_headline"]
+        draft["editorial_source_excerpt"] = excerpt[:1600]
+        return {key: value for key, value in draft.items() if not key.startswith("_")}
+    return None
+
+
 def _draft_selected(options, lang, date):
     """Try one grounded rewrite before discarding a failed draft."""
     valid = _draft_selected_once(options, lang, date)
@@ -1776,6 +1805,13 @@ def _draft_selected(options, lang, date):
     if failed:
         repaired = _draft_selected_once(failed, lang, date, repair=True)
         valid.extend(repaired)
+        repaired_urls = {item["article_url"] for item in repaired}
+        for option in failed:
+            if option["article_url"] in repaired_urls:
+                continue
+            grounded = _source_excerpt_draft(option, lang, date)
+            if grounded:
+                valid.append(grounded)
     return valid
 
 def _edition_profile(current_date, lang):
