@@ -49,6 +49,12 @@ def _indexed(values: list[Any]) -> dict[str, Any] | None:
 
 def _merge(base: Any, current: Any, generated: Any) -> Any:
     """Apply non-conflicting generated edits while preferring newer remote edits."""
+    # A decision and its option list form one record. Never attach a newly
+    # generated list to an approval made against the previous list.
+    if (isinstance(current, dict) and isinstance(generated, dict)
+            and current.get("id") and current.get("status") in {"approved", "published", "skip"}
+            and current.get("status") != (base.get("status") if isinstance(base, dict) else None)):
+        return deepcopy(current)
     if _equal(generated, base):
         return _copy(current)
     if _equal(current, base):

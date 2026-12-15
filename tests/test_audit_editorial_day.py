@@ -39,7 +39,7 @@ def _posts(*, status="pending", bad=None, with_translation=False):
         slots.append({
             "id": f"pt_{target}_{slot}", "date": target, "slot": slot,
             "lang": "pt", "status": status,
-            "editorial_pipeline_version": "2026-12-15.2",
+            "editorial_pipeline_version": "2026-12-15.3",
             "selected_option": 0, "options": options,
             "external_suggestions": [{"title": f"Contexto {slot}-{i}"} for i in range(3)],
         })

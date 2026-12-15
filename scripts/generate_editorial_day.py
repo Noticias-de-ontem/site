@@ -67,12 +67,17 @@ def main():
                 if any(p.get("review_action") == "refresh_image" for p in targets):
                     refresh_marked_post_images(targets)
                 if any(p.get("review_action") == "regenerate" for p in targets):
-                    regenerate_marked_posts(targets)
+                    regenerate_marked_posts(posts, target_date=day)
                 if any(p.get("review_action") for p in targets):
                     state["status"] = "attention_required"
                     state["error"] = "requested_refresh_incomplete"
                     break
                 # The existing generator preserves approved/published slots.
+                for post in targets:
+                    if (post.get("status", "pending") == "pending"
+                            and (len(post.get("options") or []) != 5
+                                 or len(post.get("external_suggestions") or []) != 3)):
+                        post.pop("editorial_pipeline_version", None)
                 generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")
                 report = audit_day(posts, day, project_root=ROOT)
                 state["audit"] = report

@@ -10,6 +10,7 @@ edition.
 import argparse
 import json
 import re
+import sys
 import unicodedata
 from collections import defaultdict
 from datetime import date
@@ -20,7 +21,8 @@ try:  # Running the file directly puts ``scripts`` on sys.path.
 except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` in tests.
     from scripts.summarize_shadow_approval import summarize
 
-EDITORIAL_PIPELINE_VERSION = "2026-12-15.2"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from editorial_calendar import EDITORIAL_PIPELINE_VERSION
 
 _TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
 _EN_TEXT_FIELDS = ("title_en", "summary_en", "body_en", "caption_en")

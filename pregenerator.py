@@ -18,7 +18,7 @@ from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
-from editorial_calendar import FIRST_EDITION, edition_date, editorial_queue
+from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
 from social_networks import networks_prompt_rules, normalize_networks
 from imgbb_registry import register_imgbb_upload
@@ -46,7 +46,6 @@ REVIEW_HTML_FILES = {
 }
 PREGENERATION_STATE_FILE = "pregeneration_state.json"
 MAX_REVIEW_RETRY_ATTEMPTS = 3
-EDITORIAL_PIPELINE_VERSION = "2026-12-15.2"
 
 import random
 
@@ -3408,8 +3407,10 @@ def normalize_source_mode(value):
     return aliases.get(mode, mode if mode in {"local", "local-first", "arquivo-first", "arquivo-only"} else "arquivo-first")
 
 
-def regenerate_marked_posts(pending_posts):
-    targets = [post for post in pending_posts if post.get("review_action") == "regenerate"]
+def regenerate_marked_posts(pending_posts, target_date=None):
+    targets = [post for post in pending_posts if post.get("review_action") == "regenerate"
+               and (target_date is None or (post.get("date") == str(target_date)
+                    and post.get("lang", "pt") == "pt"))]
     if not targets:
         return False, False, ""
 

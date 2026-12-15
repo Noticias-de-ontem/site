@@ -5,6 +5,7 @@ from datetime import date
 
 
 FIRST_EDITION = date(2026, 10, 23)
+EDITORIAL_PIPELINE_VERSION = "2026-12-15.3"
 
 
 def edition_date(post):

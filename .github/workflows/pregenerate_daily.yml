@@ -76,6 +76,7 @@ jobs:
             ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
             temp_pregen/editorial_runtime/
+            gemini_photo_cache.json
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
@@ -101,7 +102,7 @@ jobs:
 
       - name: Generate the day's review
         id: generate
-        if: steps.date.outputs.value != ''
+        if: steps.date.outputs.value != '' && steps.verify.outcome == 'success'
         timeout-minutes: 330
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -180,6 +181,7 @@ jobs:
             ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
             temp_pregen/editorial_runtime/
+            gemini_photo_cache.json
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build review page
@@ -191,7 +193,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          for path in pending_posts.json review_pt.html pregeneration_state.json imgbb_uploads.json editorial_runs; do
+          for path in pending_posts.json pregeneration_state.json imgbb_uploads.json editorial_runs; do
             if [ -e "$path" ]; then git add -- "$path"; fi
           done
           if [ "${{ steps.generate.outcome }}" = "success" ]; then
@@ -204,6 +206,8 @@ jobs:
           # also have changed tracked site output in the checkout.
           git restore --worktree -- .
           git commit -m "chore: generate daily review queue [skip ci]"
+          git show HEAD^:pending_posts.json > "$RUNNER_TEMP/queue-base-original.json"
+          git show HEAD:pending_posts.json > "$RUNNER_TEMP/queue-generated-original.json"
           git format-patch -1 --binary --stdout > "$RUNNER_TEMP/editorial.patch"
           # Rebase from a clean detached worktree so leftover local output
           # cannot make the push retry fail with an unstaged-tree error.
@@ -235,6 +239,13 @@ jobs:
                 continue
               fi
             fi
+            git show "origin/$GITHUB_REF_NAME:pending_posts.json" > "$RUNNER_TEMP/queue-current-original.json"
+            python scripts/merge_pending_posts.py \
+              --base "$RUNNER_TEMP/queue-base-original.json" \
+              --current "$RUNNER_TEMP/queue-current-original.json" \
+              --generated "$RUNNER_TEMP/queue-generated-original.json" \
+              --output pending_posts.json
+            git add -- pending_posts.json
             if [ "${{ steps.generate.outcome }}" = "success" ]; then
               python scripts/reconcile_editorial_state.py "${{ steps.date.outputs.value }}"
               python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"

@@ -7,10 +7,12 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from editorial_calendar import EDITORIAL_PIPELINE_VERSION
+
 FIRST_EDITION = date(2026, 10, 23)
 MAX_RETRY_ATTEMPTS = 3  # Threshold for a diagnostic warning; retries remain automatic.
 RETRY_COOLDOWN_HOURS = max(6, int(os.getenv("PREGENERATOR_RETRY_COOLDOWN_HOURS", "12")))
-EDITORIAL_PIPELINE_VERSION = "2026-12-15.2"
 RESERVE_DAYS = max(1, int(os.getenv("EDITORIAL_RESERVE_DAYS", "14")))
 
 
