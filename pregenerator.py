@@ -620,24 +620,9 @@ def _source_supports_generated_headline(option):
                             for t in meaningful)):
                 return False, "headline does not preserve the source's central claim"
 
-    # The archived URL's original path is an independent identity signal. A
-    # long descriptive slug that contradicts the indexed headline indicates
-    # that the title and article URL may have been joined to different pages.
-    article_url = normalize_text(option.get("article_url", ""))
-    original_url = re.sub(
-        r"^https?://(?:www\.)?arquivo\.pt/(?:wayback|noFrame/replay)/\d{8,14}/",
-        "",
-        article_url,
-        flags=re.IGNORECASE,
-    )
-    parsed_url = urlparse(original_url)
-    slug = unquote(parsed_url.path.rsplit("/", 1)[-1])
-    slug_tokens = _story_tokens(re.sub(r"[-_]+", " ", slug))
-    if len(slug_tokens) >= 5 and headline_tokens:
-        slug_overlap = slug_tokens & headline_tokens
-        smaller_set_size = min(len(slug_tokens), len(headline_tokens))
-        if len(slug_overlap) < 3 and len(slug_overlap) / max(smaller_set_size, 1) < 0.6:
-            return False, "archive URL slug conflicts with the indexed source headline"
+    # URL slugs are often abbreviated or use a different headline. The
+    # archived headline and page evidence above establish the claim. A lack
+    # of slug overlap alone cannot contradict that evidence.
 
     # Do not turn a future or proposed action in the source headline into a
     # completed result in the generated headline.
@@ -1232,11 +1217,13 @@ def _record_used_external_titles(lang, titles):
         print(f"[pregen] nao foi possivel guardar memoria de sugestoes externas: {exc}")
 
 
+MAX_EDITORIAL_TITLE_LENGTH = 120
+
+
 def _is_valid_option_title(title):
     text = normalize_text(clean_headline_text(title))
-    # Prompts prefer up to 60 characters; the technical ceiling remains 70.
-    # Complete 61–70 character headlines must not be discarded as truncated.
-    if not text or len(text) > 70:
+    # Completeness is checked separately from the visual length limit.
+    if not text or len(text) > MAX_EDITORIAL_TITLE_LENGTH:
         return False
     words = text.split()
     if any(len(word.strip("“”\"'.,;:!?()[]{}")) == 1 and word.lower().strip("“”\"'.,;:!?()[]{}") not in {"a", "e", "o", "à", "á", "é", "ó"} for word in words):
@@ -1633,7 +1620,7 @@ Correct typos, missing words, accents, agreement, broken syntax, unclear roles a
 Preserve the distinction between announcements, scheduled actions and completed actions. Verify the
 subject, scope, numbers and attribution in every sentence. Never extend a rule to people outside its
 actual scope. Never invent motives, dates or legal details. Keep allegations distinct from findings.
-Use a concrete headline naming the action and why it matters, no more than 70 characters. Do not
+Use a concrete headline naming the action and why it matters. Prefer concise, complete wording. Do not
 include calendar dates or weekdays. Do not change the event. When correcting, return ALL four fields
 title, overlay_description, summary and caption. Use one paragraph without hashtags or disclaimers
 for the caption. Reject only if a faithful correction is impossible."""
@@ -1656,6 +1643,13 @@ for the caption. Reject only if a faithful correction is impossible."""
             continue
         row = dict(submitted[edit["idx"]])
         if edit["verdict"] == "correct":
+            if not _is_valid_option_title(edit["title"]):
+                # An overlong correction must not discard an otherwise valid
+                # draft. All downstream source and copy checks still apply.
+                if (len(normalize_text(edit["title"])) > MAX_EDITORIAL_TITLE_LENGTH
+                        and _is_valid_option_title(row["title"])):
+                    result.append(row)
+                continue
             row.update({field: edit[field] for field in fields})
             if row.get("highlight_text") and row["highlight_text"].casefold() not in row["title"].casefold():
                 row["highlight_text"] = ""
@@ -1690,7 +1684,7 @@ Name the subject explicitly and describe the concrete action. A quotation must i
 and explain the event. Avoid pronouns or unexplained references that depend on the original article.
 Use normal Portuguese sentence capitalization and the complete names or relevant offices supported
 by the source. Reject copy when the actor or action cannot be identified reliably.
-For each idx return title (complete independent headline, prefer at most 60 characters, hard ceiling 70),
+For each idx return title (complete independent headline, prefer concise wording, maximum {MAX_EDITORIAL_TITLE_LENGTH} characters),
 highlight_text (0–3 words from title), overlay_description (one short factual sentence), caption
 (one complete paragraph without hashtags or CTA), summary (one factual sentence, no editorial commentary),
 image_theme (2–5 words), layout_preference (template_1, template_2, template_3 or template_4),
@@ -1729,7 +1723,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
         draft["breaking_candidate"] = row.get("breaking_candidate") is True
         draft["networks"] = normalize_networks(row.get("networks"), draft["category"], draft["relevance"]["level"])
         draft = _restore_supported_source_headline(draft, option, lang, date)
-        if (not _is_valid_option_title(draft["title"]) or len(draft["title"]) > 70
+        if (not _is_valid_option_title(draft["title"]) or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH
                 or _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft)
                 or _is_stale_or_non_action_story(draft, date) or _planned_campaign_spending(draft)
                 or any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])

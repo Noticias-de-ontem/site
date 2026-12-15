@@ -1027,9 +1027,15 @@ def _fit_title(draw, title_text, highlight_text, max_width, max_height, max_line
         if len(lines) <= max_lines + 1 and total_height <= max_height * 1.15:
             return font, lines, line_height, spacing
 
-    fallback_font = get_font("black", 38)
-    fallback_lines = _wrap_tokens(draw, tokens, fallback_font, max_width)
-    return fallback_font, fallback_lines[: max_lines + 1], _measure_text(draw, "ÁQ", fallback_font)[1], 4
+    # Preserve the full headline even for long, valid source titles.
+    for size in range(36, 11, -2):
+        font = get_font("black", size)
+        lines = _wrap_tokens(draw, tokens, font, max_width)
+        line_height = _measure_text(draw, "ÁQ", font)[1]
+        spacing = max(2, int(size * 0.08))
+        if line_height * len(lines) + spacing * max(0, len(lines) - 1) <= max_height:
+            return font, lines, line_height, spacing
+    raise ValueError("O título não cabe na área disponível sem ser cortado.")
 
 
 def _fit_paragraph(draw, text, font_key, max_width, max_height, max_lines, largest, smallest):
