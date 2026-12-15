@@ -1608,7 +1608,7 @@ for the caption. Reject only if a faithful correction is impossible."""
     return result
 
 
-def _draft_selected(options, lang, date):
+def _draft_selected_once(options, lang, date, *, repair=False):
     prompt = f"""{_edition_profile(date, lang)}
 Write the review text for these already vetted sources, entirely in European Portuguese.
 Copy the action, scope and legal status accurately. Never make an expired proposal sound pending.
@@ -1621,6 +1621,13 @@ image_theme (2–5 words), layout_preference (template_1, template_2, template_3
 breaking_candidate (boolean), conditional_trigger (always empty; contextual history is supplied separately),
 and networks. If you cannot produce faithful copy, return idx and rejected=true.
 {networks_prompt_rules()}"""
+    if repair:
+        prompt += """
+The previous draft failed the source or copy checks. Rewrite from the supplied source and fact.
+Keep the exact actor, action, scope and status supported by the excerpt. Use the source headline
+as the anchor when a paraphrase would change the claim. Write a complete standalone headline
+with the concrete development. Reject the item if the evidence cannot support a faithful post.
+"""
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400],
                     fact=a["summary"], category=a["category"], year=a["year"],
                     level=a["relevance"]["level"]) for a in options]
@@ -1629,7 +1636,7 @@ and networks. If you cannot produce faithful copy, return idx and rejected=true.
     def valid(row):
         return row.get("rejected") is True or _has_text(row, *fields)
 
-    rows = decisions(nvidia_pool, "draft", date, lang, prompt, records, valid, 5,
+    rows = decisions(nvidia_pool, "draft_repair" if repair else "draft", date, lang, prompt, records, valid, 5,
                      allow_unresolved=True)
     rows = _proofread_drafts(rows, records, lang, date)
     results = []
@@ -1655,6 +1662,17 @@ and networks. If you cannot produce faithful copy, return idx and rejected=true.
         draft["conditional_trigger"] = ""
         results.append({k: v for k, v in draft.items() if not k.startswith("_")})
     return results
+
+
+def _draft_selected(options, lang, date):
+    """Try one grounded rewrite before discarding a failed draft."""
+    valid = _draft_selected_once(options, lang, date)
+    accepted_urls = {item["article_url"] for item in valid}
+    failed = [item for item in options if item["article_url"] not in accepted_urls]
+    if failed:
+        repaired = _draft_selected_once(failed, lang, date, repair=True)
+        valid.extend(repaired)
+    return valid
 
 def _edition_profile(current_date, lang):
     return editorial_target_date_prompt(current_date, lang) + "\n" + get_editorial_profile(lang)
