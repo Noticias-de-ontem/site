@@ -2852,6 +2852,7 @@ def prepare_options_for_review(
     matching_news=None,
     selected_option_index=0,
     render_all=False,
+    render_missing_only=False,
 ):
     prepared_options = []
     try:
@@ -2862,7 +2863,8 @@ def prepare_options_for_review(
     for option_index, opt in enumerate(options_list):
         option = dict(opt)
         option["title"] = clean_headline_text(option.get("title", ""))
-        should_render_image = render_all or option_index == selected_option_index
+        has_preview = bool(option.get("image_url") or option.get("local_image_path"))
+        should_render_image = (render_all or option_index == selected_option_index) and not (render_missing_only and has_preview)
         matched_background_url = ""
         matched_article_url = ""
         if matching_news:
@@ -2930,6 +2932,15 @@ def prepare_options_for_review(
             if isinstance(render_details, dict):
                 background_src = photo_url or render_details.get("background_source_url", "")
                 background_local = render_details.get("background_local_path", "")
+            if background_local and os.path.isabs(background_local):
+                try:
+                    relative = os.path.relpath(background_local, os.getcwd())
+                    if not relative.startswith(".." + os.sep) and relative != "..":
+                        background_local = relative.replace(os.sep, "/")
+                    else:
+                        background_local = ""
+                except ValueError:
+                    background_local = ""
             option["background_source_url"] = normalize_text(background_src)
             option["local_background_path"] = normalize_text(background_local)
         else:
@@ -3130,6 +3141,7 @@ def regenerate_marked_posts(pending_posts):
                 manual_background_url=manual_background_url,
                 matching_news=matching_news,
                 selected_option_index=current_selected,
+                render_all=True,
             )
             invalid_options = [
                 option for option in sibling_options
@@ -4803,7 +4815,7 @@ def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode="
         # (so a opcao selecionada tem preview); as novas ficam como as
         # restantes opcoes nao selecionadas.
         prepared = prepare_options_for_review(
-            chosen, lang, date_str, matching_news=matching_news, selected_option_index=-1
+            chosen, lang, date_str, matching_news=matching_news, selected_option_index=-1, render_all=True
         )
         for opt in prepared:
             title = normalize_text(opt.get("title", ""))
@@ -5024,6 +5036,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                 date_str,
                 matching_news=matching_news,
                 selected_option_index=selected_option,
+                render_all=True,
             )
             new_post = normalize_pending_post(
                 {
@@ -5352,6 +5365,7 @@ def main():
                     date_str,
                     matching_news=matching_news,
                     selected_option_index=selected_option,
+                    render_all=True,
                 )
                 new_post = normalize_pending_post(
                     {

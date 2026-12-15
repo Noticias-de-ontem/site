@@ -40,8 +40,13 @@ def audit_day(posts, target):
             story_key = ("url", url, year) if url else ("title", title.casefold(), year)
             unique_stories.add(story_key)
             source_day = str(option.get("source_news_date") or "")[:10]
-            if (source_day == target.isoformat()
-                    and option.get("source_news_date_verified") is True
+            try:
+                published = date.fromisoformat(source_day)
+                valid_day = (published.year < target.year and published.year == int(year)
+                             and (published.month, published.day) == (target.month, target.day))
+            except (TypeError, ValueError):
+                valid_day = False
+            if (valid_day and option.get("source_news_date_verified") is True
                     and bool(option.get("source_date_evidence"))):
                 verified_dates += 1
             else:
