@@ -1245,6 +1245,13 @@ def _is_valid_option_title(title):
         return False
     if len(words) < 3:
         return False
+    folded = _fold_search_token(text)
+    # A standalone first-person quotation or a predicate without an identified
+    # subject cannot explain the event to a reader outside the source article.
+    attribution = re.search(r"\b(?:disse|afirmou|declarou|explicou|segundo|afirma|declara|diz)\b", folded)
+    first_person = re.search(r"\b(?:eu|meu|minha|meus|minhas|nosso|nossa|nossos|nossas)\b", folded)
+    if (first_person and not attribution) or re.match(r"^(?:é|era|foi|são)\s+[^,]{1,35},\s*", text, re.I):
+        return False
     # Years can be part of a complete headline (for example, a future target).
     # Reject only a trailing parenthesized year that leaked in as metadata.
     if re.search(r"[\[(]\s*(?:19|20)\d{2}\s*[\])]\s*$", text):
@@ -1671,6 +1678,10 @@ Write the review text for these already vetted sources, entirely in European Por
 Copy the action, scope and legal status accurately. Never make an expired proposal sound pending.
 For institutional acts by former officeholders use the office or institution as the subject.
 No dates, weekdays or years in the copy. Never add unsupported numbers. Do not copy a truncated title.
+Name the subject explicitly and describe the concrete action. A quotation must identify its speaker
+and explain the event. Avoid pronouns or unexplained references that depend on the original article.
+Use normal Portuguese sentence capitalization and the complete names or relevant offices supported
+by the source. Reject copy when the actor or action cannot be identified reliably.
 For each idx return title (complete independent headline, prefer at most 60 characters, hard ceiling 70),
 highlight_text (0–3 words from title), overlay_description (one short factual sentence), caption
 (one complete paragraph without hashtags or CTA), summary (one factual sentence, no editorial commentary),

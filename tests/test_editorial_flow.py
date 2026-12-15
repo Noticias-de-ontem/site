@@ -270,6 +270,12 @@ class EditorialFlowTests(unittest.TestCase):
                                                 summary="Antigo", caption="Antigo")], [{}], "pt", target)
         self.assertEqual(result[0]["title"], "Título")
 
+    def test_headlines_require_identified_subject_and_attributed_quotes(self):
+        self.assertFalse(p._is_valid_option_title("O prémio é repartido com o meu irmão"))
+        self.assertFalse(p._is_valid_option_title("É portuguesa, transforma hotéis e vence prémio"))
+        self.assertTrue(p._is_valid_option_title("Investigadora explica a descoberta premiada"))
+        self.assertTrue(p._is_valid_option_title("Ministra disse que o nosso país apoiará a medida"))
+
     def test_source_headline_fallback_still_checks_the_evidence(self):
         target = date(2026, 12, 15)
         source = dict(_source_headline="Parlamento aprova novo regime de apoios às famílias")
