@@ -1327,6 +1327,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
     processed = deferred = replayed = 0
     stop_reason = ""
     recent_overload = []
+    consecutive_overload = 0
 
     def unseen():
         nonlocal processed, deferred, replayed, stop_reason
@@ -1386,6 +1387,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             print(f"[Arquivo.pt] {processed} capturas já analisadas, {deferred} adiadas para nova tentativa.")
             return
         failures = empty = missing = 0
+        circuit_open = False
         print(f"[Arquivo.pt] A recuperar {len(batch)} capturas. "
               f"{len(pending)} páginas já datadas, {processed} capturas já tratadas, {deferred} adiadas.", flush=True)
         pos = 0
@@ -1415,7 +1417,15 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             print(f"[Arquivo.pt] {pos + len(part)}/{len(batch)} capturas, {len(pending)} páginas do dia, "
                   f"{empty} sem artigo, {missing} indisponíveis (404), {failures} falhas temporárias.", flush=True)
             failed_keys = {key for key, status, _ in attempts
-                           if status in ("http_429", "http_503", "ReadTimeout")}
+                           if status in ("http_429", "http_503", "ReadTimeout", "ConnectTimeout")}
+            for key, _ in part:
+                consecutive_overload = consecutive_overload + 1 if key in failed_keys else 0
+            if consecutive_overload >= 12:
+                circuit_open = True
+                print("[Arquivo.pt] Serviço temporariamente limitado. A usar os artigos já verificados; "
+                      "as capturas adiadas serão tentadas numa execução futura.", flush=True)
+                pos += len(part)
+                break
             recent_overload.extend(key in failed_keys for key, _ in part)
             recent_overload = recent_overload[-12:]
             overloaded = sum(recent_overload)
@@ -1433,6 +1443,8 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             print("[Arquivo.pt] Lote totalmente indisponível; tentativas guardadas para retry e "
                   "a pesquisa continua noutras capturas.", flush=True)
         yield pending
+        if circuit_open:
+            return
         pending = []
 
 def get_today_news_from_arquivo(lang, month, day, max_items=300, target_date=None, force_online=False):

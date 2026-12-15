@@ -333,3 +333,15 @@ class ArchiveFactsTests(unittest.TestCase):
             db.execute("UPDATE articles SET extractor=0")
         self.assertEqual(list(self.index.for_day(1,5)), [])
         self.assertEqual(self.index.replay_state(keys, now=10**11)[0], {keys[0]})
+
+    def test_archive_outage_returns_verified_articles_without_exhausting_replay(self):
+        from publisher import _replay_waves
+        items = [dict(timestamp=self.stamp, url=f"https://example.org/{i}") for i in range(100)]
+        known = [dict(url="https://known.example/article", archive_capture_at=self.stamp)]
+        calls = []
+        def limited(article):
+            calls.append(article)
+            return None, "http_429"
+        with patch("time.sleep"), patch.dict("os.environ", {"ARQUIVO_REPLAY_WORKERS": "3"}):
+            self.assertEqual([batch for batch in _replay_waves(items, known, None, limited, 1, 5, 5) if batch], [known])
+        self.assertEqual(len(calls), 12)

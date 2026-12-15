@@ -85,3 +85,20 @@ avalia a pesquisa e precisa de validação editorial própria.
 sete edições. As escolhas não confirmadas não contam como avaliação humana.
 
 Esta implementação não contacta o Arquivo.pt nem a FCT para pedir colaboração.
+
+## Resultados dos testes de 15 de dezembro de 2026
+
+Em 128 títulos abreviados, o E5 recuperou o artigo de origem nos cinco primeiros
+resultados em 99,2% dos casos e o MiniLM em 95,3%. O tempo observado foi de 37,67 s
+para E5 e 10,51 s para MiniLM. Mantivemos E5 pela recuperação superior nesta
+amostra. A medida avalia recuperação do próprio artigo e não a sua qualidade editorial.
+
+A comparação de ordenação usou 128 artigos por edição de 5 a 11 de dezembro.
+A sobreposição das dez primeiras posições entre a ordenação sem e com vetores
+foi, por dia, 2, 2, 5, 3, 4, 4 e 6. Não havia escolhas humanas confirmadas nessas
+edições para medir qual ordenação foi preferida. A comparação deve ser repetida
+quando existirem decisões confirmadas.
+
+Após 12 respostas consecutivas de limitação ou timeout do Arquivo.pt, a recuperação
+interrompe a ronda e usa os artigos já verificados. As tentativas ficam registadas
+para execuções futuras. A interrupção não elimina capturas do índice.
