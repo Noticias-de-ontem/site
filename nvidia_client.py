@@ -384,12 +384,12 @@ class NvidiaKeyPool:
                         )
                     except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as net_err:
                         print(f"\n[NVIDIA] Erro de rede/timeout ({net_err}) para {model_to_use} na chave #{self.current_index + 1}.")
-                            if use_alternative:
-                                print("[NVIDIA] A tentar Gemini após a falha de ligação.")
-                                try:
-                                    return _gemini_chat_json(prompt, timeout=timeout)
-                                except RuntimeError as alternative_error:
-                                    print(f"[Gemini] Alternativa indisponível ({type(alternative_error).__name__}).")
+                        if use_alternative:
+                            print("[NVIDIA] A tentar Gemini após a falha de ligação.")
+                            try:
+                                return _gemini_chat_json(prompt, timeout=timeout)
+                            except RuntimeError as alternative_error:
+                                print(f"[Gemini] Alternativa indisponível ({type(alternative_error).__name__}).")
                         raise NvidiaModelError(str(net_err))
 
                     if response.status_code >= 500:
