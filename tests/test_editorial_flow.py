@@ -270,6 +270,15 @@ class EditorialFlowTests(unittest.TestCase):
                                                 summary="Antigo", caption="Antigo")], [{}], "pt", target)
         self.assertEqual(result[0]["title"], "Título")
 
+    def test_resolution_headline_keeps_its_procedural_status(self):
+        item = dict(_source_headline="Parlamento aprova projeto de resolução sobre carreiras",
+                    _source_context="O Parlamento aprovou um projeto de resolução que recomenda uma medida.",
+                    title="Parlamento aprova nova regra para carreiras", year="2020",
+                    article_url="https://example.org/news")
+        self.assertFalse(p._source_supports_generated_headline(item)[0])
+        item["title"] = "Parlamento aprova resolução sobre carreiras"
+        self.assertTrue(p._source_supports_generated_headline(item)[0])
+
     def test_headlines_require_identified_subject_and_attributed_quotes(self):
         self.assertFalse(p._is_valid_option_title("O prémio é repartido com o meu irmão"))
         self.assertFalse(p._is_valid_option_title("É portuguesa, transforma hotéis e vence prémio"))

@@ -575,6 +575,11 @@ def _source_supports_generated_headline(option):
         return False, "source evidence missing"
 
     folded_title = _fold_search_token(title)
+    source_folded = _fold_search_token(headline + " " + source[:600])
+    if (re.search(r"\b(?:projeto|projecto|proposta) de resolucao\b", source_folded)
+            and re.search(r"\b(?:aprova|aprovou|aprovado|aprovada)\b", folded_title)
+            and not re.search(r"\b(?:projeto|projecto|resolucao|recomendacao|recomenda)\b", folded_title)):
+        return False, "headline omits the non-binding resolution's status"
 
     # Headlines must not introduce numbers, dates, percentages or amounts that
     # are absent from the source evidence. Ignore the item's own source year.
