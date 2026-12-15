@@ -3300,7 +3300,12 @@ def regenerate_marked_posts(pending_posts):
             sibling_options, current_selected = prepared_by_id[sibling.get("id")]
             sibling["options"] = clone_options(sibling_options)
             sibling["external_suggestions"] = clone_options(external_suggestions)
-            sibling["selected_option"] = current_selected
+            recommendation = shadow_recommendation(sibling_options, lang)
+            sibling["shadow_recommendation"] = recommendation
+            sibling["selected_option"] = (recommendation["selected_option"] if recommendation
+                                           else current_selected)
+            sibling["human_choice_confirmed"] = False
+            sibling.pop("approval_source", None)
             sibling["status"] = "pending"
             sibling["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
             sibling["review_action"] = ""
