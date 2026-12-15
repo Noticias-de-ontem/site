@@ -10,6 +10,7 @@ the daily review unavailable.
 
 from __future__ import annotations
 
+import base64
 import os
 import sqlite3
 from datetime import date
@@ -62,6 +63,36 @@ def _vector(value):
             return None
         return vector / norm
     except (TypeError, ValueError, ImportError):
+        return None
+
+
+def _semantic_model_version():
+    try:
+        from archive_semantic_index import MODEL_VERSION
+        return str(MODEL_VERSION)
+    except Exception:
+        return ""
+
+
+def encode_semantic_vector_handoff(vector):
+    """Encode one loaded E5 vector for durable review-option storage.
+
+    The payload is a bounded signed-int8 base64 string. It is deliberately
+    independent of NumPy so the review and weekly preference workflows can
+    decode it without downloading the encoder or the archive partitions.
+    """
+    try:
+        values = [max(-1.0, min(1.0, float(value))) for value in vector]
+        if not values or len(values) > 512:
+            return None
+        raw = bytes(int(round(value * 127.0)) & 0xFF for value in values)
+        return {
+            "semantic_vector_b64": base64.b64encode(raw).decode("ascii"),
+            "semantic_vector_model": _semantic_model_version(),
+            "semantic_vector_dim": len(values),
+            "semantic_vector_encoding": "int8-base64-v1",
+        }
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -251,14 +282,19 @@ def annotate_candidates(candidates: Iterable[dict], profile: str, target_date: d
             query /= max(float(np.linalg.norm(query)), 1e-8)
         except Exception:
             query = None
-    if query is None:
-        return items
     for item, key in keyed:
         vector = vectors.get(key)
         if vector is None:
             continue
         try:
-            item["_semantic_similarity"] = round(float(vector @ query), 4)
+            handoff = encode_semantic_vector_handoff(vector)
+            if handoff:
+                # This compact metadata is copied only for candidates that
+                # reach the review queue. It avoids keeping a model or SQLite
+                # database available in the weekly preference workflow.
+                item.update(handoff)
+            if query is not None:
+                item["_semantic_similarity"] = round(float(vector @ query), 4)
         except (TypeError, ValueError):
             continue
     return items

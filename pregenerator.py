@@ -1528,7 +1528,14 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
                       source_news_date=_source_publication_date_matches(article, date),
                       source_news_date_verified=True, source_date_evidence=article.get("source_date_evidence", ""),
                       _source_headline=article["title"], _source_context=(article.get("global_context") or article.get("ai_summary") or ""),
-                      _risk=row.get("risk", ""), _capture=article.get("archive_capture_at", ""))
+                      _risk=row.get("risk", ""), _capture=article.get("archive_capture_at", ""),
+                      # Keep a compact, versioned E5 vector with the selected
+                      # option so weekly preference training works on cloud
+                      # runners without the local SQLite archive cache.
+                      semantic_vector_b64=article.get("semantic_vector_b64", ""),
+                      semantic_vector_model=article.get("semantic_vector_model", ""),
+                      semantic_vector_dim=article.get("semantic_vector_dim", 0),
+                      semantic_vector_encoding=article.get("semantic_vector_encoding", ""))
         if (_eligible_for_independent_review(option) and option["source_news_date"] and is_valid_article_url(source)
                 and not _history_collides(option, history, date) and not _planned_campaign_spending(option)):
             candidates.append(option)

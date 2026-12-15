@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from archive_semantic_index import _semantic_key
+from archive_semantic_rank import encode_semantic_vector_handoff
 from editorial_preferences import _read_local_semantic_vector, features, preference_hint, train
 
 
@@ -40,6 +41,14 @@ class SemanticPreferenceTests(unittest.TestCase):
         model = train([post])
         self.assertEqual(model["semantic_examples"], 1)
         self.assertGreater(preference_hint(options[0], model), preference_hint(options[1], model))
+
+    def test_compact_handoff_survives_without_archive_database(self):
+        payload = encode_semantic_vector_handoff([1.0, 0.0, -1.0])
+        option = {"title": "Notícia", "summary": "Facto", **payload}
+        with patch.dict(os.environ, {"ARQUIVO_NEWS_METADATA_DB": "Z:/missing.sqlite"}, clear=False):
+            values = features(option)
+        self.assertIn("semantic_0", values)
+        self.assertLess(values["semantic_2"], 0)
 
 
 if __name__ == "__main__":

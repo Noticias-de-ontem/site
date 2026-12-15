@@ -1,6 +1,8 @@
 """Small, reproducible preference model trained on explicit human decisions only."""
 
 import hashlib
+import base64
+import binascii
 import json
 import math
 import os
@@ -95,6 +97,30 @@ def _semantic_vector(option):
             if norm > 1e-8:
                 return tuple(value / norm for value in values)
         except (TypeError, ValueError):
+            pass
+    payload = option.get("semantic_vector_b64")
+    if isinstance(payload, str) and payload:
+        try:
+            encoding = option.get("semantic_vector_encoding", "int8-base64-v1")
+            if encoding != "int8-base64-v1":
+                raise ValueError("unsupported semantic vector encoding")
+            supplied_model = str(option.get("semantic_vector_model") or "")
+            if supplied_model:
+                try:
+                    from archive_semantic_index import MODEL_VERSION as current_model
+                except Exception:
+                    current_model = ""
+                if current_model and supplied_model != str(current_model):
+                    raise ValueError("stale semantic vector model")
+            raw = base64.b64decode(payload.encode("ascii"), validate=True)
+            dimension = int(option.get("semantic_vector_dim") or len(raw))
+            if dimension != len(raw) or not 1 <= dimension <= 512:
+                raise ValueError("invalid semantic vector dimension")
+            values = [value if value < 128 else value - 256 for value in raw]
+            norm = math.sqrt(sum(value * value for value in values))
+            if norm > 1e-8:
+                return tuple(value / norm for value in values)
+        except (ValueError, TypeError, binascii.Error, UnicodeEncodeError):
             pass
     key = _article_identity(option)
     if not key:
