@@ -1240,6 +1240,16 @@ def _is_valid_option_title(title):
     if len(words) < 3:
         return False
     folded = _fold_search_token(text)
+    # Abbreviated weekdays depend on the original publication context.
+    if re.search(r"\b[2-6]\s*\.\s*[ªº°]\s*-?\s*feira\b", text, re.I):
+        return False
+    # Generic roles and a passive action do not identify the event.
+    role = r"(?:juiz|juiza|advogado|advogada|ministro|ministra|deputado|deputada|presidente)"
+    if re.fullmatch(role + r"\s+\w+(?:ad[oa]s?|id[oa]s?)\s+por\s+" + role, folded):
+        return False
+    # A quoted verb in a headline often conceals the actual action.
+    if re.search(r'["“]\w+["”]', text):
+        return False
     # A standalone first-person quotation or a predicate without an identified
     # subject cannot explain the event to a reader outside the source article.
     attribution = re.search(r"\b(?:disse|afirmou|declarou|explicou|segundo|afirma|declara|diz)\b", folded)
@@ -1663,6 +1673,18 @@ for the caption. Reject only if a faithful correction is impossible."""
     return result
 
 
+def _use_documented_office_in_headline(draft):
+    """Use an explicitly documented office for an institutional act."""
+    title = str(draft.get("title") or "")
+    context = str(draft.get("_source_context") or "")
+    source = str(draft.get("_source_headline") or "")
+    office = re.match(r"^(?:O|A) (Presidente da República)\b", context, re.I)
+    subject = re.match(r"^([A-ZÁÉÍÓÚ][a-záéíóúãõç]+)\s+(promulga|promulgou|vetou|veta|decretou|decreta)\b", title)
+    if office and subject and re.search(r"\b" + re.escape(subject[1]) + r"\b", source):
+        return dict(draft, title=office[1] + " " + title[subject.end(1):].lstrip())
+    return draft
+
+
 def _restore_supported_source_headline(draft, source, lang, date):
     """Use a complete source headline when a generated headline fails validation."""
     if (_is_valid_option_title(draft.get("title", ""))
@@ -1686,7 +1708,9 @@ Copy the action, scope and legal status accurately. Never make an expired propos
 For institutional acts by former officeholders use the office or institution as the subject.
 No dates, weekdays, years or relative time expressions in the copy. Never add unsupported numbers.
 Do not copy a truncated title.
-Name the subject explicitly and describe the concrete action. A quotation must identify its speaker
+Name the subject explicitly and describe the concrete action. Replace vague roles and figurative
+headlines with the documented action and its object. For institutional acts, use the office when
+the source identifies it. Avoid abbreviated weekdays and other relative references. A quotation must identify its speaker
 and explain the event. Avoid pronouns or unexplained references that depend on the original article.
 Use normal Portuguese sentence capitalization and the complete names or relevant offices supported
 by the source. Reject copy when the actor or action cannot be identified reliably.
@@ -1728,6 +1752,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
             draft[key] = _restore_source_diacritics(normalize_text(row.get(key) or ""), option["_source_context"])
         draft["breaking_candidate"] = row.get("breaking_candidate") is True
         draft["networks"] = normalize_networks(row.get("networks"), draft["category"], draft["relevance"]["level"])
+        draft = _use_documented_office_in_headline(draft)
         draft = _restore_supported_source_headline(draft, option, lang, date)
         if (not _is_valid_option_title(draft["title"]) or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH
                 or _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft)

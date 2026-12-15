@@ -76,8 +76,9 @@ def _source_title_matches(option):
     # A quoted source headline may identify the speaker only in its lead.
     # Require strong coverage of the proposed title in the archived excerpt.
     excerpt_tokens = _tokens(option.get("editorial_source_excerpt"))
-    return bool(shared and len(title_tokens & excerpt_tokens) >= 3
-                and len(title_tokens & excerpt_tokens) / len(title_tokens) >= 0.8)
+    overlap = len(title_tokens & excerpt_tokens)
+    return bool((shared and overlap >= 3 and overlap / len(title_tokens) >= 0.8)
+                or (overlap >= 4 and overlap / len(title_tokens) >= 0.65))
 
 
 def _is_local_reference(value):
