@@ -1262,19 +1262,28 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             primary.add(canonical)
             ordered.append(art)
     ordered.extend(alternatives)
-    # Rotate the starting point by calendar day so transient failures at the
-    # front of a large candidate set cannot starve the remaining captures.
-    # replay_state still skips completed or cooling-down snapshots, and no
-    # candidate is removed from the set eligible to later editions.
+    # Keep the scored order for most requests. Rotating the entire list used
+    # to discard that order and spend most of the replay budget on arbitrary
+    # pages. Interleave a rotating exploration stream so every capture remains
+    # eligible, including those with weak or missing URL hints.
     if ordered:
         try:
             rotation_step = max(1, int(os.environ.get("ARQUIVO_REPLAY_MAX_PER_EDITION", "12000")))
         except ValueError:
             rotation_step = 12000
         rotation = (datetime.now().date().toordinal() * rotation_step) % len(ordered)
-        if rotation:
-            ordered = ordered[rotation:] + ordered[:rotation]
-        print(f"[{lang}][Arquivo.pt] Início rotativo da pesquisa: {rotation}/{len(ordered)} candidatos.",
+        from itertools import chain, islice
+        prioritized = ordered
+        ordered, seen_entries = [], set()
+        high = iter(range(len(prioritized)))
+        explore = chain(range(rotation, len(prioritized)), range(rotation))
+        while len(ordered) < len(prioritized):
+            for stream, count in ((high, 3), (explore, 1)):
+                for index in islice(stream, count):
+                    if index not in seen_entries:
+                        seen_entries.add(index)
+                        ordered.append(prioritized[index])
+        print(f"[{lang}][Arquivo.pt] Exploração rotativa: {rotation}/{len(ordered)} candidatos.",
               flush=True)
     print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
           f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
