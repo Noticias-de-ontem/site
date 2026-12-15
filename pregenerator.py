@@ -2401,6 +2401,46 @@ def get_current_portugal_news_context():
     return _CURRENT_CONTEXT_HEADLINES
 
 
+def _has_specific_context_overlap(historical, current):
+    """Require concrete shared terms before asking an independent context reviewer."""
+    generic = {"portugal", "portugues", "portuguesa", "portugueses", "governo", "ministro",
+               "ministra", "pais", "noticia", "ano", "anos", "decisao", "medida", "politica",
+               "publico", "publica", "nacional", "internacional", "atual", "historico"}
+    left = _story_tokens(historical) - generic
+    right = _story_tokens(current) - generic
+    shared = left & right
+    return len(shared) >= 2 and any(len(word) >= 6 for word in shared)
+
+
+def _audit_contextual_pairs(pairs, date_obj, lang):
+    if not pairs:
+        return []
+    records = [{"historical_title": p["title"], "historical_excerpt": p.get("trigger", "")[:700],
+                "current_title": current["title"], "current_excerpt": current.get("summary", "")[:500],
+                "proposed_link": p["relevance_reason"], "phase": p["event_phase"]}
+               for p, current in pairs]
+    prompt = """Independently verify the relationship between each historical and current record.
+Accept only the same specific event or a direct, documented consequence or continuation.
+Both excerpts must establish the specific connection. Shared country, broad theme, emotion,
+or similar wording alone do not establish a connection. Reject invented actors, causal links,
+and phases. Return idx, same_event (boolean), direct_link (boolean), supported (boolean),
+and reason in Portuguese. Return false when the evidence is insufficient."""
+    def valid(row):
+        return (all(type(row.get(k)) is bool for k in ("same_event", "direct_link", "supported"))
+                and _has_text(row, "reason"))
+    try:
+        rows = decisions(nvidia_pool, "conditional_audit", date_obj, lang, prompt, records, valid, 3,
+                         independent=True, allow_unresolved=True)
+    except (RuntimeError, ValueError):
+        return []
+    accepted = []
+    for row in rows:
+        if row["supported"] and (row["same_event"] or row["direct_link"]):
+            suggestion = dict(pairs[row["idx"]][0])
+            suggestion["relevance_reason"] = row["reason"]
+            suggestion["summary"] = row["reason"]
+            accepted.append(suggestion)
+    return accepted
 def generate_archive_contextual_suggestions(date_obj, lang, existing_options=None):
     """Search all locally indexed verified archive articles for live-context matches."""
     current_articles = get_current_portugal_news_context()
@@ -2534,6 +2574,7 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
 
     matches = payload.get("matches", []) if isinstance(payload, dict) else []
     suggestions = []
+    pairs = []
     used_pool = set()
     used_current = set()
     used_events = set()
@@ -2559,6 +2600,9 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
 
         _overlap, source_item, option, title, trigger, summary = shortlist[pool_idx]
         current_article = current_articles[current_idx]
+        if not _has_specific_context_overlap(title + " " + trigger,
+                current_article["title"] + " " + current_article.get("summary", "")):
+            continue
         year = normalize_text(source_item.get("year") or option.get("year", ""))[:4]
         if not year.isdigit():
             continue
@@ -2582,12 +2626,13 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
             "current_context_date_kind": current_article.get("date_kind", ""),
             "source_url": normalize_text(source_item.get("article_url") or option.get("article_url", "")),
         })
+        pairs.append((suggestions[-1], current_article))
         used_pool.add(pool_idx)
         used_current.add(current_idx)
         used_events.add(event_key)
         if len(suggestions) >= 3:
             break
-    return suggestions
+    return _audit_contextual_pairs(pairs, date_obj, lang)
 
 
 def generate_day_suggestions(date_obj, lang, existing_options=None):

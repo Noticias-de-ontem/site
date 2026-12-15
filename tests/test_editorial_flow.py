@@ -270,6 +270,21 @@ class EditorialFlowTests(unittest.TestCase):
                                                 summary="Antigo", caption="Antigo")], [{}], "pt", target)
         self.assertEqual(result[0]["title"], "Título")
 
+    def test_conditional_links_require_specific_shared_evidence(self):
+        self.assertFalse(p._has_specific_context_overlap("Condenação por corrupção na Rússia", "Bem-estar dos portugueses"))
+        self.assertTrue(p._has_specific_context_overlap("Parlamento aprova orçamento regional",
+                                                       "Debate sobre orçamento regional no Parlamento"))
+
+    def test_conditional_audit_rejects_unsupported_links(self):
+        pair = ({"title": "Registo histórico", "trigger": "Fonte", "relevance_reason": "Ligação proposta", "event_phase": "decisão"},
+                {"title": "Notícia atual", "summary": "Fonte atual"})
+        def review(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+            row = dict(idx=0, same_event=False, direct_link=False, supported=True, reason="Tema amplo.")
+            self.assertTrue(valid(row))
+            return [row]
+        with patch.object(p, "decisions", side_effect=review):
+            self.assertEqual(p._audit_contextual_pairs([pair], date(2026, 12, 15), "pt"), [])
+
     def test_relative_time_is_detected_in_historical_copy(self):
         self.assertTrue(p._RELATIVE_TIME_RE.search("O prémio foi anunciado hoje"))
         self.assertFalse(p._RELATIVE_TIME_RE.search("O prémio distinguiu a obra"))
