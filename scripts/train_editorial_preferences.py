@@ -20,7 +20,10 @@ def main():
     content = json.dumps(model, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     if not output.exists() or output.read_text(encoding="utf-8") != content:
         output.write_text(content, encoding="utf-8")
-    print(f"Confirmed positives: {model['positives']}; explicit negatives: {model['negatives']}")
+    print(
+        f"Confirmed positives: {model['positives']}; explicit negatives: {model['negatives']}; "
+        f"semantic vectors: {model.get('semantic_examples', 0)}"
+    )
 
 
 if __name__ == "__main__":
