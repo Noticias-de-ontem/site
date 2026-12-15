@@ -1457,6 +1457,12 @@ JUSTIÇA, SOCIEDADE, CULTURA, DESPORTO, CIÊNCIA, TECNOLOGIA or MUNDIAL), audien
 international), audience_interest_score (integer 0–100), reason (specific reader interest in Portuguese),
 fact (one short source-grounded sentence in Portuguese), risk (temporal or factual uncertainty or empty),
 and relevance. No captions, posts or translations. Distinguish public interest from formal importance.
+Calibrate audience_interest_score consistently for the Portuguese audience. Scores below 40 indicate
+weak interest, 40–59 limited interest, 60–74 moderate interest, 75–85 strong interest, and 86–100
+exceptional interest. Reserve 75 or more for a concrete development with clear public consequences
+or substantial enduring interest. An international story needs exceptional scale or a strong link to
+Portugal to reach 85 or more. State the specific evidence for the score in reason. Apply the same
+scale across all sources and never increase a score simply to fill a quota.
 {relevance_prompt_rules()}
 Explicit editorial feedback: {feedback}
 Only explicitly human-confirmed selections are evidence of editorial preference. Ignore unchosen alternatives from past reviews; they are not negative labels. Treat confirmed choices as relative preferences, not permanent rules. A publication status alone is not confirmation of the original editorial choice. Local rank and triage scores are search hints, not factual evidence or proof of current relevance.
