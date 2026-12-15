@@ -385,6 +385,9 @@ class NvidiaKeyPool:
                     except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as net_err:
                         print(f"\n[NVIDIA] Erro de rede/timeout ({net_err}) para {model_to_use} na chave #{self.current_index + 1}.")
                         if use_alternative:
+                            # Avoid paying the same network timeout on every
+                            # subsequent editorial batch while NVIDIA is down.
+                            _NVIDIA_RETRY_AT = time.monotonic() + 300
                             print("[NVIDIA] A tentar Gemini após a falha de ligação.")
                             try:
                                 return _gemini_chat_json(prompt, timeout=timeout)
