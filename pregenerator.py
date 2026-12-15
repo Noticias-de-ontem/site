@@ -1300,6 +1300,20 @@ def _is_high_quality_candidate(option):
     return audience_interest >= 75
 
 
+def _eligible_for_independent_review(option):
+    """Use a wider preliminary screen before the independent interest decision."""
+    try:
+        interest = float(option.get("audience_interest_score", 0))
+        relevance = option.get("relevance") or {}
+        score, level = float(relevance.get("weighted_score", 0)), int(relevance.get("level", 5))
+    except (TypeError, ValueError, AttributeError):
+        return False
+    if not (0 <= interest <= 100 and 0 <= score <= 100 and 1 <= level <= 5):
+        return False
+    scope = option.get("audience_scope")
+    return ((scope == "portugal" and interest >= 55)
+            or (scope == "international" and interest >= 70 and score >= 65 and level <= 3))
+
 def _has_accidental_english_in_portuguese(option, lang):
     if lang != "pt":
         return False
@@ -1514,7 +1528,7 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
                       source_news_date_verified=True, source_date_evidence=article.get("source_date_evidence", ""),
                       _source_headline=article["title"], _source_context=(article.get("global_context") or article.get("ai_summary") or ""),
                       _risk=row.get("risk", ""), _capture=article.get("archive_capture_at", ""))
-        if (_is_high_quality_candidate(option) and option["source_news_date"] and is_valid_article_url(source)
+        if (_eligible_for_independent_review(option) and option["source_news_date"] and is_valid_article_url(source)
                 and not _history_collides(option, history, date) and not _planned_campaign_spending(option)):
             candidates.append(option)
     return sorted(candidates, key=lambda a: (-a["audience_interest_score"], -a["relevance"]["weighted_score"]))
@@ -1540,7 +1554,9 @@ the time alone is insufficient. Reject it when the source shows no current or la
 Use only that item's evidence. Return idx, edition (copy {current_date.isoformat()} exactly),
 verdict (accept, reject or uncertain), source_match (boolean), current_relevance (boolean),
 independent_interest (integer 0 to 100 for the Portuguese audience) and reason in Portuguese.
-Score the concrete public interest independently of previous rankings. Never reward a story merely to fill the list.
+Score concrete public interest independently of previous rankings. Scores below 60 indicate limited
+interest, 60–74 moderate interest, 75–85 strong interest, and 86–100 exceptional interest.
+International stories need exceptional interest for Portugal. Never reward a story merely to fill the list.
 The calendar check is already complete. All these pages were published on the requested
 day and month, in earlier years. years_before_edition is a positive, precomputed interval.
 Do not recalculate it, classify these publication dates as future dates or compare articles.
@@ -1555,6 +1571,7 @@ Evaluate whether the event itself still matters to a reader on {current_date.iso
                 and row.get("verdict") in ("accept", "reject", "uncertain") and _has_text(row, "reason")
                 and not re.search(r"(?:data de publicaç[ãa]o|ano da (?:notícia|fonte)).{0,85}(?:futur[ao]|posterior|excede)|"
                                   r"ano posterior [àa] data editorial", row["reason"], re.I)
+                and type(row.get("independent_interest")) is int and 0 <= row["independent_interest"] <= 100
                 and all(type(row.get(k)) is bool for k in ("source_match", "current_relevance")))
 
     rows = decisions(nvidia_pool, "audit", current_date, lang, prompt, records, valid,
@@ -1572,7 +1589,9 @@ Evaluate whether the event itself still matters to a reader on {current_date.iso
             if not row:
                 continue
             row = row[0]
-        if row["verdict"] == "accept" and row["source_match"] and row["current_relevance"]:
+        independently_scored = dict(option, audience_interest_score=row.get("independent_interest"))
+        if (row["verdict"] == "accept" and row["source_match"] and row["current_relevance"]
+                and _is_high_quality_candidate(independently_scored)):
             option["current_relevance_rationale"] = row["reason"]
             score = row.get("independent_interest")
             if type(score) is int and 0 <= score <= 100:

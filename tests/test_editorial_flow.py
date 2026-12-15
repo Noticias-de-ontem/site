@@ -152,6 +152,17 @@ class EditorialFlowTests(unittest.TestCase):
         self.assertTrue(p._is_high_quality_candidate(dict(story, audience_scope="international", audience_interest_score=90,
                                                          relevance=dict(weighted_score=85, level=2))))
 
+    def test_preliminary_screen_defers_final_interest_to_independent_review(self):
+        domestic = dict(editorial_tier="high", audience_scope="portugal", audience_interest_score=60,
+                        relevance=dict(weighted_score=40, level=4))
+        self.assertTrue(p._eligible_for_independent_review(domestic))
+        self.assertFalse(p._is_high_quality_candidate(domestic))
+        international = dict(domestic, audience_scope="international", audience_interest_score=75)
+        self.assertFalse(p._eligible_for_independent_review(international))
+        international["relevance"] = dict(weighted_score=70, level=3)
+        self.assertTrue(p._eligible_for_independent_review(international))
+        self.assertFalse(p._is_high_quality_candidate(international))
+
     def test_multiple_sources_for_one_event_only_occupy_one_slot(self):
         first = dict(year="2020", title="Conselho altera regras de acesso aos transportes",
                      summary="O Conselho alargou o acesso aos transportes urbanos a 20 municípios até 2024.")
@@ -233,11 +244,11 @@ class EditorialFlowTests(unittest.TestCase):
         target = date(2026, 12, 11)
         item = dict(_source_headline="Título", _source_context="Fonte", summary="Facto",
                     source_news_date="2025-12-11", source_date_evidence="meta:pubdate",
-                    _risk="", source_profile="example.org")
+                    _risk="", source_profile="example.org", editorial_tier="high", audience_scope="portugal")
         def verify(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
             self.assertEqual(records[0]["years_before_edition"], 1)
             row = dict(verdict="reject", edition="2026-12-11", current_relevance=False,
-                       source_match=True, reason="Ano posterior à data editorial.")
+                       source_match=True, independent_interest=80, reason="Ano posterior à data editorial.")
             self.assertFalse(valid(row))
             self.assertFalse(valid(dict(row, edition="2025-12-11", reason="Fraca relevância.")))
             row.update(verdict="accept", current_relevance=True, reason="Consequência concreta.")
