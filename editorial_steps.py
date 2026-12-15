@@ -273,7 +273,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             break
         # Invalid/omitted items are never scored as weak. Retry in compact
         # groups, then separately for unresolved audit or writing decisions.
-        step = size if not attempt else (1 if independent or attempt == 2 else max(1, size // 4))
+        if not attempt:
+            step = size
+        elif stage == "triage":
+            step = min(12 if attempt == 1 else 6, max(1, size // 2))
+        else:
+            step = 1 if independent or attempt == 2 else max(1, size // 4)
         for start in range(0, len(missing), step):
             ids = missing[start:start + step]
             data = [dict(records[i], idx=j) for j, i in enumerate(ids)]
@@ -406,7 +411,7 @@ evidence, freshness or importance. Do not write posts. Fields: idx, score, reaso
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
-                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 120, 10, 120))
+                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", 24, 10, 120))
     for row in rows:
         prior_scores[_article_identity(selected[row["idx"]])] = {"edition": date.isoformat(), "score": row["score"]}
     if rows:

@@ -87,6 +87,22 @@ class EditorialStepsTests(unittest.TestCase):
             nvidia.assert_called_once()
             sleep.assert_called_once()
 
+    def test_triage_retries_use_compact_batches(self):
+        class IncompletePool:
+            models = ["test"]
+            def __init__(self): self.sizes = []
+            def chat_json(self, prompt, timeout):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.sizes.append(len(rows))
+                if len(self.sizes) == 1: return '{"items":[]}'
+                return json.dumps({"items": [{"idx": r["idx"], "score": 4} for r in rows]})
+        pool = IncompletePool()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            result = decisions(pool, "triage", date(2026, 12, 15), "pt", "rank",
+                               [{"name": str(i)} for i in range(24)], lambda r: r.get("score") == 4, 24)
+        self.assertEqual(len(result), 24)
+        self.assertEqual(pool.sizes, [24, 12, 12])
+
     def test_duplicates_bad_ids_and_omissions_are_never_valid(self):
         rows = [{"idx": 0}, {"idx": 0}, {"idx": 2}, {"idx": True}, {"idx": 5}, {"idx": "1"}]
         self.assertEqual(unique_rows({"items": rows}, range(4), lambda r: True), {2: {"idx": 2}})
