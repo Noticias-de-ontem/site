@@ -1375,8 +1375,14 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
         failures = empty = missing = 0
         print(f"[Arquivo.pt] A recuperar {len(batch)} capturas. "
               f"{len(pending)} páginas já datadas, {processed} capturas já tratadas, {deferred} adiadas.", flush=True)
-        for pos in range(0, len(batch), 100):
-            part = batch[pos:pos + 100]
+        pos = 0
+        while pos < len(batch):
+            if time.monotonic() - replay_started >= time_limit:
+                stop_reason = f"limite de {time_limit} segundos"
+                break
+            # Bound in-flight work to one request per worker. Slow archive
+            # responses must not keep an entire wave alive past the deadline.
+            part = batch[pos:pos + workers]
             pages, attempts = [], []
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 for (key, _), (page, outcome) in zip(part, pool.map(fetch, [a for _, a in part])):
@@ -1396,12 +1402,13 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             print(f"[Arquivo.pt] {pos + len(part)}/{len(batch)} capturas, {len(pending)} páginas do dia, "
                   f"{empty} sem artigo, {missing} indisponíveis (404), {failures} falhas temporárias.", flush=True)
             overloaded = sum(status in ("http_429", "http_503", "ReadTimeout") for _, status, _ in attempts)
-            if overloaded >= max(5, len(part) // 4):
+            if overloaded >= max(1, (len(part) + 1) // 2):
                 workers = max(1, workers // 2)
                 print(f"[Arquivo.pt] {overloaded} pedidos limitados ou demorados. A reduzir para {workers} em simultâneo.")
                 if pos + len(part) < len(batch):
-                    time.sleep(10)
-        print(f"[Arquivo.pt] {len(batch)} novas capturas, {empty} sem conteúdo, {missing} indisponíveis (404), "
+                    time.sleep(min(10, max(0, time_limit - (time.monotonic() - replay_started))))
+            pos += len(part)
+        print(f"[Arquivo.pt] {pos} novas capturas, {empty} sem conteúdo, {missing} indisponíveis (404), "
               f"{failures} falhas temporárias, "
               f"{len(pending)} páginas do dia disponíveis neste lote.")
         if failures == len(batch) and not pending and len(batch) >= 100:
