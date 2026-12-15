@@ -7,7 +7,7 @@ import pregenerator as p
 class ReconsiderationTests(unittest.TestCase):
     def test_reconsideration_remains_an_independent_gate(self):
         day = date(2026, 12, 17)
-        item = dict(_source_headline="Relatório sobre condições de trabalho",
+        item = dict(title="Relatório sobre condições de trabalho", _source_headline="Relatório sobre condições de trabalho",
                     _source_context="Fonte verificada.", summary="Relatório publicado.",
                     source_news_date="2020-12-17", source_date_evidence="Data verificada.",
                     _risk="", source_profile="test", article_url="https://example.org/a")
@@ -21,3 +21,4 @@ class ReconsiderationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
