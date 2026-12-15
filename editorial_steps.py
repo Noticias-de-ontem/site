@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from nvidia_client import _gemini_chat_json
+from nvidia_client import _gemini_chat_json, NvidiaModelError, NvidiaQuotaExceeded
 
 
 LOCAL_EDITORIAL_WEIGHTS = {
@@ -216,7 +216,7 @@ def unique_rows(payload, expected, valid):
 
 
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
-              allow_unresolved=False):
+              allow_unresolved=False, unresolved_indices=None):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     provider = os.getenv("EDITORIAL_AI_PROVIDER", "nvidia").lower()
     secondary = independent and provider == "nvidia" and bool(os.getenv("GEMINI_API_KEY"))
@@ -227,12 +227,20 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     root.mkdir(parents=True, exist_ok=True)
     results, paths = {}, {}
     for idx, record in enumerate(records):
-        path = root / (_digest(record) + ".json")
+        # Ranking hints vary with the size and ordering of a discovery wave.
+        # Cache the editorial judgement by source evidence instead.
+        stable = ({k: v for k, v in record.items() if k not in {
+            "local_editorial_score", "selection_lane", "semantic_match"
+        }} if stage == "triage" else record)
+        path = root / (_digest(stable) + ".json")
+        legacy = root / (_digest(record) + ".json")
         paths[idx] = path
         try:
-            row = json.loads(path.read_text(encoding="utf-8"))
+            row = json.loads((path if path.exists() else legacy).read_text(encoding="utf-8"))
             if isinstance(row, dict) and valid(row):
                 results[idx] = dict(row, idx=idx)
+                if path != legacy and not path.exists():
+                    path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
         except (OSError, ValueError, TypeError):
             continue
     missing = [i for i in range(len(records)) if i not in results]
@@ -265,6 +273,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             except (ValueError, TypeError):
                 print(f"[{stage}] Resposta inválida, a recuperar o lote.")
                 continue
+            except (NvidiaModelError, NvidiaQuotaExceeded, RuntimeError) as exc:
+                # Abort this run on provider failure; completed rows are already
+                # durable and the workflow can resume after the cooldown.
+                raise RuntimeError(f"{stage}: serviço de IA indisponível; progresso guardado.") from exc
             accepted = unique_rows(parsed, range(len(ids)), valid)
             if len(accepted) < len(ids):
                 print(f"[{stage}] {len(ids)-len(accepted)} decisões ausentes, repetidas ou inválidas.")
@@ -280,6 +292,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     if missing and not allow_unresolved:
         raise RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")
     if missing:
+        if unresolved_indices is not None:
+            unresolved_indices.extend(missing)
         unresolved = [records[i] for i in missing]
         print(f"[{stage}] {len(missing)} registo(s) sem decisão após as tentativas; ficam por avaliar, não rejeitados. "
               f"Índices: {', '.join(map(str, missing[:20]))}{'…' if len(missing) > 20 else ''}.")
@@ -369,6 +383,7 @@ evidence, freshness or importance. Do not write posts. Fields: idx, score, reaso
         key=lambda x: (
             -x["score"],
             -float(selected[x["idx"]].get("_local_editorial_rank", {}).get("score", 0)),
+            str(selected[x["idx"]].get("canonical_url") or selected[x["idx"]].get("url") or ""),
         ),
     ):
         item = selected[row["idx"]]

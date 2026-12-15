@@ -1434,7 +1434,7 @@ def _history_collides(option, selected_history, current_date=None):
     return False
 
 
-def _analyse_sources(batch, lang, date, feedback, history):
+def _analyse_sources(batch, lang, date, feedback, history, unresolved_sources=None):
     """Assess documentary evidence and audience interest without writing posts."""
     examples = sorted((e for e in history or [] if e.get("title") and e["date"] < date),
                       key=lambda e: (e["date"], e["slot"]))
@@ -1472,6 +1472,9 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
     def valid(r):
         if type(r.get("eligible")) is not bool or not _has_text(r, "reason"):
             return False
+        score = r.get("audience_interest_score")
+        if type(score) is float and score.is_integer():
+            r["audience_interest_score"] = int(score)
         if r.get("audience_scope") == "portuguese":
             r["audience_scope"] = "portugal"
         return not r["eligible"] or (
@@ -1480,11 +1483,14 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
             and isinstance(r.get("relevance"), dict) and normalize_relevance(r["relevance"]) is not None
         )
 
+    unresolved_indices = []
     rows = decisions(
         nvidia_pool, "analysis", date, lang, prompt, inputs, valid,
         batch_size("PREGENERATOR_ANALYSIS_BATCH_SIZE", 12, 6, 16),
-        allow_unresolved=True,
+        allow_unresolved=True, unresolved_indices=unresolved_indices,
     )
+    if unresolved_sources is not None:
+        unresolved_sources.extend(batch[i] for i in unresolved_indices)
     candidates = []
     for row in rows:
         if not row["eligible"]:
@@ -1498,7 +1504,7 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
                       source_platform=article.get("source_platform", ""), source_profile=article.get("source_profile", ""),
                       source_news_date=_source_publication_date_matches(article, date),
                       source_news_date_verified=True, source_date_evidence=article.get("source_date_evidence", ""),
-                      _source_headline=article["title"], _source_context=article.get("global_context", ""),
+                      _source_headline=article["title"], _source_context=(article.get("global_context") or article.get("ai_summary") or ""),
                       _risk=row.get("risk", ""), _capture=article.get("archive_capture_at", ""))
         if (_is_high_quality_candidate(option) and option["source_news_date"] and is_valid_article_url(source)
                 and not _history_collides(option, history, date) and not _planned_campaign_spending(option)):
@@ -1759,7 +1765,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     if not nvidia_pool.has_keys():
         raise RuntimeError("Sem serviço de IA configurado para a seleção editorial.")
     history = selected_history or []
-    occupied_urls = {o["article_url"] for o in existing_options if o.get("article_url")}
+    occupied_urls = {canonical_article_url(o["article_url"]) for o in existing_options if o.get("article_url")}
     occupied_titles = {_fold_search_token(o["title"]) for o in existing_options if o.get("title")}
     size = batch_size("PREGENERATOR_REVIEW_BATCH_SIZE", 12, 5, 16)
     seen_urls, seen_titles = set(), set()
@@ -1793,7 +1799,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
     # Rank across the whole edition, then spend detailed calls only where
     # needed. Any later wave can contribute the highest-ranked article.
-    queue.sort(key=lambda item: -item.get("_triage_score", 0))
+    queue.sort(key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
     print(f"[Triagem] {len(queue)} decisões para {len(seen_titles)} fontes distintas.")
     start = 0
     discovery = iter(discovery_batches)
@@ -1805,6 +1811,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     analyzed_count = 0
     reviewed_count = 0
     awaiting_independent_review = []
+    unresolved_analysis = []
+    retried_analysis = False
     while True:
         # Keep alternate sources available if the first version fails drafting.
         pool = [drafted.get(a["article_url"], a) for a in _distinct_reports(audited)]
@@ -1844,7 +1852,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     )
                     deferred_candidates = remaining
                     queue.extend(triaged)
-                    queue[start:] = sorted(queue[start:], key=lambda item: -item.get("_triage_score", 0))
+                    queue[start:] = sorted(queue[start:], key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
                     continue
                 if not exhausted:
                     new_pages = next(discovery, None)
@@ -1852,19 +1860,27 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                         exhausted = True
                     else:
                         enqueue(new_pages)
-                        queue[start:] = sorted(queue[start:], key=lambda item: -item.get("_triage_score", 0))
+                        queue[start:] = sorted(queue[start:], key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
                         continue
+                if exhausted and unresolved_analysis and not retried_analysis:
+                    # Invalid model rows remain eligible. Retry them once after
+                    # other candidates have been considered, using the cache.
+                    queue.extend(unresolved_analysis)
+                    unresolved_analysis = []
+                    retried_analysis = True
+                    continue
                 if exhausted and not awaiting_independent_review:
                     break
                 continue
             print(f"[Seleção] {start + 1}–{start + len(batch)}/{len(queue)}; "
                   f"{analyzed_count}/{analysis_budget} análises; {len(pool)} histórias distintas validadas.")
             start += len(batch)
-            available = [a for a in batch if (a.get("source_url") or a.get("url")) not in occupied_urls]
+            available = [a for a in batch if canonical_article_url(a.get("source_url") or a.get("url")) not in occupied_urls]
             if available:
                 analyzed_count += len(available)
                 awaiting_independent_review.extend(
-                    _analyse_sources(available, lang, current_date, feedback_note, history)
+                    _analyse_sources(available, lang, current_date, feedback_note, history,
+                                     unresolved_analysis if not retried_analysis else None)
                 )
             continue
         pending = [o for o in chosen if o["article_url"] not in drafted]
@@ -4523,14 +4539,10 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         if _planned_campaign_spending(cand):
             continue
         url = cand.get("article_url")
-        words = _story_tokens(title)
         if any(
             (url and url == old.get("article_url"))
             or title.casefold() == old["title"].casefold()
             or _same_reported_event(cand, old)
-            or (cand.get("year") == old.get("year")
-                and len(words & _story_tokens(old["title"])) >= 3
-                and len(words & _story_tokens(old["title"])) / max(len(words | _story_tokens(old["title"])), 1) >= 0.5)
             for old in deduped_candidates
         ):
             continue
