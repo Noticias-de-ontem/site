@@ -112,3 +112,23 @@ Nemotron Lightning. Uma configuração explícita de `NVIDIA_MODEL` continua a
 prevalecer. As tentativas incompletas são retomadas a partir dos resultados
 validados guardados. Uma falha temporária do Gemini durante a pausa normal da
 NVIDIA permite aguardar o próximo pedido NVIDIA.
+
+## Revalidação e continuidade
+
+Antes de publicar uma edição nova com evidência, o publicador volta a pedir uma
+revisão independente. Uma falha do fornecedor adia a publicação e regista o motivo.
+A aprovação automática pode recuperar candidatas adicionais do arquivo quando as
+opções apresentadas falham. A recuperação tem um limite de rondas por execução e
+retoma em execuções posteriores. As entradas manuais antigas sem metadados de
+evidência mantêm a compatibilidade anterior.
+
+O índice global de capturas é atualizado pelo workflow `archive_capture_index.yml`.
+A rotação das coleções guarda um cursor e reserva tentativas para fontes em falha.
+A exportação bloqueia checkpoints com cobertura inferior à já publicada. O cache
+do GitHub pode ser removido pelo serviço e a reconstrução pode demorar várias
+execuções. O manifesto declara sempre a cobertura disponível.
+
+As opções novas conservam, quando disponível, um vetor E5 quantizado e identificado
+pela versão do modelo. O treino semanal reutiliza esse vetor sem exigir acesso
+ao computador local. A ausência do vetor permite continuar com os sinais textuais.
+O modelo só influencia a seleção depois de existirem decisões humanas confirmadas.
