@@ -340,6 +340,8 @@ SUBSTANTIVE_ANNIVERSARY_MARKERS = [
 
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
+_RELATIVE_TIME_RE = re.compile(r"\b(?:hoje|ontem|amanh[ãa]|anteontem|agora|nesta semana|esta semana)\b", re.I)
+
 _WEEKDAY_RE = re.compile(
     r"\b(?:segunda-feira|terça-feira|quarta-feira|quinta-feira|sexta-feira|sábado|domingo|"
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
@@ -1682,7 +1684,8 @@ def _draft_selected_once(options, lang, date, *, repair=False):
 Write the review text for these already vetted sources, entirely in European Portuguese.
 Copy the action, scope and legal status accurately. Never make an expired proposal sound pending.
 For institutional acts by former officeholders use the office or institution as the subject.
-No dates, weekdays or years in the copy. Never add unsupported numbers. Do not copy a truncated title.
+No dates, weekdays, years or relative time expressions in the copy. Never add unsupported numbers.
+Do not copy a truncated title.
 Name the subject explicitly and describe the concrete action. A quotation must identify its speaker
 and explain the event. Avoid pronouns or unexplained references that depend on the original article.
 Use normal Portuguese sentence capitalization and the complete names or relevant offices supported
@@ -1730,7 +1733,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
                 or _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft)
                 or _is_stale_or_non_action_story(draft, date) or _planned_campaign_spending(draft)
                 or any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
-                       for k in fields) or not _source_supports_generated_headline(draft)[0]):
+                       or _RELATIVE_TIME_RE.search(draft[k]) for k in fields) or not _source_supports_generated_headline(draft)[0]):
             print(f"[Redação] Texto inválido ou sem suporte: {draft['title'][:70]}")
             continue
         draft["conditional_trigger"] = ""
