@@ -1872,6 +1872,14 @@ def _same_reported_event(a, b):
     if a.get("source_news_date") and a["source_news_date"] == b.get("source_news_date"):
         contexts = [_fold_search_token(item.get("_source_context") or item.get("editorial_source_excerpt")
                                        or item.get("summary", "")) for item in (a, b)]
+        # Syndicated or differently titled reports can quote the same passage.
+        # Compare substantial runs of source words before comparing rewritten copy.
+        words = [context.split() for context in contexts]
+        shingles = [{tuple(w[i:i + 8]) for i in range(len(w) - 7)} for w in words]
+        shared_passages = shingles[0] & shingles[1]
+        if (len(shared_passages) >= 10
+                and len(shared_passages) >= 0.35 * min(map(len, shingles))):
+            return True
         titles = [_story_tokens(item.get("_source_headline") or item.get("source_headline")
                                 or item.get("title", "")) for item in (a, b)]
         # Reports may lead with different consequences of the same formal act.

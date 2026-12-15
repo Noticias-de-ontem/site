@@ -1,0 +1,21 @@
+import unittest
+
+import pregenerator
+
+
+class SharedSourcePassagesTest(unittest.TestCase):
+    def test_differently_titled_reports_with_shared_passage(self):
+        passage = " ".join(f"palavra{i}" for i in range(50))
+        # Source tokens can contain digits, as do dates and quantities in reports.
+        first = dict(year="2020", source_news_date="2020-12-15",
+                     title="Primeiro título", summary="Primeiro resumo",
+                     editorial_source_excerpt="Primeiro início " + passage)
+        second = dict(first, title="Outro título", summary="Outro resumo",
+                      editorial_source_excerpt="Outro início " + passage)
+        self.assertTrue(pregenerator._same_reported_event(first, second))
+        self.assertFalse(pregenerator._same_reported_event(
+            first, dict(second, source_news_date="2020-12-16")))
+
+
+if __name__ == "__main__":
+    unittest.main()
