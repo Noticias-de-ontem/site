@@ -2134,6 +2134,29 @@ def _verify_ai_anniversary_source(candidate, date_obj):
         return False
 
 
+def _distinct_external_suggestions(preferred, candidates):
+    """Keep up to three distinct events, including when the AI is unavailable."""
+    selected = []
+    for candidate in list(preferred) + list(candidates):
+        title = normalize_text(candidate.get("title", ""))
+        tokens = _story_tokens(title)
+        if not title:
+            continue
+        duplicate = False
+        for previous in selected:
+            other = _story_tokens(previous["title"])
+            shared = tokens & other
+            if (title.casefold() == previous["title"].casefold()
+                    or (len(shared) >= 3 and len(shared) / max(1, min(len(tokens), len(other))) >= 0.55)):
+                duplicate = True
+                break
+        if not duplicate:
+            selected.append(candidate)
+        if len(selected) == 3:
+            break
+    return selected
+
+
 def generate_external_day_suggestions(date_obj, lang, existing_options=None, exclude_titles=None):
     """Combine efemérides verificadas da Wikipédia com propostas próprias da IA."""
     feed_url = f"https://{lang}.wikipedia.org/api/rest_v1/feed/onthisday/events/{date_obj:%m/%d}"
@@ -2175,10 +2198,19 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
             "date_source_url": feed_url,
         })
         excluded.add(title.casefold())
-    candidates.sort(key=lambda c: score_nvidia_candidate(
-        {"title": c["title"], "caption": c["summary"], "date": c["year"]}), reverse=True)
+    # The offline fallback uses the same Portuguese audience criteria as
+    # edition selection, with a small secondary signal for salient events.
+    from collections import Counter
+    from editorial_steps import _local_editorial_scores, _words
+    frequency = Counter(word for candidate in candidates for word in set(_words(candidate["title"])))
+    def anniversary_rank(candidate):
+        local = _local_editorial_scores(candidate, frequency, len(candidates), ())
+        secondary = score_nvidia_candidate({"title": candidate["title"], "caption": candidate["summary"],
+                                           "date": candidate["year"]})
+        return local["score"] + max(-5, min(5, secondary / 3))
+    candidates.sort(key=anniversary_rank, reverse=True)
 
-    fallback = candidates[:3]
+    fallback = _distinct_external_suggestions([], candidates)
     if not nvidia_pool.has_keys() or NVIDIA_DISABLED:
         if fallback:
             _record_used_external_titles(lang, [item["title"] for item in fallback])
@@ -2278,19 +2310,8 @@ Titles already used or shown for this date:
         print(f"[pregen] A IA não conseguiu completar as sugestões de {date_obj}; uso as efemérides verificadas: {exc}")
         chosen = fallback
 
-    # A rejected AI proposal can leave an otherwise successful response short.
-    # Complete it from the same verified calendar feed, retaining the AI choices.
-    for candidate in candidates:
-        if len(chosen) >= 3:
-            break
-        if any(candidate["title"].casefold() == old["title"].casefold()
-               or (candidate["year"] == old["year"] and (
-                   candidate["source_url"] == old["source_url"]
-                   or len(_story_tokens(candidate["title"]) & _story_tokens(old["title"])) >= 3))
-               for old in chosen):
-            continue
-        chosen.append(candidate)
-    chosen = chosen[:3]
+    # Fill gaps from the verified feed while avoiding near-identical stories.
+    chosen = _distinct_external_suggestions(chosen, candidates)
     if chosen:
         _record_used_external_titles(lang, [item["title"] for item in chosen])
     return chosen
