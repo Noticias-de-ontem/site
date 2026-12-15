@@ -3,9 +3,11 @@
 import argparse
 import json
 import os
+from contextlib import closing
 from pathlib import Path
 import shutil
 import sqlite3
+from datetime import datetime, timezone
 
 DEFAULT_DATASET = "MaNmAxImO/arquivo-pt-capture-index"
 INDEX_NAME = "archive_capture_state.sqlite"
@@ -24,12 +26,14 @@ def _read_token():
     raise RuntimeError("Define HF_TOKEN no ambiente, no .env local ou nos secrets do GitHub.")
 
 
-def _complete(db_path):
-    with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=30) as db:
+def _complete(db_path, *, require_complete=True):
+    with closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=30)) as db:
         total, complete = db.execute(
             "SELECT count(*),sum(complete) FROM source_files"
         ).fetchone()
-        if not total or total != complete:
+        if not total:
+            raise RuntimeError("O índice de capturas não tem ficheiros de origem.")
+        if require_complete and total != complete:
             raise RuntimeError(f"O inventário ainda está incompleto: {complete or 0}/{total or 0} ficheiros.")
         required = {"captures", "digest_representatives"}
         present = {row[0] for row in db.execute(
@@ -41,34 +45,52 @@ def _complete(db_path):
             for row in db.execute("""SELECT path,size,records,digests,duplicates,invalid,complete
                 FROM source_files""")
         }
-        inventory_path = Path(db_path).parent / "archive_inventory.sqlite"
-        if not inventory_path.is_file():
-            raise RuntimeError(f"Inventário original não encontrado: {inventory_path}")
         expected_records = expected_digests = 0
-        with sqlite3.connect(f"file:{inventory_path}?mode=ro", uri=True, timeout=30) as inventory:
-            inventory_rows = inventory.execute("SELECT path,size,counts FROM inventory")
-            inventory_count = 0
-            for path, size, counts_json in inventory_rows:
-                inventory_count += 1
-                state = source_rows.get(path)
-                if state is None:
-                    raise RuntimeError(f"Ficheiro do inventário ausente no índice: {path}")
-                if state[0] != size or state[5] != 1:
-                    raise RuntimeError(f"Tamanho ou estado divergente para {path}.")
-                counts = json.loads(counts_json or "{}")
-                records = int(counts.get("records", 0))
-                digests = int(counts.get("digest", 0))
-                if (state[1], state[2]) != (records, digests):
-                    raise RuntimeError(
-                        f"Contagem divergente para {path}: índice={state[1]}/{state[2]}, "
-                        f"inventário={records}/{digests}."
-                    )
-                expected_records += records
-                expected_digests += digests
-        if inventory_count != len(source_rows):
-            raise RuntimeError(
-                f"Número de ficheiros divergente: índice={len(source_rows)}, inventário={inventory_count}."
-            )
+        if require_complete:
+            inventory_path = Path(db_path).parent / "archive_inventory.sqlite"
+            if not inventory_path.is_file():
+                raise RuntimeError(f"Inventário original não encontrado: {inventory_path}")
+            with closing(sqlite3.connect(f"file:{inventory_path}?mode=ro", uri=True, timeout=30)) as inventory:
+                inventory_rows = inventory.execute("SELECT path,size,counts FROM inventory")
+                inventory_count = 0
+                for path, size, counts_json in inventory_rows:
+                    inventory_count += 1
+                    state = source_rows.get(path)
+                    if state is None:
+                        raise RuntimeError(f"Ficheiro do inventário ausente no índice: {path}")
+                    if state[0] != size or state[5] != 1:
+                        raise RuntimeError(f"Tamanho ou estado divergente para {path}.")
+                    counts = json.loads(counts_json or "{}")
+                    records = int(counts.get("records", 0))
+                    digests = int(counts.get("digest", 0))
+                    if (state[1], state[2]) != (records, digests):
+                        raise RuntimeError(
+                            f"Contagem divergente para {path}: índice={state[1]}/{state[2]}, "
+                            f"inventário={records}/{digests}."
+                        )
+                    expected_records += records
+                    expected_digests += digests
+            if inventory_count != len(source_rows):
+                raise RuntimeError(
+                    f"Número de ficheiros divergente: índice={len(source_rows)}, inventário={inventory_count}."
+                )
+        else:
+            # A bounded run may publish the checkpoint it has already scanned.
+            # Validate every persisted row so a partial export can never hide a
+            # duplicate offset or a row belonging to an unknown source file.
+            orphan = db.execute(
+                "SELECT count(*) FROM captures c LEFT JOIN source_files s "
+                "ON s.path=c.source_file WHERE s.path IS NULL"
+            ).fetchone()[0]
+            if orphan:
+                raise RuntimeError(f"O índice contém {orphan} capturas sem ficheiro de origem.")
+            mismatch = db.execute(
+                "SELECT s.path FROM source_files s LEFT JOIN captures c "
+                "ON c.source_file=s.path GROUP BY s.path,s.records "
+                "HAVING count(c.source_file) <> s.records LIMIT 1"
+            ).fetchone()
+            if mismatch:
+                raise RuntimeError(f"Contagem parcial inconsistente para {mismatch[0]}.")
 
         capture_count, digest_count, duplicate_count, invalid_count = db.execute("""SELECT
             count(*),sum(digest<>''),sum(processing_state='duplicate'),
@@ -82,9 +104,6 @@ def _complete(db_path):
             "SELECT count(DISTINCT digest) FROM captures WHERE digest<>''"
         ).fetchone()[0]
         checks = {
-            "capturas vs ficheiros": (capture_count, expected_records),
-            "digest vs inventário": (digest_count or 0, expected_digests),
-            "digest vs ficheiros": (_digests or 0, expected_digests),
             "duplicados vs ficheiros": (duplicate_count or 0, source_duplicates or 0),
             "inválidos vs ficheiros": (invalid_count or 0, source_invalid or 0),
             # Invalid captures can still carry a digest. Repeated invalid
@@ -93,13 +112,24 @@ def _complete(db_path):
             # table with the actual number of distinct non-empty digests.
             "representantes de digest": (representative_count, unique_digest_count),
         }
+        if require_complete:
+            checks.update({
+                "capturas vs ficheiros": (capture_count, expected_records),
+                "digest vs inventário": (digest_count or 0, expected_digests),
+                "digest vs ficheiros": (_digests or 0, expected_digests),
+            })
+        else:
+            checks.update({
+                "capturas vs estado": (capture_count, _records or 0),
+                "digest vs estado": (digest_count or 0, _digests or 0),
+            })
         for label, (actual, expected) in checks.items():
             if actual != expected:
                 raise RuntimeError(f"Validação falhou ({label}): índice={actual}, esperado={expected}.")
         return capture_count, duplicate_count or 0, invalid_count or 0
 
 
-def export_parquet(db_path, output_dir):
+def export_parquet(db_path, output_dir, *, allow_incomplete=False):
     import duckdb
 
     db_path = Path(db_path).resolve()
@@ -107,7 +137,12 @@ def export_parquet(db_path, output_dir):
         db_path = db_path / INDEX_NAME
     if not db_path.is_file():
         raise FileNotFoundError(db_path)
-    counts = _complete(db_path)
+    counts = _complete(db_path, require_complete=not allow_incomplete)
+    with closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=30)) as db:
+        source_file_count, complete_file_count = db.execute(
+            "SELECT count(*),sum(complete) FROM source_files"
+        ).fetchone()
+    coverage_complete = bool(source_file_count and source_file_count == (complete_file_count or 0))
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "captures").mkdir(exist_ok=True)
@@ -151,7 +186,25 @@ def export_parquet(db_path, output_dir):
                    digests, duplicates, invalid, complete
             FROM capture_db.main.source_files
         ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)""", [str(output_dir / "manifests" / "source_files.parquet")])
-    print(f"[Export] Capturas: {counts[0]}; repetidas: {counts[1] or 0}; inválidas: {counts[2] or 0}.", flush=True)
+    manifest = {
+        "schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "complete": coverage_complete,
+        "source_files": source_file_count,
+        "complete_source_files": complete_file_count or 0,
+        "captures": counts[0],
+        "duplicates": counts[1] or 0,
+        "invalid": counts[2] or 0,
+        "description": "Índice de todas as capturas processadas até este checkpoint; complete indica cobertura integral dos ficheiros disponíveis.",
+    }
+    # Keep the completeness declaration next to the public partitions. A
+    # resumed workflow can therefore publish a bounded checkpoint without
+    # presenting it as the final inventory.
+    (output_dir / "index_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"[Export] Capturas: {counts[0]}; repetidas: {counts[1] or 0}; inválidas: {counts[2] or 0}; "
+          f"cobertura integral: {'sim' if coverage_complete else 'não'}.", flush=True)
     return output_dir
 
 
@@ -181,8 +234,13 @@ def main():
     parser.add_argument("--output", type=Path, default=Path(r"D:\arquivo_cdxj\capture_index_export"))
     parser.add_argument("--dataset", default=DEFAULT_DATASET)
     parser.add_argument("--upload", action="store_true", help="Publicar o dataset no Hugging Face.")
+    parser.add_argument(
+        "--allow-incomplete",
+        action="store_true",
+        help="Exportar o checkpoint já processado e declarar a cobertura incompleta no manifesto.",
+    )
     args = parser.parse_args()
-    output = export_parquet(args.db, args.output)
+    output = export_parquet(args.db, args.output, allow_incomplete=args.allow_incomplete)
     if args.upload:
         publish(output, args.dataset)
 

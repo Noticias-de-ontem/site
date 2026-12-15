@@ -1378,13 +1378,17 @@ def selected_sources(args):
     remote = discover_remote_collections(args.manifest_url)
     if args.collections:
         wanted = set(args.collections)
-        return [item for item in remote if item["name"] in wanted]
-    if args.collection_regex:
+        selected = [item for item in remote if item["name"] in wanted]
+    elif args.collection_regex:
         pattern = re.compile(args.collection_regex)
-        return [item for item in remote if pattern.search(item["name"])]
-    if args.all_remote:
-        return remote
-    return []
+        selected = [item for item in remote if pattern.search(item["name"])]
+    elif args.all_remote:
+        selected = remote
+    else:
+        return []
+    if args.max_sources:
+        selected = selected[:max(1, int(args.max_sources))]
+    return selected
 
 
 def main():
@@ -1398,6 +1402,11 @@ def main():
     parser.add_argument("--collections", nargs="*", help="Nomes exatos de colecoes remotas, ex: EAWP5.cdxj FAWP60.cdxj.")
     parser.add_argument("--collection-regex", help="Regex para escolher colecoes remotas.")
     parser.add_argument("--all-remote", action="store_true", help="Processa todas as colecoes remotas listadas pelo Arquivo.pt.")
+    parser.add_argument(
+        "--max-sources",
+        type=int,
+        help="Limitar as colecoes remotas desta passagem; o estado permite continuar nas execucoes seguintes.",
+    )
     parser.add_argument("--domains", default=",".join(NEWS_DOMAINS), help="Dominios separados por virgula.")
     parser.add_argument("--force", action="store_true", help="Reprocessa fontes ja marcadas no estado.")
     parser.add_argument("--dry-run", action="store_true", help="Conta candidatos sem escrever ficheiros.")

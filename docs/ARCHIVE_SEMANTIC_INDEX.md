@@ -103,4 +103,13 @@ python -m pip install -r requirements-archive-storage.txt
 python archive_capture_export.py --db D:\arquivo_cdxj --output D:\arquivo_cdxj\capture_index_export --upload
 ```
 
+O workflow [`archive_capture_index.yml`](../.github/workflows/archive_capture_index.yml)
+faz esta atualização progressivamente nos runners gratuitos. Guarda os CDXJ filtrados
+e os checkpoints no cache do GitHub, acompanha um número limitado de coleções remotas
+por execução e retoma as restantes sem depender do computador local. Durante a fase
+inicial pode publicar um checkpoint com `--allow-incomplete`. O ficheiro
+`index_manifest.json` declara quantos ficheiros foram processados e se a cobertura é
+integral. Uma exportação final continua a exigir o inventário completo e todas as
+contagens verificadas.
+
 O exportador exige correspondência do inventário por ficheiro e valida os totais de capturas, digests, duplicados, inválidos e representantes antes de publicar. Mantém os apontadores e offsets e não envia os CDXJ, artigos completos nem fotografias. O campo `page_state` começa como `pending` (ou `duplicate`/`invalid`); só o índice factual de notícias verificado afirma que uma página foi recuperada e tem data original confirmada. A exportação dá persistência durável aos resultados do inventário; a fila progressiva enriquece esse catálogo em separado e a seleção diária nunca espera que o processamento integral termine.

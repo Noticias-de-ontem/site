@@ -1,0 +1,123 @@
+name: Update global archive capture index
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_sources:
+        description: "Número de coleções remotas processadas nesta execução"
+        required: false
+        default: "4"
+        type: string
+      max_files:
+        description: "Número máximo de ficheiros CDXJ indexados nesta execução"
+        required: false
+        default: "40"
+        type: string
+      allow_incomplete:
+        description: "Publicar o checkpoint, identificado como cobertura parcial"
+        required: false
+        default: true
+        type: boolean
+  schedule:
+    - cron: "35 3 * * *"
+
+concurrency:
+  group: archive-capture-index
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_DATASET: MaNmAxImO/arquivo-pt-capture-index
+      PYTHONUNBUFFERED: "1"
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install archive storage dependencies
+        run: python -m pip install -r requirements-archive-storage.txt
+
+      - name: Restore resumable CDXJ and capture state
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            arquivo_cdxj
+            arquivo_cdxj_state.json
+          key: archive-cdxj-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            archive-cdxj-${{ github.ref_name }}-
+
+      - name: Guard against a state-only cache miss
+        shell: bash
+        run: |
+          if ! find arquivo_cdxj -type f -name '*.cdxj' -print -quit 2>/dev/null | grep -q .; then
+            echo "Não há CDXJ local para acompanhar o estado guardado; a iniciar uma reconstrução segura."
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("arquivo_cdxj_state.json")
+          state = {"processed": {}, "in_progress": {}, "failed": {}, "skipped": {}, "schema_version": 2}
+          if path.is_file():
+              try:
+                  old = json.loads(path.read_text(encoding="utf-8"))
+                  state["schema_version"] = old.get("schema_version", 2)
+              except (OSError, ValueError):
+                  pass
+          path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+
+      - name: Fetch the next remote CDXJ collections
+        timeout-minutes: 300
+        env:
+          MAX_SOURCES: ${{ inputs.max_sources || '4' }}
+        run: >-
+          python -u build_arquivo_cdxj_index.py
+          --start-year 1996
+          --end-year "$(date -u +%Y)"
+          --output-dir arquivo_cdxj
+          --state-file arquivo_cdxj_state.json
+          --all-remote
+          --max-sources "$MAX_SOURCES"
+
+      - name: Update the capture inventory
+        run: python -u archive_inventory.py arquivo_cdxj --workers 1
+
+      - name: Update the global digest index
+        env:
+          MAX_FILES: ${{ inputs.max_files || '40' }}
+        run: >-
+          python -u archive_digest_index.py
+          --root arquivo_cdxj
+          --max-files "$MAX_FILES"
+
+      - name: Export and publish the resumable checkpoint
+        env:
+          ALLOW_INCOMPLETE: ${{ inputs.allow_incomplete || 'true' }}
+        run: |
+          export_dir="$RUNNER_TEMP/archive-capture-index"
+          rm -rf "$export_dir"
+          args=(--db arquivo_cdxj --output "$export_dir" --dataset "$HF_DATASET" --upload)
+          if [ "$ALLOW_INCOMPLETE" = "true" ]; then args+=(--allow-incomplete); fi
+          python -u archive_capture_export.py "${args[@]}"
+
+      - name: Save resumable CDXJ and capture state
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            arquivo_cdxj
+            arquivo_cdxj_state.json
+          key: archive-cdxj-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
