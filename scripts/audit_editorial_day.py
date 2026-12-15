@@ -8,6 +8,8 @@ from pathlib import Path
 
 from summarize_shadow_approval import summarize
 
+EDITORIAL_PIPELINE_VERSION = "2026-12-15.1"
+
 
 def audit_day(posts, target):
     entries = [post for post in posts if isinstance(post, dict)
@@ -20,6 +22,9 @@ def audit_day(posts, target):
     for post in entries:
         slot = int(post.get("slot", 0) or 0)
         by_slot[slot].append(post)
+        if (str(post.get("status", "pending")).lower() == "pending"
+                and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION):
+            issues.append(f"slot_{slot}_uses_an_outdated_editorial_pipeline")
         options = post.get("options") or []
         if len(options) != 5:
             issues.append(f"slot_{slot}_has_{len(options)}_options")

@@ -4818,7 +4818,9 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
         day_changed = False
         day_suggestions = []
         day_entries = [p for p in pending_posts if p.get("lang") == lang and p.get("date") == date_str]
-        for sibling in day_entries:
+        current_entries = [p for p in day_entries
+                           if p.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION]
+        for sibling in current_entries:
             for suggestion in sibling.get("external_suggestions") or []:
                 if (
                     suggestion.get("date_source_url")
@@ -4829,12 +4831,12 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
         # Avoid external/GDELT calls while both slots are missing or the
         # historical candidate set failed its editorial/date gates.
         has_reviewable_options = any(
-            len(p.get("options") or []) >= 5 for p in day_entries
+            len(p.get("options") or []) >= 5 for p in current_entries
         )
         if (has_reviewable_options and len(day_suggestions) < 3
                 and not any(s.get("suggestion_type") == "contextual" for s in day_suggestions)):
             day_suggestions.extend(generate_archive_contextual_suggestions(
-                current_date, lang, [o for p in day_entries for o in p.get("options") or []]
+                current_date, lang, [o for p in current_entries for o in p.get("options") or []]
             ))
         for slot in (1, 2):
             post_id = f"{lang}_{date_str}_{slot}"
@@ -4846,6 +4848,9 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
                 incomplete.append((post_id, "slot em falta"))
                 continue
             if str(entry.get("status", "pending")).lower() != "pending":
+                continue
+            if entry.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION:
+                incomplete.append((post_id, "versão editorial desatualizada"))
                 continue
             entry_changed = False
             # First complete the core historical options. External suggestions
@@ -4874,7 +4879,7 @@ def complete_interval_entries(pending_posts, lang, start_date, end_date, source_
                 entry_changed = True
             if len(suggestions) < 3:
                 fresh = generate_day_suggestions(
-                    current_date, lang, [o for p in day_entries for o in p.get("options") or []]
+                    current_date, lang, [o for p in current_entries for o in p.get("options") or []]
                 )
                 for sug in fresh:
                     if len(suggestions) >= 3:
@@ -5171,7 +5176,12 @@ def main():
     if interval_mode:
         print("=== STARTING PREGENERATOR INTERVAL MODE ===")
         interval_lang = args.lang
-        record_interval_review_attempt(interval_lang, start_date)
+        interval_days = []
+        target_day = start_date
+        while target_day <= end_date:
+            interval_days.append(target_day)
+            record_interval_review_attempt(interval_lang, target_day)
+            target_day += timedelta(days=1)
         new_entries_added, interval_focus_month = generate_pending_posts_for_interval(
             pending_posts,
             interval_lang,
@@ -5189,14 +5199,17 @@ def main():
             source_mode=args.source_mode,
         )
 
-        retry_state = record_interval_review_attempt(
-            interval_lang, start_date, incomplete=incomplete,
-        )
-        if retry_state and retry_state.get("status") == "manual_attention":
-            print(
-                f"[COMPLETUDE] {start_date.isoformat()} permanece incompleto após "
-                f"{retry_state['attempts']} tentativas; mantém-se na fila automática."
+        for target_day in interval_days:
+            prefix = f"{interval_lang}_{target_day.isoformat()}_"
+            day_incomplete = [item for item in incomplete if str(item[0]).startswith(prefix)]
+            retry_state = record_interval_review_attempt(
+                interval_lang, target_day, incomplete=day_incomplete,
             )
+            if retry_state and retry_state.get("status") == "manual_attention":
+                print(
+                    f"[COMPLETUDE] {target_day.isoformat()} permanece incompleto após "
+                    f"{retry_state['attempts']} tentativas; mantém-se na fila automática."
+                )
 
         if new_entries_added or topped_up:
             save_json(PENDING_POSTS_FILE, pending_posts)
