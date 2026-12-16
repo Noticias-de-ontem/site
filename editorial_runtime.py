@@ -13,9 +13,9 @@ CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(
 
 
 class ProviderFailure(RuntimeError):
-    def __init__(self, kind, retry_at=0):
+    def __init__(self, kind, retry_at=0, status=None):
         super().__init__(kind)
-        self.kind, self.retry_at = kind, retry_at
+        self.kind, self.retry_at, self.status = kind, retry_at, status
 
 
 def failure_kind(status, body=""):
@@ -165,8 +165,9 @@ class EditorialRuntime:
             wait_for(entry) if wait_for(entry) > 15 else 0,
             bool(preferred) and entry.split(":", 1)[0] != preferred))
         last = ProviderFailure("no_available_provider")
-        for _ in range(CONFIG["attempts"]):
+        for attempt in range(CONFIG["attempts"]):
             attempted = False
+            retry_times = []
             for entry in models:
                 provider, model = entry.split(":", 1)
                 if provider == "cloudflare" and not cloudflare_enabled():
@@ -247,10 +248,21 @@ class EditorialRuntime:
                          "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
                 state["retry_at"] = self.clock() + max(delay, last.retry_at)
                 state["last_kind"] = last.kind
-                self.state["events"].append({"stage": stage, "model": entry, "result": last.kind})
+                event = {"stage": stage, "model": entry, "result": last.kind}
+                if last.status is not None:
+                    event["http_status"] = last.status
+                self.state["events"].append(event)
+                if last.kind in {"temporary", "rate_limit", "invalid_json"}:
+                    retry_times.append(state["retry_at"])
                 self.save()
-            if not attempted:
+            if attempt + 1 >= CONFIG["attempts"] or not attempted or not retry_times:
                 break
+            wait = max(0, min(retry_times) - self.clock())
+            # Brief transient failures can recover during this run. Longer
+            # limits are left for the next scheduled recovery.
+            if wait > 60 or time.monotonic() + wait >= self.deadline:
+                break
+            time.sleep(wait)
         raise last
 
     @staticmethod
@@ -290,7 +302,7 @@ class EditorialRuntime:
                 retry = float(response.headers.get("Retry-After", 0))
             except ValueError:
                 retry = 0
-            raise ProviderFailure(failure_kind(response.status_code, response.text), retry)
+            raise ProviderFailure(failure_kind(response.status_code, response.text), retry, response.status_code)
         data = response.json()
         if provider == "gemini":
             return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"] if not p.get("thought"))

@@ -196,6 +196,24 @@ def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):
     assert runner.shared["gemini_hydrogen_requests"] == 1
 
 
+def test_transient_failure_retries_after_short_backoff(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:gemini-4-hydrogen"])
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    clock = [100.0]
+    monkeypatch.setattr(runtime.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path, clock=lambda: clock[0])
+    calls = []
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        if len(calls) == 1:
+            raise runtime.ProviderFailure("temporary", status=503)
+        return "{}"
+    assert runner.request("analysis", "prompt", Pool(), send) == "{}"
+    assert len(calls) == 2
+    assert runner.state["events"][0]["http_status"] == 503
+
+
 def test_gemini_hydrogen_configuration_and_thought_filtering(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     class Response:
