@@ -2,9 +2,20 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 import pregenerator as p
+from editorial_copy_rules import needs_day_quality_refresh
+from scripts.select_editorial_day import select
 
 
 class ReconsiderationTests(unittest.TestCase):
+    def test_quality_refresh_never_changes_approved_posts(self):
+        invalid = {"date": "2026-12-17", "status": "pending", "lang": "pt",
+                   "options": [{"title": "Tema sobre uma medida"}]}
+        day = date(2026, 12, 17)
+        self.assertTrue(needs_day_quality_refresh([invalid]))
+        self.assertEqual(select([invalid], {day: {"status": "ready"}}, day), day)
+        approved = dict(invalid, status="approved")
+        self.assertFalse(needs_day_quality_refresh([approved]))
+
     def test_strong_second_score_cannot_promote_a_weak_first_score(self):
         day = date(2026, 12, 17)
         item = dict(title="Medida pública", _source_headline="Medida pública",

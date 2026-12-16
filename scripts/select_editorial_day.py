@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT))
+from editorial_copy_rules import needs_day_quality_refresh
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
 
@@ -35,6 +37,12 @@ def select(posts, states, today, recovery=False):
                         and states.get(date.fromisoformat(p["date"]), {}).get("status") != "attention_required"})
     if requested:
         return requested[0]
+    for day, state in sorted(states.items()):
+        if today <= day < end and state.get("status") == "ready":
+            edition = [post for post in posts if post.get("date") == str(day)
+                       and post.get("lang", "pt") == "pt"]
+            if edition and needs_day_quality_refresh(edition):
+                return day
     candidates = list(posts)
     for day, state in states.items():
         if today <= day < end and state.get("status") in {"recovery_pending", "attention_required"}:

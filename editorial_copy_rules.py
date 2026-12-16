@@ -41,3 +41,23 @@ def reviewed_interest_tier(option):
     lower_floor = 60 if scope == "portugal" else 75
     expected = "high" if score >= high_floor else "lower_relevance" if score >= lower_floor else None
     return expected if option.get("editorial_tier") == expected else None
+
+
+def needs_quality_refresh(post):
+    """Only pending drafts can be refreshed automatically."""
+    if str(post.get("status", "pending")).lower() != "pending":
+        return False
+    options = post.get("options") or []
+    return (len(options) != 5 or len(post.get("external_suggestions") or []) != 3
+            or any(not isinstance(option, dict) or not specific_headline(option.get("title"))
+                   or not reviewed_interest_tier(option) for option in options))
+
+
+def needs_day_quality_refresh(posts):
+    pending = [post for post in posts if str(post.get("status", "pending")).lower() == "pending"]
+    if any(needs_quality_refresh(post) for post in pending):
+        return True
+    if len(pending) == 2:
+        return sum(reviewed_interest_tier(option) == "high" for post in pending
+                   for option in post.get("options", [])) < 8
+    return False

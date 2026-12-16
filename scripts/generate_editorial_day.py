@@ -36,7 +36,7 @@ def main():
     from pregenerator import (FIRST_EDITION, generate_pending_posts_for_interval,
                               regenerate_marked_posts, refresh_marked_post_images)
     from editorial_runtime import get_runtime, ProviderFailure, run_seconds
-    from editorial_copy_rules import reviewed_interest_tier, specific_headline
+    from editorial_copy_rules import needs_day_quality_refresh
     from audit_editorial_day import audit_day
     if day < FIRST_EDITION:
         parser.error("Data anterior ao lançamento.")
@@ -74,13 +74,10 @@ def main():
                     state["error"] = "requested_refresh_incomplete"
                     break
                 # The existing generator preserves approved/published slots.
-                for post in targets:
-                    if (post.get("status", "pending") == "pending"
-                            and (len(post.get("options") or []) != 5
-                                 or len(post.get("external_suggestions") or []) != 3
-                                 or any(not specific_headline(o.get("title")) or not reviewed_interest_tier(o)
-                                        for o in post.get("options") or []))):
-                        post.pop("editorial_pipeline_version", None)
+                if needs_day_quality_refresh(targets):
+                    for post in targets:
+                        if post.get("status", "pending") == "pending":
+                            post.pop("editorial_pipeline_version", None)
                 generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")
                 report = audit_day(posts, day, project_root=ROOT)
                 state["audit"] = report
