@@ -221,8 +221,14 @@ class EditorialRuntime:
             wait_for(entry) if wait_for(entry) > 15 else 0,
             bool(preferred) and entry.split(":", 1)[0] != preferred))
         last = ProviderFailure("no_available_provider")
+        # A depleted fallback must not hide a different model's temporary
+        # outage. Preserve the most useful recovery reason across providers.
+        priority = {"no_available_provider": 0, "budget_exhausted": 1, "model_unavailable": 2,
+                    "daily_quota": 3, "credentials": 4, "invalid_request": 4,
+                    "temporary": 5, "rate_limit": 5, "invalid_json": 5}
         for attempt in range(CONFIG["attempts"]):
             retry_times = []
+            failures = []
             for entry in models:
                 provider, model = entry.split(":", 1)
                 if provider == "cloudflare" and not cloudflare_enabled():
@@ -239,12 +245,6 @@ class EditorialRuntime:
                     # uses the explicitly free-only Gemma model by default.
                     continue
                 state = self.state["providers"].setdefault(entry, {})
-                if state.get("retry_at", 0) > self.clock():
-                    last = ProviderFailure(state.get("last_kind", "rate_limit"),
-                                           state["retry_at"] - self.clock())
-                    if last.kind in {"temporary", "rate_limit", "invalid_json"} and last.retry_at <= 60:
-                        retry_times.append(state["retry_at"])
-                    continue
                 if time.monotonic() >= self.deadline:
                     self.save()
                     raise ProviderFailure("budget_exhausted")
@@ -256,26 +256,33 @@ class EditorialRuntime:
                         continue
                     if (self.shared["cloudflare_neurons_reserved"] + reservation
                             > CONFIG["max_cloudflare_neurons_per_day"]):
-                        last = ProviderFailure("budget_exhausted")
+                        failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "gemini" and model == "gemini-4-hydrogen":
                     if self.shared["gemini_hydrogen_requests"] >= CONFIG["max_gemini_hydrogen_requests_per_day"]:
-                        last = ProviderFailure("budget_exhausted")
+                        failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "gemini" and model in GEMMA_MODELS:
                     if (self.shared["gemma_requests"] >= CONFIG["max_gemma_requests_per_day"]
                             or self.shared["gemma_model_requests"].get(model, 0)
                             >= CONFIG["max_gemma_model_requests_per_day"]):
-                        last = ProviderFailure("budget_exhausted")
+                        failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]
                       - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"]
                       >= CONFIG["max_requests_per_day"]):
-                    last = ProviderFailure("budget_exhausted")
+                    failures.append(ProviderFailure("budget_exhausted"))
                     continue
                 elif (self.shared["provider_requests"].get(provider, 0)
                       >= CONFIG["provider_daily_request_limits"].get(provider, 0)):
-                    last = ProviderFailure("budget_exhausted")
+                    failures.append(ProviderFailure("budget_exhausted"))
+                    continue
+                if state.get("retry_at", 0) > self.clock():
+                    last = ProviderFailure(state.get("last_kind", "rate_limit"),
+                                           state["retry_at"] - self.clock())
+                    failures.append(last)
+                    if last.kind in {"temporary", "rate_limit", "invalid_json"} and last.retry_at <= 60:
+                        retry_times.append(state["retry_at"])
                     continue
                 provider_state = self.state["providers"].setdefault("provider:" + provider, {})
                 wait = max(0, state.get("next_at", 0) - self.clock(),
@@ -329,12 +336,15 @@ class EditorialRuntime:
                 state["retry_at"] = self.clock() + max(delay, last.retry_at)
                 state["last_kind"] = last.kind
                 event = {"stage": stage, "model": entry, "result": last.kind}
+                failures.append(last)
                 if last.status is not None:
                     event["http_status"] = last.status
                 self.state["events"].append(event)
                 if last.kind in {"temporary", "rate_limit", "invalid_json"}:
                     retry_times.append(state["retry_at"])
                 self.save()
+            last = max(failures, key=lambda failure: (priority.get(failure.kind, 0), -failure.retry_at),
+                       default=ProviderFailure("no_available_provider"))
             short_rate_limit = last.kind == "rate_limit" and last.retry_at <= 60
             if ((not retry_transient and not short_rate_limit)
                     or attempt + 1 >= CONFIG["attempts"] or not retry_times):

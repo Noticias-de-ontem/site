@@ -2459,14 +2459,16 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
                 and _has_text(row, "reason"))
 
     accepted = []
-    for start in range(0, len(candidates), 6):
-        batch = candidates[start:start + 6]
+    for start in range(0, len(candidates), 3):
+        batch = candidates[start:start + 3]
         records = [{key: item.get(key, "") for key in
                     ("title", "summary", "historical_date", "source_url", "date_source_url")}
                    for item in batch]
+        unresolved = []
         try:
             rows = decisions(nvidia_pool, "anniversary_audit", date_obj, lang, prompt,
-                             records, valid, 6, independent=True, allow_unresolved=True)
+                             records, valid, 3, independent=True, allow_unresolved=True,
+                             unresolved_indices=unresolved, defer_provider_failure=True)
         except (RuntimeError, ValueError):
             if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
                 raise
@@ -2476,7 +2478,7 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
             if row["source_match"] and row["interest"] >= floor:
                 accepted.append(dict(batch[row["idx"]], editorial_interest=row["interest"],
                                      relevance_reason=row["reason"]))
-        if len(accepted) >= 3:
+        if len(_distinct_external_suggestions(accepted, [])) >= 3 or unresolved:
             break
     return _distinct_external_suggestions(accepted, [])
 
@@ -2577,7 +2579,22 @@ Titles already used or shown for this date:
     try:
         if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
             from editorial_runtime import get_runtime
-            response = get_runtime(date_obj).request("suggestions", prompt, nvidia_pool)
+            proposal_key = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+            proposal_path = (Path("temp_pregen/editorial_batches") / str(date_obj)
+                             / "external_proposals" / (proposal_key + ".json"))
+            try:
+                response = proposal_path.read_text(encoding="utf-8")
+                cached = json.loads(response)
+                if not isinstance(cached, dict) or not all(
+                        isinstance(cached.get(key), list) for key in ("wikipedia_indices", "ai_suggestions")):
+                    raise ValueError("Invalid cached proposals")
+            except (OSError, ValueError, TypeError):
+                response = get_runtime(date_obj).request("suggestions", prompt, nvidia_pool)
+                proposed = json.loads(response or "{}")
+                if isinstance(proposed, dict) and all(
+                        isinstance(proposed.get(key), list) for key in ("wikipedia_indices", "ai_suggestions")):
+                    proposal_path.parent.mkdir(parents=True, exist_ok=True)
+                    proposal_path.write_text(response, encoding="utf-8")
         else:
             response = nvidia_pool.chat_json(prompt, timeout=150)
         payload = json.loads(response or "{}")

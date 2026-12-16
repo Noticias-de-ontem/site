@@ -227,6 +227,23 @@ def test_gemma_free_model_has_bounded_separate_budget(tmp_path, monkeypatch):
         runner.request("analysis", "prompt", Pool(), lambda *args: "{}")
 
 
+def test_temporary_outage_is_not_hidden_by_an_exhausted_fallback(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis",
+                        ["gemini:gemma-4-31b-it", "gemini:" + runtime.GEMMA_MODEL])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    runner.shared["gemma_model_requests"][runtime.GEMMA_MODEL] = runtime.CONFIG["max_gemma_model_requests_per_day"]
+    runner.shared["gemma_requests"] = runtime.CONFIG["max_gemma_model_requests_per_day"]
+
+    def unavailable(*args):
+        raise runtime.ProviderFailure("temporary", status=503)
+
+    with pytest.raises(runtime.ProviderFailure, match="temporary") as error:
+        runner.request("analysis", "prompt", Pool(), unavailable, retry_transient=False)
+    assert error.value.retry_at >= 30
+
+
 def test_production_vision_uses_free_only_model(monkeypatch):
     from gemini_vision import _active_models
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
