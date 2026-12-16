@@ -7,9 +7,10 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from archive_capture_export import _complete, export_parquet, manifest_regresses
+from archive_capture_export import _complete, export_parquet, manifest_regresses, prepare_append_only_export
 from archive_digest_index import INDEX_NAME, build
 from archive_inventory import inventory
+from archive_progressive_enrichment import _select_due
 from build_arquivo_cdxj_index import selected_sources
 
 
@@ -109,6 +110,43 @@ class CaptureIndexExportTests(unittest.TestCase):
         self.assertFalse(manifest_regresses(
             {"source_files": 10, "complete_source_files": 8, "captures": 200}, remote
         ))
+
+    def test_upload_staging_never_reuses_legacy_partition_names(self):
+        with tempfile.TemporaryDirectory() as work:
+            root, stage = Path(work) / "export", Path(work) / "stage"
+            partition = root / "captures" / "source_day=01-01"
+            partition.mkdir(parents=True)
+            (partition / "data_0.parquet").write_bytes(b"first")
+            (partition / "data_1.parquet").write_bytes(b"second")
+            manifests = root / "manifests"
+            manifests.mkdir()
+            (manifests / "source_files.parquet").write_bytes(b"inventory")
+            (root / "index_manifest.json").write_text('{"captures": 2}', encoding="utf-8")
+            prepare_append_only_export(root, stage)
+            files = list((stage / "captures" / "source_day=01-01").glob("*.parquet"))
+            self.assertEqual(len(files), 2)
+            self.assertTrue(all(path.name.startswith("part-") for path in files))
+            self.assertFalse((stage / "manifests" / "source_files.parquet").exists())
+            manifest = json.loads((stage / "index_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["publication_mode"], "append_only")
+            self.assertTrue((stage / manifest["source_files_manifest"]).is_file())
+            self.assertTrue((partition / "data_0.parquet").is_file())
+
+    def test_progressive_replay_deduplicates_append_only_representatives(self):
+        try:
+            import duckdb
+        except ImportError:
+            self.skipTest("Parquet dependency is not installed")
+        with tempfile.TemporaryDirectory() as work, duckdb.connect() as db:
+            path = Path(work) / "representatives.parquet"
+            db.execute("""CREATE TABLE reps AS SELECT 'digest' AS digest,
+                '2016/01-01.cdxj' AS source_file, 1::BIGINT AS byte_offset,
+                '20160101000000' AS captured_at, 'https://publico.pt/a' AS url,
+                'text/html' AS mime""")
+            db.execute("COPY reps TO '" + str(path).replace("'", "''") + "' (FORMAT PARQUET)")
+            rows, more, _ = _select_due(db, [str(path), str(path)], [], 1, 100)
+            self.assertEqual(len(rows), 1)
+            self.assertFalse(more)
 
     def test_failed_sources_share_a_bounded_pass_with_fresh_sources(self):
         args = Namespace(

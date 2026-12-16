@@ -1,6 +1,7 @@
 """Export the global CDXJ capture index as bounded, partitioned Parquet."""
 
 import argparse
+import hashlib
 import json
 import os
 from contextlib import closing
@@ -303,6 +304,40 @@ def _remote_manifest(dataset, token):
         raise RuntimeError(f"Manifesto remoto inválido: {exc}") from exc
 
 
+def prepare_append_only_export(output_dir, stage_dir):
+    """Stage content-addressed partitions without replacing legacy HF files."""
+    output_dir, stage_dir = Path(output_dir), Path(stage_dir)
+    manifest = json.loads((output_dir / "index_manifest.json").read_text(encoding="utf-8"))
+
+    def stage_file(source, relative):
+        target = stage_dir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            return
+        try:
+            os.link(source, target)
+        except OSError:
+            shutil.copyfile(source, target)
+
+    def file_hash(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    for folder in ("captures", "digest_representatives", "publication_hints"):
+        for source in sorted((output_dir / folder).rglob("*.parquet")):
+            relative = source.relative_to(output_dir)
+            stage_file(source, relative.parent / ("part-" + file_hash(source) + ".parquet"))
+    source_files = output_dir / "manifests" / "source_files.parquet"
+    if source_files.is_file():
+        relative = Path("manifests") / "checkpoints" / (file_hash(source_files) + ".parquet")
+        stage_file(source_files, relative)
+        manifest["source_files_manifest"] = relative.as_posix()
+    manifest["publication_mode"] = "append_only"
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    (stage_dir / "index_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def publish(output_dir, dataset=DEFAULT_DATASET):
     from huggingface_hub import HfApi
 
@@ -310,7 +345,6 @@ def publish(output_dir, dataset=DEFAULT_DATASET):
     card = Path(__file__).parent / "docs" / "HF_CAPTURE_INDEX_CARD.md"
     if not card.is_file():
         raise FileNotFoundError(card)
-    shutil.copyfile(card, output_dir / "README.md")
     token = _read_token()
     manifest_path = output_dir / "index_manifest.json"
     if not manifest_path.is_file():
@@ -324,12 +358,13 @@ def publish(output_dir, dataset=DEFAULT_DATASET):
         )
     api = HfApi(token=token)
     api.create_repo(repo_id=dataset, repo_type="dataset", private=False, exist_ok=True)
-    api.upload_folder(
-        repo_id=dataset,
-        repo_type="dataset",
-        folder_path=str(output_dir),
-        ignore_patterns=[".cache/**"],
-    )
+    # Existing datasets can predate the manifest. Legacy data_0.parquet names
+    # must never be overwritten by a partial checkpoint with different rows.
+    with tempfile.TemporaryDirectory(prefix="capture-upload-", dir=output_dir.parent) as temp:
+        stage = Path(temp)
+        prepare_append_only_export(output_dir, stage)
+        shutil.copyfile(card, stage / "README.md")
+        api.upload_folder(repo_id=dataset, repo_type="dataset", folder_path=str(stage))
     print(f"[Hugging Face] Índice público publicado em {dataset}.", flush=True)
 
 

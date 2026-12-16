@@ -396,7 +396,11 @@ def _prepare_latest_state(con, state_paths):
 
 def _select_due(con, rep_paths, state_paths, limit, now):
     reps = ", ".join(_quote(path) for path in rep_paths)
-    source = f"read_parquet([{reps}])"
+    # Append-only capture checkpoints can contain the same digest in several
+    # immutable shards. Replay each digest once before applying the run limit.
+    source = (f"(SELECT * FROM read_parquet([{reps}]) "
+              "QUALIFY row_number() OVER (PARTITION BY digest "
+              "ORDER BY captured_at, source_file, byte_offset) = 1)")
     has_state = _prepare_latest_state(con, state_paths)
     state_join = "LEFT JOIN latest_state AS s ON s.digest=r.digest" if has_state else ""
     where = (

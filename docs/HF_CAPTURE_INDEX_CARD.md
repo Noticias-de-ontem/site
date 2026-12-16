@@ -20,7 +20,16 @@ republishing the CDXJ records themselves.
   source file, byte offset, capture timestamp, URL, digest, MIME type, digest
   state, and page-processing state. The year remains a column for filtering.
 - `digest_representatives/prefix=.../*.parquet`: one representative capture
-  per distinct non-empty CDXJ content digest.
+  per distinct non-empty CDXJ content digest in each checkpoint. Readers
+  deduplicate digests across immutable checkpoints.
+- `publication_hints/route_day=MM-DD/*.parquet`: URL date hints for captures
+  filed under a different day. These hints require independent page-date verification.
+- `manifests/checkpoints/*.parquet`: immutable source-file inventories referenced
+  by `index_manifest.json` when the export uses append-only publication.
+
+New capture, representative and hint partitions use content-addressed names.
+Older partition names remain readable. The root manifest describes the latest
+export checkpoint, while the stored partitions retain earlier captures.
 - `processing_state/prefix=XX/part=*.parquet`: immutable, resumable replay
   outcomes for digest representatives processed by the progressive enrichment
   workflow. Legacy `processing_state/prefix=XX.parquet` shards remain readable.
