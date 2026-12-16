@@ -1,6 +1,8 @@
 {
   "date": "2026-12-17",
   "version": 1,
-  "status": "in_progress",
-  "stage": "discovery"
+  "status": "recovery_pending",
+  "stage": "discovery",
+  "error": "cancelled_for_quality_fix",
+  "retry_after": "2026-12-16T09:38:53.470667+00:00"
 }
