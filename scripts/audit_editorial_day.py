@@ -248,9 +248,13 @@ def audit_day(posts, target, *, project_root=None):
                                       or interest_tiers.count("lower_relevance") > 2):
         issues.append("day_has_insufficient_high_interest_options")
     for post in entries:
-        count = len(post.get("external_suggestions") or [])
+        suggestions = post.get("external_suggestions") or []
+        count = len(suggestions)
         if count != 3:
             issues.append(f"slot_{post.get('slot')}_has_{count}_external_suggestions")
+        if any(isinstance(item, dict) and item.get("suggestion_type") == "contextual"
+               and not item.get("context_evidence") for item in suggestions):
+            warnings.append(f"slot_{post.get('slot')}_legacy_context_needs_verification")
 
     return {
         "target_date": target.isoformat(),

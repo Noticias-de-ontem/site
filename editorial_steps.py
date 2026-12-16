@@ -344,9 +344,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 cause = exc
                 while cause.__cause__ is not None:
                     cause = cause.__cause__
-                if isinstance(cause, ProviderFailure) and cause.kind in {"invalid_json", "temporary"} and len(ids) > 1:
-                    # Long responses can time out or be truncated. Retry only
-                    # these rows in smaller groups on the next pass.
+                if isinstance(cause, ProviderFailure) and cause.kind == "invalid_json" and len(ids) > 1:
+                    # Malformed output can be truncated. A service outage cannot
+                    # be repaired by splitting the same request repeatedly.
                     retry_split = True
                     last_provider_failure = cause
                     print(f"[{stage}] {cause.kind}, a dividir o lote.")

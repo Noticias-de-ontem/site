@@ -80,7 +80,32 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(rows), 8)
         self.assertEqual(runner.sizes, [8, 2, 2, 2, 2])
 
-    def test_unrecovered_split_preserves_provider_failure(self):
+    def test_temporary_outage_stops_without_splitting_and_preserves_cause(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            calls = 0
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                self.calls += 1
+                raise ProviderFailure("temporary", retry_at=90, status=503)
+
+        runner = Runtime()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            with self.assertRaises(RuntimeError) as error:
+                decisions(StubPool(), "triage", date(2026, 12, 17), "pt", "test",
+                          [{"name": str(i)} for i in range(8)], lambda row: True, 8)
+        self.assertIsInstance(error.exception.__cause__, ProviderFailure)
+        self.assertEqual(error.exception.__cause__.kind, "temporary")
+        self.assertEqual(error.exception.__cause__.retry_at, 90)
+        self.assertEqual(runner.calls, 1)
+
+    def test_unrecovered_invalid_json_split_preserves_provider_failure(self):
         from editorial_runtime import ProviderFailure
 
         class Runtime:
@@ -88,7 +113,7 @@ class EditorialStepsTests(unittest.TestCase):
                 pass
 
             def request(self, stage, prompt, pool, **kwargs):
-                raise ProviderFailure("temporary", retry_at=90, status=503)
+                raise ProviderFailure("invalid_json")
 
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
              patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
@@ -97,8 +122,7 @@ class EditorialStepsTests(unittest.TestCase):
                 decisions(StubPool(), "triage", date(2026, 12, 17), "pt", "test",
                           [{"name": str(i)} for i in range(8)], lambda row: True, 8)
         self.assertIsInstance(error.exception.__cause__, ProviderFailure)
-        self.assertEqual(error.exception.__cause__.kind, "temporary")
-        self.assertEqual(error.exception.__cause__.retry_at, 90)
+        self.assertEqual(error.exception.__cause__.kind, "invalid_json")
 
     def test_alternate_provider_can_run_during_regular_nvidia_cooldown(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "EDITORIAL_AI_PROVIDER": "nvidia"}), \

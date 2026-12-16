@@ -2859,6 +2859,9 @@ evidence or a shared specific anchor is missing."""
             suggestion = dict(historical)
             suggestion["relevance_reason"] = row["reason"]
             suggestion["summary"] = row["reason"]
+            suggestion["context_evidence"] = {
+                key: row[key] for key in ("event_anchor", "anchor_kind", "historical_quote", "current_quote")
+            }
             accepted.append(suggestion)
     return accepted
 def _editorial_context_snapshot(date_obj):
@@ -3257,7 +3260,7 @@ def normalize_pending_post(post):
                         "current_event_title", "current_event_url", "current_context_seen_date",
                         "current_context_date_kind",
                         "event_name", "event_phase",
-                        "trigger", "relevance_reason",
+                        "trigger", "relevance_reason", "context_evidence",
                     )
                     if k in suggestion
                 },
@@ -4630,6 +4633,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         <span class="option-title">${escapeHtml(suggestion.title || "")}</span>
                         <div>${escapeHtml(suggestion.summary || "")}</div>
                         ${suggestion.current_event_title ? `<div style="margin-top:0.3rem;">Contexto: <a href="${escapeHtml(suggestion.current_event_url || "#")}" target="_blank" rel="noopener">${escapeHtml(suggestion.current_event_title)}</a>${suggestion.current_context_seen_date ? ` · registo publicado/observado em ${escapeHtml(suggestion.current_context_seen_date)}` : ""}</div>` : ""}
+                        ${suggestion.suggestion_type === "contextual" && !suggestion.context_evidence ? `<div style="margin-top:0.3rem; color:var(--muted);">Ligação antiga por verificar.</div>` : ""}
                     </div>
                     <button type="button" class="secondary" style="min-height:38px; font-size:0.78rem;" data-action="use-external" data-post-index="${postIndex}" data-sug-index="${suggestionIndex}">Usar sugestão</button>
                 </div>

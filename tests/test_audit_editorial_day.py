@@ -82,6 +82,14 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertIn("slot_1_published_image_provenance_unknown", report["warnings"])
 
+    def test_legacy_context_is_reported_for_review(self):
+        posts = _posts()
+        posts[0]["external_suggestions"][0]["suggestion_type"] = "contextual"
+        report = audit_day(posts, self.target)
+        self.assertIn("slot_1_legacy_context_needs_verification", report["warnings"])
+        posts[0]["external_suggestions"][0]["context_evidence"] = {"event_anchor": "Acordo Aurora"}
+        self.assertNotIn("slot_1_legacy_context_needs_verification", audit_day(posts, self.target)["warnings"])
+
     def test_translation_pair_must_point_to_same_source(self):
         posts = _posts(status="approved", with_translation=True)
         posts[-1]["options"][0]["article_url"] = "https://example.test/other"

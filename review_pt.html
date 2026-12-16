@@ -702,6 +702,7 @@
                         <span class="option-title">${escapeHtml(suggestion.title || "")}</span>
                         <div>${escapeHtml(suggestion.summary || "")}</div>
                         ${suggestion.current_event_title ? `<div style="margin-top:0.3rem;">Contexto: <a href="${escapeHtml(suggestion.current_event_url || "#")}" target="_blank" rel="noopener">${escapeHtml(suggestion.current_event_title)}</a>${suggestion.current_context_seen_date ? ` · registo publicado/observado em ${escapeHtml(suggestion.current_context_seen_date)}` : ""}</div>` : ""}
+                        ${suggestion.suggestion_type === "contextual" && !suggestion.context_evidence ? `<div style="margin-top:0.3rem; color:var(--muted);">Ligação antiga por verificar.</div>` : ""}
                     </div>
                     <button type="button" class="secondary" style="min-height:38px; font-size:0.78rem;" data-action="use-external" data-post-index="${postIndex}" data-sug-index="${suggestionIndex}">Usar sugestão</button>
                 </div>

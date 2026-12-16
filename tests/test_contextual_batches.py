@@ -130,7 +130,14 @@ def test_contextual_audit_requires_verbatim_evidence_in_both_records():
               "anchor_kind": "measure", "historical_quote": "O Acordo Aurora foi aprovado pelo parlamento.",
               "current_quote": "A revisão do Acordo Aurora entrou em debate."}
     with patch.object(p, "decisions", return_value=[answer]):
-        assert len(p._audit_contextual_pairs(pairs, DAY, "pt")) == 1
+        suggestions = p._audit_contextual_pairs(pairs, DAY, "pt")
+        assert len(suggestions) == 1
+        evidence = suggestions[0]["context_evidence"]
+        assert evidence["event_anchor"] == "Acordo Aurora"
+        assert evidence["current_quote"] == answer["current_quote"]
+        normalized = p.normalize_pending_post({"date": str(DAY), "external_suggestions": [
+            dict(suggestions[0], suggestion_type="contextual")]})
+        assert normalized["external_suggestions"][0]["context_evidence"] == evidence
     with patch.object(p, "decisions", return_value=[dict(answer, current_quote="O Acordo Aurora foi revogado.")]):
         assert p._audit_contextual_pairs(pairs, DAY, "pt") == []
 
