@@ -15,6 +15,21 @@ class _EmptyMetadataIndex:
 
 
 class ArchiveSearchRecoveryTests(unittest.TestCase):
+    def test_verified_records_are_yielded_before_live_discovery(self):
+        record = {"url": "https://example.org/article", "archive_capture_at": "20161216120000",
+                  "year": "2015"}
+        with patch.dict(p.os.environ, {"ARQUIVO_SEARCH_YEAR_START": "2015",
+                                       "ARQUIVO_SEARCH_YEAR_END": "2015"}), \
+             patch.object(p, "ArchiveNewsIndex") as index, \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", side_effect=AssertionError("premature discovery")), \
+             patch.object(p, "cached_get", side_effect=AssertionError("premature network")):
+            index.return_value.for_day.return_value = [record]
+            batches = p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16")
+            self.assertEqual(next(batches), [record])
+        self.assertEqual(list(p._replay_waves([], [record], None, None, 12, 16, 5,
+                                             known_already_yielded=True)), [])
+
     def test_unreachable_archive_pt_opens_global_circuit_breakers(self):
         with tempfile.TemporaryDirectory() as work, patch.dict(
             p.os.environ,

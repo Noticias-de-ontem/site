@@ -1529,6 +1529,8 @@ Evaluate relevance on {date.isoformat()}: reject completed events whose public i
 the immediate episode. Require evidence of lasting consequences, structural change, exceptional
 historical significance, collective memory or an unresolved issue. National scale,
 temporary disruption, past media attention, or routine recurrence alone do not establish present relevance.
+An anniversary can be valuable for its documented historical importance without a new development.
+Keep the event in its original historical context and assess its interest for Portuguese readers.
 For each eligible source return only idx, eligible=true, category (EDUCAÇÃO, ECONOMIA, POLÍTICA, SAÚDE,
 JUSTIÇA, SOCIEDADE, CULTURA, DESPORTO, CIÊNCIA, TECNOLOGIA or MUNDIAL), audience_scope (portugal or
 international), audience_interest_score (integer 0–100), reason (specific reader interest in Portuguese),
@@ -1622,6 +1624,8 @@ lasting consequences, lasting structural change, exceptional historical signific
 memory, even without an unresolved issue. For events whose relevance depended on a temporary situation,
 check whether that situation is still active. Temporary disruption, national scale, or prominence at
 the time alone is insufficient. Reject it when the source shows no current or lasting public significance.
+An anniversary can be valuable because of the event's documented historical importance alone.
+Do not require a new development on the edition date. Keep the event explicitly in its historical context.
 Use only that item's evidence. Return idx, edition (copy {current_date.isoformat()} exactly),
 verdict (accept, reject or uncertain), source_match (boolean), current_relevance (boolean),
 independent_interest (integer 0 to 100 for the Portuguese audience) and reason in Portuguese.

@@ -29,6 +29,34 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_truncated_runtime_responses_retry_only_in_smaller_groups(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.sizes = []
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.sizes.append(len(rows))
+                if len(rows) > 2:
+                    raise ProviderFailure("invalid_json")
+                self.state["events"].append({"model": "test:model"})
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
+
+        runner = Runtime()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "analysis", date(2026, 12, 16), "pt", "test",
+                             [{"name": str(i)} for i in range(8)], lambda row: row.get("score") == 4, 8)
+        self.assertEqual(len(rows), 8)
+        self.assertEqual(runner.sizes, [8, 2, 2, 2, 2])
+
     def test_alternate_provider_can_run_during_regular_nvidia_cooldown(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "EDITORIAL_AI_PROVIDER": "nvidia"}), \
              patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv, "_NVIDIA_INTERVAL", 60), \

@@ -276,6 +276,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     for attempt in range(3):
         if not missing:
             break
+        retry_split = False
         # Invalid/omitted items are never scored as weak. Retry in compact
         # groups, then separately for unresolved audit or writing decisions.
         if not attempt:
@@ -312,6 +313,16 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 print(f"[{stage}] Resposta inválida, a recuperar o lote.")
                 continue
             except (NvidiaModelError, NvidiaQuotaExceeded, RuntimeError) as exc:
+                from editorial_runtime import ProviderFailure
+                cause = exc
+                while cause.__cause__ is not None:
+                    cause = cause.__cause__
+                if isinstance(cause, ProviderFailure) and cause.kind == "invalid_json" and len(ids) > 1:
+                    # Long responses can be truncated. Retry only these rows
+                    # in smaller groups on the next pass.
+                    retry_split = True
+                    print(f"[{stage}] Resposta incompleta, a dividir o lote.")
+                    continue
                 # Abort this run on provider failure; completed rows are already
                 # durable and the workflow can resume after the cooldown.
                 raise RuntimeError(f"{stage}: serviço de IA indisponível; progresso guardado.") from exc
@@ -334,7 +345,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
         missing = [i for i in missing if i not in results]
-        if len(missing) > 10 and attempt == 1:
+        if len(missing) > 10 and attempt == 1 and not retry_split:
             break
     if missing and not allow_unresolved:
         raise RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")

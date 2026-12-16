@@ -1034,6 +1034,10 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         remote_known += 1
     if remote_known:
         print(f"[{lang}][Arquivo.pt][HF] {remote_known} factos verificados recuperados do índice público.")
+    if known:
+        # All verified records for the edition are available together. Let the
+        # editor evaluate them before starting slow, fallible live discovery.
+        yield known
     # Prioritise previously verified snapshots on a fresh runner. Remote
     # hints never supply a publication date: fetch and parse the page again.
     for record in indexed_captures(ARQUIVO_CDXJ_DIR, month, day):
@@ -1337,11 +1341,11 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     from itertools import chain
     yield from _replay_waves(
         chain(ordered, remote_candidates()), known, metadata_index,
-        fetch_archive_page, month, day, max_items
+        fetch_archive_page, month, day, max_items, known_already_yielded=True
     )
 
 
-def _replay_waves(ordered, known, index, fetch, month, day, max_items):
+def _replay_waves(ordered, known, index, fetch, month, day, max_items, *, known_already_yielded=False):
     """Explore new material on every edition, even if the cache alone could fill both slots."""
     from concurrent.futures import ThreadPoolExecutor
     import time
@@ -1359,7 +1363,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
     except ValueError:
         time_limit = 5400
     replay_started = time.monotonic()
-    pending = list(known)
+    pending = [] if known_already_yielded else list(known)
     wanted = f"{month:02d}-{day:02d}"
     # Fresh runners may know verified facts from the public HF dataset without
     # having those rows in the local SQLite replay state. Mark their exact

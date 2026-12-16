@@ -115,7 +115,10 @@ def main():
                     cause = cause.__cause__
                 kind = cause.kind if isinstance(cause, ProviderFailure) else "technical_error"
                 state["error"] = kind
-                if kind in {"credentials", "invalid_request", "daily_quota", "budget_exhausted", "no_available_provider"} or attempt == 3:
+                if isinstance(cause, ProviderFailure) or attempt == 3:
+                    # The provider gateway has already tried its alternatives.
+                    # Repeating the entire edition would rescan the archive
+                    # while the same provider cooldowns remain in force.
                     state["status"] = ("attention_required" if kind in {
                         "credentials", "invalid_request", "no_available_provider"} else "recovery_pending")
                     break

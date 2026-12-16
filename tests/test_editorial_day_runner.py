@@ -50,3 +50,22 @@ def test_transient_failure_retries_in_same_run(tmp_path, monkeypatch):
     queue = json.loads((tmp_path / "pending_posts.json").read_text(encoding="utf-8"))
     assert queue[0]["status"] == "approved"
     assert queue[1]["id"] == "new"
+
+
+def test_exhausted_provider_does_not_repeat_the_archive_scan(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    calls = []
+
+    def generate(*args, **kwargs):
+        calls.append(1)
+        try:
+            raise editorial_runtime.ProviderFailure("temporary")
+        except editorial_runtime.ProviderFailure as exc:
+            raise RuntimeError("provider unavailable") from exc
+
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", generate)
+    assert generate_editorial_day.main() == 1
+    assert len(calls) == 1
+    state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "temporary"
