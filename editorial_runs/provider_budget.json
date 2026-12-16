@@ -1,0 +1,12 @@
+{
+  "budget_day": "2026-12-16",
+  "requests": 1,
+  "providers": {
+    "gemini:gemini-3.5-flash-lite": {
+      "next_at": 1797407867.865258
+    },
+    "provider:gemini": {
+      "next_at": 1797407867.865258
+    }
+  }
+}
