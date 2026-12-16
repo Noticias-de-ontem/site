@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from editorial_approval import approval_mode, approval_plan
+from editorial_calendar import is_calendar_edition
 
 
 def refresh(options, edition):
@@ -73,6 +74,7 @@ def build_reserve_recovery(posts):
                 option
                 for entry in posts
                 if entry.get("lang", "pt") == "pt" and entry.get("date") == edition.isoformat()
+                and is_calendar_edition(entry)
                 for option in entry.get("options") or []
             ]
             ranked = rank_all_stories_for_day(

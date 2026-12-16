@@ -27,6 +27,8 @@ def make_option(day="2022-12-15", title="Parlamento aprova medida relevante"):
         "source_headline": "Parlamento aprova medida relevante",
         "editorial_source_excerpt": "O parlamento aprovou a medida relevante.",
         "audience_scope": "portugal",
+        "editorial_tier": "high",
+        "audience_interest_score": 95,
         "independent_editorial_review": {
             "edition": "2026-12-15",
             "source_match": True,
@@ -119,6 +121,16 @@ class PublicationRevalidationTests(unittest.TestCase):
             choices = approval_plan(posts, edition, "partial", refresh, recover=recover)
         self.assertEqual([(post["slot"], index) for post, index in choices], [(1, 5), (2, 5)])
         self.assertTrue(all(post.get("publication_revalidated_at") for post, _index in choices))
+
+    def test_automatic_plan_ignores_a_moved_publication_on_the_same_calendar_day(self):
+        edition = date(2026, 12, 15)
+        posts = [dict(id=f"pt_{edition}_{slot}", date=str(edition), slot=slot, lang="pt", status="pending",
+                      options=[dict(make_option(), article_url=f"https://example.org/{slot}")])
+                 for slot in (1, 2)]
+        posts.append(dict(id="pt_2026-11-02_2", date=str(edition), slot=2, lang="pt", status="published"))
+        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+            choices = approval_plan(posts, edition, "partial", lambda options, day: [0])
+        self.assertEqual([post["slot"] for post, _ in choices], [1, 2])
 
     def test_provider_failure_does_not_trigger_recovery_or_approval(self):
         edition = date(2026, 12, 15)

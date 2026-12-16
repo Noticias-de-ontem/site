@@ -78,6 +78,17 @@ def daily_budget_exhausted(budget, max_requests, now=None):
             and int(budget.get("requests", 0) or 0) >= max_requests)
 
 
+def select_context_day(posts, today):
+    edition = [post for post in posts if post.get("lang", "pt") == "pt"
+               and post.get("date") == str(today) and is_calendar_edition(post)]
+    pending = [post for post in edition if post.get("status", "pending") == "pending"]
+    if ({post.get("slot") for post in edition} == {1, 2} and pending
+            and not any(post.get("review_action") for post in pending)
+            and not needs_day_quality_refresh(pending)):
+        return today
+    return None
+
+
 def main():
     today = max(FIRST_EDITION, datetime.now(ZoneInfo("Europe/Lisbon")).date())
     explicit = os.getenv("TARGET_INPUT", "").strip()
@@ -97,6 +108,9 @@ def main():
     except (OSError, ValueError, TypeError, KeyError):
         pass
     posts = json.loads((ROOT / "pending_posts.json").read_text(encoding="utf-8"))
+    if os.getenv("CONTEXT_ONLY", "").lower() == "true":
+        print(select_context_day(posts, today) or "")
+        return
     states = {}
     for path in (ROOT / "editorial_runs").glob("*.json"):
         try:

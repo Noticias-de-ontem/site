@@ -38,9 +38,13 @@ class EditorialAutomationTests(unittest.TestCase):
                   "source_news_date_verified": True, "source_date_evidence": "metadata", "article_url": "https://example.org/a",
                   "source_headline": "Título original", "editorial_source_excerpt": "Fonte factual",
                   "independent_editorial_review": {"edition": str(day), "source_match": True, "current_relevance": True, "interest": 95},
+                  "editorial_tier": "high", "audience_interest_score": 95,
                   "audience_scope": "portugal", "summary": "Resumo", "caption": "Texto", "image_url": "https://example.org/image",
                   "background_source_url": "https://example.org/source"}
         self.assertTrue(eligible_option(option, day, "partial"))
+        option["independent_editorial_review"]["same_provider_fallback"] = True
+        self.assertTrue(eligible_option(option, day, "partial"))
+        option["independent_editorial_review"].pop("same_provider_fallback")
         option["source_news_date_verified"] = False
         self.assertFalse(eligible_option(option, day, "autonomous"))
 

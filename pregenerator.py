@@ -2719,6 +2719,8 @@ and reason in Portuguese. Return false when the evidence is insufficient."""
         rows = decisions(nvidia_pool, "conditional_audit", date_obj, lang, prompt, records, valid, 3,
                          independent=True, allow_unresolved=True)
     except (RuntimeError, ValueError):
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            raise
         return []
     accepted = []
     for row in rows:
@@ -2861,6 +2863,8 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
         payload = json.loads(response or "{}")
         save_key_status_to_file()
     except Exception as exc:
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            raise
         print(f"[pregen][Contexto atual] Não foi possível relacionar a bolsa: {exc}")
         return []
 

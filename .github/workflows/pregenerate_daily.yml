@@ -4,12 +4,18 @@ on:
   schedule:
     - cron: '15 7 * * *'
     - cron: '15 1,13,19 * * *'
+    - cron: '10 5,11 * * *'
   workflow_dispatch:
     inputs:
       target_date:
         description: Data da edição (YYYY-MM-DD), opcional
         required: false
         type: string
+      refresh_context:
+        description: Atualizar apenas as sugestões de contexto
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: editorial-generation-daily-${{ github.ref }}
@@ -32,10 +38,12 @@ jobs:
         id: date
         env:
           TARGET_INPUT: ${{ inputs.target_date }}
-          RECOVERY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '15 7 * * *' }}
+          RECOVERY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '15 1,13,19 * * *' }}
+          CONTEXT_ONLY: ${{ (github.event_name == 'schedule' && github.event.schedule == '10 5,11 * * *') || (github.event_name == 'workflow_dispatch' && inputs.refresh_context) }}
         run: |
           value=$(python scripts/select_editorial_day.py)
           echo "value=$value" >> "$GITHUB_OUTPUT"
+          echo "context_only=$CONTEXT_ONLY" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -101,7 +109,7 @@ jobs:
         run: python scripts/verify_editorial_index.py "${{ steps.date.outputs.value }}"
 
       - name: Record archive restore failure
-        if: always() && (steps.restore.outcome == 'failure' || steps.verify.outcome == 'failure')
+        if: always() && steps.date.outputs.context_only != 'true' && (steps.restore.outcome == 'failure' || steps.verify.outcome == 'failure')
         run: python scripts/record_editorial_failure.py "${{ steps.date.outputs.value }}" archive_restore_failed
 
       - name: Generate the day's review
@@ -112,6 +120,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
           HF_HUB_DISABLE_PROGRESS_BARS: "1"
+          CONTEXT_ONLY: ${{ steps.date.outputs.context_only }}
           EDITORIAL_SHARED_BUDGET_PATH: editorial_runs/provider_budget.json
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -130,7 +139,12 @@ jobs:
           # are cached; remaining records stay eligible in later runs.
           ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
           ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "600"
-        run: python -u scripts/generate_editorial_day.py --date "${{ steps.date.outputs.value }}"
+        run: |
+          if [[ "$CONTEXT_ONLY" == "true" ]]; then
+            python -u scripts/refresh_editorial_context.py --date "${{ steps.date.outputs.value }}" --apply
+          else
+            python -u scripts/generate_editorial_day.py --date "${{ steps.date.outputs.value }}"
+          fi
 
       - name: Audit the day's review without changing the queue
         if: always() && steps.date.outputs.value != ''
@@ -166,7 +180,7 @@ jobs:
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
       - name: Sync verified facts for this calendar day to Hugging Face
-        if: ${{ steps.generate.outcome == 'success' && github.ref_name == 'main' }}
+        if: ${{ steps.generate.outcome == 'success' && github.ref_name == 'main' && steps.date.outputs.context_only != 'true' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET: MaNmAxImO/arquivo-pt-news-index
@@ -268,9 +282,14 @@ jobs:
               --output pending_posts.json
             git add -- pending_posts.json
             if [ "${{ steps.generate.outcome }}" = "success" ]; then
-              python scripts/reconcile_editorial_state.py "${{ steps.date.outputs.value }}"
+              if [[ "${{ steps.date.outputs.context_only }}" != 'true' ]]; then
+                python scripts/reconcile_editorial_state.py "${{ steps.date.outputs.value }}"
+                git add -- "editorial_runs/${{ steps.date.outputs.value }}.json"
+              else
+                python scripts/audit_editorial_day.py --date "${{ steps.date.outputs.value }}" --posts pending_posts.json --strict > /dev/null
+              fi
               python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"
-              git add -- review_pt.html "editorial_runs/${{ steps.date.outputs.value }}.json"
+              git add -- review_pt.html
             fi
             if ! git diff --cached --quiet; then git commit --amend --no-edit; fi
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi

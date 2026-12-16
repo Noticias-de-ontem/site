@@ -6,6 +6,8 @@ import json
 from datetime import date, datetime, timedelta, timezone
 
 from scripts.summarize_shadow_approval import summarize
+from editorial_calendar import is_calendar_edition
+from editorial_copy_rules import reviewed_interest_tier
 
 
 PUBLICATION_REVALIDATION_VERSION = "publication-revalidation-v1"
@@ -45,8 +47,6 @@ def _parse_revalidation_time(value):
 def _option_revalidation_time(option, checked_at=None):
     """Return the most recent independent check recorded for an option."""
     review = option.get("independent_editorial_review") or {}
-    if review.get("same_provider_fallback") is True:
-        return False
     values = [
         checked_at,
         option.get("publication_revalidated_at"),
@@ -153,7 +153,7 @@ def approval_mode():
 
 def eligible_option(option, edition, mode):
     """Require independent evidence, complete copy and an attributed image."""
-    if option.get("editorial_tier") == "lower_relevance":
+    if reviewed_interest_tier(option) != "high":
         return False
     review = option.get("independent_editorial_review") or {}
     try:
@@ -191,7 +191,8 @@ def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_r
     if not metrics["meets_experimental_threshold"]:
         return []
     rows = [p for p in posts if isinstance(p, dict) and p.get("lang", "pt") == "pt"
-            and p.get("date") == edition.isoformat() and p.get("status") in {"pending", "approved", "published"}]
+            and p.get("date") == edition.isoformat() and is_calendar_edition(p)
+            and p.get("status") in {"pending", "approved", "published"}]
     if {p.get("slot") for p in rows} != {1, 2} or len(rows) != 2:
         return []
     choices, used = [], set()

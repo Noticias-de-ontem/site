@@ -212,7 +212,7 @@ def test_long_cooldown_uses_an_available_alternative(tmp_path, monkeypatch):
     assert calls == ["second"]
 
 
-def test_same_provider_review_cannot_be_automatically_approved():
+def test_same_provider_without_review_evidence_cannot_be_approved():
     option = {"independent_editorial_review": {"same_provider_fallback": True}}
     assert not eligible_option(option, date(2026, 12, 15), "autonomous")
 
