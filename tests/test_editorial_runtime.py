@@ -83,6 +83,24 @@ def test_fallback_is_saved_and_budget_is_enforced(tmp_path, monkeypatch):
     assert restored.state["events"][-1]["model"] == "nvidia:second"
 
 
+def test_provider_budget_and_cooldown_are_shared_across_editions(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    monkeypatch.setitem(runtime.CONFIG, "max_requests_per_day", 2)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first"])
+    waits = []
+    monkeypatch.setattr(runtime.time, "sleep", waits.append)
+    send = lambda *args: "{}"
+    first = runtime.EditorialRuntime("2026-12-16", root=tmp_path / "first", clock=lambda: 100)
+    first.request("analysis", "prompt", Pool(), send)
+    second = runtime.EditorialRuntime("2026-12-17", root=tmp_path / "second", clock=lambda: 100)
+    second.request("analysis", "prompt", Pool(), send)
+    assert waits == [runtime.CONFIG["gemini_cooldown"]]
+    assert second.state["requests"] == 1
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        second.request("analysis", "prompt", Pool(), send)
+
+
 def test_cloudflare_requires_explicit_free_account_opt_in(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")

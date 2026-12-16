@@ -41,6 +41,8 @@ def run_seconds():
 class EditorialRuntime:
     def __init__(self, day, root=Path("temp_pregen/editorial_runtime"), clock=time.time):
         self.path = Path(root).resolve() / (str(day) + ".json")
+        self.shared_path = Path(os.getenv("EDITORIAL_SHARED_BUDGET_PATH",
+                                         str(Path(root) / "_providers.json"))).resolve()
         self.clock = clock
         try:
             self.state = json.loads(self.path.read_text(encoding="utf-8"))
@@ -53,15 +55,29 @@ class EditorialRuntime:
         utc_day = datetime.now(timezone.utc).date().isoformat()
         if self.state.get("budget_day") != utc_day:
             self.state.update(budget_day=utc_day, requests=0, stages={}, events=[])
+        try:
+            self.shared = json.loads(self.shared_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.shared = {}
+        if not isinstance(self.shared, dict):
+            self.shared = {}
+        if self.shared.get("budget_day") != utc_day:
+            self.shared.update(budget_day=utc_day, requests=self.state["requests"])
+        self.shared.setdefault("requests", 0)
+        providers = self.shared.setdefault("providers", {})
+        for key, value in self.state["providers"].items():
+            providers.setdefault(key, value)
+        self.state["providers"] = providers
         self.started = time.monotonic()
         self.deadline = time.monotonic() + run_seconds()
 
     def save(self):
         self.state["elapsed_seconds"] = round(time.monotonic() - self.started, 2)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
-        temp.replace(self.path)
+        for path, value in ((self.shared_path, self.shared), (self.path, self.state)):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temp = path.with_suffix(".tmp")
+            temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+            temp.replace(path)
 
     def cache_counts(self, stage, hits, misses):
         counts = self.state.setdefault("cache", {}).setdefault(stage, {"hits": 0, "misses": 0})
@@ -93,7 +109,7 @@ class EditorialRuntime:
                     last = ProviderFailure(state.get("last_kind", "rate_limit"),
                                            state["retry_at"] - self.clock())
                     continue
-                if self.state["requests"] >= CONFIG["max_requests_per_day"] or time.monotonic() >= self.deadline:
+                if self.shared["requests"] >= CONFIG["max_requests_per_day"] or time.monotonic() >= self.deadline:
                     self.save()
                     raise ProviderFailure("budget_exhausted")
                 provider_state = self.state["providers"].setdefault("provider:" + provider, {})
@@ -105,6 +121,7 @@ class EditorialRuntime:
                     time.sleep(wait)
                 attempted = True
                 self.state["requests"] += 1
+                self.shared["requests"] += 1
                 self.state["current_stage"] = stage
                 self.state["stages"][stage] = self.state["stages"].get(stage, 0) + 1
                 state["next_at"] = self.clock() + CONFIG.get(provider + "_cooldown", 12)
