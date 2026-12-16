@@ -316,7 +316,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     from editorial_runtime import get_runtime
                     prior = {str(records[i].get("_analysis_model", "")).split(":", 1)[0]
                              for i in ids} - {""} if independent else set()
-                    raw = get_runtime(date).request(stage, prompt, pool, avoid_providers=prior)
+                    raw = get_runtime(date).request(stage, prompt, pool, avoid_providers=prior,
+                                                    retry_transient=len(ids) == 1)
                 elif secondary:
                     try:
                         raw = _gemini_chat_json(prompt, timeout=150)
@@ -335,11 +336,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 cause = exc
                 while cause.__cause__ is not None:
                     cause = cause.__cause__
-                if isinstance(cause, ProviderFailure) and cause.kind == "invalid_json" and len(ids) > 1:
-                    # Long responses can be truncated. Retry only these rows
-                    # in smaller groups on the next pass.
+                if isinstance(cause, ProviderFailure) and cause.kind in {"invalid_json", "temporary"} and len(ids) > 1:
+                    # Long responses can time out or be truncated. Retry only
+                    # these rows in smaller groups on the next pass.
                     retry_split = True
-                    print(f"[{stage}] Resposta incompleta, a dividir o lote.")
+                    print(f"[{stage}] Resposta indisponível ou incompleta, a dividir o lote.")
                     continue
                 # Abort this run on provider failure; completed rows are already
                 # durable and the workflow can resume after the cooldown.

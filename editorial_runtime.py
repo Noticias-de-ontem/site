@@ -138,7 +138,7 @@ class EditorialRuntime:
         counts["misses"] += misses
         self.save()
 
-    def request(self, stage, prompt, pool, transport=None, *, avoid_providers=()):
+    def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), retry_transient=True):
         role = ("suggestions" if "suggestions" in stage else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
@@ -166,7 +166,6 @@ class EditorialRuntime:
             bool(preferred) and entry.split(":", 1)[0] != preferred))
         last = ProviderFailure("no_available_provider")
         for attempt in range(CONFIG["attempts"]):
-            attempted = False
             retry_times = []
             for entry in models:
                 provider, model = entry.split(":", 1)
@@ -183,6 +182,8 @@ class EditorialRuntime:
                 if state.get("retry_at", 0) > self.clock():
                     last = ProviderFailure(state.get("last_kind", "rate_limit"),
                                            state["retry_at"] - self.clock())
+                    if last.kind in {"temporary", "rate_limit", "invalid_json"} and last.retry_at <= 60:
+                        retry_times.append(state["retry_at"])
                     continue
                 if time.monotonic() >= self.deadline:
                     self.save()
@@ -213,7 +214,6 @@ class EditorialRuntime:
                     if time.monotonic() + wait >= self.deadline:
                         raise ProviderFailure("budget_exhausted")
                     time.sleep(wait)
-                attempted = True
                 self.state["requests"] += 1
                 self.shared["requests"] += 1
                 if provider == "cloudflare":
@@ -255,7 +255,7 @@ class EditorialRuntime:
                 if last.kind in {"temporary", "rate_limit", "invalid_json"}:
                     retry_times.append(state["retry_at"])
                 self.save()
-            if attempt + 1 >= CONFIG["attempts"] or not attempted or not retry_times:
+            if not retry_transient or attempt + 1 >= CONFIG["attempts"] or not retry_times:
                 break
             wait = max(0, min(retry_times) - self.clock())
             # Brief transient failures can recover during this run. Longer
@@ -288,6 +288,8 @@ class EditorialRuntime:
         elif provider == "gemini":
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
+            if model == "gemini-4-hydrogen":
+                timeout = max(timeout, 120)
             payload = {"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": gemini_generation_config(model, CONFIG["max_output_tokens"])}
         else:
