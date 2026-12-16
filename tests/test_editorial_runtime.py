@@ -8,6 +8,8 @@ import editorial_runtime as runtime
 from editorial_approval import eligible_option
 from pregenerator import _safe_lower_interest, shadow_recommendation
 from scripts.select_editorial_day import select, select_scheduled
+from scripts.generate_editorial_day import retry_after
+from types import SimpleNamespace
 
 
 class Pool:
@@ -15,6 +17,14 @@ class Pool:
 
     def has_keys(self):
         return True
+
+
+def test_retry_after_distinguishes_daily_budget_and_provider_delay():
+    now = datetime(2026, 12, 16, 23, 55, tzinfo=timezone.utc)
+    runner = SimpleNamespace(shared={"requests": runtime.CONFIG["max_requests_per_day"]})
+    assert retry_after({"error": "budget_exhausted"}, runner, now) == datetime(
+        2026, 12, 17, 0, 5, tzinfo=timezone.utc)
+    assert retry_after({"error": "rate_limit", "retry_seconds": 7200}, runner, now) == now + timedelta(hours=2)
 
 
 def test_nvidia_transport_requests_json_without_extended_reasoning():

@@ -2383,6 +2383,8 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
             rows = decisions(nvidia_pool, "anniversary_audit", date_obj, lang, prompt,
                              records, valid, 6, independent=True, allow_unresolved=True)
         except (RuntimeError, ValueError):
+            if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+                raise
             break
         for row in rows:
             floor = 86 if row["audience_scope"] == "international" else 75

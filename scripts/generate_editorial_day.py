@@ -28,6 +28,15 @@ def write_json(path, value):
     tmp.replace(path)
 
 
+def retry_after(state, runtime, now):
+    from editorial_runtime import CONFIG
+    if (state.get("error") == "budget_exhausted"
+            and runtime.shared.get("requests", 0) >= CONFIG["max_requests_per_day"]):
+        return (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+    delay = max(3600, min(86400, float(state.get("retry_seconds", 0) or 0)))
+    return now + timedelta(seconds=delay)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", required=True, type=date.fromisoformat)
@@ -101,6 +110,8 @@ def main():
                     cause = cause.__cause__
                 kind = cause.kind if isinstance(cause, ProviderFailure) else "technical_error"
                 state["error"] = kind
+                if isinstance(cause, ProviderFailure) and cause.retry_at:
+                    state["retry_seconds"] = cause.retry_at
                 if isinstance(cause, ProviderFailure) or attempt == 3:
                     # The provider gateway has already tried its alternatives.
                     # Repeating the entire edition would rescan the archive
@@ -120,7 +131,7 @@ def main():
         if hasattr(signal, "SIGALRM"):
             signal.alarm(0)
         if state["status"] == "recovery_pending":
-            state["retry_after"] = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+            state["retry_after"] = retry_after(state, runtime, datetime.now(timezone.utc)).isoformat()
         state["requests"] = runtime.state["requests"]
         if state["status"] != "ready":
             state["stage"] = runtime.state.get("current_stage", state["stage"])
