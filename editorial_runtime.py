@@ -13,6 +13,7 @@ import requests
 
 CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
 GEMMA_MODEL = "gemma-4-26b-a4b-it"
+GEMMA_MODELS = {GEMMA_MODEL, "gemma-4-31b-it"}
 
 
 class ProviderFailure(RuntimeError):
@@ -80,7 +81,7 @@ def gemini_generation_config(model, max_tokens):
     config = {"responseMimeType": "application/json", "maxOutputTokens": max_tokens}
     if model == "gemini-4-hydrogen":
         config["thinkingConfig"] = {"thinkingLevel": "LOW"}
-    elif model == GEMMA_MODEL:
+    elif model in GEMMA_MODELS:
         config["thinkingConfig"] = {"thinkingLevel": "MINIMAL"}
     return config
 
@@ -130,7 +131,7 @@ class EditorialRuntime:
                                            for event in prior.get("events", []))
                     hydrogen_seen |= any(event.get("model") == "gemini:gemini-4-hydrogen"
                                          for event in prior.get("events", []))
-                    gemma_seen |= any(event.get("model") == "gemini:" + GEMMA_MODEL
+                    gemma_seen |= any(event.get("model") in {"gemini:" + m for m in GEMMA_MODELS}
                                       for event in prior.get("events", []))
                     for key, value in prior.get("providers", {}).items():
                         saved = providers.setdefault(key, {})
@@ -159,7 +160,7 @@ class EditorialRuntime:
             for event in self.state.get("events", []):
                 entry = str(event.get("model", ""))
                 provider = entry.split(":", 1)[0]
-                if provider in {"gemini", "nvidia"} and entry not in {"gemini:gemini-4-hydrogen", "gemini:" + GEMMA_MODEL}:
+                if provider in {"gemini", "nvidia"} and entry not in ({"gemini:gemini-4-hydrogen"} | {"gemini:" + m for m in GEMMA_MODELS}):
                     counts[provider] += 1
             legacy = (self.shared["requests"] - self.shared["cloudflare_requests"]
                       - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"])
@@ -186,7 +187,7 @@ class EditorialRuntime:
         counts["misses"] += misses
         self.save()
 
-    def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), retry_transient=True):
+    def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True):
         role = ("suggestions" if "suggestions" in stage else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
@@ -209,6 +210,7 @@ class EditorialRuntime:
                        if entry.startswith("nvidia:")] + entries
         models = sorted(dict.fromkeys(entries), key=lambda entry: (
             entry.split(":", 1)[0] in avoid_providers,
+            entry in avoid_models,
             wait_for(entry) > 15,
             wait_for(entry) if wait_for(entry) > 15 else 0,
             bool(preferred) and entry.split(":", 1)[0] != preferred))
@@ -254,7 +256,7 @@ class EditorialRuntime:
                     if self.shared["gemini_hydrogen_requests"] >= CONFIG["max_gemini_hydrogen_requests_per_day"]:
                         last = ProviderFailure("budget_exhausted")
                         continue
-                elif provider == "gemini" and model == GEMMA_MODEL:
+                elif provider == "gemini" and model in GEMMA_MODELS:
                     if self.shared["gemma_requests"] >= CONFIG["max_gemma_requests_per_day"]:
                         last = ProviderFailure("budget_exhausted")
                         continue
@@ -282,7 +284,7 @@ class EditorialRuntime:
                     self.shared["cloudflare_neurons_reserved"] += reservation
                 elif provider == "gemini" and model == "gemini-4-hydrogen":
                     self.shared["gemini_hydrogen_requests"] += 1
-                elif provider == "gemini" and model == GEMMA_MODEL:
+                elif provider == "gemini" and model in GEMMA_MODELS:
                     self.shared["gemma_requests"] += 1
                 else:
                     counts = self.shared["provider_requests"]
@@ -358,7 +360,7 @@ class EditorialRuntime:
         elif provider == "gemini":
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
-            if model in {"gemini-4-hydrogen", GEMMA_MODEL}:
+            if model in ({"gemini-4-hydrogen"} | GEMMA_MODELS):
                 timeout = max(timeout, 120)
             payload = {"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": gemini_generation_config(model, CONFIG["max_output_tokens"])}

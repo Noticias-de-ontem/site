@@ -231,7 +231,25 @@ def test_production_vision_uses_free_only_model(monkeypatch):
     from gemini_vision import _active_models
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.setenv("GEMINI_VISION_MODEL", "gemini-3.8-flash")
-    assert _active_models() == [runtime.GEMMA_MODEL]
+    assert _active_models() == [runtime.GEMMA_MODEL, "gemma-4-31b-it"]
+
+
+def test_independent_review_prefers_a_different_free_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    first, second = "gemini:" + runtime.GEMMA_MODEL, "gemini:gemma-4-31b-it"
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", [first, second])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        return "{}"
+
+    runner.request("audit", "prompt", Pool(), send, avoid_providers={"gemini"}, avoid_models={first})
+    assert calls == ["gemma-4-31b-it"]
+    assert runner.shared["gemma_requests"] == 1
+    assert runtime.gemini_generation_config("gemma-4-31b-it", 100)["thinkingConfig"] == {"thinkingLevel": "MINIMAL"}
 
 
 def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):

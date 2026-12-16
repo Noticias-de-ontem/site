@@ -316,9 +316,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             try:
                 if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
                     from editorial_runtime import get_runtime
-                    prior = {str(records[i].get("_analysis_model", "")).split(":", 1)[0]
-                             for i in ids} - {""} if independent else set()
+                    prior_models = {str(records[i].get("_analysis_model", ""))
+                                    for i in ids} - {""} if independent else set()
+                    prior = {model.split(":", 1)[0] for model in prior_models}
                     raw = get_runtime(date).request(stage, prompt, pool, avoid_providers=prior,
+                                                    avoid_models=prior_models,
                                                     retry_transient=len(ids) == 1)
                 elif secondary:
                     try:

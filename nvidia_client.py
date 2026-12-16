@@ -115,7 +115,7 @@ class NvidiaModelError(Exception):
     pass
 
 
-from editorial_runtime import CONFIG as EDITORIAL_MODELS, GEMMA_MODEL, gemini_generation_config
+from editorial_runtime import CONFIG as EDITORIAL_MODELS, GEMMA_MODELS, gemini_generation_config
 
 DEFAULT_NVIDIA_MODEL = EDITORIAL_MODELS["default_nvidia_model"]
 LEGACY_NVIDIA_MODELS = {
@@ -152,7 +152,7 @@ def _gemini_chat_json(prompt, timeout=120):
         if value.strip()
     ]
     if os.getenv("EDITORIAL_PRODUCTION") == "1":
-        models = [model for model in models if model == GEMMA_MODEL]
+        models = [model for model in models if model in GEMMA_MODELS]
     if _GEMINI_HEALTHY_MODEL in models:
         models.remove(_GEMINI_HEALTHY_MODEL)
         models.insert(0, _GEMINI_HEALTHY_MODEL)

@@ -2,18 +2,19 @@
 
 ## Fornecedores e custos
 
-O ficheiro `editorial_models.json` define os modelos por etapa. O Gemma 4 26B
-tem entrada e saída gratuitas na tabela da API, sem modalidade paga indicada.
-Foi verificado com pedidos JSON e uma imagem sintética. A qualidade editorial
+O ficheiro `editorial_models.json` define os modelos por etapa. Os Gemma 4 26B e 31B
+têm entrada e saída gratuitas na tabela da API, sem modalidade paga indicada.
+Ambos foram verificados com pedidos JSON e o 26B também com uma imagem sintética. A qualidade editorial
 continua a ser validada pelas auditorias de cada edição. As execuções com
 `EDITORIAL_PRODUCTION=1` usam Gemma e a Cloudflare quando esta estiver ativa.
+As auditorias dão preferência a um modelo diferente do usado na análise, quando disponível.
 Gemini 3.8 Flash e 3.5 Flash Lite ficam disponíveis para testes explícitos.
 Estes modelos podem ser faturados em projetos com faturação ativa. O Gemini 4
 Hydrogen apresentou falhas e esgotou a quota no teste, pelo que saiu da rotação.
 Não são ativadas funcionalidades pagas de pesquisa ou faturação. Consultar os
 [preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os
 [limites do projeto](https://ai.google.dev/gemini-api/docs/rate-limits).
-O limite local de Gemma é de 100 pedidos por dia UTC. Os limites de teste dos
+O limite local dos dois modelos Gemma em conjunto é de 100 pedidos por dia UTC. Os limites de teste dos
 outros modelos são 200 pedidos Gemini e 100 NVIDIA por dia UTC. As quotas
 efetivas são definidas pelo fornecedor, modelo e projeto.
 Durante a migração de contagens antigas, pedidos sem fornecedor identificado

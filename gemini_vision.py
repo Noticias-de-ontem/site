@@ -24,7 +24,7 @@ CACHE_FILE = ROOT / "gemini_photo_cache.json"
 # Cada modelo tem quota própria na free tier (quotaId "...PerModel"): quando
 # um esgota (dia) ou falha (404), passa ao seguinte; aliases como
 # "gemini-flash-latest" apontam para o mesmo modelo e não trazem quota nova.
-from editorial_runtime import CONFIG, GEMMA_MODEL, gemini_generation_config
+from editorial_runtime import CONFIG, GEMMA_MODELS, gemini_generation_config
 DEFAULT_MODELS = [entry.split(":", 1)[1] for entry in CONFIG["models"]["vision"]]
 
 ANALYSIS_MAX_EDGE = 832
@@ -93,7 +93,7 @@ def _active_models():
     if configured:
         models = [configured] + [m for m in models if m != configured]
     if os.getenv("EDITORIAL_PRODUCTION") == "1":
-        models = [m for m in models if m == GEMMA_MODEL]
+        models = [m for m in models if m in GEMMA_MODELS]
     return models
 
 
@@ -202,7 +202,7 @@ def _call_model(model, key, inline, prompt_text):
         headers={"Content-Type": "application/json", "x-goog-api-key": key},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=120 if model == GEMMA_MODEL else REQUEST_TIMEOUT) as response:
+    with urllib.request.urlopen(request, timeout=120 if model in GEMMA_MODELS else REQUEST_TIMEOUT) as response:
         data = json.load(response)
     candidates = data.get("candidates") or []
     if not candidates:

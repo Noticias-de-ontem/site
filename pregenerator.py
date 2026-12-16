@@ -1881,6 +1881,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
             failures.append(reason)
         if failures:
             print(f"[Redação] Texto inválido ({', '.join(failures)}): {draft['title'][:70]}")
+            print(f"[Redação] Manchete da fonte: {normalize_text(option.get('_source_headline', ''))[:160]}")
             continue
         draft["conditional_trigger"] = ""
         draft["source_headline"] = option["_source_headline"]
