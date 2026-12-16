@@ -1482,13 +1482,19 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *, known_
                 stop_reason = f"limite de {time_limit} segundos"
                 return
             block = {}
+            consumed = 0
             for candidate in islice(ordered_iter, min(900, run_limit - replayed)):
+                consumed += 1
                 key = ArchiveNewsIndex.key_for(candidate["url"], candidate["timestamp"])
                 if key not in visited:
                     block[key] = candidate
                     visited.add(key)
-            if not block:
+            if not consumed:
                 return
+            # A full block can consist of known or duplicate snapshots. Keep
+            # walking the index so unseen captures farther down remain reachable.
+            if not block:
+                continue
             done, later = set(), set()
             if index:
                 done, later = index.replay_state(list(block))

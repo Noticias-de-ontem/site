@@ -155,6 +155,16 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
 
         self.assertEqual(len(calls), 12)
 
+    def test_duplicate_block_does_not_hide_unseen_captures(self):
+        known = {"url": "https://publico.pt/noticia/known", "timestamp": "20161216120000"}
+        new = {"url": "https://publico.pt/noticia/new", "timestamp": "20161216120000"}
+        verified = {"url": known["url"], "archive_capture_at": known["timestamp"]}
+        fetch = MagicMock(return_value=(None, "no_article"))
+        with patch.dict(p.os.environ, {"ARQUIVO_REPLAY_MAX_PER_EDITION": "12000"}):
+            list(p._replay_waves([known] * 901 + [new], [verified], None, fetch,
+                                 12, 16, 5, known_already_yielded=True))
+        fetch.assert_called_once_with(new)
+
 
 if __name__ == "__main__":
     unittest.main()
