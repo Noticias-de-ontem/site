@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-16",
+  "version": 1,
+  "status": "recovery_pending",
+  "stage": "discovery",
+  "attempt": 1,
+  "error": "deadline",
+  "retry_after": "2026-12-16T16:05:30.144944+00:00",
+  "requests": 0
+}
