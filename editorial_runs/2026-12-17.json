@@ -1,6 +1,11 @@
 {
   "date": "2026-12-17",
   "version": 1,
-  "status": "in_progress",
-  "stage": "discovery"
+  "status": "recovery_pending",
+  "stage": "analysis",
+  "attempt": 1,
+  "error": "temporary",
+  "retry_seconds": 3.273355722427368,
+  "retry_after": "2026-12-16T16:24:16.094524+00:00",
+  "requests": 82
 }
