@@ -23,6 +23,8 @@ class CaptureIndexExportTests(unittest.TestCase):
             {"url": "https://publico.pt/2015/01/01/noticia", "digest": "A", "mime": "text/html"},
             # Captured on 1 January but with a URL date for 2 January.
             {"url": "https://publico.pt/2015/01/02/noticia", "digest": "B", "mime": "text/html"},
+            {"url": "https://publico.pt/2015/02/30/noticia", "digest": "C", "mime": "text/html"},
+            {"url": "https://publico.pt/noticia?date=2015/03/04", "digest": "D", "mime": "text/html"},
         ]
         (self.root / "2015/01-01.cdxj").write_bytes(
             ("\n".join(
@@ -45,7 +47,7 @@ class CaptureIndexExportTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             _complete(database)
         summary = _complete(database, require_complete=False)
-        self.assertEqual(summary, (2, 0, 0))
+        self.assertEqual(summary, (4, 0, 0))
 
     def test_publication_hints_are_partitioned_by_url_date_and_exclude_same_capture_day(self):
         try:
@@ -62,6 +64,8 @@ class CaptureIndexExportTests(unittest.TestCase):
                 ).fetchall()
             self.assertEqual(rows, [("https://publico.pt/2015/01/02/noticia", "2015", "01-02")])
             self.assertFalse(list(Path(destination).glob("publication_hints/route_day=01-01/*.parquet")))
+            self.assertFalse(list(Path(destination).glob("publication_hints/route_day=02-30/*.parquet")))
+            self.assertFalse(list(Path(destination).glob("publication_hints/route_day=03-04/*.parquet")))
             manifest = json.loads((Path(destination) / "index_manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["publication_hints"]["partition"], "route_day")
 
