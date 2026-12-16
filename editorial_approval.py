@@ -4,6 +4,8 @@ import os
 import hashlib
 import json
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from scripts.summarize_shadow_approval import summarize
 from editorial_calendar import is_calendar_edition
@@ -11,6 +13,8 @@ from editorial_copy_rules import reviewed_interest_tier
 
 
 PUBLICATION_REVALIDATION_VERSION = "publication-revalidation-v1"
+APPROVAL_CERTIFICATE = Path(__file__).with_name("editorial_runs") / "approval_activation.json"
+APPROVAL_ALGORITHM = "independent-interest-v2"
 _DEFAULT_REVALIDATION_MAX_AGE_HOURS = 36
 
 
@@ -144,10 +148,69 @@ def translation_fingerprint(portuguese, english):
     return hashlib.sha256(json.dumps(copy, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def approval_mode():
+def _approval_day():
+    return datetime.now(ZoneInfo("Europe/Lisbon")).date()
+
+
+def _critical_since(posts, first, last):
+    return any(isinstance(post, dict) and post.get("shadow_critical_error") is True
+               and first <= str(post.get("date", ""))[:10] <= last
+               for post in posts)
+
+
+def automatic_approval_certified(posts, as_of, certificate_path=None):
+    """Require a recorded successful trial and stop on a subsequent critical error."""
+    path = Path(certificate_path) if certificate_path is not None else APPROVAL_CERTIFICATE
+    try:
+        certificate = json.loads(path.read_text(encoding="utf-8"))
+        start = date.fromisoformat(certificate["window_start"])
+        end = date.fromisoformat(certificate["window_end"])
+        valid = (certificate["algorithm_version"] == APPROVAL_ALGORITHM
+                 and (end - start).days >= 29 and end <= as_of
+                 and certificate["days_covered"] >= 30
+                 and certificate["concordance_rate"] >= 0.90
+                 and certificate["critical_errors"] == 0)
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+    return bool(valid and not _critical_since(posts, start.isoformat(), as_of.isoformat()))
+
+
+def certify_automatic_approval(posts, as_of, certificate_path=None):
+    """Record the completed human trial once. A critical error requires review."""
+    if (os.getenv("EDITORIAL_APPROVAL_MODE", "auto").strip().lower() != "auto"
+            or os.getenv("EDITORIAL_PUBLICATION_SUSPENDED", "false").lower() in {"1", "true", "yes"}):
+        return False
+    path = Path(certificate_path) if certificate_path is not None else APPROVAL_CERTIFICATE
+    if path.exists():
+        return False
+    metrics = summarize(posts, as_of)
+    if (not metrics["meets_experimental_threshold"]
+            or _critical_since(posts, metrics["window_start"], as_of.isoformat())):
+        return False
+    certificate = {key: metrics[key] for key in ("window_start", "window_end", "days_covered",
+                                                    "confirmed_comparisons", "concordance_rate", "critical_errors")}
+    certificate["algorithm_version"] = APPROVAL_ALGORITHM
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(certificate, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return True
+
+
+def approval_mode(posts=None, as_of=None, certificate_path=None):
     if os.getenv("EDITORIAL_PUBLICATION_SUSPENDED", "false").lower() in {"1", "true", "yes"}:
         return "manual"
-    mode = os.getenv("EDITORIAL_APPROVAL_MODE", "shadow").lower()
+    mode = os.getenv("EDITORIAL_APPROVAL_MODE", "auto").strip().lower()
+    if mode == "auto":
+        path = Path(certificate_path) if certificate_path is not None else APPROVAL_CERTIFICATE
+        if not path.exists():
+            return "shadow"
+        if posts is None:
+            try:
+                posts = json.loads(Path(__file__).with_name("pending_posts.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return "shadow"
+        return "autonomous" if automatic_approval_certified(posts, as_of or _approval_day(), path) else "shadow"
     return mode if mode in {"manual", "shadow", "partial", "autonomous"} else "manual"
 
 
@@ -189,7 +252,8 @@ def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_r
     if mode not in {"partial", "autonomous"}:
         return []
     metrics = summarize(posts, edition)
-    if not metrics["meets_experimental_threshold"]:
+    if not metrics["meets_experimental_threshold"] and not (
+            mode == "autonomous" and automatic_approval_certified(posts, edition)):
         return []
     rows = [p for p in posts if isinstance(p, dict) and p.get("lang", "pt") == "pt"
             and p.get("date") == edition.isoformat() and is_calendar_edition(p)

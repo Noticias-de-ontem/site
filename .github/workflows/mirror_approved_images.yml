@@ -64,7 +64,7 @@ jobs:
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_PRODUCTION: "1"
           EDITORIAL_RUNTIME_ENABLED: "1"
-          EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'shadow' }}
+          EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'auto' }}
           EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
         run: python -u pregenerator.py --finalize-approved
 

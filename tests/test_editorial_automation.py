@@ -1,9 +1,12 @@
 import os
+import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
-from editorial_approval import approval_mode, eligible_option, translation_fingerprint
+from editorial_approval import (approval_mode, automatic_approval_certified, certify_automatic_approval,
+                                eligible_option, translation_fingerprint)
 from editorial_preferences import train, preference_hint
 from scripts.next_review_date import next_review_date, next_incomplete_review_date
 from scripts.summarize_shadow_approval import summarize
@@ -66,6 +69,33 @@ class EditorialAutomationTests(unittest.TestCase):
                 "shadow_recommendation": {"title": "A", "edition": "2026-12-15", "algorithm_version": "independent-interest-v2"},
                 "options": [{"title": "A"}]}
         self.assertEqual(summarize([post], date(2026, 12, 15))["confirmed_comparisons"], 0)
+
+    def test_auto_mode_requires_a_real_trial_and_stops_on_critical_errors(self):
+        end = date(2026, 12, 15)
+        posts = []
+        for offset in range(30):
+            day = end - timedelta(days=offset)
+            title = f"Notícia {day}"
+            posts.append({"id": f"pt_{day}_1", "date": str(day), "slot": 1, "lang": "pt",
+                          "status": "published", "human_choice_confirmed": True,
+                          "shadow_review_completed": True, "selected_option": 0,
+                          "options": [{"title": title, "year": "2020"}],
+                          "shadow_recommendation": {"title": title, "year": "2020", "edition": str(day),
+                                                    "algorithm_version": "independent-interest-v2"}})
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
+                "EDITORIAL_APPROVAL_MODE": "auto", "EDITORIAL_PUBLICATION_SUSPENDED": "false"}):
+            certificate = Path(tmp) / "certificate.json"
+            self.assertEqual(approval_mode(posts, end, certificate), "shadow")
+            self.assertFalse(certify_automatic_approval(posts[:-1], end, certificate))
+            self.assertTrue(certify_automatic_approval(posts, end, certificate))
+            self.assertEqual(approval_mode(posts, end, certificate), "autonomous")
+            tomorrow = end + timedelta(days=1)
+            self.assertTrue(automatic_approval_certified(posts, tomorrow, certificate))
+            posts[0]["shadow_critical_error"] = True
+            self.assertEqual(approval_mode(posts, tomorrow, certificate), "shadow")
+            self.assertFalse(certify_automatic_approval(posts, tomorrow, certificate))
+            with patch.dict(os.environ, {"EDITORIAL_PUBLICATION_SUSPENDED": "true"}):
+                self.assertEqual(approval_mode(posts, tomorrow, certificate), "manual")
 
     def test_ledger_reuses_confirmation_and_holds_uncertain_requests(self):
         ledger = PublicationLedger.__new__(PublicationLedger)

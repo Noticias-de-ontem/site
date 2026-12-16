@@ -182,6 +182,26 @@ class PublicationRevalidationTests(unittest.TestCase):
             result = refresh(options, date(2026, 12, 15), detailed=True)
         self.assertEqual(result, {"verified_indices": [0], "rejected_indices": [2]})
 
+    def test_certified_auto_mode_continues_after_human_window_moves(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        edition = date(2026, 12, 15)
+        posts = [{"id": f"pt_{edition}_{slot}", "date": str(edition), "slot": slot, "lang": "pt",
+                  "status": "pending", "options": [dict(make_option(), article_url=f"https://example.org/{slot}")]}
+                 for slot in (1, 2)]
+        certificate = {"algorithm_version": "independent-interest-v2", "window_start": "2026-11-15",
+                       "window_end": "2026-12-14", "days_covered": 30, "confirmed_comparisons": 60,
+                       "concordance_rate": 0.95, "critical_errors": 0}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "certificate.json"
+            path.write_text(json.dumps(certificate), encoding="utf-8")
+            with patch("editorial_approval.APPROVAL_CERTIFICATE", path), \
+                 patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": False}):
+                choices = approval_plan(posts, edition, "autonomous", lambda *_: [0])
+        self.assertEqual(len(choices), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

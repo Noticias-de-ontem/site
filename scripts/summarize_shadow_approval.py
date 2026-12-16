@@ -7,6 +7,10 @@ import argparse
 import json
 from datetime import date, timedelta
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from editorial_calendar import is_calendar_edition
 
 FIRST_EDITION = date(2026, 10, 23)
 
@@ -22,7 +26,8 @@ def summarize(posts, as_of, window_days=30):
     start = as_of - timedelta(days=window_days - 1)
     eligible, concordant, critical = [], 0, 0
     for post in posts:
-        if not isinstance(post, dict) or post.get("lang", "pt") != "pt":
+        if (not isinstance(post, dict) or post.get("lang", "pt") != "pt"
+                or not is_calendar_edition(post)):
             continue
         try:
             post_date = date.fromisoformat(str(post.get("date", "")))
@@ -65,8 +70,7 @@ def summarize(posts, as_of, window_days=30):
         "meets_experimental_threshold": bool(
             total and days_covered >= window_days and agreement >= 0.90 and critical == 0
         ),
-        "automatic_approval_enabled": False,
-        "note": "A threshold result is observational only; this tool cannot enable approval.",
+        "note": "This report does not change approval settings.",
     }
 
 
@@ -80,7 +84,10 @@ def main():
     if args.window_days < 1:
         parser.error("--window-days tem de ser pelo menos 1")
     posts = json.loads(Path(args.posts).read_text(encoding="utf-8"))
-    print(json.dumps(summarize(posts, as_of, args.window_days), ensure_ascii=False, indent=2))
+    from editorial_approval import approval_mode
+    report = summarize(posts, as_of, args.window_days)
+    report["approval_mode"] = approval_mode(posts, as_of)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

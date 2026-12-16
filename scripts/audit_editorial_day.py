@@ -288,10 +288,11 @@ def main():
     if not isinstance(posts, list):
         raise SystemExit("pending_posts.json must contain a list")
     project_root = Path(args.posts).resolve().parent
+    from editorial_approval import approval_mode
     report = {
         "days": [audit_day(posts, target, project_root=project_root) for target in args.date],
         "shadow_approval_window": summarize(posts, max(args.date), 30),
-        "automatic_approval_enabled": False,
+        "automatic_approval_enabled": approval_mode(posts, max(args.date)) in {"partial", "autonomous"},
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.strict and any(not day["complete"] for day in report["days"]):

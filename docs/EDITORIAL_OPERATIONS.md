@@ -141,12 +141,15 @@ ainda não foi recuperado.
 
 ## Aprovação e publicação
 
-`EDITORIAL_APPROVAL_MODE` aceita `manual`, `shadow`, `partial` e `autonomous`.
-O valor predefinido é `shadow`. A recomendação usa a revisão editorial independente.
+`EDITORIAL_APPROVAL_MODE` aceita `auto`, `manual`, `shadow`, `partial` e `autonomous`.
+O valor predefinido é `auto`. Sem validação guardada, acompanha as escolhas humanas.
+A recomendação usa a revisão editorial independente.
 O relatório compara recomendações com decisões humanas confirmadas durante 30 dias.
 Os modos de aprovação exigem pelo menos 90% de concordância, cobertura de 30 dias
-e zero erros críticos assinalados. Uma alteração explícita da variável ativa esses
-modos. `EDITORIAL_PUBLICATION_SUSPENDED=true` suspende a aprovação automática e
+e zero erros críticos assinalados. O workflow guarda a validação em
+`editorial_runs/approval_activation.json` e passa à aprovação autónoma. Um erro crítico
+assinalado suspende o modo automático até revisão da validação guardada.
+`EDITORIAL_PUBLICATION_SUSPENDED=true` suspende a aprovação automática e
 bloqueia a publicação de opções aprovadas automaticamente.
 
 Na data da edição, uma nova revisão verifica a evidência e a relevância. Uma opção

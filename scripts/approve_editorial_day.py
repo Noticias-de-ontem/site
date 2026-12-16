@@ -8,7 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editorial_approval import approval_mode, approval_plan
+from editorial_approval import approval_mode, approval_plan, certify_automatic_approval
 from editorial_calendar import is_calendar_edition
 
 
@@ -124,7 +124,9 @@ def main():
     path = Path(args.posts)
     posts = json.loads(path.read_text(encoding="utf-8"))
     today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
-    mode = approval_mode()
+    if args.apply:
+        certify_automatic_approval(posts, today)
+    mode = approval_mode(posts, today)
     choices = approval_plan(posts, today, mode, lambda options, day: refresh(options, day, detailed=True),
                             recover=build_reserve_recovery(posts))
     if args.apply:

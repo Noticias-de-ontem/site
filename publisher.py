@@ -38,12 +38,10 @@ from nvidia_client import DEFAULT_NVIDIA_MODEL, NvidiaKeyPool, load_nvidia_api_k
 from post_templates import create_image_with_text as render_post_image
 from http_cache import cached_get
 
-# Kill switch for any future automatic approval mode. Shadow recommendations
-# remain non-publishing while this default is off.
-AUTO_APPROVAL_ENABLED = (
-    os.getenv("EDITORIAL_APPROVAL_MODE", "shadow").strip().lower() in {"partial", "autonomous"}
-    and os.getenv("EDITORIAL_PUBLICATION_SUSPENDED", "false").strip().lower() not in {"1", "true", "yes"}
-)
+# The automatic mode requires a recorded successful human trial.
+from editorial_approval import approval_mode
+
+AUTO_APPROVAL_ENABLED = approval_mode() in {"partial", "autonomous"}
 
 # The publisher may request PT and EN for the same slot in one run. Cache the
 # independent reserve check for that process only so the pair does not consume
