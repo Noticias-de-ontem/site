@@ -148,6 +148,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
              patch.object(p, "indexed_captures", return_value=[]), \
              patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
              patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=[]), \
              patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
              patch.object(p, "select_arquivo_candidate_pool", return_value=[]), \
              patch.object(p, "cached_get", side_effect=ConnectionError("offline")) as request:
@@ -193,6 +194,26 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             list(p._replay_waves([known] * 901 + [new], [verified], None, fetch,
                                  12, 16, 5, known_already_yielded=True))
         fetch.assert_called_once_with(new)
+
+    def test_replay_budget_excludes_time_spent_in_editorial_processing(self):
+        import time
+        clock = [0]
+        candidates = [
+            {"url": f"https://publico.pt/noticia/{i}", "timestamp": "20161216120000"}
+            for i in range(2)
+        ]
+
+        def fetch(candidate):
+            clock[0] += 1
+            return {"url": candidate["url"], "source_published_at": "2016-12-16"}, ""
+
+        with patch.object(time, "monotonic", side_effect=lambda: clock[0]), patch.dict(
+            p.os.environ, {"ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "60", "ARQUIVO_REPLAY_WORKERS": "1"}
+        ):
+            batches = p._replay_waves(candidates, [], None, fetch, 12, 16, 1)
+            self.assertEqual(len(next(batches)), 1)
+            clock[0] += 120
+            self.assertEqual(len(next(batches)), 1)
 
 
 if __name__ == "__main__":

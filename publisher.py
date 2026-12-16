@@ -719,7 +719,7 @@ def iter_hf_publication_hints_for_day(month, day):
         print(f"[Arquivo.pt][HF] Pistas de outros dias indisponíveis ({type(exc).__name__}).")
 
 
-def iter_hf_capture_records_for_day(month, day, years):
+def iter_hf_capture_records_for_day(month, day, years, paths=None):
     """Yield all capture rows for ``MM-DD`` in bounded Parquet batches.
 
     The dataset retains every capture. This reader only selects one replay
@@ -733,9 +733,10 @@ def iter_hf_capture_records_for_day(month, day, years):
         from huggingface_hub import hf_hub_download
     except ImportError:
         return
-    paths = _hf_capture_files_for_day(
-        ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
-    )
+    if paths is None:
+        paths = _hf_capture_files_for_day(
+            ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
+        )
     if not paths:
         return
     local_paths = []
@@ -1192,11 +1193,15 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         if item and item["year"] in years:
             candidate_articles.append(item)
 
+    capture_paths = _hf_capture_files_for_day(
+        ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
+    ) if ARQUIVO_CAPTURE_HF_REPO and years else []
+
     def remote_candidates():
         """Convert remote capture metadata to replay candidates lazily."""
         from itertools import zip_longest
         hints = iter_hf_publication_hints_for_day(month, day)
-        captures = iter_hf_capture_records_for_day(month, day, years)
+        captures = iter_hf_capture_records_for_day(month, day, years, paths=capture_paths)
         # Cross-day hints and same-day captures share the replay budget.
         for pair in zip_longest(hints, captures):
             for record in pair:
@@ -1215,7 +1220,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                     yield item
     # 2. Quando a sincronização do índice remoto não estiver disponível,
     # complementar o cache local com a pesquisa pública do Arquivo.pt.
-    if (force_online or len(candidate_articles) < 100) and len(known) < 100:
+    if (force_online or (not capture_paths and len(candidate_articles) < 100)) and len(known) < 100:
         search_terms = [
             term.strip()
             for term in os.environ.get(
@@ -1639,7 +1644,11 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *, known_
         if failures == len(batch) and not pending and len(batch) >= 100:
             print("[Arquivo.pt] Lote totalmente indisponível; tentativas guardadas para retry e "
                   "a pesquisa continua noutras capturas.", flush=True)
+        # Editorial processing may take minutes while this generator is
+        # suspended. Charge the replay budget only for retrieval work.
+        yielded_at = time.monotonic()
         yield pending
+        replay_started += time.monotonic() - yielded_at
         if circuit_open:
             return
         pending = []

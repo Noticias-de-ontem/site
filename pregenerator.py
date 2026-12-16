@@ -2695,22 +2695,22 @@ def generate_archive_contextual_suggestions(date_obj, lang, existing_options=Non
                 break
         return added
 
-    semantic_count = 0
-    lexical_count = 0
-    try:
-        from archive_semantic_index import search_context
-
-        retrieved = search_context(root, queries, per_query=4)
-        for result in retrieved:
-            if len(pool) >= top_k:
-                break
-            add_retrieved([result], "event_search", 1)
-        semantic_count = len(pool)
-    except Exception as exc:
-        print(f"[pregen][Arquivo semântico] Pesquisa indisponível ({type(exc).__name__}).")
-
-    # search_context also searches articles without vectors using lexical matching.
-    print(f"[pregen][Arquivo] {semantic_count} candidatos semânticos e {lexical_count} lexicais.")
+    # The daily index contains only the edition's calendar day. Search the
+    # global catalogue as well, including articles from every other day.
+    for module_name, method in (("archive_remote_search", "global_lexical"),
+                                ("archive_semantic_index", "event_search")):
+        if len(pool) >= top_k:
+            break
+        try:
+            from importlib import import_module
+            search = import_module(module_name).search_context
+            for result in search(root, queries, per_query=4):
+                if len(pool) >= top_k:
+                    break
+                add_retrieved([result], method, 1)
+        except Exception as exc:
+            print(f"[pregen][Arquivo] Pesquisa indisponível ({type(exc).__name__}).")
+    print(f"[pregen][Arquivo] {len(pool)} candidatos para a atualidade.")
 
     if not pool:
         print("[pregen][Arquivo semântico] Sem candidatos históricos indexados; não há sugestões condicionais.")

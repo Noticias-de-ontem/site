@@ -31,7 +31,7 @@ def write_partition(path: Path, title: str, *, published="2016-12-16"):
 
 def info_for(path, digest):
     sibling = {"rfilename": path, "lfs": {"sha256": digest}}
-    return Mock(siblings=[sibling])
+    return Mock(siblings=[sibling], sha="pinned-revision")
 
 
 def test_first_sync_validates_and_searches_all_downloaded_partitions(tmp_path):
@@ -56,6 +56,7 @@ def test_first_sync_validates_and_searches_all_downloaded_partitions(tmp_path):
     assert article["source_date_verified"] is True
     assert article["source_date_verification"] == "archive_news_index_v7"
     assert downloader.call_count == 1
+    assert downloader.call_args.kwargs["revision"] == "pinned-revision"
     assert result[0]["similarity"] > 0
 
 
@@ -106,4 +107,20 @@ def test_invalid_publication_date_is_not_inserted(tmp_path):
     root = tmp_path / "catalogue"
     remote.sync_catalog(root, api=api, downloader=Mock(return_value=str(parquet)), force=True)
     assert remote.search_context(root, ["invalid date"], sync=False) == []
+
+
+def test_invalid_replacement_does_not_remove_previous_partition(tmp_path):
+    parquet = tmp_path / "part.parquet"
+    broken = tmp_path / "broken.parquet"
+    write_partition(parquet, "Medida preservada")
+    with duckdb.connect() as db:
+        db.execute("COPY (SELECT 1 AS wrong_column) TO ? (FORMAT PARQUET)", [str(broken)])
+    api = Mock()
+    path = "articles/calendar_day=12-16/year=2016.parquet"
+    api.dataset_info.return_value = info_for(path, "old")
+    root = tmp_path / "catalogue"
+    remote.sync_catalog(root, api=api, downloader=Mock(return_value=str(parquet)), force=True)
+    api.dataset_info.return_value = info_for(path, "new")
+    remote.sync_catalog(root, api=api, downloader=Mock(return_value=str(broken)), force=True)
+    assert remote.search_context(root, ["medida preservada"], sync=False)
 

@@ -74,6 +74,7 @@ jobs:
         with:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/archive_remote_context.duckdb*
             arquivo_cdxj/models/multilingual-e5-small/
             ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/
@@ -110,6 +111,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
           EDITORIAL_SHARED_BUDGET_PATH: editorial_runs/provider_budget.json
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -185,6 +187,7 @@ jobs:
         with:
           path: |
             arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/archive_remote_context.duckdb*
             arquivo_cdxj/models/multilingual-e5-small/
             ~/.cache/huggingface/hub/
             temp_pregen/editorial_batches/

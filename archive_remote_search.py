@@ -30,7 +30,7 @@ from archive_news_index import (
 
 DEFAULT_DATASET = "MaNmAxImO/arquivo-pt-news-index"
 DEFAULT_REVISION = "main"
-DEFAULT_MAX_DOWNLOAD_WORKERS = 4
+DEFAULT_MAX_DOWNLOAD_WORKERS = 12
 DEFAULT_SYNC_SECONDS = 300.0
 DEFAULT_CACHE_TTL_SECONDS = 900.0
 _SYNC_LOCK = threading.RLock()
@@ -185,6 +185,9 @@ def _read_partition(path: str) -> list[dict[str, Any]]:
         reader.execute("SET memory_limit='128MB'")
         cursor = reader.execute("SELECT * FROM read_parquet(?)", [path])
         names = [item[0] for item in cursor.description]
+        required = {"archive_capture_at", "source_published_at", "date_evidence", "title", "summary"}
+        if not required.issubset(names) or not ({"url", "canonical_url"} & set(names)):
+            raise ValueError("Invalid archive partition schema")
         while values := cursor.fetchmany(256):
             for values_row in values:
                 article = _normalise_article(dict(zip(names, values_row)))
@@ -226,7 +229,8 @@ def sync_catalog(
     now = time.monotonic()
     key = str(database_path.resolve())
     with _SYNC_LOCK:
-        if not force and now - _LAST_SYNC.get(key, 0) < DEFAULT_CACHE_TTL_SECONDS:
+        last_sync = _LAST_SYNC.get(key)
+        if not force and last_sync is not None and now - last_sync < DEFAULT_CACHE_TTL_SECONDS:
             return database_path
         _LAST_SYNC[key] = now
     try:
@@ -235,6 +239,7 @@ def sync_catalog(
             api = HfApi(token=token or os.getenv("HF_TOKEN") or None)
         info = api.dataset_info(dataset, revision=revision, files_metadata=True)
         partitions = _remote_partitions(info)
+        pinned_revision = getattr(info, "sha", None) or revision
         if not partitions:
             return database_path
         if downloader is None:
@@ -246,14 +251,26 @@ def sync_catalog(
                 row[0]: row[1]
                 for row in db.execute("SELECT path,signature FROM remote_partitions").fetchall()
             }
+            removed = set(known) - set(partitions)
+            if removed:
+                db.execute("BEGIN")
+                try:
+                    for filename in removed:
+                        db.execute("DELETE FROM remote_articles WHERE source_partition=?", [filename])
+                        db.execute("DELETE FROM remote_partitions WHERE path=?", [filename])
+                    db.execute("COMMIT")
+                except Exception:
+                    db.execute("ROLLBACK")
+                    raise
             changed = [(path, sig) for path, sig in partitions.items() if known.get(path) != sig]
+            if not changed:
+                return database_path
             workers = max(1, min(DEFAULT_MAX_DOWNLOAD_WORKERS, int(max_workers)))
             deadline = time.monotonic() + max(1.0, float(max_seconds))
-            downloaded = {}
             executor = ThreadPoolExecutor(max_workers=workers)
             futures = {
-                executor.submit(_download_partition, downloader, dataset, revision,
-                                filename, token, os.getenv("HF_HOME")): (filename, signature)
+                executor.submit(_download_partition, downloader, dataset, pinned_revision,
+                                filename, token, os.getenv("HF_HUB_CACHE")): (filename, signature)
                 for filename, signature in changed
             }
             try:
@@ -262,9 +279,28 @@ def sync_catalog(
                         break
                     filename, signature = futures[future]
                     try:
-                        downloaded[filename] = (future.result(), signature)
+                        articles = _read_partition(future.result())
                     except Exception:
                         continue
+                    db.execute("BEGIN")
+                    try:
+                        if filename in known:
+                            db.execute("DELETE FROM remote_articles WHERE source_partition=?", [filename])
+                        if articles:
+                            db.executemany(
+                                "INSERT INTO remote_articles VALUES (?, ?, ?, ?, ?, ?)",
+                                [(filename, article["canonical_url"], article["source_published_at"],
+                                  article["title"], article["global_context"] or article["summary"],
+                                  json.dumps(article, ensure_ascii=False, separators=(",", ":")))
+                                 for article in articles],
+                            )
+                        db.execute(
+                            "INSERT OR REPLACE INTO remote_partitions VALUES (?, ?, ?)",
+                            [filename, signature, time.time()],
+                        )
+                        db.execute("COMMIT")
+                    except Exception:
+                        db.execute("ROLLBACK")
             except TimeoutError:
                 pass
             finally:
@@ -272,28 +308,6 @@ def sync_catalog(
                     future.cancel()
                 executor.shutdown(wait=False, cancel_futures=True)
 
-            for filename, (local, signature) in downloaded.items():
-                try:
-                    articles = _read_partition(local)
-                except Exception:
-                    continue
-                db.execute("BEGIN")
-                try:
-                    db.execute("DELETE FROM remote_articles WHERE source_partition=?", [filename])
-                    db.executemany(
-                        "INSERT INTO remote_articles VALUES (?, ?, ?, ?, ?, ?)",
-                        [(filename, article["canonical_url"], article["source_published_at"],
-                          article["title"], article["global_context"] or article["summary"],
-                          json.dumps(article, ensure_ascii=False, separators=(",", ":")))
-                         for article in articles],
-                    )
-                    db.execute(
-                        "INSERT OR REPLACE INTO remote_partitions VALUES (?, ?, ?)",
-                        [filename, signature, time.time()],
-                    )
-                    db.execute("COMMIT")
-                except Exception:
-                    db.execute("ROLLBACK")
             return database_path
         finally:
             db.close()
@@ -305,17 +319,20 @@ def search_context(root: str | Path, queries: Iterable[Any], *, per_query: int =
                    sync: bool = True, **sync_kwargs: Any) -> list[dict[str, Any]]:
     """Search all cached historical partitions, syncing changed files first."""
     root = Path(root)
-    database_path = sync_catalog(root, **sync_kwargs) if sync else root / os.getenv(
-        "ARQUIVO_REMOTE_CONTEXT_DB_NAME", "archive_remote_context.duckdb"
-    )
     texts, seen = [], set()
-    for query in queries or ():
+    from itertools import islice
+    for query in islice(queries or (), 24):
         text = _query_text(query)
         if text and text.casefold() not in seen:
             texts.append(text)
             seen.add(text.casefold())
     limit = max(1, min(12, int(per_query)))
-    if not texts or not database_path.is_file():
+    if not texts:
+        return []
+    database_path = sync_catalog(root, **sync_kwargs) if sync else root / os.getenv(
+        "ARQUIVO_REMOTE_CONTEXT_DB_NAME", "archive_remote_context.duckdb"
+    )
+    if not database_path.is_file():
         return []
     try:
         import duckdb
@@ -324,6 +341,7 @@ def search_context(root: str | Path, queries: Iterable[Any], *, per_query: int =
         return []
     try:
         heaps = [[] for _ in texts]
+        query_tokens = [_fold_tokens(text) for text in texts]
         import heapq
         cursor = db.execute(
             "SELECT canonical_url,source_published_at,title,context,payload FROM remote_articles"
@@ -332,11 +350,10 @@ def search_context(root: str | Path, queries: Iterable[Any], *, per_query: int =
             for canonical, published, title, context, payload in rows:
                 title_tokens = _fold_tokens(title)
                 context_tokens = _fold_tokens(context)
-                for index, text in enumerate(texts):
-                    query_tokens = _fold_tokens(text)
-                    hits = 2 * len(query_tokens & title_tokens) + len(query_tokens & context_tokens)
-                    if query_tokens & title_tokens and hits >= 3:
-                        score = hits / max(6, 2 * len(query_tokens))
+                for index, tokens in enumerate(query_tokens):
+                    hits = 2 * len(tokens & title_tokens) + len(tokens & context_tokens)
+                    if tokens & title_tokens and hits >= 3:
+                        score = hits / max(6, 2 * len(tokens))
                         item = (score, canonical, published, payload)
                         if len(heaps[index]) < limit:
                             heapq.heappush(heaps[index], item)

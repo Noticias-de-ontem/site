@@ -15,7 +15,7 @@ A fila diária usa a coleção completa de capturas do Arquivo.pt como universo 
 
 ## Sugestões
 
-As sugestões de efemérides usam a Wikipédia como uma fonte de candidatos e pedem à IA que proponha acontecimentos próprios. Uma proposta própria só entra com URL direta, data histórica exata e evidência consultável. As sugestões ligadas a acontecimentos atuais usam o índice de notícias verificadas, pesquisa semântica quando o vetor está disponível e preenchimento lexical para artigos sem vetor. As propostas ficam dentro da ficha de sugestões do dia.
+As sugestões de efemérides usam a Wikipédia como uma fonte de candidatos e pedem à IA que proponha acontecimentos próprios. Uma proposta própria só entra com URL direta, data histórica exata e evidência consultável. As sugestões ligadas a acontecimentos atuais pesquisam um catálogo lexical das partições verificadas de todo o calendário. O catálogo é atualizado por partição a partir do Hugging Face e guardado na cache do GitHub Actions. Se a atualização falhar, mantém os dados anteriores e tenta novamente numa execução posterior. As propostas ficam dentro da ficha de sugestões do dia.
 
 ## Preferências e aprovação
 
