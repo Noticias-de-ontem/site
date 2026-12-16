@@ -9,6 +9,8 @@ from editorial_approval import eligible_option
 from pregenerator import _safe_lower_interest, shadow_recommendation
 from scripts.select_editorial_day import select, select_scheduled
 from scripts.generate_editorial_day import retry_after
+from scripts.select_editorial_day import daily_budget_exhausted
+from editorial_budget import minimum_cloudflare_reservation
 from types import SimpleNamespace
 
 
@@ -28,6 +30,24 @@ def test_retry_after_distinguishes_daily_budget_and_provider_delay():
     runner.shared = {"requests": 100, "gemma_requests": runtime.CONFIG["max_gemma_requests_per_day"]}
     assert retry_after({"error": "budget_exhausted"}, runner, now) == datetime(
         2026, 12, 17, 0, 5, tzinfo=timezone.utc)
+
+
+def test_free_capacity_accounts_for_minimum_cloudflare_reservation(monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    now = datetime(2026, 12, 16, 16, tzinfo=timezone.utc)
+    minimum = minimum_cloudflare_reservation(runtime.CONFIG)
+    budget = {"budget_day": "2026-12-16", "gemma_requests": runtime.CONFIG["max_gemma_requests_per_day"],
+              "cloudflare_neurons_reserved": runtime.CONFIG["max_cloudflare_neurons_per_day"] - minimum + 1}
+    assert daily_budget_exhausted(budget, 300, now, production=True, gemma_available=True,
+                                  gemma_limit=runtime.CONFIG["max_gemma_requests_per_day"],
+                                  cloudflare_available=True, cloudflare_limit=runtime.CONFIG["max_cloudflare_neurons_per_day"],
+                                  cloudflare_min_reservation=minimum)
+    runner = SimpleNamespace(shared=budget)
+    assert retry_after({"error": "temporary"}, runner, now) == datetime(2026, 12, 17, 0, 5, tzinfo=timezone.utc)
 
 
 def test_gemini_daily_reset_uses_pacific_midnight():
@@ -236,13 +256,14 @@ def test_cloudflare_reconciles_reported_usage_and_keeps_failed_reservations(tmp_
     assert runner.shared["cloudflare_neurons_reserved"] == 5 + runtime.cloudflare_reservation(model, "prompt")
 
 
-def test_cloudflare_transport_extracts_neuron_meter():
+@pytest.mark.parametrize("model", ["@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b"])
+def test_cloudflare_transport_extracts_neuron_meter(model):
     with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "test", "CLOUDFLARE_API_TOKEN": "test"}), \
             patch.object(runtime.requests, "post") as post:
         post.return_value.ok = True
         post.return_value.json.return_value = {"success": True, "result": {
             "choices": [{"message": {"content": "{}"}}], "usage": {"neurons": 3.2}}}
-        assert runtime.EditorialRuntime._send("cloudflare", "@cf/openai/gpt-oss-20b", "Teste", Pool()) == runtime.MeteredResponse("{}", 3.2)
+        assert runtime.EditorialRuntime._send("cloudflare", model, "Teste", Pool()) == runtime.MeteredResponse("{}", 3.2)
         payload = post.call_args.kwargs["json"]
         assert payload["response_format"] == {"type": "json_object"}
         assert payload["reasoning_effort"] == "low"
@@ -323,8 +344,9 @@ def test_gemma_model_limit_falls_back_to_other_free_model(tmp_path, monkeypatch)
     first, second = runtime.GEMMA_MODEL, "gemma-4-31b-it"
     monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:" + first, "gemini:" + second])
     runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
-    runner.shared["gemma_requests"] = 100
-    runner.shared["gemma_model_requests"][first] = 100
+    limit = runtime.CONFIG["max_gemma_model_requests_per_day"]
+    runner.shared["gemma_requests"] = limit
+    runner.shared["gemma_model_requests"][first] = limit
     calls = []
 
     def send(provider, model, prompt, pool):

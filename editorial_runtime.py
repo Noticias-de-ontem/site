@@ -403,7 +403,7 @@ class EditorialRuntime:
             headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
             payload = {"messages": messages, "max_tokens": min(CONFIG["max_output_tokens"],
                                                                CONFIG["max_cloudflare_output_tokens"])}
-            if model == "@cf/openai/gpt-oss-20b":
+            if model in {"@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b"}:
                 payload["reasoning_effort"] = "low"
                 payload["response_format"] = {"type": "json_object"}
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)

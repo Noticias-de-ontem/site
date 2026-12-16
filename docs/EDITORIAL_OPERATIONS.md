@@ -14,7 +14,7 @@ Hydrogen apresentou falhas e esgotou a quota no teste, pelo que saiu da rotaçã
 Não são ativadas funcionalidades pagas de pesquisa ou faturação. Consultar os
 [preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os
 [limites do projeto](https://ai.google.dev/gemini-api/docs/rate-limits).
-O limite local de cada modelo Gemma é de 100 pedidos por dia UTC, até 200 em conjunto. Os limites de teste dos
+O limite local de cada modelo Gemma é de 125 pedidos por dia UTC, até 250 em conjunto. Os limites de teste dos
 outros modelos são 200 pedidos Gemini e 100 NVIDIA por dia UTC. As quotas
 efetivas são definidas pelo fornecedor, modelo e projeto.
 Durante a migração de contagens antigas, pedidos sem fornecedor identificado
@@ -30,10 +30,9 @@ Os termos da NVIDIA distinguem testes de utilização em produção. Ver o
 [FAQ de licenciamento](https://docs.api.nvidia.com/nim/docs/product).
 MiniMax e Super-VL ficam disponíveis apenas por seleção experimental explícita.
 
-A Cloudflare fica desativada até ser confirmado que a conta usa Workers Free.
-O titular confirmou o plano gratuito em 16 de dezembro de 2026.
-Os modelos configurados nessa alternativa são Gemma 4 26B, GPT-OSS 20B e
-Qwen 3.8 27B. As tarifas por token usadas na reserva constam de
+A Cloudflare está configurada para Workers Free, confirmado pelo titular em
+16 de dezembro de 2026. A alternativa usa Gemma 4 26B, GPT-OSS 20B,
+GPT-OSS 120B e Qwen 3.8 27B. As tarifas por token usadas na reserva constam de
 `editorial_models.json`.
 Os segredos `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` podem existir sem
 ativar a integração. Depois de confirmar o plano no painel da Cloudflare, definir
@@ -46,11 +45,14 @@ podem diferir do consumo real e não incluem outros projetos da conta. No plano
 Free, a Cloudflare disponibiliza 10 000 neurónios por dia e rejeita o excesso.
 O plano Paid pode cobrar excedentes. Consultar os
 [preços e limites da Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/).
-Os pedidos Cloudflare limitam a saída a 3 072 tokens. Os modelos Gemma do Google
-precedem as alternativas remotas, que são usadas quando necessário. A auditoria
+Os pedidos Cloudflare limitam a saída a 3 072 tokens. A triagem e a análise usam
+primeiro o GPT-OSS 20B. A redação prefere os modelos Gemma do Google. A auditoria
 prefere uma origem diferente da análise quando disponível.
 O GPT-OSS 20B é a primeira alternativa Cloudflare para texto. Os ensaios com
 respostas estruturadas mostraram maior consistência do que as alternativas testadas.
+O GPT-OSS 120B é usado na auditoria quando os modelos Google estão indisponíveis.
+O acesso e uma resposta JSON simples foram verificados, mas a qualidade editorial
+desse modelo ainda depende dos ensaios completos.
 Após uma resposta com consumo comunicado pela Cloudflare, a reserva é ajustada
 ao valor comunicado com margem de 10% e um neurónio adicional. Em caso de falha
 ou ausência dessa informação, mantém-se a reserva integral.
@@ -61,6 +63,10 @@ da cache anterior. Alterações aos prompts ou à evidência continuam a produzi
 novas avaliações.
 
 O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execução agendada corre na branch predefinida do repositório. Na branch `teste` pode ser executada manualmente com a data pretendida. A execução manual não publica nas redes sociais.
+
+A opção manual `regenerate_pending` exige uma data explícita na branch `teste`.
+Preserva publicações e aprovações existentes e só substitui os rascunhos depois
+de uma auditoria completa. Uma tentativa incompleta conserva a fila anterior.
 
 As sugestões condicionais pesquisam o catálogo global e cruzam os resultados
 com títulos atuais de fontes públicas. Uma ordenação local identifica pares

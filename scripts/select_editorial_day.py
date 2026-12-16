@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
 from editorial_copy_rules import needs_day_quality_refresh
+from editorial_budget import minimum_cloudflare_reservation
 from editorial_calendar import is_calendar_edition
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
@@ -74,7 +75,7 @@ def select_scheduled(posts, states, today, recovery_only=False):
 
 def daily_budget_exhausted(budget, max_requests, now=None, *, cloudflare_limit=0, cloudflare_available=False,
                            hydrogen_limit=0, hydrogen_available=False, gemma_limit=0, gemma_available=False,
-                           gemma_model_limit=0, production=False):
+                           gemma_model_limit=0, production=False, cloudflare_min_reservation=1):
     now = now or datetime.now(timezone.utc)
     if budget.get("budget_day") != now.astimezone(timezone.utc).date().isoformat():
         return False
@@ -89,8 +90,8 @@ def daily_budget_exhausted(budget, max_requests, now=None, *, cloudflare_limit=0
                            or any(int(count) < gemma_model_limit for count in model_counts.values())))
     if production:
         return (not (gemma_available and gemma_has_capacity)
-                and not (cloudflare_available and cloudflare_remaining > 0))
-    return (requests >= max_requests and not (cloudflare_available and cloudflare_remaining > 0)
+                and not (cloudflare_available and cloudflare_remaining >= cloudflare_min_reservation))
+    return (requests >= max_requests and not (cloudflare_available and cloudflare_remaining >= cloudflare_min_reservation)
             and not (hydrogen_available and hydrogen_requests < hydrogen_limit)
             and not (gemma_available and gemma_has_capacity))
 
@@ -121,6 +122,7 @@ def main():
         models = json.loads((ROOT / "editorial_models.json").read_text(encoding="utf-8"))
         if daily_budget_exhausted(budget, models["max_requests_per_day"],
                                   cloudflare_limit=models.get("max_cloudflare_neurons_per_day", 0),
+                                  cloudflare_min_reservation=minimum_cloudflare_reservation(models),
                                   cloudflare_available=os.getenv("CLOUDFLARE_FREE_ONLY") == "1",
                                   hydrogen_limit=models.get("max_gemini_hydrogen_requests_per_day", 0),
                                   hydrogen_available=os.getenv("GEMINI_CONFIGURED", "").lower() == "true",

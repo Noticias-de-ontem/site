@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-16",
-  "requests": 545,
+  "requests": 548,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,7 +8,7 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1797437281.062225
+      "next_at": 1797440083.9165137
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
@@ -29,12 +29,12 @@
       "last_kind": "daily_quota"
     },
     "gemini:gemma-4-26b-a4b-it": {
-      "next_at": 1797429082.0590677,
-      "retry_at": 1797429100.366648,
+      "next_at": 1797440071.9161172,
+      "retry_at": 1797440091.1844056,
       "last_kind": "temporary"
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1797437281.062225,
+      "next_at": 1797440083.9165137,
       "retry_at": 1797437330.9318476,
       "last_kind": "temporary"
     },
@@ -50,24 +50,27 @@
       "last_kind": "temporary"
     },
     "provider:cloudflare": {
-      "next_at": 1797439392.0089858
+      "next_at": 1797439967.440031
     },
     "cloudflare:@cf/openai/gpt-oss-20b": {
       "next_at": 1797439291.9606779
     },
-    "cloudflare:@cf/qwen/qwen3.8-27b": {}
+    "cloudflare:@cf/qwen/qwen3.8-27b": {},
+    "cloudflare:@cf/openai/gpt-oss-120b": {
+      "next_at": 1797439967.440031
+    }
   },
-  "cloudflare_requests": 47,
+  "cloudflare_requests": 48,
   "gemini_hydrogen_requests": 20,
-  "cloudflare_neurons_reserved": 8941,
+  "cloudflare_neurons_reserved": 8948,
   "provider_requests": {
     "gemini": 200,
     "nvidia": 100
   },
-  "gemma_requests": 200,
+  "gemma_requests": 202,
   "gemma_model_requests": {
-    "gemma-4-26b-a4b-it": 100,
-    "gemma-4-31b-it": 100
+    "gemma-4-26b-a4b-it": 101,
+    "gemma-4-31b-it": 101
   },
   "cpu_requests": 4
 }
