@@ -129,6 +129,37 @@ def _complete(db_path, *, require_complete=True):
         return capture_count, duplicate_count or 0, invalid_count or 0
 
 
+def export_publication_hints(con, output_dir):
+    """Export cross-day URL hints from an attached read-only capture database."""
+    output_dir = Path(output_dir)
+    (output_dir / "publication_hints").mkdir(parents=True, exist_ok=True)
+    con.execute("""COPY (
+        WITH capture_rows AS (
+            SELECT source_file, byte_offset, captured_at, url, digest, mime,
+                   CASE WHEN source_file GLOB '[0-9][0-9][0-9][0-9]/*'
+                     THEN replace(substr(source_file,6),'.cdxj','') ELSE '' END AS source_day,
+                   regexp_extract(url, '^https?://[^/?#]+([^?#]*)', 1) AS url_path
+            FROM capture_db.main.captures
+        ), dated AS (
+            SELECT source_file, byte_offset, captured_at, url, digest, mime, source_day,
+                   try_strptime(
+                     regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 1)
+                     || '-' || lpad(regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 2), 2, '0')
+                     || '-' || lpad(regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 3), 2, '0'),
+                     '%Y-%m-%d'
+                   ) AS hinted_date
+            FROM capture_rows
+        )
+        SELECT url, captured_at, digest, mime, source_file, byte_offset,
+               strftime(hinted_date, '%Y') AS route_year,
+               strftime(hinted_date, '%m-%d') AS route_day
+        FROM dated
+        WHERE hinted_date IS NOT NULL
+          AND (source_day = '' OR strftime(hinted_date, '%m-%d') <> source_day)
+    ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
+            PARTITION_BY (route_day))""", [str(output_dir / "publication_hints")])
+
+
 def export_parquet(db_path, output_dir, *, allow_incomplete=False):
     import duckdb
 
@@ -181,31 +212,7 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
         # CDXJ day without downloading all 366 capture-day partitions.  The
         # page is still fetched and its publication date is independently
         # verified before it can enter the factual news index.
-        con.execute("""COPY (
-            WITH capture_rows AS (
-                SELECT source_file, byte_offset, captured_at, url, digest, mime,
-                       CASE WHEN source_file GLOB '[0-9][0-9][0-9][0-9]/*'
-                         THEN replace(substr(source_file,6),'.cdxj','') ELSE '' END AS source_day,
-                       regexp_extract(url, '^https?://[^/?#]+([^?#]*)', 1) AS url_path
-                FROM capture_db.main.captures
-            ), dated AS (
-                SELECT source_file, byte_offset, captured_at, url, digest, mime, source_day,
-                       try_strptime(
-                         regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 1)
-                         || '-' || lpad(regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 2), 2, '0')
-                         || '-' || lpad(regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 3), 2, '0'),
-                         '%Y-%m-%d'
-                       ) AS hinted_date
-                FROM capture_rows
-            )
-            SELECT url, captured_at, digest, mime, source_file, byte_offset,
-                   strftime(hinted_date, '%Y') AS route_year,
-                   strftime(hinted_date, '%m-%d') AS route_day
-            FROM dated
-            WHERE hinted_date IS NOT NULL
-              AND (source_day = '' OR strftime(hinted_date, '%m-%d') <> source_day)
-        ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
-                PARTITION_BY (route_day))""", [str(output_dir / "publication_hints")])
+        export_publication_hints(con, output_dir)
         con.execute("""COPY (
             SELECT digest, source_file, byte_offset, captured_at, url, mime,
                    substr(digest,1,2) AS prefix
