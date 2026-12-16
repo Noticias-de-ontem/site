@@ -2,10 +2,9 @@
   "date": "2026-12-16",
   "version": 1,
   "status": "recovery_pending",
-  "stage": "audit_reconsider",
+  "stage": "proofread",
   "attempt": 1,
   "error": "temporary",
-  "retry_seconds": 29.998100996017456,
-  "retry_after": "2026-12-16T11:44:00.424362+00:00",
-  "requests": 225
+  "retry_after": "2026-12-16T11:52:42.542064+00:00",
+  "requests": 236
 }
