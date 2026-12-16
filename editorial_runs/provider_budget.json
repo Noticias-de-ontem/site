@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-16",
-  "requests": 11,
+  "requests": 105,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797410114.0132217,
@@ -12,8 +12,8 @@
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
-      "retry_at": 1797410096.4838035,
-      "last_kind": "temporary"
+      "retry_at": 1797494353.9133267,
+      "last_kind": "daily_quota"
     },
     "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": {
       "next_at": 1797410201.8368607
