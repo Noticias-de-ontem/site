@@ -35,6 +35,24 @@ def failure_kind(status, body=""):
     return "invalid_request"
 
 
+def retry_seconds(response):
+    """Read both HTTP and Google RPC retry delays without recording response bodies."""
+    delays = []
+    try:
+        delays.append(float(response.headers.get("Retry-After", 0)))
+    except (TypeError, ValueError):
+        pass
+    try:
+        details = response.json().get("error", {}).get("details", [])
+        for detail in details:
+            value = str(detail.get("retryDelay", ""))
+            if re.fullmatch(r"\d+(?:\.\d+)?s", value):
+                delays.append(float(value[:-1]))
+    except (ValueError, TypeError, AttributeError):
+        pass
+    return max(delays, default=0)
+
+
 def run_seconds():
     try:
         return max(1, min(16800, int(os.getenv("EDITORIAL_RUN_SECONDS", "16800"))))
@@ -305,7 +323,9 @@ class EditorialRuntime:
                 if last.kind in {"temporary", "rate_limit", "invalid_json"}:
                     retry_times.append(state["retry_at"])
                 self.save()
-            if not retry_transient or attempt + 1 >= CONFIG["attempts"] or not retry_times:
+            short_rate_limit = last.kind == "rate_limit" and last.retry_at <= 60
+            if ((not retry_transient and not short_rate_limit)
+                    or attempt + 1 >= CONFIG["attempts"] or not retry_times):
                 break
             wait = max(0, min(retry_times) - self.clock())
             # Brief transient failures can recover during this run. Longer
@@ -350,11 +370,8 @@ class EditorialRuntime:
                 payload["reasoning_effort"] = "low"
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)
         if not response.ok:
-            try:
-                retry = float(response.headers.get("Retry-After", 0))
-            except ValueError:
-                retry = 0
-            raise ProviderFailure(failure_kind(response.status_code, response.text), retry, response.status_code)
+            raise ProviderFailure(failure_kind(response.status_code, response.text),
+                                  retry_seconds(response), response.status_code)
         data = response.json()
         if provider == "gemini":
             return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"] if not p.get("thought"))

@@ -37,6 +37,31 @@ def test_gemini_daily_reset_uses_pacific_midnight():
     assert runtime.gemini_daily_reset_seconds(summer) == 19 * 3600
 
 
+def test_retry_delay_reads_google_rpc_without_retaining_body():
+    response = SimpleNamespace(headers={"Retry-After": "12"},
+                               json=lambda: {"error": {"details": [{"retryDelay": "34.5s"}]}})
+    assert runtime.retry_seconds(response) == 34.5
+
+
+def test_batch_retries_a_short_rate_limit(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:" + runtime.GEMMA_MODEL])
+    now = [100.0]
+    monkeypatch.setattr(runtime.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path, clock=lambda: now[0])
+    calls = []
+
+    def send(*args):
+        calls.append(now[0])
+        if len(calls) == 1:
+            raise runtime.ProviderFailure("rate_limit", retry_at=30)
+        return '{"items":[]}'
+
+    assert runner.request("analysis", "prompt", Pool(), send, retry_transient=False) == '{"items":[]}'
+    assert calls == [100, 160]
+
+
 def test_nvidia_transport_requests_json_without_extended_reasoning():
     class Response:
         ok = True

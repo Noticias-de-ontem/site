@@ -1753,6 +1753,9 @@ include the supported role or contribution. Never convert an opinion into a fact
         verdict = row.get("verdict")
         if isinstance(verdict, str):
             row["verdict"] = verdict.strip().lower()
+            row["verdict"] = {"approved": "keep", "accept": "keep", "ok": "keep",
+                              "corrected": "correct", "revise": "correct",
+                              "rejected": "reject"}.get(row["verdict"], row["verdict"])
         elif verdict is None and _has_text(row, *fields):
             # Some models return the complete corrected copy without the label.
             # Treat it as a correction and keep the normal source/copy checks.
@@ -1863,12 +1866,21 @@ with the concrete development. Reject the item if the evidence cannot support a 
         draft["networks"] = normalize_networks(row.get("networks"), draft["category"], draft["relevance"]["level"])
         draft = _use_documented_office_in_headline(draft)
         draft = _restore_supported_source_headline(draft, option, lang, date)
-        if (not _is_valid_option_title(draft["title"]) or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH
-                or _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft)
-                or _is_stale_or_non_action_story(draft, date) or _planned_campaign_spending(draft)
-                or any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
-                       or _RELATIVE_TIME_RE.search(draft[k]) for k in fields) or not _source_supports_generated_headline(draft)[0]):
-            print(f"[Redação] Texto inválido ou sem suporte: {draft['title'][:70]}")
+        failures = []
+        if not _is_valid_option_title(draft["title"]) or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH:
+            failures.append("título incompleto")
+        if _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft):
+            failures.append("idioma ou artefacto")
+        if _is_stale_or_non_action_story(draft, date) or _planned_campaign_spending(draft):
+            failures.append("ação ou contexto temporal")
+        if any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
+               or _RELATIVE_TIME_RE.search(draft[k]) for k in fields):
+            failures.append("texto truncado ou referência temporal")
+        supported, reason = _source_supports_generated_headline(draft)
+        if not supported:
+            failures.append(reason)
+        if failures:
+            print(f"[Redação] Texto inválido ({', '.join(failures)}): {draft['title'][:70]}")
             continue
         draft["conditional_trigger"] = ""
         draft["source_headline"] = option["_source_headline"]
