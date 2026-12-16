@@ -1352,8 +1352,11 @@ def _editorial_finish_reserve_due(current_date):
                      + runtime.shared.get("gemini_hydrogen_requests", 0)
                      + runtime.shared.get("gemma_requests", 0))
     if os.getenv("EDITORIAL_PRODUCTION") == "1":
-        requests_left = min(requests_left, EDITORIAL_CONFIG["max_gemma_requests_per_day"]
-                            - runtime.shared.get("gemma_requests", 0))
+        requests_left = EDITORIAL_CONFIG["max_gemma_requests_per_day"] - runtime.shared.get("gemma_requests", 0)
+        counts = runtime.shared.get("gemma_model_requests", {})
+        if counts:
+            requests_left = min(requests_left, sum(max(0, EDITORIAL_CONFIG["max_gemma_model_requests_per_day"] - n)
+                                                    for n in counts.values()))
         return requests_left <= 25 or runtime.deadline - time.monotonic() <= 3600
     return requests_left <= 80 or runtime.deadline - time.monotonic() <= 3600
 

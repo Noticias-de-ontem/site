@@ -252,6 +252,25 @@ def test_independent_review_prefers_a_different_free_model(tmp_path, monkeypatch
     assert runtime.gemini_generation_config("gemma-4-31b-it", 100)["thinkingConfig"] == {"thinkingLevel": "MINIMAL"}
 
 
+def test_gemma_model_limit_falls_back_to_other_free_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    first, second = runtime.GEMMA_MODEL, "gemma-4-31b-it"
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:" + first, "gemini:" + second])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    runner.shared["gemma_requests"] = 100
+    runner.shared["gemma_model_requests"][first] = 100
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        return "{}"
+
+    runner.request("analysis", "prompt", Pool(), send)
+    assert calls == [second]
+    assert runner.shared["gemma_model_requests"][second] == 1
+
+
 def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)

@@ -14,7 +14,7 @@ Hydrogen apresentou falhas e esgotou a quota no teste, pelo que saiu da rotaçã
 Não são ativadas funcionalidades pagas de pesquisa ou faturação. Consultar os
 [preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os
 [limites do projeto](https://ai.google.dev/gemini-api/docs/rate-limits).
-O limite local dos dois modelos Gemma em conjunto é de 100 pedidos por dia UTC. Os limites de teste dos
+O limite local de cada modelo Gemma é de 100 pedidos por dia UTC, até 200 em conjunto. Os limites de teste dos
 outros modelos são 200 pedidos Gemini e 100 NVIDIA por dia UTC. As quotas
 efetivas são definidas pelo fornecedor, modelo e projeto.
 Durante a migração de contagens antigas, pedidos sem fornecedor identificado

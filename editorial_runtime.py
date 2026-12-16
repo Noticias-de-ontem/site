@@ -152,6 +152,12 @@ class EditorialRuntime:
         self.shared.setdefault("cloudflare_requests", 0)
         self.shared.setdefault("gemini_hydrogen_requests", 0)
         self.shared.setdefault("gemma_requests", 0)
+        if "gemma_model_requests" not in self.shared:
+            recorded = Counter(str(event.get("model", "")).split(":", 1)[-1]
+                               for event in self.state.get("events", [])
+                               if str(event.get("model", "")) in {"gemini:" + m for m in GEMMA_MODELS})
+            unknown = max(0, self.shared["gemma_requests"] - sum(recorded.values()))
+            self.shared["gemma_model_requests"] = {model: recorded[model] + unknown for model in GEMMA_MODELS}
         self.shared.setdefault("cloudflare_neurons_reserved", 0)
         if "provider_requests" not in self.shared:
             # Older budgets contain only a total. Use recorded events and charge
@@ -257,7 +263,9 @@ class EditorialRuntime:
                         last = ProviderFailure("budget_exhausted")
                         continue
                 elif provider == "gemini" and model in GEMMA_MODELS:
-                    if self.shared["gemma_requests"] >= CONFIG["max_gemma_requests_per_day"]:
+                    if (self.shared["gemma_requests"] >= CONFIG["max_gemma_requests_per_day"]
+                            or self.shared["gemma_model_requests"].get(model, 0)
+                            >= CONFIG["max_gemma_model_requests_per_day"]):
                         last = ProviderFailure("budget_exhausted")
                         continue
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]
@@ -286,6 +294,8 @@ class EditorialRuntime:
                     self.shared["gemini_hydrogen_requests"] += 1
                 elif provider == "gemini" and model in GEMMA_MODELS:
                     self.shared["gemma_requests"] += 1
+                    counts = self.shared["gemma_model_requests"]
+                    counts[model] = counts.get(model, 0) + 1
                 else:
                     counts = self.shared["provider_requests"]
                     counts[provider] = counts.get(provider, 0) + 1

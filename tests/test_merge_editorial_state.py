@@ -1,6 +1,15 @@
 from scripts.merge_editorial_state import merge_budget, merge_state
 
 
+def test_merge_keeps_separate_gemma_model_counts():
+    base = {"budget_day": "2026-12-16", "requests": 5, "gemma_requests": 5,
+            "gemma_model_requests": {"26b": 3, "31b": 2}}
+    current = dict(base, requests=6, gemma_requests=6, gemma_model_requests={"26b": 4, "31b": 2})
+    generated = dict(base, requests=7, gemma_requests=7, gemma_model_requests={"26b": 3, "31b": 4})
+    result = merge_budget(base, current, generated)
+    assert result["gemma_model_requests"] == {"26b": 4, "31b": 4}
+
+
 def test_merge_keeps_cloudflare_reservations_from_both_runs():
     base = {"budget_day": "2026-12-16", "requests": 10,
             "cloudflare_requests": 2, "cloudflare_neurons_reserved": 500}

@@ -30,9 +30,14 @@ def write_json(path, value):
 
 def retry_after(state, runtime, now):
     from editorial_runtime import CONFIG
+    model_counts = runtime.shared.get("gemma_model_requests", {})
+    models_exhausted = bool(model_counts) and all(
+        int(count) >= CONFIG["max_gemma_model_requests_per_day"] for count in model_counts.values())
+    legacy_requests = (runtime.shared.get("requests", 0) - runtime.shared.get("cloudflare_requests", 0)
+                       - runtime.shared.get("gemini_hydrogen_requests", 0) - runtime.shared.get("gemma_requests", 0))
     if (state.get("error") == "budget_exhausted" and (
-            runtime.shared.get("requests", 0) >= CONFIG["max_requests_per_day"]
-            or runtime.shared.get("gemma_requests", 0) >= CONFIG["max_gemma_requests_per_day"])):
+            (os.getenv("EDITORIAL_PRODUCTION") != "1" and legacy_requests >= CONFIG["max_requests_per_day"])
+            or runtime.shared.get("gemma_requests", 0) >= CONFIG["max_gemma_requests_per_day"] or models_exhausted)):
         return (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
     provider_delay = float(state.get("retry_seconds", 0) or 0)
     minimum = 300 if state.get("error") in {"rate_limit", "temporary", "invalid_json"} else 3600

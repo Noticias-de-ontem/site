@@ -27,6 +27,10 @@ def merge_budget(base, current, generated):
     merged_counts = result.setdefault("provider_requests", {})
     for provider, count in generated.get("provider_requests", {}).items():
         merged_counts[provider] = int(merged_counts.get(provider, 0)) + max(0, int(count) - int(base_counts.get(provider, 0)))
+    base_gemma = base.get("gemma_model_requests", {}) if base.get("budget_day") == day else {}
+    gemma_counts = result.setdefault("gemma_model_requests", {})
+    for model, count in generated.get("gemma_model_requests", {}).items():
+        gemma_counts[model] = int(gemma_counts.get(model, 0)) + max(0, int(count) - int(base_gemma.get(model, 0)))
     providers = result.setdefault("providers", {})
     for key, entry in generated.get("providers", {}).items():
         saved = providers.setdefault(key, {})

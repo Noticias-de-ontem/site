@@ -21,7 +21,8 @@
   "max_requests_per_day": 300,
   "provider_daily_request_limits": {"gemini": 200, "nvidia": 100},
   "max_gemini_hydrogen_requests_per_day": 48,
-  "max_gemma_requests_per_day": 100,
+  "max_gemma_requests_per_day": 200,
+  "max_gemma_model_requests_per_day": 100,
   "max_cloudflare_neurons_per_day": 8000,
   "cloudflare_neurons_per_token": {
     "@cf/openai/gpt-oss-20b": [0.018182, 0.027273],
