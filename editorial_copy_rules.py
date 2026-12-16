@@ -1,0 +1,43 @@
+"""Deterministic checks for standalone Portuguese editorial headlines."""
+
+import re
+import unicodedata
+
+
+def specific_headline(title):
+    text = str(title or "")
+    folded = "".join(c for c in unicodedata.normalize("NFKD", text.lower())
+                     if not unicodedata.combining(c))
+    action = re.search(r"\b(?:aprov|rejeit|decid|anunci|revel|determin|orden|"
+                       r"conden|proib|criou|cria|fecha|fechou|reduz|aument|"
+                       r"morre|faleceu|afirm|disse|diz|explic|alert|prev[eê]|"
+                       r"lanc[cç]|apresent|vota|eleit|demit|renunci|assina|"
+                       r"entra|entrou|suspende|proibe|regista|registou)\w*\b", folded)
+    if (re.search(r"\bsobre\b", folded) or ":" in text) and not action:
+        return False
+    if (re.match(r"^(?:morreu|faleceu)\b", folded) and "," not in text
+            and not re.search(r"\b(?:ex|antig[oa]|antig[oa]s|presidente|ministro|ministra|"
+                              r"escritor|escritora|jornalista|artista|cientista|ator|atriz)\b", folded)):
+        return False
+    if re.search(r"\b(?:deve|devem|deveria|deveriam)\b", folded) and not re.search(
+            r"\b(?:decid|aprov|determin|orden|conden|obriga|tribunal)\w*\b", folded):
+        return False
+    return True
+
+
+def reviewed_interest_tier(option):
+    """Return a verified interest tier, or None when the reviews disagree too far."""
+    review = option.get("independent_editorial_review") or {}
+    if review.get("source_match") is not True or review.get("current_relevance") is not True:
+        return None
+    try:
+        score = min(float(option["audience_interest_score"]), float(review["interest"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    scope = option.get("audience_scope")
+    if scope not in {"portugal", "international"} or not 0 <= score <= 100:
+        return None
+    high_floor = 75 if scope == "portugal" else 86
+    lower_floor = 60 if scope == "portugal" else 75
+    expected = "high" if score >= high_floor else "lower_relevance" if score >= lower_floor else None
+    return expected if option.get("editorial_tier") == expected else None

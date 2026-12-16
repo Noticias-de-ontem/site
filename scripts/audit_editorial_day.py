@@ -23,6 +23,7 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from editorial_calendar import EDITORIAL_PIPELINE_VERSION
+from editorial_copy_rules import reviewed_interest_tier, specific_headline
 
 _TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
 _EN_TEXT_FIELDS = ("title_en", "summary_en", "body_en", "caption_en")
@@ -126,6 +127,7 @@ def audit_day(posts, target, *, project_root=None):
     source_matches = 0
     source_checks = 0
     clean_text_options = 0
+    interest_tiers = []
     translation_pairs_checked = 0
     translation_pairs_matching = 0
     root = Path(project_root or Path.cwd())
@@ -148,6 +150,13 @@ def audit_day(posts, target, *, project_root=None):
             else:
                 if _TRUNCATED_TITLE_RE.search(title):
                     issues.append(f"slot_{slot}_has_truncated_title")
+                if str(post.get("status", "pending")).lower() == "pending":
+                    if not specific_headline(title):
+                        issues.append(f"slot_{slot}_option_has_nonspecific_headline")
+                    tier = reviewed_interest_tier(option)
+                    interest_tiers.append(tier)
+                    if tier is None:
+                        issues.append(f"slot_{slot}_option_has_unverified_interest_tier")
                 generated_text = [option.get(field) for field in _TEXT_FIELDS]
                 generated_text.extend(option.get(field) for field in _EN_TEXT_FIELDS
                                       if option.get(field))
@@ -234,6 +243,9 @@ def audit_day(posts, target, *, project_root=None):
         issues.append(f"only_{len(unique_stories)}_distinct_stories_for_10_options")
     if len(entries) != 2:
         issues.append(f"day_has_{len(entries)}_entries_instead_of_2")
+    if len(interest_tiers) == 10 and (interest_tiers.count("high") < 8
+                                      or interest_tiers.count("lower_relevance") > 2):
+        issues.append("day_has_insufficient_high_interest_options")
     for post in entries:
         count = len(post.get("external_suggestions") or [])
         if count != 3:

@@ -21,6 +21,10 @@ def _option(index, *, article_day="2021-12-15", title=None, **extra):
         "source_date_evidence": "metadata: publicação na data indicada",
         "image_url": f"https://example.test/image-{index}.jpg",
         "background_source_url": "https://commons.wikimedia.org/wiki/File:Example.jpg",
+        "editorial_tier": "high",
+        "audience_scope": "portugal",
+        "audience_interest_score": 80,
+        "independent_editorial_review": {"interest": 80, "source_match": True, "current_relevance": True},
     }
     option.update(extra)
     return option

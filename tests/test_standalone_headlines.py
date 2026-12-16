@@ -8,6 +8,13 @@ class StandaloneHeadlineTests(unittest.TestCase):
                       "Tribunal ouve dirigente na 5.ª feira"):
             self.assertFalse(p._is_valid_option_title(title), title)
 
+    def test_topic_labels_and_unattributed_judgements_are_rejected(self):
+        for title in ("Dirigente sobre o setor industrial", "Setor industrial: uma era dourada",
+                      "País vive momento histórico mas esforço deve continuar", "Morreu Ana Martins"):
+            self.assertFalse(p._is_valid_option_title(title), title)
+        self.assertTrue(p._is_valid_option_title("Tribunal decide sobre a medida pública"))
+        self.assertTrue(p._is_valid_option_title("Morreu Ana Martins, antiga dirigente sindical"))
+
     def test_office_requires_explicit_source_evidence(self):
         draft = dict(title="Marcelo promulga nova lei", _source_headline="Marcelo promulga nova lei",
                      _source_context="O Presidente da República promulgou a nova lei.")

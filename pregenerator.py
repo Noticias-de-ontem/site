@@ -17,6 +17,7 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
+from editorial_copy_rules import specific_headline
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
@@ -1252,6 +1253,8 @@ def _is_valid_option_title(title):
     if len(words) < 3:
         return False
     folded = _fold_search_token(text)
+    if not specific_headline(text):
+        return False
     # Abbreviated weekdays depend on the original publication context.
     if re.search(r"\b[2-6]\s*\.\s*[ªº°]\s*-?\s*feira\b", text, re.I):
         return False
@@ -1676,7 +1679,14 @@ same factual, relevance and international-interest thresholds. Reject routine up
             if not row:
                 continue
             row = row[0]
-        independently_scored = dict(option, audience_interest_score=row.get("independent_interest"))
+        # A generous second opinion cannot promote a weak first assessment.
+        # Use the lower score for both the high-interest floor and the reserve.
+        try:
+            decision_interest = min(float(option.get("audience_interest_score", 0)),
+                                    float(row["independent_interest"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+        independently_scored = dict(option, audience_interest_score=decision_interest)
         if (row["verdict"] == "accept" and row["source_match"] and row["current_relevance"]
                 and (_is_high_quality_candidate(independently_scored)
                      or (reconsider and _safe_lower_interest(independently_scored)))):
@@ -1686,6 +1696,7 @@ same factual, relevance and international-interest thresholds. Reject routine up
             if type(score) is int and 0 <= score <= 100:
                 option["independent_editorial_review"] = {
                     "edition": current_date.isoformat(), "interest": score,
+                    "decision_interest": decision_interest,
                     "source_match": True, "current_relevance": True, "reason": row["reason"],
                     "model": row.get("_model", ""),
                     "same_provider_fallback": bool(row.get("_model") and option.get("editorial_analysis_model")
@@ -1693,7 +1704,7 @@ same factual, relevance and international-interest thresholds. Reject routine up
                 }
             accepted.append(option)
         else:
-            print(f"[Revisão] {option['title'][:60]} — {row['reason']}")
+            print(f"[Revisão] {str(option.get('title') or '')[:60]} — {row['reason']}")
     return accepted
 
 
@@ -1715,6 +1726,10 @@ Use a concrete headline naming the action and why it matters. Prefer concise, co
 include calendar dates or weekdays. Do not change the event. When correcting, return ALL four fields
 title, overlay_description, summary and caption. Use one paragraph without hashtags or disclaimers
 for the caption. Reject only if a faithful correction is impossible."""
+    prompt += """
+Reject topic labels, unattributed statements, rhetorical judgements and metaphorical headlines.
+Identify the documented action and its subject. When a person's significance is essential,
+include the supported role or contribution. Never convert an opinion into a factual claim."""
     records = [dict(evidence[row["idx"]], copy={k: row[k] for k in fields}) for row in submitted]
     def valid(row):
         verdict = row.get("verdict")
@@ -1786,6 +1801,8 @@ Name the subject explicitly and describe the concrete action. Replace vague role
 headlines with the documented action and its object. For institutional acts, use the office when
 the source identifies it. Avoid abbreviated weekdays and other relative references. A quotation must identify its speaker
 and explain the event. Avoid pronouns or unexplained references that depend on the original article.
+Avoid topic-only labels, rhetorical judgements and unattributed statements. Identify a person's
+documented role or contribution when it establishes the story's public significance.
 Use normal Portuguese sentence capitalization and the complete names or relevant offices supported
 by the source. Reject copy when the actor or action cannot be identified reliably.
 For each idx return title (complete independent headline, prefer concise wording, maximum {MAX_EDITORIAL_TITLE_LENGTH} characters),
@@ -2340,6 +2357,43 @@ def _distinct_external_suggestions(preferred, candidates):
     return selected
 
 
+def _audit_anniversary_suggestions(candidates, date_obj, lang):
+    """Keep only documented anniversaries with independent public interest."""
+    prompt = f"""{get_editorial_profile(lang)}
+Review each historical event for the edition dated {date_obj.isoformat()}.
+Check that the supplied source and historical date support the event. Assess the
+specific public interest for readers in Portugal. International events require
+exceptional significance. Reject routine events, lists, opinions and vague claims.
+Do not infer importance from a person's name or from the calendar date alone.
+Return idx, source_match (boolean), audience_scope (portugal or international),
+interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied evidence."""
+    def valid(row):
+        return (type(row.get("source_match")) is bool
+                and row.get("audience_scope") in ("portugal", "international")
+                and type(row.get("interest")) is int and 0 <= row["interest"] <= 100
+                and _has_text(row, "reason"))
+
+    accepted = []
+    for start in range(0, min(len(candidates), 18), 6):
+        batch = candidates[start:start + 6]
+        records = [{key: item.get(key, "") for key in
+                    ("title", "summary", "historical_date", "source_url", "date_source_url")}
+                   for item in batch]
+        try:
+            rows = decisions(nvidia_pool, "anniversary_audit", date_obj, lang, prompt,
+                             records, valid, 6, independent=True, allow_unresolved=True)
+        except (RuntimeError, ValueError):
+            break
+        for row in rows:
+            floor = 86 if row["audience_scope"] == "international" else 75
+            if row["source_match"] and row["interest"] >= floor:
+                accepted.append(dict(batch[row["idx"]], editorial_interest=row["interest"],
+                                     relevance_reason=row["reason"]))
+        if len(accepted) >= 3:
+            break
+    return _distinct_external_suggestions(accepted, [])
+
+
 def generate_external_day_suggestions(date_obj, lang, existing_options=None, exclude_titles=None):
     """Combine efemérides verificadas da Wikipédia com propostas próprias da IA."""
     feed_url = f"https://{lang}.wikipedia.org/api/rest_v1/feed/onthisday/events/{date_obj:%m/%d}"
@@ -2395,9 +2449,7 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
 
     fallback = _distinct_external_suggestions([], candidates)
     if os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1" and (not nvidia_pool.has_keys() or NVIDIA_DISABLED):
-        if fallback:
-            _record_used_external_titles(lang, [item["title"] for item in fallback])
-        return fallback
+        return []
 
     candidate_payload = [
         {"index": idx, "year": item["year"], "title": item["title"], "source_url": item["source_url"]}
@@ -2498,8 +2550,10 @@ Titles already used or shown for this date:
         print(f"[pregen] A IA não conseguiu completar as sugestões de {date_obj}; uso as efemérides verificadas: {exc}")
         chosen = fallback
 
-    # Fill gaps from the verified feed while avoiding near-identical stories.
-    chosen = _distinct_external_suggestions(chosen, candidates)
+    # A calendar match alone cannot establish editorial relevance. Review the
+    # preferred items and then the remaining feed candidates before display.
+    ordered = chosen + [item for item in candidates if item not in chosen]
+    chosen = _audit_anniversary_suggestions(ordered, date_obj, lang)
     if chosen:
         _record_used_external_titles(lang, [item["title"] for item in chosen])
     return chosen
@@ -2851,8 +2905,9 @@ source_published_or_seen_date é apenas a data de publicação ou observação d
 
 def generate_day_suggestions(date_obj, lang, existing_options=None):
     """Return up to three suggestions, sharing space with current contextual links."""
-    anniversary = generate_external_day_suggestions(date_obj, lang, existing_options)
     contextual = generate_archive_contextual_suggestions(date_obj, lang, existing_options)
+    anniversary = (generate_external_day_suggestions(date_obj, lang, existing_options)
+                   if len(contextual) < 3 else [])
     result = []
     seen = set()
     ordered = contextual[:2] + anniversary[:1]

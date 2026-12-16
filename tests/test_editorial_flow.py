@@ -49,6 +49,7 @@ class EditorialFlowTests(unittest.TestCase):
         with patch.object(p.requests, "get") as get, patch.object(p, "_load_used_external_titles", return_value=[]), \
              patch.object(p, "_record_used_external_titles"), patch.object(p, "NVIDIA_DISABLED", False), \
              patch.object(p, "score_nvidia_candidate", return_value=0), \
+             patch.object(p, "_audit_anniversary_suggestions", side_effect=lambda rows, *_: rows[:3]), \
              patch.object(p.nvidia_pool, "has_keys", return_value=True), \
              patch.object(p.nvidia_pool, "chat_json", return_value='{"wikipedia_indices":[3,1]}'):
             get.return_value.json.return_value = {"events": events}
@@ -243,6 +244,14 @@ class EditorialFlowTests(unittest.TestCase):
              patch.object(p, "generate_external_day_suggestions", return_value=anniversary):
             rows = p.generate_day_suggestions(date(2026, 12, 11), "pt")
         self.assertEqual(len(rows), 3)
+        self.assertEqual([row["suggestion_type"] for row in rows], ["contextual"] * 3)
+
+    def test_anniversaries_fill_only_missing_contextual_suggestions(self):
+        contextual = [{"title": f"Atualidade {i}", "suggestion_type": "contextual"} for i in range(2)]
+        anniversary = [{"title": "Efeméride", "suggestion_type": "anniversary"}]
+        with patch.object(p, "generate_archive_contextual_suggestions", return_value=contextual), \
+             patch.object(p, "generate_external_day_suggestions", return_value=anniversary):
+            rows = p.generate_day_suggestions(date(2026, 12, 11), "pt")
         self.assertEqual([row["suggestion_type"] for row in rows], ["contextual", "contextual", "anniversary"])
 
     def test_topic_diversity_is_preferred_but_does_not_leave_review_slots_empty(self):
@@ -273,7 +282,8 @@ class EditorialFlowTests(unittest.TestCase):
         target = date(2026, 12, 11)
         item = dict(_source_headline="Título", _source_context="Fonte", summary="Facto",
                     source_news_date="2025-12-11", source_date_evidence="meta:pubdate",
-                    _risk="", source_profile="example.org", editorial_tier="high", audience_scope="portugal")
+                    _risk="", source_profile="example.org", editorial_tier="high", audience_scope="portugal",
+                    audience_interest_score=80)
         def verify(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
             self.assertEqual(records[0]["years_before_edition"], 1)
             row = dict(verdict="reject", edition="2026-12-11", current_relevance=False,
