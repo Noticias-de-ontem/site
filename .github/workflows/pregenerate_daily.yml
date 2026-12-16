@@ -113,9 +113,12 @@ jobs:
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ARQUIVO_TEXTSEARCH_TIMEOUT: "90"
-          ARQUIVO_HOMEPAGE_TIMEOUT: "60"
-          ARQUIVO_CACHE_CURL_TIMEOUT: "90"
+          ARQUIVO_TEXTSEARCH_TIMEOUT: "15"
+          ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR: "3"
+          ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT: "3"
+          ARQUIVO_HOMEPAGE_TIMEOUT: "12"
+          ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR: "3"
+          ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT: "3"
           # Bound live replay work per edition. Successfully processed snapshots
           # are cached; remaining records stay eligible in later runs.
           ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"

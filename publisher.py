@@ -190,13 +190,12 @@ def site_preview_matches_repo(public_url, timeout=30):
 
 ARQUIVO_AI_MAX_CANDIDATES = int(os.environ.get("ARQUIVO_AI_MAX_CANDIDATES", "600"))
 ARQUIVO_REPLAY_HTML_MAX_BYTES = int(os.environ.get("ARQUIVO_REPLAY_HTML_MAX_BYTES", str(2 * 1024 * 1024)))
-ARQUIVO_TEXTSEARCH_TIMEOUT = int(os.environ.get("ARQUIVO_TEXTSEARCH_TIMEOUT", "90"))
-ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR", "999"))
-ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT", "9999"))
-ARQUIVO_HOMEPAGE_TIMEOUT = int(os.environ.get("ARQUIVO_HOMEPAGE_TIMEOUT", "60"))
-ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR", "999"))
-ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT", "9999"))
-ARQUIVO_DEGRADED_MIN_CANDIDATES = int(os.environ.get("ARQUIVO_DEGRADED_MIN_CANDIDATES", "999999"))
+ARQUIVO_TEXTSEARCH_TIMEOUT = int(os.environ.get("ARQUIVO_TEXTSEARCH_TIMEOUT", "15"))
+ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR", "3"))
+ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT", "3"))
+ARQUIVO_HOMEPAGE_TIMEOUT = int(os.environ.get("ARQUIVO_HOMEPAGE_TIMEOUT", "12"))
+ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR", "3"))
+ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT", "3"))
 ARQUIVO_CDXJ_DIR = os.environ.get("ARQUIVO_CDXJ_DIR", "arquivo_cdxj")
 ARQUIVO_CAPTURE_HF_REPO = os.environ.get(
     "ARQUIVO_CAPTURE_HF_REPO", "MaNmAxImO/arquivo-pt-capture-index"
@@ -1102,21 +1101,28 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         print(f"[{lang}][Arquivo.pt] Falha no termo '{term}' no ano {year}: {exc}")
                         if textsearch_global_failures >= ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT:
                             textsearch_disabled = True
+                            print(f"[{lang}][Arquivo.pt] Textsearch pausado após {textsearch_global_failures} falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
                             break
                         if year_textsearch_failures >= ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR:
                             break
                         continue
 
                     if res.status_code != 200:
-                        if res.status_code >= 500:
+                        if res.status_code >= 500 or res.status_code == 429:
                             year_textsearch_failures += 1
                             textsearch_global_failures += 1
                             if textsearch_global_failures >= ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT:
                                 textsearch_disabled = True
+                                print(f"[{lang}][Arquivo.pt] Textsearch pausado após {textsearch_global_failures} falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
                                 break
                             if year_textsearch_failures >= ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR:
                                 break
+                        else:
+                            textsearch_global_failures = 0
                         continue
+
+                    # Reset the circuit breaker after any successful response.
+                    textsearch_global_failures = 0
 
                     data = json.loads(res.text)
                     response_items = data.get("responseItems") or data.get("response_items") or []
@@ -1184,9 +1190,9 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         break
                     if (
                         homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT
-                        and len(candidate_articles) >= ARQUIVO_DEGRADED_MIN_CANDIDATES
                     ):
                         homepage_disabled = True
+                        print(f"[{lang}][Arquivo.pt] Replay de homepage pausado após falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
                         break
                     homepage_replay_url = f"https://arquivo.pt/noFrame/replay/{date_str}120000/{src['url']}"
                     try:
@@ -1194,12 +1200,24 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                     except Exception:
                         year_homepage_failures += 1
                         homepage_global_failures += 1
+                        if homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT:
+                            homepage_disabled = True
+                            print(f"[{lang}][Arquivo.pt] Replay de homepage pausado após falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
+                            break
                         continue
                     if home_res.status_code != 200:
-                        if home_res.status_code >= 500:
+                        if home_res.status_code >= 500 or home_res.status_code == 429:
                             year_homepage_failures += 1
                             homepage_global_failures += 1
+                            if homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT:
+                                homepage_disabled = True
+                                print(f"[{lang}][Arquivo.pt] Replay de homepage pausado após falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
+                                break
+                        else:
+                            homepage_global_failures = 0
                         continue
+
+                    homepage_global_failures = 0
 
                     soup = BeautifulSoup(home_res.content, "html.parser")
                     for anchor in soup.find_all("a"):
@@ -1266,7 +1284,6 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             if (
                 textsearch_disabled
                 and homepage_disabled
-                and len(candidate_articles) >= ARQUIVO_DEGRADED_MIN_CANDIDATES
             ):
                 break
 
