@@ -1,10 +1,35 @@
 {
   "date": "2026-12-16",
   "version": 1,
-  "status": "recovery_pending",
-  "stage": "proofread",
+  "status": "ready",
+  "stage": "ready",
   "attempt": 1,
-  "error": "temporary",
-  "retry_after": "2026-12-16T09:32:05.038926+00:00",
-  "requests": 94
+  "audit": {
+    "target_date": "2026-12-16",
+    "entries": 2,
+    "slots": {
+      "1": {
+        "entries": 1,
+        "options": 5,
+        "external_suggestions": 3
+      },
+      "2": {
+        "entries": 1,
+        "options": 5,
+        "external_suggestions": 3
+      }
+    },
+    "distinct_stories_across_slots": 10,
+    "options_with_verified_target_date": 10,
+    "options_with_image_reference": 10,
+    "options_with_image_provenance": 10,
+    "options_with_source_title_match": 10,
+    "options_with_clean_text": 10,
+    "translation_pairs_checked": 0,
+    "translation_pairs_matching": 0,
+    "complete": true,
+    "issues": [],
+    "warnings": []
+  },
+  "requests": 182
 }
