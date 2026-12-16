@@ -2374,7 +2374,7 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
                 and _has_text(row, "reason"))
 
     accepted = []
-    for start in range(0, min(len(candidates), 18), 6):
+    for start in range(0, len(candidates), 6):
         batch = candidates[start:start + 6]
         records = [{key: item.get(key, "") for key in
                     ("title", "summary", "historical_date", "source_url", "date_source_url")}
