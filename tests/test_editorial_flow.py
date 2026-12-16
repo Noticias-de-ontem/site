@@ -5,6 +5,15 @@ import pregenerator as p
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_historical_anniversaries_can_reach_editorial_review(self):
+        milestone = {"date": "2015-12-16 12:00:00", "title": "Marco histórico assinala 50 anos"}
+        with patch.object(p, "load_posts_for_date", return_value=[milestone]):
+            self.assertEqual(p.get_historical_news_for_date(date(2026, 12, 16), "pt"), [milestone])
+        candidate = {"audience_scope": "international", "audience_interest_score": 65,
+                     "relevance": {"weighted_score": 88, "level": 2}}
+        self.assertTrue(p._eligible_for_independent_review(candidate))
+        self.assertFalse(p._is_high_quality_candidate(candidate))
+
     def test_verified_huggingface_fact_can_use_indexed_date_provenance(self):
         source = {
             "source_platform": "arquivo.pt",

@@ -682,8 +682,6 @@ def get_historical_news_for_date(date_obj, lang):
         try:
             item_date = datetime.strptime(item["date"], "%Y-%m-%d %H:%M:%S")
             if item_date.day == date_obj.day and item_date.year < date_obj.year:
-                if is_low_value_anniversary(item):
-                    continue
                 if not _source_matches_filter(item):
                     continue
                 matching.append(item)
@@ -1349,7 +1347,10 @@ def _eligible_for_independent_review(option):
         return False
     scope = option.get("audience_scope")
     return ((scope == "portugal" and interest >= 55)
-            or (scope == "international" and interest >= 70 and score >= 65 and level <= 3))
+            or (scope == "international" and (
+                (interest >= 70 and score >= 65 and level <= 3)
+                or (interest >= 60 and score >= 80 and level <= 2)
+            )))
 
 def _has_accidental_english_in_portuguese(option, lang):
     if lang != "pt":

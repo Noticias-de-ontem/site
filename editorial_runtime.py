@@ -128,7 +128,7 @@ class EditorialRuntime:
                 except (ValueError, KeyError, TypeError):
                     last = ProviderFailure("invalid_json")
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600,
-                         "rate_limit": 60, "temporary": 30, "invalid_json": 0}.get(last.kind, 3600)
+                         "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
                 state["retry_at"] = self.clock() + max(delay, last.retry_at)
                 state["last_kind"] = last.kind
                 self.state["events"].append({"stage": stage, "model": entry, "result": last.kind})
@@ -146,7 +146,17 @@ class EditorialRuntime:
             key = pool.api_keys[pool.current_index % len(pool.api_keys)]
             url = "https://integrate.api.nvidia.com/v1/chat/completions"
             headers = {"Authorization": "Bearer " + key}
-            payload = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": CONFIG["max_output_tokens"]}
+            payload = {
+                "model": model,
+                "messages": [{"role": "system", "content": "Return only valid JSON, with no markdown or extended reasoning."},
+                             *messages],
+                "temperature": 0.2, "max_tokens": CONFIG["max_output_tokens"],
+                "response_format": {"type": "json_object"},
+            }
+            if model.startswith("nvidia/"):
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
+            elif model.startswith("openai/"):
+                payload["reasoning_effort"] = "low"
         elif provider == "gemini":
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}

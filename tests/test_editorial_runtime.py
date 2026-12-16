@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
 
 import pytest
 
@@ -13,6 +14,40 @@ class Pool:
 
     def has_keys(self):
         return True
+
+
+def test_nvidia_transport_requests_json_without_extended_reasoning():
+    class Response:
+        ok = True
+
+        def json(self):
+            return {"choices": [{"message": {"content": '{"items":[]}'}}]}
+
+    pool = Pool()
+    pool.current_index = 0
+    with patch.object(runtime.requests, "post", return_value=Response()) as post:
+        assert runtime.EditorialRuntime._send("nvidia", "nvidia/test", "prompt", pool) == '{"items":[]}'
+    payload = post.call_args.kwargs["json"]
+    assert payload["response_format"] == {"type": "json_object"}
+    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+    assert [message["role"] for message in payload["messages"]] == ["system", "user"]
+
+
+def test_invalid_json_backs_off_before_retrying_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first", "nvidia:second"])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        if model == "first":
+            return "invalid"
+        return "{}"
+
+    assert runner.request("analysis", "prompt", Pool(), send) == "{}"
+    assert calls == ["first", "second"]
+    assert runner.state["providers"]["gemini:first"]["retry_at"] > runner.clock()
 
 
 @pytest.mark.parametrize(("status", "body", "kind"), [
