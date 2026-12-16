@@ -11,6 +11,7 @@ from scripts.select_editorial_day import select, select_scheduled
 from scripts.generate_editorial_day import retry_after
 from scripts.select_editorial_day import daily_budget_exhausted
 from editorial_budget import minimum_cloudflare_reservation
+from editorial_steps import production_cache_allowed
 from types import SimpleNamespace
 
 
@@ -48,6 +49,39 @@ def test_free_capacity_accounts_for_minimum_cloudflare_reservation(monkeypatch):
                                   cloudflare_min_reservation=minimum)
     runner = SimpleNamespace(shared=budget)
     assert retry_after({"error": "temporary"}, runner, now) == datetime(2026, 12, 17, 0, 5, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize(("code", "kind"), [(3036, "budget_exhausted"), (3040, "rate_limit"),
+                                            (5035, "model_unavailable")])
+def test_cloudflare_documented_error_codes(code, kind):
+    body = json.dumps({"errors": [{"code": code, "message": "error"}]})
+    assert runtime.cloudflare_failure_kind(429, body) == kind
+
+
+def test_production_cache_requires_free_model_provenance(monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})
+    assert production_cache_allowed({"_model": "cloudflare:@cf/openai/gpt-oss-20b"})
+    assert not production_cache_allowed({"_model": "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"})
+    assert not production_cache_allowed({"_model": "gemini:gemini-3.5-flash-lite"})
+    assert not production_cache_allowed({})
+
+
+def test_early_stages_preserve_capacity_for_finishing(tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    model = "@cf/openai/gpt-oss-20b"
+    for role in ("triage", "audit"):
+        monkeypatch.setitem(runtime.CONFIG["models"], role, ["cloudflare:" + model])
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    runner.shared["cloudflare_neurons_reserved"] = (runtime.CONFIG["max_cloudflare_neurons_per_day"]
+                                                     - runtime.CONFIG["finish_reserve_cloudflare_neurons"])
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("triage", "prompt", Pool(), lambda *args: "{}")
+    assert runner.request("audit", "prompt", Pool(), lambda *args: "{}") == "{}"
 
 
 def test_gemini_daily_reset_uses_pacific_midnight():

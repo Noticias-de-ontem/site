@@ -11,6 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
+from editorial_budget import stage_limits
 
 CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
 GEMMA_MODEL = "gemma-4-26b-a4b-it"
@@ -41,6 +42,21 @@ def failure_kind(status, body=""):
     if status >= 500:
         return "temporary"
     return "invalid_request"
+
+
+def cloudflare_failure_kind(status, body):
+    """Distinguish the free allowance from temporary model capacity."""
+    try:
+        codes = {int(error.get("code", 0)) for error in json.loads(body).get("errors", [])}
+    except (ValueError, TypeError, AttributeError):
+        codes = set()
+    if 3036 in codes:
+        return "budget_exhausted"
+    if 3040 in codes:
+        return "rate_limit"
+    if codes & {3042, 5028, 5035}:
+        return "model_unavailable"
+    return failure_kind(status, body)
 
 
 def retry_seconds(response):
@@ -204,6 +220,8 @@ class EditorialRuntime:
         role = ("suggestions" if "suggestions" in stage else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
+        limits = stage_limits(CONFIG, role, os.getenv("EDITORIAL_PRODUCTION") == "1")
+        self.state["current_stage"] = role
         preferred = os.getenv("EDITORIAL_AI_PROVIDER", "").lower()
         def wait_for(entry):
             provider = entry.split(":", 1)[0]
@@ -261,8 +279,7 @@ class EditorialRuntime:
                         reservation = cloudflare_reservation(model, prompt)
                     except KeyError:
                         continue
-                    if (self.shared["cloudflare_neurons_reserved"] + reservation
-                            > CONFIG["max_cloudflare_neurons_per_day"]):
+                    if self.shared["cloudflare_neurons_reserved"] + reservation > limits["cloudflare"]:
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "gemini" and model == "gemini-4-hydrogen":
@@ -270,9 +287,9 @@ class EditorialRuntime:
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "gemini" and model in GEMMA_MODELS:
-                    if (self.shared["gemma_requests"] >= CONFIG["max_gemma_requests_per_day"]
+                    if (self.shared["gemma_requests"] >= limits["gemma"]
                             or self.shared["gemma_model_requests"].get(model, 0)
-                            >= CONFIG["max_gemma_model_requests_per_day"]):
+                            >= limits["gemma_model"]):
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]
@@ -334,6 +351,9 @@ class EditorialRuntime:
                         result = _repair_model_json(re.sub(r"<think>.*?</think>", "", result or "", flags=re.S))
                         json.loads(result)
                     self.state["events"].append({"stage": stage, "model": entry, "result": "ok"})
+                    state.pop("failure_streak", None)
+                    state.pop("retry_at", None)
+                    state.pop("last_kind", None)
                     self.save()
                     return result
                 except ProviderFailure as exc:
@@ -343,9 +363,17 @@ class EditorialRuntime:
                 except (ValueError, KeyError, TypeError):
                     last = ProviderFailure("invalid_json")
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600,
-                         "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
+                         "budget_exhausted": 86400, "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
                 if last.kind == "daily_quota" and provider == "gemini":
                     delay = gemini_daily_reset_seconds(self.clock())
+                if last.kind == "budget_exhausted" and provider == "cloudflare":
+                    utc = datetime.fromtimestamp(self.clock(), timezone.utc)
+                    delay = ((utc + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0) - utc).total_seconds()
+                    self.shared["cloudflare_neurons_reserved"] = CONFIG["max_cloudflare_neurons_per_day"]
+                if last.kind in {"temporary", "rate_limit"}:
+                    state["failure_streak"] = state.get("failure_streak", 0) + 1
+                    if state["failure_streak"] >= 3:
+                        delay = max(delay, 120)
                 last.retry_at = max(delay, last.retry_at)
                 state["retry_at"] = self.clock() + max(delay, last.retry_at)
                 state["last_kind"] = last.kind
@@ -408,14 +436,17 @@ class EditorialRuntime:
                 payload["response_format"] = {"type": "json_object"}
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)
         if not response.ok:
-            raise ProviderFailure(failure_kind(response.status_code, response.text),
+            kind = (cloudflare_failure_kind(response.status_code, response.text) if provider == "cloudflare"
+                    else failure_kind(response.status_code, response.text))
+            raise ProviderFailure(kind,
                                   retry_seconds(response), response.status_code)
         data = response.json()
         if provider == "gemini":
             return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"] if not p.get("thought"))
         if provider == "cloudflare":
             if data.get("success") is False:
-                raise ProviderFailure("temporary")
+                kind = cloudflare_failure_kind(response.status_code, json.dumps(data))
+                raise ProviderFailure("temporary" if kind == "invalid_request" else kind)
             result = data["result"]
             value = result.get("response") if "response" in result else result["choices"][0]["message"]["content"]
             value = json.dumps(value) if isinstance(value, dict) else value

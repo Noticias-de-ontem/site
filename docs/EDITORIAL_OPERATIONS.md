@@ -14,7 +14,7 @@ Hydrogen apresentou falhas e esgotou a quota no teste, pelo que saiu da rotaçã
 Não são ativadas funcionalidades pagas de pesquisa ou faturação. Consultar os
 [preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os
 [limites do projeto](https://ai.google.dev/gemini-api/docs/rate-limits).
-O limite local de cada modelo Gemma é de 125 pedidos por dia UTC, até 250 em conjunto. Os limites de teste dos
+O limite local de cada modelo Gemma é de 100 pedidos por dia UTC, até 200 em conjunto. Os limites de teste dos
 outros modelos são 200 pedidos Gemini e 100 NVIDIA por dia UTC. As quotas
 efetivas são definidas pelo fornecedor, modelo e projeto.
 Durante a migração de contagens antigas, pedidos sem fornecedor identificado
@@ -56,6 +56,9 @@ desse modelo ainda depende dos ensaios completos.
 Após uma resposta com consumo comunicado pela Cloudflare, a reserva é ajustada
 ao valor comunicado com margem de 10% e um neurónio adicional. Em caso de falha
 ou ausência dessa informação, mantém-se a reserva integral.
+Na triagem e análise, ficam reservados 2 000 neurónios Cloudflare e 40 pedidos
+Gemma para a auditoria, redação e sugestões. Os limites por modelo reservam
+também 20 pedidos. Quando a capacidade termina, a edição aguarda a reposição.
 
 As respostas validadas são reutilizadas quando muda apenas a configuração dos
 fornecedores. O ficheiro `editorial_cache_compat_v1.json` conserva a identidade

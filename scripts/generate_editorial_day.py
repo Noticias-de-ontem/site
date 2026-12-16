@@ -36,19 +36,20 @@ def invalidate_pending(targets):
 
 
 def retry_after(state, runtime, now):
-    from editorial_budget import minimum_cloudflare_reservation
+    from editorial_budget import minimum_cloudflare_reservation, stage_limits
     from editorial_runtime import CONFIG, GEMMA_MODELS, cloudflare_enabled, gemini_daily_reset_seconds
     model_counts = runtime.shared.get("gemma_model_requests", {})
     models_exhausted = bool(model_counts) and all(
         int(count) >= CONFIG["max_gemma_model_requests_per_day"] for count in model_counts.values())
     if os.getenv("EDITORIAL_PRODUCTION") == "1":
+        stage = getattr(runtime, "state", {}).get("current_stage", "")
+        limits = stage_limits(CONFIG, stage, True)
         gemma_available = bool(os.getenv("GEMINI_API_KEY"))
-        gemma_exhausted = (runtime.shared.get("gemma_requests", 0) >= CONFIG["max_gemma_requests_per_day"]
-                           or all(int(model_counts.get(model, 0)) >= CONFIG["max_gemma_model_requests_per_day"]
+        gemma_exhausted = (runtime.shared.get("gemma_requests", 0) >= limits["gemma"]
+                           or all(int(model_counts.get(model, 0)) >= limits["gemma_model"]
                                   for model in GEMMA_MODELS))
         cf_available = cloudflare_enabled()
-        cf_exhausted = (CONFIG["max_cloudflare_neurons_per_day"]
-                        - runtime.shared.get("cloudflare_neurons_reserved", 0)
+        cf_exhausted = (limits["cloudflare"] - runtime.shared.get("cloudflare_neurons_reserved", 0)
                         < minimum_cloudflare_reservation(CONFIG))
         if ((gemma_available or cf_available) and (not gemma_available or gemma_exhausted)
                 and (not cf_available or cf_exhausted)):

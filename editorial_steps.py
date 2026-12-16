@@ -9,11 +9,20 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from nvidia_client import _gemini_chat_json, NvidiaModelError, NvidiaQuotaExceeded
-from editorial_runtime import CONFIG as EDITORIAL_CONFIG
+from editorial_runtime import CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS
 
 # Preserve the identity of validated rows when only provider routing or quotas
 # change. The snapshot is used exclusively to retain existing cache paths.
 _CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
+
+
+def production_cache_allowed(row):
+    """Reuse only decisions whose recorded model is free in production."""
+    if os.getenv("EDITORIAL_PRODUCTION") != "1":
+        return True
+    provider, _, model = str(row.get("_model", "")).partition(":")
+    return ((provider == "gemini" and model in GEMMA_MODELS)
+            or (provider == "cloudflare" and model in EDITORIAL_CONFIG["cloudflare_neurons_per_token"]))
 
 
 def _cache_pool_models(pool):
@@ -280,7 +289,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         paths[idx] = path
         try:
             row = json.loads((path if path.exists() else legacy).read_text(encoding="utf-8"))
-            if isinstance(row, dict) and valid(row):
+            if isinstance(row, dict) and production_cache_allowed(row) and valid(row):
                 results[idx] = dict(row, idx=idx)
                 if path != legacy and not path.exists():
                     path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")

@@ -1352,12 +1352,17 @@ def _editorial_finish_reserve_due(current_date):
                      + runtime.shared.get("gemini_hydrogen_requests", 0)
                      + runtime.shared.get("gemma_requests", 0))
     if os.getenv("EDITORIAL_PRODUCTION") == "1":
-        requests_left = EDITORIAL_CONFIG["max_gemma_requests_per_day"] - runtime.shared.get("gemma_requests", 0)
+        from editorial_budget import minimum_cloudflare_reservation, stage_limits
+        from editorial_runtime import GEMMA_MODELS, cloudflare_enabled
+        limits = stage_limits(EDITORIAL_CONFIG, "analysis", True)
         counts = runtime.shared.get("gemma_model_requests", {})
-        if counts:
-            requests_left = min(requests_left, sum(max(0, EDITORIAL_CONFIG["max_gemma_model_requests_per_day"] - n)
-                                                    for n in counts.values()))
-        return requests_left <= 25 or runtime.deadline - time.monotonic() <= 3600
+        gemma_ready = (bool(os.getenv("GEMINI_API_KEY"))
+                       and runtime.shared.get("gemma_requests", 0) < limits["gemma"]
+                       and any(counts.get(model, 0) < limits["gemma_model"] for model in GEMMA_MODELS))
+        cf_ready = (cloudflare_enabled() and limits["cloudflare"]
+                    - runtime.shared.get("cloudflare_neurons_reserved", 0)
+                    >= minimum_cloudflare_reservation(EDITORIAL_CONFIG))
+        return (not (gemma_ready or cf_ready)) or runtime.deadline - time.monotonic() <= 3600
     return requests_left <= 80 or runtime.deadline - time.monotonic() <= 3600
 
 
