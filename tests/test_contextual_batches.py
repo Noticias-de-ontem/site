@@ -17,7 +17,7 @@ def test_context_batches_resume_without_repeating_completed_requests(tmp_path):
     class Runtime:
         calls = 0
 
-        def request(self, stage, prompt, pool):
+        def request(self, stage, prompt, pool, **kwargs):
             self.calls += 1
             if self.calls == 2:
                 raise RuntimeError("temporary")
@@ -34,3 +34,24 @@ def test_context_batches_resume_without_repeating_completed_requests(tmp_path):
         matches = p._contextual_match_batches(date(2026, 12, 16), "test", history, current)
     assert len(matches) == 2
     assert runner.calls == 3
+
+
+def test_context_batches_repair_invalid_schema_and_accept_explicit_items(tmp_path):
+    class Runtime:
+        state = {"events": []}
+        calls = 0
+
+        def request(self, stage, prompt, pool, **kwargs):
+            self.calls += 1
+            self.state["events"].append({"model": "gemini:test"})
+            if self.calls == 1:
+                return '{"matches":null}'
+            return '{"items":[{"pool_index":0,"current_index":0}]}'
+
+    runner = Runtime()
+    with chdir(tmp_path), patch("editorial_runtime.get_runtime", return_value=runner):
+        result = p._contextual_match_batches(date(2026, 12, 16), "test",
+                                             [dict(pool_index=0, title="História")],
+                                             [dict(current_index=0, title="Atual")])
+    assert result == [{"pool_index": 0, "current_index": 0}]
+    assert runner.calls == 2

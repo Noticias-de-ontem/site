@@ -2815,7 +2815,21 @@ def _editorial_context_snapshot(date_obj):
 
 def _contextual_match_batches(date_obj, instruction, pool_payload, article_payload):
     """Match every retrieved archive candidate in small, resumable requests."""
-    from editorial_runtime import get_runtime
+    from editorial_runtime import get_runtime, ProviderFailure
+
+    def normalize_matches(payload):
+        if not isinstance(payload, dict):
+            return None
+        for key in ("matches", "items", "suggestions", "correspondences"):
+            rows = payload.get(key)
+            if isinstance(rows, dict) and "pool_index" in rows:
+                rows = [rows]
+            if isinstance(rows, list):
+                valid = [row for row in rows if isinstance(row, dict)
+                         and type(row.get("pool_index")) is int and type(row.get("current_index")) is int]
+                if valid or not rows:
+                    return {"matches": valid}
+        return None
 
     matches = []
     for start in range(0, len(pool_payload), 16):
@@ -2835,10 +2849,28 @@ def _contextual_match_batches(date_obj, instruction, pool_payload, article_paylo
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             payload = None
-        if not isinstance(payload, dict) or not isinstance(payload.get("matches"), list):
-            payload = json.loads(get_runtime(date_obj).request("suggestions_context", prompt, nvidia_pool))
-            if not isinstance(payload, dict) or not isinstance(payload.get("matches"), list):
-                raise ValueError("Invalid contextual suggestion response")
+        payload = normalize_matches(payload)
+        if payload is None:
+            runner = get_runtime(date_obj)
+            previous_model = set()
+            for attempt in range(3):
+                hint = ("\nReturn an object with a matches array. Each match must have integer "
+                        "pool_index and current_index, event_name, phase and reason. Use an empty array "
+                        "when no supported match exists." if attempt else "")
+                raw = runner.request("suggestions_context", prompt + hint, nvidia_pool, avoid_models=previous_model)
+                try:
+                    response = json.loads(raw)
+                except (ValueError, TypeError):
+                    response = None
+                payload = normalize_matches(response)
+                if payload is not None:
+                    break
+                events = getattr(runner, "state", {}).get("events", [])
+                previous_model = {events[-1]["model"]} if events and events[-1].get("model") else set()
+                shape = list(response)[:8] if isinstance(response, dict) else type(response).__name__
+                print(f"[Sugestões] Formato inválido no lote {start // 16 + 1}: {shape}.")
+            if payload is None:
+                raise ProviderFailure("invalid_json")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         historical_ids = {row["pool_index"] for row in historical}
