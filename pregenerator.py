@@ -580,7 +580,7 @@ def _source_publication_date_matches(option, current_date):
     return published.isoformat()
 
 
-def _source_supports_generated_headline(option):
+def _source_supports_generated_headline(option, *, allow_semantic_match=False):
     """Reject headlines whose central claims cannot be traced to their source."""
     headline = normalize_text(option.get("_source_headline", ""))
     source = normalize_text(option.get("_source_context", ""))
@@ -630,7 +630,8 @@ def _source_supports_generated_headline(option):
                     and len(meaningful) >= 4
                     and all(t in source_words or (len(t) >= 8 and any(w.startswith(t[:7]) for w in source_words))
                             for t in meaningful)):
-                return False, "headline does not preserve the source's central claim"
+                if not allow_semantic_match:
+                    return False, "headline does not preserve the source's central claim"
 
     # URL slugs are often abbreviated or use a different headline. The
     # archived headline and page evidence above establish the claim. A lack
@@ -1851,7 +1852,14 @@ with the concrete development. Reject the item if the evidence cannot support a 
     rows = decisions(nvidia_pool, "draft_repair" if repair else "draft", date, lang, prompt, records, valid, 5,
                      allow_unresolved=True)
     rows = _proofread_drafts(rows, records, lang, date)
-    results = []
+    results, semantic_candidates = [], []
+
+    def finish(draft, option):
+        draft["conditional_trigger"] = ""
+        draft["source_headline"] = option["_source_headline"]
+        draft["editorial_source_excerpt"] = option["_source_context"][:1600]
+        return {k: v for k, v in draft.items() if not k.startswith("_")}
+
     for row in rows:
         idx = row.get("idx")
         if type(idx) is not int or not 0 <= idx < len(options):
@@ -1879,14 +1887,36 @@ with the concrete development. Reject the item if the evidence cannot support a 
         supported, reason = _source_supports_generated_headline(draft)
         if not supported:
             failures.append(reason)
+        if (failures == ["headline does not preserve the source's central claim"]
+                and _source_supports_generated_headline(draft, allow_semantic_match=True)[0]):
+            semantic_candidates.append((draft, option, row.get("_model", "")))
+            continue
         if failures:
             print(f"[Redação] Texto inválido ({', '.join(failures)}): {draft['title'][:70]}")
             print(f"[Redação] Manchete da fonte: {normalize_text(option.get('_source_headline', ''))[:160]}")
             continue
-        draft["conditional_trigger"] = ""
-        draft["source_headline"] = option["_source_headline"]
-        draft["editorial_source_excerpt"] = option["_source_context"][:1600]
-        results.append({k: v for k, v in draft.items() if not k.startswith("_")})
+        results.append(finish(draft, option))
+    if semantic_candidates:
+        prompt = """Independently verify each proposed Portuguese post against its supplied source.
+Check the headline and every factual claim in the summary, overlay and caption. Verify the actor,
+action, status, scope, numbers and attribution. A paraphrase may use different words, but must describe
+the same documented event. Reject inferred facts, unsupported identities, altered legal status, claims
+that a proposal happened, and claims that a completed event is still pending. If evidence is insufficient,
+reject. Return idx, verdict (accept or reject), source_match (boolean), copy_supported (boolean) and reason."""
+        evidence = [dict(source=option["_source_headline"], excerpt=option["_source_context"][:2400],
+                         copy={k: draft[k] for k in ("title", "summary", "overlay_description", "caption")},
+                         _analysis_model=model) for draft, option, model in semantic_candidates]
+
+        def valid_audit(row):
+            return (row.get("verdict") in {"accept", "reject"} and _has_text(row, "reason")
+                    and type(row.get("source_match")) is bool and type(row.get("copy_supported")) is bool)
+
+        checked = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 4,
+                            independent=True, allow_unresolved=True)
+        for check in checked:
+            if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
+                draft, option, _ = semantic_candidates[check["idx"]]
+                results.append(finish(draft, option))
     return results
 
 
