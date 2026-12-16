@@ -4,7 +4,8 @@
   "status": "recovery_pending",
   "stage": "analysis",
   "attempt": 1,
-  "error": "budget_exhausted",
-  "retry_after": "2026-12-16T12:23:19.174526+00:00",
-  "requests": 268
+  "error": "rate_limit",
+  "retry_seconds": 60,
+  "retry_after": "2026-12-16T12:41:21.087516+00:00",
+  "requests": 282
 }
