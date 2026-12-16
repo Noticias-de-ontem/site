@@ -86,3 +86,17 @@ def test_contextual_audit_uses_separate_model_and_rejects_unsupported():
 
     with patch.object(p, "decisions", side_effect=decide):
         assert p._audit_contextual_pairs(pairs, DAY, "pt") == []
+
+
+def test_contextual_audit_requires_verbatim_evidence_in_both_records():
+    pairs = [({"title": "Acordo Aurora aprovado", "trigger": "O Acordo Aurora foi aprovado pelo parlamento.",
+               "relevance_reason": "Ligação proposta", "event_phase": "decisão"},
+              {"title": "Revisão do Acordo Aurora", "summary": "A revisão do Acordo Aurora entrou em debate."})]
+    answer = {"idx": 0, "same_event": False, "direct_link": True, "supported": True,
+              "reason": "A revisão do acordo aprovado entrou em debate.", "event_anchor": "Acordo Aurora",
+              "anchor_kind": "measure", "historical_quote": "O Acordo Aurora foi aprovado pelo parlamento.",
+              "current_quote": "A revisão do Acordo Aurora entrou em debate."}
+    with patch.object(p, "decisions", return_value=[answer]):
+        assert len(p._audit_contextual_pairs(pairs, DAY, "pt")) == 1
+    with patch.object(p, "decisions", return_value=[dict(answer, current_quote="O Acordo Aurora foi revogado.")]):
+        assert p._audit_contextual_pairs(pairs, DAY, "pt") == []

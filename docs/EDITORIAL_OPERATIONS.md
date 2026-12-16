@@ -53,7 +53,9 @@ O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execuçã
 As sugestões condicionais pesquisam o catálogo global e cruzam os resultados
 com títulos atuais de fontes públicas. Uma ordenação local identifica pares
 específicos para análise em pequenos lotes. Uma segunda revisão verifica a
-ligação documental antes de apresentar até três sugestões. O contexto recente
+ligação documental antes de apresentar até três sugestões. A revisão exige excertos
+literais dos dois registos que identifiquem o mesmo acontecimento, medida ou processo.
+O contexto recente
 é guardado durante seis horas para permitir retomar a mesma edição. Uma
 atualização explícita do contexto ignora essa cópia.
 

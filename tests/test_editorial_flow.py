@@ -319,7 +319,7 @@ class EditorialFlowTests(unittest.TestCase):
                 {"title": "Notícia atual", "summary": "Fonte atual"})
         def review(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
             row = dict(idx=0, same_event=False, direct_link=False, supported=True, reason="Tema amplo.")
-            self.assertTrue(valid(row))
+            self.assertFalse(valid(row))
             return [row]
         with patch.object(p, "decisions", side_effect=review):
             self.assertEqual(p._audit_contextual_pairs([pair], date(2026, 12, 15), "pt"), [])

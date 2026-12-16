@@ -2771,13 +2771,22 @@ def _audit_contextual_pairs(pairs, date_obj, lang):
                for p, current in pairs]
     prompt = """Independently verify the relationship between each historical and current record.
 Accept only the same specific event or a direct, documented consequence or continuation.
-Both excerpts must establish the specific connection. Shared country, broad theme, emotion,
-or similar wording alone do not establish a connection. Reject invented actors, causal links,
-and phases. Return idx, same_event (boolean), direct_link (boolean), supported (boolean),
-and reason in Portuguese. Return false when the evidence is insufficient."""
+Identify a named event, measure or process explicitly mentioned in both records. A shared
+person, country, institution, profession or broad theme is insufficient. A person's later
+achievement does not establish a continuation of an earlier competition. Do not infer
+causation, a government identity or a phase from context alone. Reject hypothetical links
+when the current record does not document the relationship to the historical event.
+Return idx, same_event, direct_link and supported as booleans, and reason in Portuguese.
+For supported links also return event_anchor, anchor_kind (event, measure or process),
+historical_quote and current_quote as exact short excerpts from the respective records.
+Both quotes must contain the same specific event_anchor. Return supported=false if the
+evidence or a shared specific anchor is missing."""
     def valid(row):
-        return (all(type(row.get(k)) is bool for k in ("same_event", "direct_link", "supported"))
-                and _has_text(row, "reason"))
+        basic = (all(type(row.get(k)) is bool for k in ("same_event", "direct_link", "supported"))
+                 and _has_text(row, "reason"))
+        return basic and (not row["supported"] or (
+            row.get("anchor_kind") in {"event", "measure", "process"}
+            and all(_has_text(row, k) for k in ("event_anchor", "historical_quote", "current_quote"))))
     try:
         rows = decisions(nvidia_pool, "conditional_audit", date_obj, lang, prompt, records, valid, 3,
                          independent=True, allow_unresolved=True)
@@ -2787,8 +2796,21 @@ and reason in Portuguese. Return false when the evidence is insufficient."""
         return []
     accepted = []
     for row in rows:
-        if row["supported"] and (row["same_event"] or row["direct_link"]):
-            suggestion = dict(pairs[row["idx"]][0])
+        if valid(row) and row["supported"] and (row["same_event"] or row["direct_link"]):
+            historical, current = pairs[row["idx"]]
+            def folded(value):
+                return " ".join(str(value or "").casefold().split())
+            anchor = folded(row["event_anchor"])
+            historical_quote = folded(row["historical_quote"])
+            current_quote = folded(row["current_quote"])
+            historical_text = folded(historical["title"] + " " + historical.get("trigger", "")[:700])
+            current_text = folded(current["title"] + " " + current.get("summary", "")[:500])
+            if (len(anchor) < 6 or not 15 <= len(historical_quote) <= 350
+                    or not 15 <= len(current_quote) <= 350 or anchor not in historical_quote
+                    or anchor not in current_quote or historical_quote not in historical_text
+                    or current_quote not in current_text):
+                continue
+            suggestion = dict(historical)
             suggestion["relevance_reason"] = row["reason"]
             suggestion["summary"] = row["reason"]
             accepted.append(suggestion)
