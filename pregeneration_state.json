@@ -131,9 +131,9 @@
         "new_entries_added": true,
         "incomplete_review_dates": {
             "2027-01-13": {
-                "attempts": 6,
+                "attempts": 7,
                 "status": "manual_attention",
-                "updated_at": "2026-12-15T05:25:15.671319",
+                "updated_at": "2026-12-16T05:40:41.336784",
                 "reasons": [
                     "opcoes 2/5"
                 ]
