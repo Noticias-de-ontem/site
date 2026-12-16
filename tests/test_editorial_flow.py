@@ -5,6 +5,20 @@ import pregenerator as p
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_verified_huggingface_fact_can_use_indexed_date_provenance(self):
+        source = {
+            "source_platform": "arquivo.pt",
+            "source_published_at": "2015-12-16",
+            "source_date_evidence": "time:published",
+            "archive_capture_at": "20161216120000",
+            "year": "2015",
+        }
+        target = date(2026, 12, 16)
+        self.assertEqual(p._source_publication_date_matches(source, target), "")
+        verified = dict(source, source_date_verified=True,
+                        source_date_verification="archive_news_index_v7")
+        self.assertEqual(p._source_publication_date_matches(verified, target), "2015-12-16")
+
     def test_same_day_named_action_survives_different_headline_rewrites(self):
         first = dict(year="2015", source_news_date="2015-12-11",
                      _source_headline="Maria Martins distinguida em Lisboa",

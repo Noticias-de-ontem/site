@@ -28,7 +28,9 @@ def test_incomplete_generation_keeps_queue_untouched(tmp_path, monkeypatch):
     queue = json.loads((tmp_path / "pending_posts.json").read_text(encoding="utf-8"))
     assert queue == [{"id": "existing", "status": "approved"}]
     state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
-    assert state["status"] == "attention_required"
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "insufficient_verified_candidates"
+    assert state["retry_after"]
 
 
 def test_transient_failure_retries_in_same_run(tmp_path, monkeypatch):

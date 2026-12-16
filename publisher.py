@@ -879,6 +879,12 @@ def iter_hf_verified_news_for_day(month, day, years):
                         continue
                     payload["year"] = published[:4]
                     payload["source_date_status"] = "metadata_available"
+                    # These rows are exported only from the v7 verified-news
+                    # partitions. The public Parquet schema keeps the exact
+                    # evidence method and publication date, but not the full
+                    # per-element evidence list used by local replay records.
+                    payload["source_date_verified"] = True
+                    payload["source_date_verification"] = "archive_news_index_v7"
                     payload["published"] = False
                     payload["source_published_at"] = published
                     payload["source_date_evidence"] = evidence
@@ -1453,7 +1459,9 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items):
             print(f"[Arquivo.pt] {pos + len(part)}/{len(batch)} capturas, {len(pending)} páginas do dia, "
                   f"{empty} sem artigo, {missing} indisponíveis (404), {failures} falhas temporárias.", flush=True)
             failed_keys = {key for key, status, _ in attempts
-                           if status in ("http_429", "http_503", "ReadTimeout", "ConnectTimeout")}
+                           if status in ("http_408", "http_429", "http_500", "http_502", "http_503",
+                                         "http_504", "ReadTimeout", "ConnectTimeout", "ConnectionError",
+                                         "Timeout", "SSLError", "ProxyError", "ChunkedEncodingError")}
             for key, _ in part:
                 consecutive_overload = consecutive_overload + 1 if key in failed_keys else 0
             if consecutive_overload >= 12:

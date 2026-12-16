@@ -549,7 +549,11 @@ def _source_publication_date_matches(option, current_date):
         evidence = option.get("source_date_evidence")
         if evidence not in DATE_SOURCES:
             return ""
-        if option.get("archive_capture_at"):
+        # Public verified-news rows are exported from the v7 index with the
+        # date and evidence method, while the detailed DOM evidence list stays
+        # in the local replay database. Trust that explicit index provenance
+        # only when the evidence method itself is recognized.
+        if option.get("archive_capture_at") and option.get("source_date_verified") is not True:
             supported = {iso_day(v) for v, k in option.get("publication_evidence", []) if k in DATE_SOURCES}
             if supported != {iso_day(option.get("source_published_at"))}:
                 return ""

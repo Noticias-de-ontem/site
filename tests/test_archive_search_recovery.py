@@ -1,4 +1,5 @@
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -38,6 +39,32 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         # Three textsearch failures and three homepage failures stop all
         # further network attempts for the rest of the run.
         self.assertEqual(request.call_count, 6)
+
+    def test_archive_replay_stops_after_consecutive_connection_errors(self):
+        calls = []
+        lock = threading.Lock()
+
+        def disconnected(_candidate):
+            with lock:
+                calls.append(True)
+            return None, "ConnectionError"
+
+        candidates = [
+            {"url": f"https://example.org/article/{i}",
+             "timestamp": f"2016-12-16T{i:02d}:00:00", "year": 2016}
+            for i in range(30)
+        ]
+        with patch.dict(
+            p.os.environ,
+            {
+                "ARQUIVO_REPLAY_WORKERS": "6",
+                "ARQUIVO_REPLAY_MAX_PER_EDITION": "100",
+                "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600",
+            },
+        ):
+            list(p._replay_waves(candidates, [], None, disconnected, 12, 16, 100))
+
+        self.assertEqual(len(calls), 12)
 
 
 if __name__ == "__main__":
