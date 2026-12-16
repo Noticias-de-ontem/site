@@ -5,6 +5,7 @@ import os
 import re
 import time
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -20,6 +21,12 @@ class ProviderFailure(RuntimeError):
     def __init__(self, kind, retry_at=0, status=None):
         super().__init__(kind)
         self.kind, self.retry_at, self.status = kind, retry_at, status
+
+
+@dataclass(frozen=True)
+class MeteredResponse:
+    text: str
+    neurons: float
 
 
 def failure_kind(status, body=""):
@@ -330,6 +337,13 @@ class EditorialRuntime:
                 self.save()
                 try:
                     result = (transport or self._send)(provider, model, prompt, pool)
+                    if provider == "cloudflare" and isinstance(result, MeteredResponse):
+                        # The provider reports the actual neuron charge. Keep a
+                        # margin and retain the full reservation on failed calls.
+                        charged = math.ceil(result.neurons * 1.1 + 1)
+                        self.shared["cloudflare_neurons_reserved"] += charged - reservation
+                        result = result.text
+                        self.save()
                     try:
                         json.loads(result)
                     except (ValueError, TypeError):
@@ -428,7 +442,11 @@ class EditorialRuntime:
                 raise ProviderFailure("temporary")
             result = data["result"]
             value = result.get("response") if "response" in result else result["choices"][0]["message"]["content"]
-            return json.dumps(value) if isinstance(value, dict) else value
+            value = json.dumps(value) if isinstance(value, dict) else value
+            neurons = (result.get("usage") or {}).get("neurons")
+            if isinstance(neurons, (int, float)) and math.isfinite(neurons) and neurons > 0:
+                return MeteredResponse(value, neurons)
+            return value
         return data["choices"][0]["message"]["content"]
 
 

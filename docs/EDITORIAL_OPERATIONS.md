@@ -49,6 +49,9 @@ O plano Paid pode cobrar excedentes. Consultar os
 Os pedidos Cloudflare limitam a saída a 3 072 tokens. Os modelos Gemma do Google
 precedem as alternativas remotas, que são usadas quando necessário. A auditoria
 prefere uma origem diferente da análise quando disponível.
+Após uma resposta com consumo comunicado pela Cloudflare, a reserva é ajustada
+ao valor comunicado com margem de 10% e um neurónio adicional. Em caso de falha
+ou ausência dessa informação, mantém-se a reserva integral.
 
 ## Alternativa CPU no GitHub
 

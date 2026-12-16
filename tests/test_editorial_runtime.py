@@ -223,6 +223,28 @@ def test_cloudflare_output_limit_matches_reserved_tokens():
         + runtime.CONFIG["max_cloudflare_output_tokens"] * output_rate)
 
 
+def test_cloudflare_reconciles_reported_usage_and_keeps_failed_reservations(tmp_path, monkeypatch):
+    model = "@cf/google/gemma-4-26b-a4b-it"
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["cloudflare:" + model])
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    assert runner.request("triage", "prompt", Pool(), lambda *args: runtime.MeteredResponse('{}', 3.2)) == '{}'
+    assert runner.shared["cloudflare_neurons_reserved"] == 5
+    assert runner.request("triage", "prompt", Pool(), lambda *args: '{}') == '{}'
+    assert runner.shared["cloudflare_neurons_reserved"] == 5 + runtime.cloudflare_reservation(model, "prompt")
+
+
+def test_cloudflare_transport_extracts_neuron_meter():
+    with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "test", "CLOUDFLARE_API_TOKEN": "test"}), \
+            patch.object(runtime.requests, "post") as post:
+        post.return_value.ok = True
+        post.return_value.json.return_value = {"success": True, "result": {
+            "choices": [{"message": {"content": "{}"}}], "usage": {"neurons": 3.2}}}
+        assert runtime.EditorialRuntime._send("cloudflare", "@cf/openai/gpt-oss-20b", "Teste", Pool()) == runtime.MeteredResponse("{}", 3.2)
+
+
 def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "test")
