@@ -55,8 +55,6 @@ def main():
             write_json(path, posts)
         print(f"Sugestões de {day}: {'atualizadas' if changed else 'sem rascunhos elegíveis'}.")
     finally:
-        import editorial_cpu
-        editorial_cpu.stop()
         runtime.save()
 
 

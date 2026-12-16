@@ -20,43 +20,15 @@ on:
         required: false
         default: false
         type: boolean
-      cpu_smoke:
-        description: Testar o modelo CPU gratuito sem alterar a revisão
-        required: false
-        default: false
-        type: boolean
-      cpu_trial:
-        description: Testar uma edição com o modelo CPU no branch teste
-        required: false
-        default: false
-        type: boolean
 
 concurrency:
   group: editorial-generation-daily-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  cpu-smoke:
-    if: github.event_name == 'workflow_dispatch' && github.ref_name == 'teste' && inputs.cpu_smoke == true
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - name: Download verified CPU runtime and model
-        shell: bash
-        run: |
-          set -euo pipefail
-          server=$(bash scripts/prepare_editorial_cpu.sh)
-          echo "EDITORIAL_CPU_BINARY=$server" >> "$GITHUB_ENV"
-          echo "EDITORIAL_CPU_MODEL=$RUNNER_TEMP/editorial-cpu/model.gguf" >> "$GITHUB_ENV"
-      - name: Measure editorial checks
-        run: python scripts/smoke_editorial_cpu.py
-
   pregenerate:
     # Scheduled events run on the default branch; test branch runs are manual.
-    if: inputs.cpu_smoke != true && ((github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main'))
+    if: (github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -75,14 +47,7 @@ jobs:
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           GEMINI_CONFIGURED: ${{ secrets.GEMINI_API_KEY != '' }}
           EDITORIAL_PRODUCTION: "1"
-          EDITORIAL_CPU_FALLBACK: ${{ (github.ref_name == 'teste' && inputs.cpu_trial && '1') || vars.EDITORIAL_CPU_FALLBACK || '0' }}
-          EDITORIAL_CPU_PUBLIC_REPO: ${{ github.event.repository.visibility == 'public' && '1' || '0' }}
-          EDITORIAL_CPU_ONLY: ${{ github.ref_name == 'teste' && inputs.cpu_trial && '1' || '0' }}
         run: |
-          if [[ "$EDITORIAL_CPU_ONLY" == '1' && ( "$EDITORIAL_CPU_PUBLIC_REPO" != '1' || "$EDITORIAL_CPU_FALLBACK" != '1' ) ]]; then
-            echo 'O teste CPU exige um repositório público e um runner GitHub.' >&2
-            exit 1
-          fi
           value=$(python scripts/select_editorial_day.py)
           echo "value=$value" >> "$GITHUB_OUTPUT"
           echo "context_only=$CONTEXT_ONLY" >> "$GITHUB_OUTPUT"
@@ -168,10 +133,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_PRODUCTION: "1"
-          EDITORIAL_CPU_FALLBACK: ${{ (github.ref_name == 'teste' && inputs.cpu_trial && '1') || vars.EDITORIAL_CPU_FALLBACK || '0' }}
-          EDITORIAL_CPU_PUBLIC_REPO: ${{ github.event.repository.visibility == 'public' && '1' || '0' }}
-          EDITORIAL_CPU_ONLY: ${{ github.ref_name == 'teste' && inputs.cpu_trial && '1' || '0' }}
-          EDITORIAL_RUN_SECONDS: ${{ github.ref_name == 'teste' && inputs.cpu_trial && '5400' || '16800' }}
           ARQUIVO_CAPTURE_HINTS_REVISION: ${{ github.ref_name == 'teste' && 'editorial-test' || 'main' }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
