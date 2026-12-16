@@ -12,6 +12,15 @@ def test_merge_keeps_cloudflare_reservations_from_both_runs():
     assert merged["cloudflare_neurons_reserved"] == 1200
 
 
+def test_merge_keeps_provider_counts_from_both_runs():
+    base = {"budget_day": "2026-12-16", "requests": 5, "provider_requests": {"gemini": 3, "nvidia": 2}}
+    current = dict(base, requests=6, provider_requests={"gemini": 4, "nvidia": 2})
+    generated = dict(base, requests=7, provider_requests={"gemini": 3, "nvidia": 4})
+    merged = merge_budget(base, current, generated)
+    assert merged["provider_requests"] == {"gemini": 4, "nvidia": 4}
+    assert merged["requests"] == 8
+
+
 def test_budget_preserves_concurrent_usage_and_longest_cooldown():
     base = {"budget_day": "2026-12-16", "requests": 5, "providers": {}}
     current = {"budget_day": "2026-12-16", "requests": 8,

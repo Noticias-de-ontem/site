@@ -214,6 +214,29 @@ def test_transient_failure_retries_after_short_backoff(tmp_path, monkeypatch):
     assert runner.state["events"][0]["http_status"] == 503
 
 
+def test_provider_limits_are_independent_and_legacy_usage_is_conservative(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first", "nvidia:second"])
+    day = datetime.now(timezone.utc).date().isoformat()
+    (tmp_path / "2026-12-16.json").write_text(json.dumps({
+        "budget_day": day, "requests": 5,
+        "events": [{"model": "gemini:first"}, {"model": "nvidia:second"}],
+    }), encoding="utf-8")
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    assert runner.shared["provider_requests"] == {"gemini": 4, "nvidia": 4}
+    monkeypatch.setitem(runtime.CONFIG["provider_daily_request_limits"], "gemini", 4)
+    monkeypatch.setitem(runtime.CONFIG["provider_daily_request_limits"], "nvidia", 5)
+    calls = []
+    def send(provider, model, prompt, pool):
+        calls.append(provider)
+        return "{}"
+    runner.request("analysis", "prompt", Pool(), send)
+    assert calls == ["nvidia"]
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), send)
+
+
 def test_gemini_hydrogen_configuration_and_thought_filtering(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     class Response:

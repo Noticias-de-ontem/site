@@ -4,6 +4,7 @@ import math
 import os
 import re
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -113,10 +114,24 @@ class EditorialRuntime:
                                                          if hydrogen_seen else 0),
                                cloudflare_neurons_reserved=(CONFIG["max_cloudflare_neurons_per_day"]
                                                            if cloudflare_seen else 0))
+            self.shared.pop("provider_requests", None)
         self.shared.setdefault("requests", 0)
         self.shared.setdefault("cloudflare_requests", 0)
         self.shared.setdefault("gemini_hydrogen_requests", 0)
         self.shared.setdefault("cloudflare_neurons_reserved", 0)
+        if "provider_requests" not in self.shared:
+            # Older budgets contain only a total. Use recorded events and charge
+            # unknown requests to each legacy provider until the next UTC day.
+            counts = Counter()
+            for event in self.state.get("events", []):
+                entry = str(event.get("model", ""))
+                provider = entry.split(":", 1)[0]
+                if provider in {"gemini", "nvidia"} and entry != "gemini:gemini-4-hydrogen":
+                    counts[provider] += 1
+            legacy = (self.shared["requests"] - self.shared["cloudflare_requests"]
+                      - self.shared["gemini_hydrogen_requests"])
+            unknown = max(0, legacy - sum(counts.values()))
+            self.shared["provider_requests"] = {p: counts[p] + unknown for p in ("gemini", "nvidia")}
         providers = self.shared.setdefault("providers", {})
         for key, value in self.state["providers"].items():
             providers.setdefault(key, value)
@@ -207,6 +222,10 @@ class EditorialRuntime:
                       >= CONFIG["max_requests_per_day"]):
                     last = ProviderFailure("budget_exhausted")
                     continue
+                elif (self.shared["provider_requests"].get(provider, 0)
+                      >= CONFIG["provider_daily_request_limits"].get(provider, 0)):
+                    last = ProviderFailure("budget_exhausted")
+                    continue
                 provider_state = self.state["providers"].setdefault("provider:" + provider, {})
                 wait = max(0, state.get("next_at", 0) - self.clock(),
                            provider_state.get("next_at", 0) - self.clock())
@@ -222,6 +241,9 @@ class EditorialRuntime:
                     self.shared["cloudflare_neurons_reserved"] += reservation
                 elif provider == "gemini" and model == "gemini-4-hydrogen":
                     self.shared["gemini_hydrogen_requests"] += 1
+                else:
+                    counts = self.shared["provider_requests"]
+                    counts[provider] = counts.get(provider, 0) + 1
                 self.state["current_stage"] = stage
                 self.state["stages"][stage] = self.state["stages"].get(stage, 0) + 1
                 state["next_at"] = self.clock() + CONFIG.get(provider + "_cooldown", 12)

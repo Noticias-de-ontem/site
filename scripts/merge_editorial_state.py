@@ -23,6 +23,10 @@ def merge_budget(base, current, generated):
     for field in ("cloudflare_requests", "cloudflare_neurons_reserved", "gemini_hydrogen_requests"):
         prior = int(base.get(field, 0)) if base.get("budget_day") == day else 0
         result[field] = int(current.get(field, 0)) + max(0, int(generated.get(field, 0)) - prior)
+    base_counts = base.get("provider_requests", {}) if base.get("budget_day") == day else {}
+    merged_counts = result.setdefault("provider_requests", {})
+    for provider, count in generated.get("provider_requests", {}).items():
+        merged_counts[provider] = int(merged_counts.get(provider, 0)) + max(0, int(count) - int(base_counts.get(provider, 0)))
     providers = result.setdefault("providers", {})
     for key, entry in generated.get("providers", {}).items():
         saved = providers.setdefault(key, {})

@@ -9,8 +9,11 @@ pedidos normais, sujeita ao plano e às quotas do projeto. Não são ativadas
 funcionalidades pagas de pesquisa ou faturação. Consultar os
 [preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os
 [limites do projeto](https://ai.google.dev/gemini-api/docs/rate-limits).
-O limite local de 48 pedidos diários para Hydrogen é separado dos 250 pedidos
-dos modelos anteriores. As quotas efetivas são definidas por modelo e projeto.
+O limite local de 48 pedidos diários para Hydrogen é separado dos limites dos
+outros modelos. Para estes, os limites locais são 200 pedidos Gemini e 100 NVIDIA
+por dia UTC. As quotas efetivas são definidas pelo fornecedor, modelo e projeto.
+Durante a migração de contagens antigas, pedidos sem fornecedor identificado
+contam para ambos os limites até ao dia seguinte.
 
 O endpoint de desenvolvimento da NVIDIA é usado nos testes da branch `teste`.
 As execuções editoriais marcadas com `EDITORIAL_PRODUCTION=1` excluem a NVIDIA.
