@@ -21,6 +21,7 @@ ENV/
 current_api_status.json
 
 # Large local/archive search data lives in private S3/R2 storage.
+/.cache/
 arquivo_cdxj/
 topic_index_state.json
 noticias_ontem.db
