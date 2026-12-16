@@ -82,6 +82,7 @@ jobs:
           FORCE_PUBLISH: ${{ inputs.force || 'false' }}
           PUBLISH_IMMEDIATE: "1"
           EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'shadow' }}
+          EDITORIAL_PRODUCTION: "1"
           EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
         run: python -u publisher.py
 

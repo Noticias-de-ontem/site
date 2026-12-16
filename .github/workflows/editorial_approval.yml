@@ -18,6 +18,7 @@ jobs:
       actions: write
     env:
       EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'shadow' }}
+      EDITORIAL_PRODUCTION: "1"
       EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

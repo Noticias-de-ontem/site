@@ -24,7 +24,7 @@ CACHE_FILE = ROOT / "gemini_photo_cache.json"
 # Cada modelo tem quota própria na free tier (quotaId "...PerModel"): quando
 # um esgota (dia) ou falha (404), passa ao seguinte; aliases como
 # "gemini-flash-latest" apontam para o mesmo modelo e não trazem quota nova.
-from editorial_runtime import CONFIG
+from editorial_runtime import CONFIG, gemini_generation_config
 DEFAULT_MODELS = [entry.split(":", 1)[1] for entry in CONFIG["models"]["vision"]]
 
 ANALYSIS_MAX_EDGE = 832
@@ -191,17 +191,13 @@ def _call_model(model, key, inline, prompt_text):
         "contents": [
             {"role": "user", "parts": [inline, {"text": prompt_text}]},
         ],
-        "generationConfig": {
-            "temperature": 0,
-            "maxOutputTokens": 3072,
-            "responseMimeType": "application/json",
-        },
+        "generationConfig": dict(gemini_generation_config(model, 3072), temperature=0),
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
@@ -210,7 +206,7 @@ def _call_model(model, key, inline, prompt_text):
     if not candidates:
         raise ValueError("sem candidatos na resposta")
     parts = (candidates[0].get("content") or {}).get("parts") or []
-    text = "".join(str(part.get("text") or "") for part in parts)
+    text = "".join(str(part.get("text") or "") for part in parts if not part.get("thought"))
     if not text.strip():
         raise ValueError("resposta vazia")
     return text

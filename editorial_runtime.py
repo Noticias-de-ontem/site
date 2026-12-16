@@ -1,5 +1,6 @@
 """Bounded editorial API requests and resumable, secret-free diagnostics."""
 import json
+import math
 import os
 import re
 import time
@@ -38,6 +39,29 @@ def run_seconds():
         return 16800
 
 
+def cloudflare_reservation(model, prompt):
+    """Conservative estimate in neurons, including the full output allowance."""
+    input_rate, output_rate = CONFIG["cloudflare_neurons_per_token"][model]
+    # UTF-8 bytes overestimate typical token counts. Include message overhead.
+    return math.ceil((len(prompt.encode("utf-8")) + 256) * input_rate
+                     + CONFIG["max_output_tokens"] * output_rate)
+
+
+def cloudflare_enabled():
+    # The flag confirms the account is on Workers Free. A token alone cannot
+    # establish the plan, and a paid account can incur charges above allowance.
+    return bool(os.getenv("CLOUDFLARE_FREE_ONLY") == "1"
+                and os.getenv("CLOUDFLARE_ACCOUNT_ID")
+                and os.getenv("CLOUDFLARE_API_TOKEN"))
+
+
+def gemini_generation_config(model, max_tokens):
+    config = {"responseMimeType": "application/json", "maxOutputTokens": max_tokens}
+    if model == "gemini-4-hydrogen":
+        config["thinkingConfig"] = {"thinkingLevel": "LOW"}
+    return config
+
+
 class EditorialRuntime:
     def __init__(self, day, root=Path("temp_pregen/editorial_runtime"), clock=time.time):
         self.path = Path(root).resolve() / (str(day) + ".json")
@@ -65,12 +89,17 @@ class EditorialRuntime:
             # Recover earlier editions when upgrading from per-edition state
             # or when the shared budget is first created.
             requests, providers = 0, dict(self.shared.get("providers", {}))
+            cloudflare_seen = hydrogen_seen = False
             for path in self.path.parent.glob("????-??-??.json"):
                 try:
                     prior = json.loads(path.read_text(encoding="utf-8"))
                     if prior.get("budget_day") != utc_day:
                         continue
                     requests += int(prior.get("requests", 0))
+                    cloudflare_seen |= any(str(event.get("model", "")).startswith("cloudflare:")
+                                           for event in prior.get("events", []))
+                    hydrogen_seen |= any(event.get("model") == "gemini:gemini-4-hydrogen"
+                                         for event in prior.get("events", []))
                     for key, value in prior.get("providers", {}).items():
                         saved = providers.setdefault(key, {})
                         saved["next_at"] = max(saved.get("next_at", 0), value.get("next_at", 0))
@@ -78,8 +107,16 @@ class EditorialRuntime:
                             saved.update(retry_at=value["retry_at"], last_kind=value.get("last_kind", "rate_limit"))
                 except (OSError, ValueError, TypeError, AttributeError):
                     continue
-            self.shared.update(budget_day=utc_day, requests=requests, providers=providers)
+            self.shared.update(budget_day=utc_day, requests=requests, providers=providers,
+                               cloudflare_requests=0,
+                               gemini_hydrogen_requests=(CONFIG["max_gemini_hydrogen_requests_per_day"]
+                                                         if hydrogen_seen else 0),
+                               cloudflare_neurons_reserved=(CONFIG["max_cloudflare_neurons_per_day"]
+                                                           if cloudflare_seen else 0))
         self.shared.setdefault("requests", 0)
+        self.shared.setdefault("cloudflare_requests", 0)
+        self.shared.setdefault("gemini_hydrogen_requests", 0)
+        self.shared.setdefault("cloudflare_neurons_reserved", 0)
         providers = self.shared.setdefault("providers", {})
         for key, value in self.state["providers"].items():
             providers.setdefault(key, value)
@@ -132,20 +169,42 @@ class EditorialRuntime:
             attempted = False
             for entry in models:
                 provider, model = entry.split(":", 1)
-                if provider == "cloudflare" and not (os.getenv("CLOUDFLARE_FREE_ONLY") == "1" and os.getenv("CLOUDFLARE_ACCOUNT_ID") and os.getenv("CLOUDFLARE_API_TOKEN")):
+                if provider == "cloudflare" and not cloudflare_enabled():
                     continue
                 if provider == "gemini" and not os.getenv("GEMINI_API_KEY"):
                     continue
                 if provider == "nvidia" and not getattr(pool, "api_keys", []):
+                    continue
+                if provider == "nvidia" and os.getenv("EDITORIAL_PRODUCTION") == "1":
+                    # The developer endpoint is licensed for testing and development.
                     continue
                 state = self.state["providers"].setdefault(entry, {})
                 if state.get("retry_at", 0) > self.clock():
                     last = ProviderFailure(state.get("last_kind", "rate_limit"),
                                            state["retry_at"] - self.clock())
                     continue
-                if self.shared["requests"] >= CONFIG["max_requests_per_day"] or time.monotonic() >= self.deadline:
+                if time.monotonic() >= self.deadline:
                     self.save()
                     raise ProviderFailure("budget_exhausted")
+                reservation = 0
+                if provider == "cloudflare":
+                    try:
+                        reservation = cloudflare_reservation(model, prompt)
+                    except KeyError:
+                        continue
+                    if (self.shared["cloudflare_neurons_reserved"] + reservation
+                            > CONFIG["max_cloudflare_neurons_per_day"]):
+                        last = ProviderFailure("budget_exhausted")
+                        continue
+                elif provider == "gemini" and model == "gemini-4-hydrogen":
+                    if self.shared["gemini_hydrogen_requests"] >= CONFIG["max_gemini_hydrogen_requests_per_day"]:
+                        last = ProviderFailure("budget_exhausted")
+                        continue
+                elif (self.shared["requests"] - self.shared["cloudflare_requests"]
+                      - self.shared["gemini_hydrogen_requests"]
+                      >= CONFIG["max_requests_per_day"]):
+                    last = ProviderFailure("budget_exhausted")
+                    continue
                 provider_state = self.state["providers"].setdefault("provider:" + provider, {})
                 wait = max(0, state.get("next_at", 0) - self.clock(),
                            provider_state.get("next_at", 0) - self.clock())
@@ -156,6 +215,12 @@ class EditorialRuntime:
                 attempted = True
                 self.state["requests"] += 1
                 self.shared["requests"] += 1
+                if provider == "cloudflare":
+                    self.shared["cloudflare_requests"] += 1
+                    # Reserve before sending, including failed or interrupted calls.
+                    self.shared["cloudflare_neurons_reserved"] += reservation
+                elif provider == "gemini" and model == "gemini-4-hydrogen":
+                    self.shared["gemini_hydrogen_requests"] += 1
                 self.state["current_stage"] = stage
                 self.state["stages"][stage] = self.state["stages"].get(stage, 0) + 1
                 state["next_at"] = self.clock() + CONFIG.get(provider + "_cooldown", 12)
@@ -212,11 +277,13 @@ class EditorialRuntime:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
             payload = {"contents": [{"parts": [{"text": prompt}]}],
-                       "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": CONFIG["max_output_tokens"]}}
+                       "generationConfig": gemini_generation_config(model, CONFIG["max_output_tokens"])}
         else:
             url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/run/{model}"
             headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
             payload = {"messages": messages, "max_tokens": CONFIG["max_output_tokens"]}
+            if model == "@cf/openai/gpt-oss-20b":
+                payload["reasoning_effort"] = "low"
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)
         if not response.ok:
             try:
@@ -226,8 +293,10 @@ class EditorialRuntime:
             raise ProviderFailure(failure_kind(response.status_code, response.text), retry)
         data = response.json()
         if provider == "gemini":
-            return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+            return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"] if not p.get("thought"))
         if provider == "cloudflare":
+            if data.get("success") is False:
+                raise ProviderFailure("temporary")
             result = data["result"]
             value = result.get("response") if "response" in result else result["choices"][0]["message"]["content"]
             return json.dumps(value) if isinstance(value, dict) else value

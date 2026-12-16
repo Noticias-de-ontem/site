@@ -1,6 +1,17 @@
 from scripts.merge_editorial_state import merge_budget, merge_state
 
 
+def test_merge_keeps_cloudflare_reservations_from_both_runs():
+    base = {"budget_day": "2026-12-16", "requests": 10,
+            "cloudflare_requests": 2, "cloudflare_neurons_reserved": 500}
+    current = dict(base, requests=11, cloudflare_requests=3, cloudflare_neurons_reserved=700)
+    generated = dict(base, requests=12, cloudflare_requests=4, cloudflare_neurons_reserved=1000)
+    merged = merge_budget(base, current, generated)
+    assert merged["requests"] == 13
+    assert merged["cloudflare_requests"] == 5
+    assert merged["cloudflare_neurons_reserved"] == 1200
+
+
 def test_budget_preserves_concurrent_usage_and_longest_cooldown():
     base = {"budget_day": "2026-12-16", "requests": 5, "providers": {}}
     current = {"budget_day": "2026-12-16", "requests": 8,

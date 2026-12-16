@@ -132,12 +132,100 @@ def test_cloudflare_requires_explicit_free_account_opt_in(tmp_path, monkeypatch)
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
     monkeypatch.delenv("CLOUDFLARE_FREE_ONLY", raising=False)
-    monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["cloudflare:model"])
+    monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["cloudflare:@cf/openai/gpt-oss-20b"])
     runner = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
     with pytest.raises(runtime.ProviderFailure, match="no_available_provider"):
         runner.request("triage", "prompt", Pool(), lambda *args: "{}")
     monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
     assert runner.request("triage", "prompt", Pool(), lambda *args: "{}") == "{}"
+
+
+def test_cloudflare_has_separate_conservative_daily_budget(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    model = "@cf/openai/gpt-oss-20b"
+    monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["gemini:first", "cloudflare:" + model])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    runner.shared["requests"] = runtime.CONFIG["max_requests_per_day"]
+    calls = []
+    def send(provider, selected, prompt, pool):
+        calls.append(provider)
+        return "{}"
+    runner.request("triage", "prompt", Pool(), send)
+    assert calls == ["cloudflare"]
+    reserved = runtime.cloudflare_reservation(model, "prompt")
+    assert runner.shared["cloudflare_neurons_reserved"] == reserved
+    assert runner.shared["cloudflare_requests"] == 1
+    runner.shared["cloudflare_neurons_reserved"] = runtime.CONFIG["max_cloudflare_neurons_per_day"]
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("triage", "prompt", Pool(), send)
+    assert calls == ["cloudflare"]
+
+
+def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", ["nvidia:first", "gemini:second"])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    calls = []
+    def send(provider, model, prompt, pool):
+        calls.append(provider)
+        return "{}"
+    runner.request("audit", "prompt", Pool(), send)
+    assert calls == ["gemini"]
+
+
+def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:old", "gemini:gemini-4-hydrogen"])
+    monkeypatch.setitem(runtime.CONFIG, "max_gemini_hydrogen_requests_per_day", 1)
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    runner.shared["requests"] = runtime.CONFIG["max_requests_per_day"]
+    calls = []
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        return "{}"
+    runner.request("analysis", "prompt", Pool(), send)
+    assert calls == ["gemini-4-hydrogen"]
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), send)
+    assert runner.shared["gemini_hydrogen_requests"] == 1
+
+
+def test_gemini_hydrogen_configuration_and_thought_filtering(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    class Response:
+        ok = True
+        def json(self):
+            return {"candidates": [{"content": {"parts": [
+                {"thought": True, "text": "private reasoning"}, {"text": '{"items":[]}'},
+            ]}}]}
+    with patch.object(runtime.requests, "post", return_value=Response()) as post:
+        assert runtime.EditorialRuntime._send("gemini", "gemini-4-hydrogen", "prompt", Pool()) == '{"items":[]}'
+    assert post.call_args.kwargs["json"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
+    assert "thinkingConfig" not in runtime.gemini_generation_config("gemini-3.8-flash", 100)
+
+
+def test_provider_policy_change_preserves_validated_cache(tmp_path, monkeypatch):
+    from editorial_steps import decisions
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("EDITORIAL_RUNTIME_ENABLED", raising=False)
+    class CachedPool:
+        calls = 0
+        def chat_json(self, *args, **kwargs):
+            self.calls += 1
+            return '{"items":[{"idx":0,"valid":true}]}'
+    pool = CachedPool()
+    args = (pool, "analysis", date(2026, 12, 16), "pt", "same instructions",
+            [{"headline": "source"}], lambda row: row.get("valid") is True, 1)
+    assert decisions(*args)[0]["valid"]
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:another-model"])
+    assert decisions(*args)[0]["valid"]
+    assert pool.calls == 1
 
 
 def test_moderate_options_are_never_automatically_recommended_or_approved():

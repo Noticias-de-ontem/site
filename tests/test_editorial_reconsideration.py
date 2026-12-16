@@ -16,6 +16,10 @@ class ReconsiderationTests(unittest.TestCase):
         budget = {"budget_day": "2026-12-16", "requests": 250}
         self.assertTrue(daily_budget_exhausted(budget, 250, datetime(2026, 12, 16, 23, 59, tzinfo=timezone.utc)))
         self.assertFalse(daily_budget_exhausted(budget, 250, datetime(2026, 12, 17, tzinfo=timezone.utc)))
+        now = datetime(2026, 12, 16, tzinfo=timezone.utc)
+        self.assertFalse(daily_budget_exhausted(budget, 250, now, hydrogen_limit=48, hydrogen_available=True))
+        budget.update(requests=298, gemini_hydrogen_requests=48)
+        self.assertTrue(daily_budget_exhausted(budget, 250, now, hydrogen_limit=48, hydrogen_available=True))
 
     def test_failed_discovery_clears_previous_complete_metrics(self):
         day = date(2026, 12, 17)

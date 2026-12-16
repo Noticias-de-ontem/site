@@ -11,6 +11,23 @@ from tempfile import NamedTemporaryFile
 from nvidia_client import _gemini_chat_json, NvidiaModelError, NvidiaQuotaExceeded
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 
+# Preserve the identity of validated rows when only provider routing or quotas
+# change. The snapshot is used exclusively to retain existing cache paths.
+_CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
+
+
+def _cache_pool_models(pool):
+    models = list(getattr(pool, "models", []))
+    from nvidia_client import NvidiaKeyPool
+    if not isinstance(pool, NvidiaKeyPool) or not models:
+        return models
+    old = list(_CACHE_COMPAT["legacy_nvidia_models"])
+    first = models[0]
+    if first in old:
+        pos = old.index(first)
+        return old[pos:] + old[:pos]
+    return old
+
 
 LOCAL_EDITORIAL_WEIGHTS = {
     "portugal_interest": 0.25,
@@ -244,9 +261,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     provider = os.getenv("EDITORIAL_AI_PROVIDER", "nvidia").lower()
     secondary = independent and provider == "nvidia" and bool(os.getenv("GEMINI_API_KEY"))
-    from editorial_runtime import CONFIG
-    identity = _digest([4, CONFIG, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, instruction, provider,
-                        getattr(pool, "models", []), os.getenv("NVIDIA_MODEL"),
+    identity = _digest([4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, instruction, provider,
+                        _cache_pool_models(pool), os.getenv("NVIDIA_MODEL"),
                         os.getenv("EDITORIAL_GEMINI_MODELS"), secondary])
     root = Path("temp_pregen/editorial_batches") / date.isoformat() / stage / identity[:24]
     root.mkdir(parents=True, exist_ok=True)

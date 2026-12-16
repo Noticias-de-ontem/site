@@ -115,7 +115,7 @@ class NvidiaModelError(Exception):
     pass
 
 
-from editorial_runtime import CONFIG as EDITORIAL_MODELS
+from editorial_runtime import CONFIG as EDITORIAL_MODELS, gemini_generation_config
 
 DEFAULT_NVIDIA_MODEL = EDITORIAL_MODELS["default_nvidia_model"]
 LEGACY_NVIDIA_MODELS = {
@@ -160,17 +160,14 @@ def _gemini_chat_json(prompt, timeout=120):
             continue
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.35,
-                "maxOutputTokens": max(1000, int(os.environ.get("NVIDIA_MAX_OUTPUT_TOKENS", "6500"))),
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": dict(gemini_generation_config(
+                model, max(1000, int(os.environ.get("NVIDIA_MAX_OUTPUT_TOKENS", "6500")))), temperature=0.35),
         }
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         request = urllib.request.Request(
             url,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": key},
             method="POST",
         )
         try:
@@ -187,7 +184,7 @@ def _gemini_chat_json(prompt, timeout=120):
             with urllib.request.urlopen(request, timeout=request_timeout) as response:
                 data = json.load(response)
             parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
-            content = "".join(str(part.get("text") or "") for part in parts).strip()
+            content = "".join(str(part.get("text") or "") for part in parts if not part.get("thought")).strip()
             repaired = _repair_model_json(content)
             json.loads(repaired)
             _GEMINI_INTERVAL = _interval("EDITORIAL_GEMINI", cooldown, 10, _GEMINI_INTERVAL, success=True)
@@ -262,6 +259,9 @@ class NvidiaKeyPool:
         if starting_model and starting_model in default_models:
             idx = default_models.index(starting_model)
             self.models = default_models[idx:] + default_models[:idx]
+        elif starting_model in EDITORIAL_MODELS.get("experimental_nvidia_models", []):
+            # Explicit experimental selection only. Never rotate into it automatically.
+            self.models = [starting_model] + default_models
         else:
             self.models = default_models
         self.current_model_index = 0
@@ -315,6 +315,8 @@ class NvidiaKeyPool:
 
     def chat_json(self, prompt, model=None, timeout=120):
         global _NVIDIA_LAST_REQUEST_STARTED, _NVIDIA_INTERVAL, _NVIDIA_RETRY_AT
+        if os.getenv("EDITORIAL_PRODUCTION") == "1":
+            return _gemini_chat_json(prompt, timeout=timeout)
         if os.environ.get("EDITORIAL_AI_PROVIDER", "nvidia").strip().lower() in {"gemini", "google"}:
             return _gemini_chat_json(prompt, timeout=timeout)
         if not self.api_keys:
@@ -366,7 +368,7 @@ class NvidiaKeyPool:
                         }
                         if model_to_use.startswith("nvidia/"):
                             req_json["chat_template_kwargs"] = {"enable_thinking": False}
-                        elif model_to_use.startswith("openai/"):
+                        elif model_to_use.startswith(("openai/", "minimaxai/")):
                             req_json["reasoning_effort"] = "low"
                         try:
                             request_cooldown = max(

@@ -1345,7 +1345,9 @@ def _editorial_finish_reserve_due(current_date):
         return False
     from editorial_runtime import get_runtime
     runtime = get_runtime(current_date)
-    requests_left = EDITORIAL_CONFIG["max_requests_per_day"] - runtime.shared["requests"]
+    requests_left = (EDITORIAL_CONFIG["max_requests_per_day"] - runtime.shared["requests"]
+                     + runtime.shared.get("cloudflare_requests", 0)
+                     + runtime.shared.get("gemini_hydrogen_requests", 0))
     return requests_left <= 80 or runtime.deadline - time.monotonic() <= 3600
 
 

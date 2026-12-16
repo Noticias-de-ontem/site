@@ -1,5 +1,41 @@
 # Geração editorial diária
 
+## Fornecedores e custos
+
+O ficheiro `editorial_models.json` define os modelos por etapa. Gemini 3.8 Flash e
+3.5 Flash Lite continuam disponíveis. Gemini 4 Hydrogen é uma alternativa de
+reserva com raciocínio baixo. A documentação indica uma modalidade gratuita para
+pedidos normais, sujeita ao plano e às quotas do projeto. Não são ativadas
+funcionalidades pagas de pesquisa ou faturação. Consultar os
+[preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os
+[limites do projeto](https://ai.google.dev/gemini-api/docs/rate-limits).
+O limite local de 48 pedidos diários para Hydrogen é separado dos 250 pedidos
+dos modelos anteriores. As quotas efetivas são definidas por modelo e projeto.
+
+O endpoint de desenvolvimento da NVIDIA é usado nos testes da branch `teste`.
+As execuções editoriais marcadas com `EDITORIAL_PRODUCTION=1` excluem a NVIDIA.
+Os termos da NVIDIA distinguem testes de utilização em produção. Ver o
+[FAQ de licenciamento](https://docs.api.nvidia.com/nim/docs/product).
+MiniMax e Super-VL ficam disponíveis apenas por seleção experimental explícita.
+
+A Cloudflare fica desativada até ser confirmado que a conta usa Workers Free.
+Os segredos `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` podem existir sem
+ativar a integração. Depois de confirmar o plano no painel da Cloudflare, definir
+a variável GitHub Actions `CLOUDFLARE_FREE_ONLY` como `1`. A variável é uma
+confirmação manual do plano. Se o plano mudar, retirar a variável antes de voltar
+a executar. A Cloudflare reserva até 8 000 neurónios por dia para este projeto,
+estimados com o tamanho do pedido e o máximo de saída. O limite é separado dos
+limites diários dos restantes fornecedores. Os valores são limites locais,
+podem diferir do consumo real e não incluem outros projetos da conta. No plano
+Free, a Cloudflare disponibiliza 10 000 neurónios por dia e rejeita o excesso.
+O plano Paid pode cobrar excedentes. Consultar os
+[preços e limites da Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+As respostas validadas são reutilizadas quando muda apenas a configuração dos
+fornecedores. O ficheiro `editorial_cache_compat_v1.json` conserva a identidade
+da cache anterior. Alterações aos prompts ou à evidência continuam a produzir
+novas avaliações.
+
 O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execução agendada corre na branch predefinida do repositório. Na branch `teste` pode ser executada manualmente com a data pretendida. A execução manual não publica nas redes sociais.
 
 ## Processo
