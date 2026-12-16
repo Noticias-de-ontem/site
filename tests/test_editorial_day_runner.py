@@ -69,3 +69,15 @@ def test_exhausted_provider_does_not_repeat_the_archive_scan(tmp_path, monkeypat
     state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
     assert state["status"] == "recovery_pending"
     assert state["error"] == "temporary"
+
+
+def test_incomplete_discovery_with_successful_api_calls_runs_only_once(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    monkeypatch.setattr(editorial_runtime, "get_runtime",
+                        lambda day: SimpleNamespace(state={"requests": 5, "events": [{"result": "ok"}]},
+                                                    save=lambda: None))
+    calls = []
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
+    assert generate_editorial_day.main() == 1
+    assert len(calls) == 1

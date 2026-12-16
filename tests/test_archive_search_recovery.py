@@ -1,6 +1,7 @@
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import publisher as p
@@ -15,6 +16,32 @@ class _EmptyMetadataIndex:
 
 
 class ArchiveSearchRecoveryTests(unittest.TestCase):
+    def test_remote_capture_hints_prioritize_dates_and_interleave_years(self):
+        try:
+            import duckdb
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Parquet dependencies are not installed")
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "captures.parquet"
+            with duckdb.connect(":memory:") as db:
+                db.execute("""CREATE TABLE captures (
+                    source_file VARCHAR, byte_offset BIGINT, captured_at VARCHAR, url VARCHAR,
+                    digest VARCHAR, mime VARCHAR, source_year VARCHAR, source_day VARCHAR
+                )""")
+                db.executemany("INSERT INTO captures VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+                    ("1999/12-16", 1, "19991216120000", "https://publico.pt/", "a", "text/html", "1999", "12-16"),
+                    ("1999/12-16", 2, "19991216120000", "https://publico.pt/noticia/1999/12/16/a", "b", "text/html", "1999", "12-16"),
+                    ("2015/12-16", 1, "20151216120000", "https://publico.pt/noticia/2015/12/16/b", "c", "text/html", "2015", "12-16"),
+                    ("2015/12-16", 2, "20151216120000", "https://publico.pt/noticia/c", "d", "text/html", "2015", "12-16"),
+                ])
+                db.execute("COPY captures TO '" + str(path).replace("'", "''") + "' (FORMAT PARQUET)")
+            with patch.object(p, "ARQUIVO_CAPTURE_HF_REPO", "test"), \
+                 patch.object(p, "_hf_capture_files_for_day", return_value=["captures.parquet"]), \
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(path)):
+                rows = list(p.iter_hf_capture_records_for_day(12, 16, [1999, 2015]))
+            self.assertEqual([row["digest"] for row in rows], ["c", "b", "d", "a"])
+
     def test_publisher_fallback_requires_a_verified_original_article(self):
         article = {"url": "http://www.publico.pt/noticia/arquivo", "timestamp": "20161216120000",
                    "domain": "publico.pt"}

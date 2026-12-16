@@ -62,7 +62,6 @@ def main():
         for attempt in range(1, 4):
             posts = json.loads(json.dumps(original))
             state["attempt"] = attempt
-            requests_before_attempt = runtime.state["requests"]
             try:
                 targets = [p for p in posts if p.get("date") == str(day) and p.get("lang", "pt") == "pt"]
                 if any(p.get("review_action") == "refresh_image" for p in targets):
@@ -83,26 +82,13 @@ def main():
                 report = audit_day(posts, day, project_root=ROOT)
                 state["audit"] = report
                 if not report["complete"]:
-                    if runtime.state["requests"] == requests_before_attempt:
-                        # Re-running discovery without any provider request
-                        # cannot improve the editorial result. Preserve the
-                        # queue and retry in a later scheduled run instead of
-                        # repeating the same archive scan several times.
-                        state["status"] = "recovery_pending"
-                        state["error"] = "insufficient_verified_candidates"
-                        break
                     events = runtime.state.get("events", [])
                     last_result = events[-1]["result"] if events else ""
-                    if last_result and last_result != "ok":
-                        if last_result in {"temporary", "rate_limit", "invalid_json"} and attempt < 3:
-                            time.sleep(30 * attempt)
-                            continue
-                        state["status"] = "recovery_pending"
-                        state["error"] = last_result
-                    else:
-                        if attempt < 3:
-                            continue
-                        state["status"] = "attention_required"
+                    # Discovery has already exhausted its available sources
+                    # or time budget. Preserve progress for the next run.
+                    state["status"] = "recovery_pending"
+                    state["error"] = (last_result if last_result and last_result != "ok"
+                                      else "insufficient_verified_candidates")
                     break
                 write_json(queue, posts)
                 state["status"] = "ready"

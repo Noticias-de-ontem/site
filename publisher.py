@@ -735,15 +735,30 @@ def iter_hf_capture_records_for_day(month, day, years):
             ) AS url_rank
             FROM captures
             WHERE digest IS NULL OR digest = '' OR digest = '-'
+        ), unique_captures AS (
+            SELECT source_file, byte_offset, captured_at, url, digest, mime, source_year, source_day
+            FROM ranked WHERE digest_rank = 1
+            UNION ALL
+            SELECT source_file, byte_offset, captured_at, url, digest, mime, source_year, source_day
+            FROM empty_digest WHERE url_rank = 1
+        ), hinted AS (
+            SELECT *, CASE
+                WHEN regexp_matches(lower(url), '/(19|20)[0-9]{{2}}[-_/]{int(month):02d}[-_/]{int(day):02d}([^0-9]|$)')
+                    THEN 0
+                WHEN regexp_matches(lower(url), '/(noticia|noticias|article|politica|economia|sociedade|cultura|desporto)/|[.]html($|[?#])')
+                    THEN 1
+                ELSE 2 END AS priority
+            FROM unique_captures
+        ), interleaved AS (
+            SELECT *, row_number() OVER (
+                PARTITION BY priority, source_year
+                ORDER BY source_file, byte_offset
+            ) AS position_in_year
+            FROM hinted
         )
-        SELECT source_file, byte_offset, captured_at, url, digest, mime,
-               source_year, source_day
-        FROM ranked WHERE digest_rank = 1
-        UNION ALL
-        SELECT source_file, byte_offset, captured_at, url, digest, mime,
-               source_year, source_day
-        FROM empty_digest WHERE url_rank = 1
-        ORDER BY source_year, source_file, byte_offset
+        SELECT source_file, byte_offset, captured_at, url, digest, mime, source_year, source_day
+        FROM interleaved
+        ORDER BY priority, position_in_year, source_year DESC
     """
     try:
         with duckdb.connect(":memory:") as db:
