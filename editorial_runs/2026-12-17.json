@@ -3,8 +3,9 @@
   "version": 1,
   "status": "recovery_pending",
   "stage": "triage",
-  "attempt": 3,
-  "error": "technical_error",
-  "retry_after": "2026-12-16T15:42:01.519539+00:00",
-  "requests": 27
+  "attempt": 1,
+  "error": "temporary",
+  "retry_seconds": 30,
+  "retry_after": "2026-12-16T15:01:14.847995+00:00",
+  "requests": 28
 }
