@@ -41,9 +41,9 @@ def test_context_batches_only_send_specific_pairs_and_keep_distinct_events():
 
     with patch.object(p, "decisions", side_effect=decide):
         result = p._contextual_match_batches(DAY, "pt", history, current)
-    assert len(result) == 6
-    assert len({row["pool_index"] for row in result}) == 6
-    assert len({row["current_index"] for row in result}) == 6
+    assert len(result) == 3
+    assert len({row["pool_index"] for row in result}) == 3
+    assert len({row["current_index"] for row in result}) == 3
     assert all(row["model"] == "google:test" for row in result)
     assert len(calls) == 1
 
@@ -100,9 +100,9 @@ def test_context_batches_resume_beyond_per_run_budget(tmp_path, monkeypatch):
 
     with patch.object(p, "decisions", side_effect=decide) as mocked:
         assert p._contextual_match_batches(DAY, "pt", history, current) == []
-        assert mocked.call_count == 4
+        assert mocked.call_count == 2
         assert p._contextual_match_batches(DAY, "pt", history, current) == []
-        assert mocked.call_count > 4
+        assert mocked.call_count > 2
 
 
 def test_contextual_audit_uses_separate_model_and_rejects_unsupported():

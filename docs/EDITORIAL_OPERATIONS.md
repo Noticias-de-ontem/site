@@ -58,7 +58,7 @@ literais dos dois registos que identifiquem o mesmo acontecimento, medida ou pro
 O contexto recente
 é guardado durante seis horas para permitir retomar a mesma edição. Uma
 atualização explícita do contexto ignora essa cópia.
-Cada atualização avalia até quatro lotes novos de pares. As decisões ficam
+Cada atualização avalia até dois lotes novos de pares. As decisões ficam
 guardadas para continuar a pesquisa nas atualizações seguintes. Se o fornecedor
 falhar, as ligações já verificadas podem ser combinadas com efemérides
 documentadas. Uma edição só é gravada quando contém três sugestões distintas.

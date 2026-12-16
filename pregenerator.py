@@ -2882,7 +2882,7 @@ For unsupported pairs return supported=false and a short reason."""
 
     matches, used_history, used_current, events = [], set(), set(), set()
     request_batches = 0
-    while pairs and len(matches) < 6:
+    while pairs and len(matches) < 3:
         batch, remaining, batch_history, batch_current = [], [], set(), set()
         for pair in pairs:
             _, historical, current = pair
@@ -2907,7 +2907,7 @@ For unsupported pairs return supported=false and a short reason."""
         missing = [i for i, key in enumerate(keys) if key not in progress]
         unresolved = []
         if missing:
-            if request_batches >= 4:
+            if request_batches >= 2:
                 break
             request_batches += 1
             fresh = decisions(nvidia_pool, "suggestions_context", date_obj, lang, prompt,
@@ -2923,7 +2923,7 @@ For unsupported pairs return supported=false and a short reason."""
                 temporary.replace(progress_path)
         rows = [dict(progress[key], idx=i) for i, key in enumerate(keys) if key in progress]
         for row in rows:
-            if len(matches) >= 6:
+            if len(matches) >= 3:
                 break
             if not row["supported"]:
                 continue
@@ -3119,7 +3119,7 @@ def generate_archive_contextual_suggestions(date_obj, lang, existing_options=Non
         used_pool.add(pool_idx)
         used_current.add(current_idx)
         used_events.add(event_key)
-        if len(suggestions) >= 6:
+        if len(suggestions) >= 3:
             break
     return _audit_contextual_pairs(pairs, date_obj, lang)[:3]
 
