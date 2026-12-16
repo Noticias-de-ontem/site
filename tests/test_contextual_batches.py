@@ -41,11 +41,11 @@ def test_context_batches_only_send_specific_pairs_and_keep_distinct_events():
 
     with patch.object(p, "decisions", side_effect=decide):
         result = p._contextual_match_batches(DAY, "pt", history, current)
-    assert len(result) == 9
-    assert len({row["pool_index"] for row in result}) == 9
-    assert len({row["current_index"] for row in result}) == 9
+    assert len(result) == 6
+    assert len({row["pool_index"] for row in result}) == 6
+    assert len({row["current_index"] for row in result}) == 6
     assert all(row["model"] == "google:test" for row in result)
-    assert len(calls) >= 2
+    assert len(calls) == 1
 
 
 def test_context_batches_continue_after_rejections():
@@ -54,14 +54,12 @@ def test_context_batches_continue_after_rejections():
 
     def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
         calls.append(records)
-        if len(calls) == 1:
-            return [{"idx": i, "supported": False, "reason": "Ligação insuficiente."}
-                    for i in range(len(records))]
-        return []
+        return [{"idx": i, "supported": False, "reason": "Ligação insuficiente."}
+                for i in range(len(records))]
 
     with patch.object(p, "decisions", side_effect=decide):
         assert p._contextual_match_batches(DAY, "pt", history, current) == []
-    assert len(calls) == 1
+    assert len(calls) == 2
 
 
 def test_context_batches_skip_unrelated_records():
@@ -70,6 +68,41 @@ def test_context_batches_skip_unrelated_records():
     with patch.object(p, "decisions") as decide:
         assert p._contextual_match_batches(DAY, "pt", history, current) == []
     decide.assert_not_called()
+
+
+def test_context_batches_defer_unresolved_pairs_without_losing_valid_results():
+    history, current = articles(8)
+
+    def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        assert kwargs["defer_provider_failure"] is True
+        kwargs["unresolved_indices"].append(1)
+        return [{"idx": 0, "supported": True, "event_name": "Projeto ferroviário Atlântico 0",
+                 "phase": "decisão", "reason": "Ligação documentada.", "_model": "google:test"}]
+
+    with patch.object(p, "decisions", side_effect=decide) as mocked:
+        assert len(p._contextual_match_batches(DAY, "pt", history, current)) == 1
+    assert mocked.call_count == 1
+
+
+def test_context_batches_resume_beyond_per_run_budget(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("EDITORIAL_RUNTIME_ENABLED", "1")
+    history, current = articles(8)
+    evaluated = set()
+
+    def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        for record in records:
+            pair = (record["historical_title"], record["current_title"])
+            assert pair not in evaluated
+            evaluated.add(pair)
+        return [{"idx": i, "supported": False, "reason": "Ligação insuficiente."}
+                for i in range(len(records))]
+
+    with patch.object(p, "decisions", side_effect=decide) as mocked:
+        assert p._contextual_match_batches(DAY, "pt", history, current) == []
+        assert mocked.call_count == 4
+        assert p._contextual_match_batches(DAY, "pt", history, current) == []
+        assert mocked.call_count > 4
 
 
 def test_contextual_audit_uses_separate_model_and_rejects_unsupported():

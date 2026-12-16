@@ -1,5 +1,6 @@
 import calendar
 import argparse
+import hashlib
 import html as html_lib
 import ipaddress
 import json
@@ -2539,7 +2540,7 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
 
     candidate_payload = [
         {"index": idx, "year": item["year"], "title": item["title"], "source_url": item["source_url"]}
-        for idx, item in enumerate(candidates[:100])
+        for idx, item in enumerate(candidates[:24])
     ]
     prompt = f"""You are an editorial curator for a Portuguese historical news review.
 TARGET EDITION DATE (requested, regardless of execution date): {date_obj.isoformat()} ({date_obj.day} de {['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][date_obj.month - 1]}). Find historical events from any earlier year that occurred on this exact target day and month.
@@ -2625,7 +2626,7 @@ Titles already used or shown for this date:
         selected_indices = payload.get("wikipedia_indices", payload.get("indices", []))
         if isinstance(selected_indices, list):
             for idx in selected_indices:
-                if len(chosen) >= 3 or type(idx) is not int or not 0 <= idx < min(len(candidates), 100):
+                if len(chosen) >= 3 or type(idx) is not int or not 0 <= idx < min(len(candidates), 24):
                     continue
                 item = candidates[idx]
                 key = normalize_text(item.get("title", "")).casefold()
@@ -2789,7 +2790,7 @@ evidence or a shared specific anchor is missing."""
             and all(_has_text(row, k) for k in ("event_anchor", "historical_quote", "current_quote"))))
     try:
         rows = decisions(nvidia_pool, "conditional_audit", date_obj, lang, prompt, records, valid, 3,
-                         independent=True, allow_unresolved=True)
+                         independent=True, allow_unresolved=True, defer_provider_failure=True)
     except (RuntimeError, ValueError):
         if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
             raise
@@ -2863,16 +2864,38 @@ For unsupported pairs return supported=false and a short reason."""
         return (type(row.get("supported")) is bool and _has_text(row, "reason")
                 and (not row["supported"] or (_has_text(row, "event_name") and row.get("phase") in phases)))
 
+    # Resume the same context snapshot without re-paying for already assessed
+    # pairs. A later refresh can continue past the per-run request budget.
+    progress_path = None
+    progress = {}
+    if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+        identity = hashlib.sha256(json.dumps([lang, prompt, pool_payload, article_payload],
+            sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        progress_path = (Path("temp_pregen/editorial_batches") / str(date_obj)
+                         / "context_progress" / (identity + ".json"))
+        try:
+            loaded = json.loads(progress_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                progress = {key: row for key, row in loaded.items() if isinstance(row, dict) and valid(row)}
+        except (OSError, ValueError, TypeError):
+            pass
+
     matches, used_history, used_current, events = [], set(), set(), set()
-    position = 0
-    while position < len(pairs) and len(matches) < 9:
-        batch = []
-        while position < len(pairs) and len(batch) < 6:
-            _, historical, current = pairs[position]
-            position += 1
+    request_batches = 0
+    while pairs and len(matches) < 6:
+        batch, remaining, batch_history, batch_current = [], [], set(), set()
+        for pair in pairs:
+            _, historical, current = pair
             if historical["pool_index"] in used_history or current["current_index"] in used_current:
                 continue
-            batch.append((historical, current))
+            if (len(batch) < 6 and historical["pool_index"] not in batch_history
+                    and current["current_index"] not in batch_current):
+                batch.append((historical, current))
+                batch_history.add(historical["pool_index"])
+                batch_current.add(current["current_index"])
+            else:
+                remaining.append(pair)
+        pairs = remaining
         if not batch:
             break
         records = [{"historical_title": h.get("title", ""), "historical_context": h.get("context", ""),
@@ -2880,10 +2903,27 @@ For unsupported pairs return supported=false and a short reason."""
                     "current_title": c.get("title", ""), "current_context": c.get("summary", ""),
                     "current_observed_date": c.get("source_published_or_seen_date", "")}
                    for h, c in batch]
-        rows = decisions(nvidia_pool, "suggestions_context", date_obj, lang, prompt, records, valid, 6,
-                         allow_unresolved=True)
+        keys = [f'{h["pool_index"]}:{c["current_index"]}' for h, c in batch]
+        missing = [i for i, key in enumerate(keys) if key not in progress]
+        unresolved = []
+        if missing:
+            if request_batches >= 4:
+                break
+            request_batches += 1
+            fresh = decisions(nvidia_pool, "suggestions_context", date_obj, lang, prompt,
+                              [records[i] for i in missing], valid, 6, allow_unresolved=True,
+                              unresolved_indices=unresolved, defer_provider_failure=True)
+            for row in fresh:
+                key = keys[missing[row["idx"]]]
+                progress[key] = {k: v for k, v in row.items() if k != "idx"}
+            if progress_path and fresh:
+                progress_path.parent.mkdir(parents=True, exist_ok=True)
+                temporary = progress_path.with_suffix(".tmp")
+                temporary.write_text(json.dumps(progress, ensure_ascii=False), encoding="utf-8")
+                temporary.replace(progress_path)
+        rows = [dict(progress[key], idx=i) for i, key in enumerate(keys) if key in progress]
         for row in rows:
-            if len(matches) >= 9:
+            if len(matches) >= 6:
                 break
             if not row["supported"]:
                 continue
@@ -2898,6 +2938,10 @@ For unsupported pairs return supported=false and a short reason."""
             used_history.add(historical["pool_index"])
             used_current.add(current["current_index"])
             events.add(event)
+        if unresolved:
+            # Keep verified results and allow documented anniversaries to fill
+            # remaining places. The next context refresh retries unresolved pairs.
+            break
     return matches
 
 
@@ -3075,7 +3119,7 @@ def generate_archive_contextual_suggestions(date_obj, lang, existing_options=Non
         used_pool.add(pool_idx)
         used_current.add(current_idx)
         used_events.add(event_key)
-        if len(suggestions) >= 9:
+        if len(suggestions) >= 6:
             break
     return _audit_contextual_pairs(pairs, date_obj, lang)[:3]
 
