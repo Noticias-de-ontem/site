@@ -31,6 +31,7 @@ Os termos da NVIDIA distinguem testes de utilização em produção. Ver o
 MiniMax e Super-VL ficam disponíveis apenas por seleção experimental explícita.
 
 A Cloudflare fica desativada até ser confirmado que a conta usa Workers Free.
+O titular confirmou o plano gratuito em 16 de dezembro de 2026.
 Os modelos configurados nessa alternativa são Gemma 4 26B, GPT-OSS 20B e
 Qwen 3.8 27B. As tarifas por token usadas na reserva constam de
 `editorial_models.json`.
@@ -45,6 +46,29 @@ podem diferir do consumo real e não incluem outros projetos da conta. No plano
 Free, a Cloudflare disponibiliza 10 000 neurónios por dia e rejeita o excesso.
 O plano Paid pode cobrar excedentes. Consultar os
 [preços e limites da Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+Os pedidos Cloudflare limitam a saída a 3 072 tokens. Os modelos Gemma do Google
+precedem as alternativas remotas, que são usadas quando necessário. A auditoria
+prefere uma origem diferente da análise quando disponível.
+
+## Alternativa CPU no GitHub
+
+O teste `cpu_smoke` verifica o modelo Qwen3.5 4B em tarefas simples de texto.
+O teste `cpu_trial`, disponível por execução manual na branch `teste`, usa esse
+modelo na geração de uma edição. Ambos são opcionais e não publicam nas redes.
+O modelo e o executável são descarregados apenas no runner Linux do GitHub e
+validados por SHA-256. A execução limita-se a repositórios públicos em runners
+standard do GitHub. Não há processamento permanente no computador do utilizador.
+
+`EDITORIAL_CPU_FALLBACK=1` nas variáveis do GitHub ativa a alternativa depois
+dos fornecedores remotos. O limite é de 300 pedidos por dia UTC, com um limite
+adicional de tempo por execução. A alternativa só trata texto. A análise de
+imagens continua a depender dos modelos de visão configurados. O modelo usa
+mais tempo de execução e a qualidade das decisões exige verificação editorial.
+O teste de uma edição completa deve ser aprovado antes da ativação normal.
+A geração de ensaio revelou lentidão e respostas inválidas na análise detalhada.
+Esta alternativa permanece desativada por predefinição.
+Os [runners standard em repositórios públicos](https://docs.github.com/en/actions/concepts/billing-and-usage)
+estão incluídos gratuitamente no plano do GitHub.
 
 As respostas validadas são reutilizadas quando muda apenas a configuração dos
 fornecedores. O ficheiro `editorial_cache_compat_v1.json` conserva a identidade

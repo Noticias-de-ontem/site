@@ -66,7 +66,7 @@ def cloudflare_reservation(model, prompt):
     input_rate, output_rate = CONFIG["cloudflare_neurons_per_token"][model]
     # UTF-8 bytes overestimate typical token counts. Include message overhead.
     return math.ceil((len(prompt.encode("utf-8")) + 256) * input_rate
-                     + CONFIG["max_output_tokens"] * output_rate)
+                     + min(CONFIG["max_output_tokens"], CONFIG["max_cloudflare_output_tokens"]) * output_rate)
 
 
 def cloudflare_enabled():
@@ -412,7 +412,8 @@ class EditorialRuntime:
         else:
             url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/run/{model}"
             headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
-            payload = {"messages": messages, "max_tokens": CONFIG["max_output_tokens"]}
+            payload = {"messages": messages, "max_tokens": min(CONFIG["max_output_tokens"],
+                                                               CONFIG["max_cloudflare_output_tokens"])}
             if model == "@cf/openai/gpt-oss-20b":
                 payload["reasoning_effort"] = "low"
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)

@@ -208,6 +208,21 @@ def test_all_configured_cloudflare_models_have_cost_reservations():
         assert runtime.cloudflare_reservation(model, "Pedido editorial") > 0
 
 
+def test_cloudflare_output_limit_matches_reserved_tokens():
+    model = "@cf/google/gemma-4-26b-a4b-it"
+    with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "test", "CLOUDFLARE_API_TOKEN": "test"}), \
+            patch.object(runtime.requests, "post") as post:
+        post.return_value.ok = True
+        post.return_value.json.return_value = {"success": True, "result": {"response": "{}"}}
+        assert runtime.EditorialRuntime._send("cloudflare", model, "Teste", Pool()) == "{}"
+        assert post.call_args.kwargs["json"]["max_tokens"] == runtime.CONFIG["max_cloudflare_output_tokens"]
+    import math
+    input_rate, output_rate = runtime.CONFIG["cloudflare_neurons_per_token"][model]
+    assert runtime.cloudflare_reservation(model, "Teste") == math.ceil(
+        (len("Teste".encode("utf-8")) + 256) * input_rate
+        + runtime.CONFIG["max_cloudflare_output_tokens"] * output_rate)
+
+
 def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "test")
