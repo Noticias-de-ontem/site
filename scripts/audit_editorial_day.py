@@ -22,7 +22,7 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
     from scripts.summarize_shadow_approval import summarize
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editorial_calendar import EDITORIAL_PIPELINE_VERSION
+from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
 from editorial_copy_rules import reviewed_interest_tier, specific_headline
 
 _TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
@@ -116,7 +116,8 @@ def audit_day(posts, target, *, project_root=None):
     ``complete`` and ``--strict``.
     """
     entries = [post for post in posts if isinstance(post, dict)
-               and post.get("lang", "pt") == "pt" and post.get("date") == target.isoformat()]
+               and post.get("lang", "pt") == "pt" and post.get("date") == target.isoformat()
+               and is_calendar_edition(post)]
     by_slot = defaultdict(list)
     issues = []
     warnings = []

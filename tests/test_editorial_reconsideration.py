@@ -4,9 +4,18 @@ from unittest.mock import patch
 import pregenerator as p
 from editorial_copy_rules import needs_day_quality_refresh
 from scripts.select_editorial_day import select
+from scripts.next_review_date import next_review_date
 
 
 class ReconsiderationTests(unittest.TestCase):
+    def test_moved_publication_cannot_fill_a_missing_edition_slot(self):
+        day = date(2026, 12, 18)
+        posts = [dict(id="pt_2026-12-18_1", date=str(day), lang="pt", slot=1,
+                      status="pending", options=[{}]*5, external_suggestions=[{}]*3,
+                      editorial_pipeline_version=p.EDITORIAL_PIPELINE_VERSION),
+                 dict(id="pt_2026-11-02_2", date=str(day), lang="pt", slot=2, status="published")]
+        self.assertEqual(next_review_date(posts, day), day)
+
     def test_quality_refresh_never_changes_approved_posts(self):
         invalid = {"date": "2026-12-17", "status": "pending", "lang": "pt",
                    "options": [{"title": "Tema sobre uma medida"}]}

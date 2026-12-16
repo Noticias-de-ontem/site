@@ -14,6 +14,14 @@ def edition_date(post):
     return date.fromisoformat(day)
 
 
+def is_calendar_edition(post):
+    """Exclude publications moved to another calendar day from its edition."""
+    try:
+        return edition_date(post).isoformat() == post.get("date")
+    except (TypeError, ValueError):
+        return False
+
+
 def editorial_queue(posts):
     """Keep decisions from real editions, including posts moved in the calendar."""
     for post in posts:

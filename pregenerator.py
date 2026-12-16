@@ -19,7 +19,7 @@ from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
 from editorial_copy_rules import specific_headline
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
-from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue
+from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
 from social_networks import networks_prompt_rules, normalize_networks
 from imgbb_registry import register_imgbb_upload
@@ -5276,6 +5276,7 @@ def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode="
             matching_news, lang, feedback_note=top_up_feedback,
             selected_history=all_selected_history, current_date=current_date, discovery_batches=waves,
             existing_options=[o for post in pending_posts if post.get("date") == date_str and post.get("lang") == lang
+                              and is_calendar_edition(post)
                               for o in post.get("options") or []],
         )
         if not options_list:
@@ -5460,6 +5461,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             matching_news, lang, selected_history=all_selected_history, current_date=current_date,
             discovery_batches=waves,
             existing_options=[o for entry in pending_posts if entry.get("date") == date_str and entry.get("lang") == lang
+                              and is_calendar_edition(entry)
                               and entry.get("id") not in stale_pending_ids
                               for o in entry.get("options") or []],
         )

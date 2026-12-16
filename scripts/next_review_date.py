@@ -8,7 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editorial_calendar import EDITORIAL_PIPELINE_VERSION
+from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
 
 FIRST_EDITION = date(2026, 10, 23)
 MAX_RETRY_ATTEMPTS = 3  # Threshold for a diagnostic warning; retries remain automatic.
@@ -50,7 +50,8 @@ def next_review_date(posts, today, retry_dates=None):
 
     by_date = {}
     for post in posts:
-        if not isinstance(post, dict) or post.get("lang", "pt") != "pt":
+        if (not isinstance(post, dict) or post.get("lang", "pt") != "pt"
+                or not is_calendar_edition(post)):
             continue
         try:
             post_date = date.fromisoformat(post.get("date", ""))
@@ -102,7 +103,8 @@ def next_incomplete_review_date(posts, retry_dates=None, today=None):
 
     by_date = {}
     for post in posts:
-        if not isinstance(post, dict) or post.get("lang", "pt") != "pt":
+        if (not isinstance(post, dict) or post.get("lang", "pt") != "pt"
+                or not is_calendar_edition(post)):
             continue
         try:
             post_date = date.fromisoformat(str(post.get("date", "")))

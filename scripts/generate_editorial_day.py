@@ -46,6 +46,7 @@ def main():
                               regenerate_marked_posts, refresh_marked_post_images)
     from editorial_runtime import get_runtime, ProviderFailure, run_seconds
     from editorial_copy_rules import needs_day_quality_refresh
+    from editorial_calendar import is_calendar_edition
     from audit_editorial_day import audit_day
     if day < FIRST_EDITION:
         parser.error("Data anterior ao lançamento.")
@@ -58,7 +59,7 @@ def main():
     original = json.loads(queue.read_text(encoding="utf-8"))
     if state_path.exists():
         previous = json.loads(state_path.read_text(encoding="utf-8"))
-        requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt"
+        requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt" and is_calendar_edition(p)
                         and p.get("review_action") for p in original)
         if previous.get("status") == "ready" and not requested and audit_day(original, day, project_root=ROOT)["complete"]:
             print(f"{day}: edição já verificada.")
@@ -73,7 +74,8 @@ def main():
             posts = json.loads(json.dumps(original))
             state["attempt"] = attempt
             try:
-                targets = [p for p in posts if p.get("date") == str(day) and p.get("lang", "pt") == "pt"]
+                targets = [p for p in posts if p.get("date") == str(day) and p.get("lang", "pt") == "pt"
+                           and is_calendar_edition(p)]
                 if any(p.get("review_action") == "refresh_image" for p in targets):
                     refresh_marked_post_images(targets)
                 if any(p.get("review_action") == "regenerate" for p in targets):

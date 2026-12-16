@@ -89,6 +89,13 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertFalse(report["complete"])
         self.assertIn("slot_1_translation_source_mismatch", report["issues"])
 
+    def test_moved_publication_does_not_count_as_an_edition_slot(self):
+        posts = _posts()
+        posts.append(dict(id="pt_2026-11-02_2", date=self.target.isoformat(),
+                          slot=2, lang="pt", status="published", options=[{}]))
+        self.assertTrue(audit_day(posts, self.target)["complete"])
+        self.assertEqual(audit_day(posts, self.target)["entries"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
