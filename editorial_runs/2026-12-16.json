@@ -5,7 +5,7 @@
   "stage": "audit",
   "attempt": 1,
   "error": "temporary",
-  "retry_seconds": 30,
-  "retry_after": "2026-12-16T11:54:44.636736+00:00",
-  "requests": 288
+  "retry_seconds": 0.01973700523376465,
+  "retry_after": "2026-12-16T12:09:15.614561+00:00",
+  "requests": 307
 }
