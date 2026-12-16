@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+import json
 from unittest.mock import patch
 
 import pytest
@@ -99,6 +100,22 @@ def test_provider_budget_and_cooldown_are_shared_across_editions(tmp_path, monke
     assert second.state["requests"] == 1
     with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
         second.request("analysis", "prompt", Pool(), send)
+
+
+def test_shared_budget_recovers_legacy_edition_counts(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG, "max_requests_per_day", 2)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first"])
+    utc_day = datetime.now(timezone.utc).date().isoformat()
+    for day in ("2026-12-15", "2026-12-16"):
+        (tmp_path / (day + ".json")).write_text(json.dumps({
+            "budget_day": utc_day, "requests": 1,
+            "providers": {"gemini:first": {"next_at": 200}},
+        }), encoding="utf-8")
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), lambda *args: "{}")
 
 
 def test_cloudflare_requires_explicit_free_account_opt_in(tmp_path, monkeypatch):

@@ -62,7 +62,23 @@ class EditorialRuntime:
         if not isinstance(self.shared, dict):
             self.shared = {}
         if self.shared.get("budget_day") != utc_day:
-            self.shared.update(budget_day=utc_day, requests=self.state["requests"])
+            # Recover earlier editions when upgrading from per-edition state
+            # or when the shared budget is first created.
+            requests, providers = 0, dict(self.shared.get("providers", {}))
+            for path in self.path.parent.glob("????-??-??.json"):
+                try:
+                    prior = json.loads(path.read_text(encoding="utf-8"))
+                    if prior.get("budget_day") != utc_day:
+                        continue
+                    requests += int(prior.get("requests", 0))
+                    for key, value in prior.get("providers", {}).items():
+                        saved = providers.setdefault(key, {})
+                        saved["next_at"] = max(saved.get("next_at", 0), value.get("next_at", 0))
+                        if value.get("retry_at", 0) > saved.get("retry_at", 0):
+                            saved.update(retry_at=value["retry_at"], last_kind=value.get("last_kind", "rate_limit"))
+                except (OSError, ValueError, TypeError, AttributeError):
+                    continue
+            self.shared.update(budget_day=utc_day, requests=requests, providers=providers)
         self.shared.setdefault("requests", 0)
         providers = self.shared.setdefault("providers", {})
         for key, value in self.state["providers"].items():
