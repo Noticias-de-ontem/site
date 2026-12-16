@@ -28,6 +28,13 @@ def write_json(path, value):
     tmp.replace(path)
 
 
+def invalidate_pending(targets):
+    """Regenerate pending slots while preserving approved and published posts."""
+    for post in targets:
+        if post.get("status", "pending") == "pending":
+            post.pop("editorial_pipeline_version", None)
+
+
 def retry_after(state, runtime, now):
     from editorial_runtime import CONFIG
     model_counts = runtime.shared.get("gemma_model_requests", {})
@@ -48,6 +55,7 @@ def retry_after(state, runtime, now):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", required=True, type=date.fromisoformat)
+    parser.add_argument("--regenerate-pending", action="store_true")
     args = parser.parse_args()
     day = args.date
     from pregenerator import (FIRST_EDITION, generate_pending_posts_for_interval,
@@ -65,14 +73,18 @@ def main():
     queue = ROOT / "pending_posts.json"
     state_path = ROOT / "editorial_runs" / (day.isoformat() + ".json")
     original = json.loads(queue.read_text(encoding="utf-8"))
-    if state_path.exists():
-        previous = json.loads(state_path.read_text(encoding="utf-8"))
+    previous = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+    regenerate_pending = args.regenerate_pending or previous.get("regenerate_pending") is True
+    if previous:
         requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt" and is_calendar_edition(p)
                         and p.get("review_action") for p in original)
-        if previous.get("status") == "ready" and not requested and audit_day(original, day, project_root=ROOT)["complete"]:
+        if (previous.get("status") == "ready" and not regenerate_pending and not requested
+                and audit_day(original, day, project_root=ROOT)["complete"]):
             print(f"{day}: edição já verificada.")
             return 0
     state = {"date": str(day), "version": 1, "status": "in_progress", "stage": "discovery"}
+    if regenerate_pending:
+        state["regenerate_pending"] = True
     write_json(state_path, state)
     if hasattr(signal, "SIGALRM"):
         signal.signal(signal.SIGALRM, stop_at_deadline)
@@ -93,10 +105,8 @@ def main():
                     state["error"] = "requested_refresh_incomplete"
                     break
                 # The existing generator preserves approved/published slots.
-                if needs_day_quality_refresh(targets):
-                    for post in targets:
-                        if post.get("status", "pending") == "pending":
-                            post.pop("editorial_pipeline_version", None)
+                if regenerate_pending or needs_day_quality_refresh(targets):
+                    invalidate_pending(targets)
                 generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")
                 report = audit_day(posts, day, project_root=ROOT)
                 state["audit"] = report
@@ -112,6 +122,7 @@ def main():
                 write_json(queue, posts)
                 state["status"] = "ready"
                 state.pop("error", None)
+                state.pop("regenerate_pending", None)
                 state["stage"] = "ready"
                 break
             except RuntimeError as exc:

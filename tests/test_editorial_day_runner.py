@@ -81,3 +81,38 @@ def test_incomplete_discovery_with_successful_api_calls_runs_only_once(tmp_path,
     monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
     assert generate_editorial_day.main() == 1
     assert len(calls) == 1
+
+
+def test_force_regeneration_preserves_approved_and_published():
+    posts = [{"status": status, "editorial_pipeline_version": 3}
+             for status in ("pending", "approved", "published", "rejected")]
+    generate_editorial_day.invalidate_pending(posts)
+    assert "editorial_pipeline_version" not in posts[0]
+    assert all(p["editorial_pipeline_version"] == 3 for p in posts[1:])
+
+
+def test_forced_regeneration_recovers_without_overwriting_existing_queue(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    queue = [{"id": "pending", "date": "2026-12-15", "lang": "pt",
+              "status": "pending", "editorial_pipeline_version": 3}]
+    (tmp_path / "pending_posts.json").write_text(json.dumps(queue), encoding="utf-8")
+    state_dir = tmp_path / "editorial_runs"
+    state_dir.mkdir()
+    state_path = state_dir / "2026-12-15.json"
+    state_path.write_text('{"status":"ready"}', encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["generate", "--date", "2026-12-15", "--regenerate-pending"])
+    seen = []
+
+    def generate(posts, *args, **kwargs):
+        seen.append("editorial_pipeline_version" in posts[0])
+
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", generate)
+    monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
+    assert generate_editorial_day.main() == 1
+    assert json.loads((tmp_path / "pending_posts.json").read_text(encoding="utf-8")) == queue
+    assert json.loads(state_path.read_text(encoding="utf-8"))["regenerate_pending"] is True
+    monkeypatch.setattr(sys, "argv", ["generate", "--date", "2026-12-15"])
+    monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": True})
+    assert generate_editorial_day.main() == 0
+    assert seen == [False, False]
+    assert "regenerate_pending" not in json.loads(state_path.read_text(encoding="utf-8"))

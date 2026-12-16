@@ -20,6 +20,11 @@ on:
         required: false
         default: false
         type: boolean
+      regenerate_pending:
+        description: Regenerar os rascunhos pendentes na branch teste
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: editorial-generation-daily-${{ github.ref }}
@@ -48,6 +53,10 @@ jobs:
           GEMINI_CONFIGURED: ${{ secrets.GEMINI_API_KEY != '' }}
           EDITORIAL_PRODUCTION: "1"
         run: |
+          if [[ "${{ inputs.regenerate_pending }}" == 'true' && ( "$GITHUB_REF_NAME" != 'teste' || -z "$TARGET_INPUT" || "${{ inputs.refresh_context }}" == 'true' ) ]]; then
+            echo 'A regeneração exige uma data explícita na branch teste e uma execução sem atualização de contexto.' >&2
+            exit 1
+          fi
           value=$(python scripts/select_editorial_day.py)
           echo "value=$value" >> "$GITHUB_OUTPUT"
           echo "context_only=$CONTEXT_ONLY" >> "$GITHUB_OUTPUT"
@@ -128,6 +137,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
           HF_HUB_DISABLE_PROGRESS_BARS: "1"
           CONTEXT_ONLY: ${{ steps.date.outputs.context_only }}
+          REGENERATE_PENDING: ${{ github.ref_name == 'teste' && inputs.regenerate_pending && 'true' || 'false' }}
           EDITORIAL_SHARED_BUDGET_PATH: editorial_runs/provider_budget.json
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -151,7 +161,9 @@ jobs:
           if [[ "$CONTEXT_ONLY" == "true" ]]; then
             python -u scripts/refresh_editorial_context.py --date "${{ steps.date.outputs.value }}" --apply
           else
-            python -u scripts/generate_editorial_day.py --date "${{ steps.date.outputs.value }}"
+            args=()
+            if [[ "$REGENERATE_PENDING" == 'true' ]]; then args+=(--regenerate-pending); fi
+            python -u scripts/generate_editorial_day.py --date "${{ steps.date.outputs.value }}" "${args[@]}"
           fi
 
       - name: Audit the day's review without changing the queue
