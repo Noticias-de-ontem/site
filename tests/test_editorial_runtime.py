@@ -6,7 +6,7 @@ import pytest
 import editorial_runtime as runtime
 from editorial_approval import eligible_option
 from pregenerator import _safe_lower_interest, shadow_recommendation
-from scripts.select_editorial_day import select
+from scripts.select_editorial_day import select, select_scheduled
 
 
 class Pool:
@@ -116,6 +116,14 @@ def test_scheduler_prioritizes_requests_and_retries_only_when_due():
     assert select(posts, {today: state}, today, recovery=True) is None
     state["retry_after"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
     assert select(posts, {today: state}, today, recovery=True) == today
+
+
+def test_scheduled_recovery_does_not_block_next_edition():
+    today = date(2026, 12, 16)
+    state = {"status": "recovery_pending",
+             "retry_after": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
+    assert select_scheduled([], {today: state}, today) == today + timedelta(days=1)
+    assert select_scheduled([], {today: state}, today, recovery_only=True) is None
 
 
 @pytest.mark.parametrize("count", [5, 10, 36, 120, 241])

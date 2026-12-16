@@ -45,6 +45,11 @@ def select(posts, states, today, recovery=False):
     return next_review_date(candidates, today)
 
 
+def select_scheduled(posts, states, today, recovery_only=False):
+    recovery = select(posts, states, today, recovery=True)
+    return recovery if recovery_only else recovery or select(posts, states, today)
+
+
 def main():
     today = max(FIRST_EDITION, datetime.now(ZoneInfo("Europe/Lisbon")).date())
     explicit = os.getenv("TARGET_INPUT", "").strip()
@@ -61,13 +66,8 @@ def main():
             states[date.fromisoformat(path.stem)] = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             continue
-    recovery = select(posts, states, today, recovery=True)
-    day = recovery or select(posts, states, today)
-    if recovery is None and any(
-            today <= target < today + timedelta(days=RESERVE_DAYS)
-            and value.get("status") == "recovery_pending"
-            for target, value in states.items()):
-        day = None
+    recovery_only = os.getenv("RECOVERY_ONLY", "").lower() == "true"
+    day = select_scheduled(posts, states, today, recovery_only)
     print(day or "")
 
 

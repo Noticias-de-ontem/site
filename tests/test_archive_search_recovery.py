@@ -16,6 +16,35 @@ class _EmptyMetadataIndex:
 
 
 class ArchiveSearchRecoveryTests(unittest.TestCase):
+    def test_cross_day_hints_remain_unverified_replay_candidates(self):
+        try:
+            import duckdb
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Parquet dependencies are not installed")
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "hints.parquet"
+            with duckdb.connect(":memory:") as db:
+                db.execute("""CREATE TABLE hints (
+                    url VARCHAR, captured_at VARCHAR, digest VARCHAR, mime VARCHAR,
+                    source_file VARCHAR, byte_offset BIGINT
+                )""")
+                db.execute("INSERT INTO hints VALUES (?, ?, ?, ?, ?, ?)", [
+                    "https://publico.pt/noticia/2016/12/16/story", "20161217120000",
+                    "digest", "text/html", "2016/12-17.cdxj", 10])
+                db.execute("COPY hints TO '" + str(path).replace("'", "''") + "' (FORMAT PARQUET)")
+            with patch.object(huggingface_hub, "HfApi") as api, \
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(path)):
+                api.return_value.list_repo_files.return_value = [
+                    "publication_hints/route_day=12-16/data.parquet"]
+                rows = list(p.iter_hf_publication_hints_for_day(12, 16))
+            self.assertEqual(len(rows), 1)
+            row = dict(rows[0], timestamp=rows[0]["captured_at"])
+            candidate = p._capture_candidate(row, [{"domain": "publico.pt"}], set(), 12, 16)
+            self.assertEqual(candidate["timestamp"], "20161217120000")
+            self.assertFalse(candidate["verified_pointer"])
+            self.assertNotIn("source_published_at", candidate)
+
     def test_remote_capture_hints_prioritize_dates_and_interleave_years(self):
         try:
             import duckdb

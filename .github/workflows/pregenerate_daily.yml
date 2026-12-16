@@ -3,6 +3,7 @@ name: Pregenerate One Review Day
 on:
   schedule:
     - cron: '15 7 * * *'
+    - cron: '15 1,13,19 * * *'
   workflow_dispatch:
     inputs:
       target_date:
@@ -31,6 +32,7 @@ jobs:
         id: date
         env:
           TARGET_INPUT: ${{ inputs.target_date }}
+          RECOVERY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '15 7 * * *' }}
         run: |
           value=$(python scripts/select_editorial_day.py)
           echo "value=$value" >> "$GITHUB_OUTPUT"
@@ -111,6 +113,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
+          ARQUIVO_CAPTURE_HINTS_REVISION: ${{ github.ref_name == 'teste' && 'editorial-test' || 'main' }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

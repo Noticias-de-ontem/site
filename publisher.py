@@ -202,6 +202,7 @@ ARQUIVO_CAPTURE_HF_REPO = os.environ.get(
     "ARQUIVO_CAPTURE_HF_REPO", "MaNmAxImO/arquivo-pt-capture-index"
 )
 ARQUIVO_CAPTURE_HF_REVISION = os.environ.get("ARQUIVO_CAPTURE_HF_REVISION", "main")
+ARQUIVO_CAPTURE_HINTS_REVISION = os.environ.get("ARQUIVO_CAPTURE_HINTS_REVISION", "main")
 ARQUIVO_CAPTURE_HF_BATCH_ROWS = max(
     32, int(os.environ.get("ARQUIVO_CAPTURE_HF_BATCH_ROWS", "1000"))
 )
@@ -679,6 +680,45 @@ def _hf_capture_files_for_day(repo_id, month, day, years, revision):
         return []
 
 
+def iter_hf_publication_hints_for_day(month, day):
+    """Read cross-day URL hints. The fetched page must still prove its date."""
+    if not ARQUIVO_CAPTURE_HF_REPO:
+        return
+    try:
+        import duckdb
+        from huggingface_hub import HfApi, hf_hub_download
+    except ImportError:
+        return
+    route_day = f"{month:02d}-{day:02d}"
+    prefix = f"publication_hints/route_day={route_day}/"
+    try:
+        api = HfApi(token=os.environ.get("HF_TOKEN") or None)
+        paths = [path for path in api.list_repo_files(
+            repo_id=ARQUIVO_CAPTURE_HF_REPO, revision=ARQUIVO_CAPTURE_HINTS_REVISION,
+            repo_type="dataset",
+        ) if path.startswith(prefix) and path.endswith(".parquet")]
+        if not paths:
+            return
+        local = [str(hf_hub_download(
+            repo_id=ARQUIVO_CAPTURE_HF_REPO, filename=path, repo_type="dataset",
+            revision=ARQUIVO_CAPTURE_HINTS_REVISION, cache_dir=ARQUIVO_CAPTURE_HF_CACHE,
+        )) for path in sorted(paths)]
+        with duckdb.connect(":memory:") as db:
+            db.execute("SET memory_limit='128MB'")
+            db.execute("SET threads=1")
+            cursor = db.execute("""
+                SELECT url, captured_at, digest, mime, source_file
+                FROM read_parquet(?)
+                ORDER BY substr(captured_at, 1, 4) DESC, source_file, byte_offset
+            """, [local])
+            columns = [item[0] for item in cursor.description]
+            while rows := cursor.fetchmany(ARQUIVO_CAPTURE_HF_BATCH_ROWS):
+                for values in rows:
+                    yield dict(zip(columns, values), route_day=route_day)
+    except Exception as exc:
+        print(f"[Arquivo.pt][HF] Pistas de outros dias indisponíveis ({type(exc).__name__}).")
+
+
 def iter_hf_capture_records_for_day(month, day, years):
     """Yield all capture rows for ``MM-DD`` in bounded Parquet batches.
 
@@ -1154,18 +1194,25 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
 
     def remote_candidates():
         """Convert remote capture metadata to replay candidates lazily."""
-        for record in iter_hf_capture_records_for_day(month, day, years):
-            try:
-                capture_year = int(record.get("source_year"))
-            except (TypeError, ValueError):
-                continue
-            record = dict(record)
-            record["timestamp"] = record.get("captured_at")
-            item = _capture_candidate(
-                record, sources, seen_urls, month, day, capture_year, indexed=False
-            )
-            if item and item["year"] in years:
-                yield item
+        from itertools import zip_longest
+        hints = iter_hf_publication_hints_for_day(month, day)
+        captures = iter_hf_capture_records_for_day(month, day, years)
+        # Cross-day hints and same-day captures share the replay budget.
+        for pair in zip_longest(hints, captures):
+            for record in pair:
+                if record is None:
+                    continue
+                try:
+                    capture_year = int(record["source_year"]) if "source_year" in record else None
+                except (TypeError, ValueError):
+                    continue
+                record = dict(record)
+                record["timestamp"] = record.get("captured_at")
+                item = _capture_candidate(
+                    record, sources, seen_urls, month, day, capture_year, indexed=False
+                )
+                if item and item["year"] in years:
+                    yield item
     # 2. Quando a sincronização do índice remoto não estiver disponível,
     # complementar o cache local com a pesquisa pública do Arquivo.pt.
     if (force_online or len(candidate_articles) < 100) and len(known) < 100:
