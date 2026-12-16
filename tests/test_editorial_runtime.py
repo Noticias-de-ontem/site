@@ -200,6 +200,14 @@ def test_cloudflare_has_separate_conservative_daily_budget(tmp_path, monkeypatch
     assert calls == ["cloudflare"]
 
 
+def test_all_configured_cloudflare_models_have_cost_reservations():
+    models = {entry.split(":", 1)[1] for stage in runtime.CONFIG["models"].values()
+              for entry in stage if entry.startswith("cloudflare:")}
+    assert models
+    for model in models:
+        assert runtime.cloudflare_reservation(model, "Pedido editorial") > 0
+
+
 def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "test")

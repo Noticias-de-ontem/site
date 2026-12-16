@@ -31,6 +31,9 @@ Os termos da NVIDIA distinguem testes de utilização em produção. Ver o
 MiniMax e Super-VL ficam disponíveis apenas por seleção experimental explícita.
 
 A Cloudflare fica desativada até ser confirmado que a conta usa Workers Free.
+Os modelos configurados nessa alternativa são Gemma 4 26B, GPT-OSS 20B e
+Qwen 3.8 27B. As tarifas por token usadas na reserva constam de
+`editorial_models.json`.
 Os segredos `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` podem existir sem
 ativar a integração. Depois de confirmar o plano no painel da Cloudflare, definir
 a variável GitHub Actions `CLOUDFLARE_FREE_ONLY` como `1`. A variável é uma

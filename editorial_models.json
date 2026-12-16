@@ -5,13 +5,13 @@
   "default_nvidia_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
   "max_output_tokens": 6500,
   "models": {
-    "triage": ["gemini:gemini-3.5-flash-lite", "cloudflare:@cf/openai/gpt-oss-20b", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it"],
-    "analysis": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "cloudflare:@cf/qwen/qwen3.8-27b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
-    "audit": ["nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemini-3.8-flash", "cloudflare:@cf/openai/gpt-oss-20b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it"],
-    "draft": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "cloudflare:@cf/qwen/qwen3.8-27b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
-    "proofread": ["gemini:gemini-3.5-flash-lite", "cloudflare:@cf/openai/gpt-oss-20b", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it"],
-    "suggestions": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
-    "translation": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
+    "triage": ["gemini:gemini-3.5-flash-lite", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it"],
+    "analysis": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "cloudflare:@cf/qwen/qwen3.8-27b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
+    "audit": ["nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemini-3.8-flash", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it"],
+    "draft": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "cloudflare:@cf/qwen/qwen3.8-27b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
+    "proofread": ["gemini:gemini-3.5-flash-lite", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it"],
+    "suggestions": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
+    "translation": ["gemini:gemini-3.8-flash", "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b"],
     "vision": ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it"]
   },
   "timeout_seconds": 60,
@@ -25,6 +25,7 @@
   "max_gemma_model_requests_per_day": 100,
   "max_cloudflare_neurons_per_day": 8000,
   "cloudflare_neurons_per_token": {
+    "@cf/google/gemma-4-26b-a4b-it": [0.009091, 0.027273],
     "@cf/openai/gpt-oss-20b": [0.018182, 0.027273],
     "@cf/qwen/qwen3.8-27b": [0.04091, 0.29091]
   },
