@@ -15,6 +15,7 @@ class SourceDraftRecoveryTests(unittest.TestCase):
             recovered = p._draft_selected([item], "pt", date(2026, 12, 17))
         self.assertEqual(len(recovered), 1)
         self.assertEqual(recovered[0]["title"], title)
+        self.assertTrue(recovered[0]["editorial_source_fallback"])
         self.assertIn(recovered[0]["summary"], item["_source_context"])
 
     def test_incomplete_source_is_not_recovered(self):

@@ -164,13 +164,14 @@ def eligible_option(option, edition, mode):
     title = str(option.get("title") or "").strip()
     minimum = (92 if mode == "partial" else 86) + (4 if option.get("audience_scope") == "international" else 0)
     return bool(
-        published.year < edition.year and (published.month, published.day) == (edition.month, edition.day)
+        not option.get("editorial_source_fallback")
+        and published.year < edition.year and (published.month, published.day) == (edition.month, edition.day)
         and option.get("source_news_date_verified") is True and option.get("source_date_evidence")
         and option.get("article_url") and option.get("editorial_source_excerpt") and option.get("source_headline")
         and review.get("edition") == edition.isoformat() and review.get("source_match") is True
         and review.get("current_relevance") is True and minimum <= score <= 100
         and option.get("audience_scope") in {"portugal", "international"}
-        and 10 <= len(title) <= 70 and "\ufffd" not in title and not title.endswith(("…", "..."))
+        and 10 <= len(title) <= _max_editorial_title_length() and "\ufffd" not in title and not title.endswith(("…", "..."))
         and option.get("summary") and option.get("caption") and option.get("image_url")
         and option.get("background_source_url")
     )

@@ -1850,7 +1850,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
         return row.get("rejected") is True or _has_text(row, *fields)
 
     rows = decisions(nvidia_pool, "draft_repair" if repair else "draft", date, lang, prompt, records, valid, 5,
-                     allow_unresolved=True)
+                     allow_unresolved=True, defer_provider_failure=True)
     rows = _proofread_drafts(rows, records, lang, date)
     results, semantic_candidates = [], []
 
@@ -1944,6 +1944,7 @@ def _source_excerpt_draft(option, lang, edition):
                 or not _source_supports_generated_headline(draft)[0]):
             continue
         draft["networks"] = normalize_networks(None, draft["category"], draft["relevance"]["level"])
+        draft["editorial_source_fallback"] = True
         draft["source_headline"] = option["_source_headline"]
         draft["editorial_source_excerpt"] = excerpt[:1600]
         return {key: value for key, value in draft.items() if not key.startswith("_")}
@@ -1956,7 +1957,15 @@ def _draft_selected(options, lang, date):
     accepted_urls = {item["article_url"] for item in valid}
     failed = [item for item in options if item["article_url"] not in accepted_urls]
     if failed:
-        repaired = _draft_selected_once(failed, lang, date, repair=True)
+        provider_unavailable = False
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            from editorial_runtime import get_runtime
+            events = get_runtime(date).state.get("events", [])
+            provider_unavailable = bool(events and events[-1].get("stage") == "draft"
+                                        and events[-1].get("result") in {
+                                            "temporary", "rate_limit", "invalid_json", "daily_quota",
+                                            "model_unavailable"})
+        repaired = [] if provider_unavailable else _draft_selected_once(failed, lang, date, repair=True)
         valid.extend(repaired)
         repaired_urls = {item["article_url"] for item in repaired}
         for option in failed:
@@ -4404,6 +4413,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                             <div class="option-head-line">
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
                                 ${opt.editorial_tier === "lower_relevance" ? '<span class="pill">Interesse moderado · revisão manual</span>' : ""}
+                                ${opt.editorial_source_fallback ? '<span class="pill">Texto da fonte · revisão manual</span>' : ""}
                                 ${opt.category ? `<span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${escapeHtml(opt.category)}</span>` : ""}
                                 <span class="pill rel-${optLevel}" style="padding:0.12rem 0.5rem; font-size:0.7rem;">L${optLevel}${optScore ? ` · ${optScore}` : ""}</span>
                                 ${optWayback ? `<span style="color:var(--success); font-size:0.74rem; font-weight:700;">Arquivo.pt ✓</span>` : ""}

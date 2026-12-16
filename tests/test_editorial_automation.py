@@ -42,6 +42,9 @@ class EditorialAutomationTests(unittest.TestCase):
                   "audience_scope": "portugal", "summary": "Resumo", "caption": "Texto", "image_url": "https://example.org/image",
                   "background_source_url": "https://example.org/source"}
         self.assertTrue(eligible_option(option, day, "partial"))
+        option["editorial_source_fallback"] = True
+        self.assertFalse(eligible_option(option, day, "partial"))
+        option.pop("editorial_source_fallback")
         option["independent_editorial_review"]["same_provider_fallback"] = True
         self.assertTrue(eligible_option(option, day, "partial"))
         option["independent_editorial_review"].pop("same_provider_fallback")

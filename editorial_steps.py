@@ -257,7 +257,7 @@ def unique_rows(payload, expected, valid):
 
 
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
-              allow_unresolved=False, unresolved_indices=None):
+              allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     provider = os.getenv("EDITORIAL_AI_PROVIDER", "nvidia").lower()
     secondary = independent and provider == "nvidia" and bool(os.getenv("GEMINI_API_KEY"))
@@ -295,6 +295,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         if not missing:
             break
         retry_split = False
+        provider_failed = False
         # Invalid/omitted items are never scored as weak. Retry in compact
         # groups, then separately for unresolved audit or writing decisions.
         if not attempt:
@@ -346,6 +347,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     retry_split = True
                     print(f"[{stage}] Resposta indisponível ou incompleta, a dividir o lote.")
                     continue
+                if (defer_provider_failure and isinstance(cause, ProviderFailure)
+                        and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota",
+                                           "budget_exhausted", "model_unavailable"}):
+                    print(f"[{stage}] Fornecedor indisponível, a preservar decisões já validadas.")
+                    provider_failed = True
+                    break
                 # Abort this run on provider failure; completed rows are already
                 # durable and the workflow can resume after the cooldown.
                 raise RuntimeError(f"{stage}: serviço de IA indisponível; progresso guardado.") from exc
@@ -368,6 +375,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
         missing = [i for i in missing if i not in results]
+        if provider_failed:
+            break
         if len(missing) > 10 and attempt == 1 and not retry_split:
             break
     if missing and not allow_unresolved:

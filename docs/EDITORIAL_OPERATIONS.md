@@ -58,6 +58,11 @@ O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execuçã
 4. Prepara dois slots de cinco opções e três sugestões externas. Até duas opções de interesse moderado podem aparecer assinaladas para revisão manual quando existem pelo menos oito opções de interesse elevado e a evidência factual foi validada. A aprovação automática exclui essas opções.
 5. A auditoria determinística verifica a edição antes de atualizar a fila. Uma edição incompleta deixa a fila anterior intacta. A preparação dos textos aprovados em PT e EN continua no workflow de preparação após aprovação.
 
+As paráfrases com pouca sobreposição lexical passam por uma verificação separada
+da fonte e do texto. Quando a redação falha, um excerto da fonte pode ser
+recuperado após as verificações locais. Estas opções aparecem assinaladas na
+revisão e ficam excluídas da aprovação automática.
+
 Quando o orçamento de pedidos ou o tempo restante diminui, o processo pode
 reavaliar uma reserva antes de continuar a pesquisa. As opções de menor
 interesse continuam a exigir validação factual independente e ficam assinaladas

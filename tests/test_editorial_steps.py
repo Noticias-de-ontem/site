@@ -29,6 +29,29 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_draft_provider_failure_preserves_validated_rows(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                if self.state["events"]:
+                    raise ProviderFailure("temporary")
+                self.state["events"].append({"model": "gemini:test"})
+                return '{"items":[{"idx":0,"score":4}]}'
+
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=Runtime()):
+            rows = decisions(StubPool(), "draft", date(2026, 12, 16), "pt", "test",
+                             [{"name": str(i)} for i in range(3)], lambda row: row.get("score") == 4,
+                             1, allow_unresolved=True, defer_provider_failure=True)
+        self.assertEqual([row["idx"] for row in rows], [0])
+
     def test_truncated_runtime_responses_retry_only_in_smaller_groups(self):
         from editorial_runtime import ProviderFailure
 
