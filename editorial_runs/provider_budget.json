@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-16",
-  "requests": 548,
+  "requests": 550,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,7 +8,7 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1797440083.9165137
+      "next_at": 1797440535.2310803
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
@@ -29,13 +29,13 @@
       "last_kind": "daily_quota"
     },
     "gemini:gemma-4-26b-a4b-it": {
-      "next_at": 1797440071.9161172,
-      "retry_at": 1797440091.1844056,
+      "next_at": 1797440535.2310803,
+      "retry_at": 1797440553.5039618,
       "last_kind": "temporary"
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1797440083.9165137,
-      "retry_at": 1797437330.9318476,
+      "next_at": 1797440523.2309678,
+      "retry_at": 1797440541.4584432,
       "last_kind": "temporary"
     },
     "cpu:qwen3.5-4b-q4_k_m@8d43d974efc48399cb58957ad49c8b26bf5a109c/llama-b13373": {
@@ -67,10 +67,10 @@
     "gemini": 200,
     "nvidia": 100
   },
-  "gemma_requests": 202,
+  "gemma_requests": 204,
   "gemma_model_requests": {
-    "gemma-4-26b-a4b-it": 101,
-    "gemma-4-31b-it": 101
+    "gemma-4-26b-a4b-it": 102,
+    "gemma-4-31b-it": 102
   },
   "cpu_requests": 4
 }
