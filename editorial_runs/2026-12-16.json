@@ -2,10 +2,10 @@
   "date": "2026-12-16",
   "version": 1,
   "status": "recovery_pending",
-  "stage": "draft",
+  "stage": "suggestions_context",
   "attempt": 1,
-  "error": "temporary",
-  "retry_seconds": 30,
-  "retry_after": "2026-12-16T12:25:47.817316+00:00",
-  "requests": 323
+  "error": "rate_limit",
+  "retry_seconds": 60,
+  "retry_after": "2026-12-16T12:42:09.781213+00:00",
+  "requests": 346
 }
