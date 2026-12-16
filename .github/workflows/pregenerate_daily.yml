@@ -20,11 +20,6 @@ on:
         required: false
         default: false
         type: boolean
-      free_routing:
-        description: Testar apenas fornecedores elegíveis para produção gratuita
-        required: false
-        default: true
-        type: boolean
 
 concurrency:
   group: editorial-generation-daily-${{ github.ref }}
@@ -51,7 +46,7 @@ jobs:
           CONTEXT_ONLY: ${{ (github.event_name == 'schedule' && github.event.schedule == '10 5,11 * * *') || (github.event_name == 'workflow_dispatch' && inputs.refresh_context) }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           GEMINI_CONFIGURED: ${{ secrets.GEMINI_API_KEY != '' }}
-          EDITORIAL_PRODUCTION: ${{ (github.ref_name == 'main' || inputs.free_routing) && '1' || '0' }}
+          EDITORIAL_PRODUCTION: "1"
         run: |
           value=$(python scripts/select_editorial_day.py)
           echo "value=$value" >> "$GITHUB_OUTPUT"
@@ -137,7 +132,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
-          EDITORIAL_PRODUCTION: ${{ (github.ref_name == 'main' || inputs.free_routing) && '1' || '0' }}
+          EDITORIAL_PRODUCTION: "1"
           ARQUIVO_CAPTURE_HINTS_REVISION: ${{ github.ref_name == 'teste' && 'editorial-test' || 'main' }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
