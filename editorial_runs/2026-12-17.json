@@ -2,7 +2,9 @@
   "date": "2026-12-17",
   "version": 1,
   "status": "recovery_pending",
-  "stage": "discovery",
-  "error": "cancelled_for_quality_fix",
-  "retry_after": "2026-12-16T09:38:53.470667+00:00"
+  "stage": "triage",
+  "attempt": 3,
+  "error": "technical_error",
+  "retry_after": "2026-12-16T15:42:01.519539+00:00",
+  "requests": 27
 }
