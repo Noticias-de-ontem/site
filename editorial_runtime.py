@@ -106,8 +106,19 @@ class EditorialRuntime:
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
         preferred = os.getenv("EDITORIAL_AI_PROVIDER", "").lower()
+        def wait_for(entry):
+            provider = entry.split(":", 1)[0]
+            model_state = self.state["providers"].get(entry, {})
+            provider_state = self.state["providers"].get("provider:" + provider, {})
+            return max(0, model_state.get("next_at", 0) - self.clock(),
+                       provider_state.get("next_at", 0) - self.clock())
+
+        # Use another available provider during long cooldowns. Independent
+        # reviews still prefer a provider different from the analysis provider.
         models = sorted(CONFIG["models"][role], key=lambda entry: (
             entry.split(":", 1)[0] in avoid_providers,
+            wait_for(entry) > 15,
+            wait_for(entry) if wait_for(entry) > 15 else 0,
             bool(preferred) and entry.split(":", 1)[0] != preferred))
         last = ProviderFailure("no_available_provider")
         for _ in range(CONFIG["attempts"]):

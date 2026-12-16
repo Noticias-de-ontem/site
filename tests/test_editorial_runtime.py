@@ -186,6 +186,22 @@ def test_audit_prefers_a_different_provider(tmp_path, monkeypatch):
     assert calls == ["gemini"]
 
 
+def test_long_cooldown_uses_an_available_alternative(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["nvidia:first", "gemini:second"])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path, clock=lambda: 100)
+    runner.state["providers"]["provider:nvidia"] = {"next_at": 190}
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        return "{}"
+
+    runner.request("analysis", "prompt", Pool(), send)
+    assert calls == ["second"]
+
+
 def test_same_provider_review_cannot_be_automatically_approved():
     option = {"independent_editorial_review": {"same_provider_fallback": True}}
     assert not eligible_option(option, date(2026, 12, 15), "autonomous")
