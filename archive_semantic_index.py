@@ -561,7 +561,8 @@ def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None):
     """Restore factual rows and any stored vectors from the public Parquet shards."""
     import duckdb
     from huggingface_hub import snapshot_download
-    from archive_news_index import ArchiveNewsIndex, SCHEMA_VERSION
+    from archive_news_index import (ArchiveNewsIndex, INDEX_DATE_PROVENANCE, SCHEMA_VERSION,
+                                    verified_index_date)
 
     token = _read_dataset_token(token)
     snapshot = Path(snapshot_download(
@@ -587,7 +588,9 @@ def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None):
                     article_rows, embedding_rows = [], []
                     for row_values in values:
                         item = dict(zip(names, row_values))
-                        if not item.get("source_published_at") or not item.get("date_evidence"):
+                        published = verified_index_date(item.get("source_published_at"), item.get("date_evidence"),
+                                                        item.get("archive_capture_at"))
+                        if not published:
                             continue
                         decode = lambda value: json.loads(value) if value else []
                         payload = {
@@ -602,9 +605,11 @@ def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None):
                             "year": str(item["source_published_at"])[:4],
                             "archive_capture_date": str(item["archive_capture_at"])[:8],
                             "source_date_status": "metadata_available",
+                            "source_date_verified": True,
+                            "source_date_verification": INDEX_DATE_PROVENANCE,
                             "published": False,
                             "source_date_evidence": item["date_evidence"],
-                            "source_published_at": item["source_published_at"],
+                            "source_published_at": published,
                             "canonical_url": item["canonical_url"],
                             "people_candidates": decode(item.get("people_candidates")),
                             "institution_candidates": decode(item.get("institution_candidates")),

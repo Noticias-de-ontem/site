@@ -546,6 +546,7 @@ def _source_publication_date_matches(option, current_date):
         return ""
     if "arquivo.pt" in (option.get("source_platform"), option.get("source_origin")):
         from archive_page import DATE_SOURCES, iso_day
+        from archive_news_index import INDEX_DATE_PROVENANCE, verified_index_date
         evidence = option.get("source_date_evidence")
         if evidence not in DATE_SOURCES:
             return ""
@@ -553,7 +554,12 @@ def _source_publication_date_matches(option, current_date):
         # date and evidence method, while the detailed DOM evidence list stays
         # in the local replay database. Trust that explicit index provenance
         # only when the evidence method itself is recognized.
-        if option.get("archive_capture_at") and option.get("source_date_verified") is not True:
+        verified_index = (
+            option.get("source_date_verified") is True
+            and option.get("source_date_verification") == INDEX_DATE_PROVENANCE
+            and bool(verified_index_date(option.get("source_published_at"), evidence, option.get("archive_capture_at")))
+        )
+        if option.get("archive_capture_at") and not verified_index:
             supported = {iso_day(v) for v, k in option.get("publication_evidence", []) if k in DATE_SOURCES}
             if supported != {iso_day(option.get("source_published_at"))}:
                 return ""

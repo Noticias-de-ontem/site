@@ -15,7 +15,8 @@ from urllib.parse import unquote, urlparse
 from zoneinfo import ZoneInfo
 
 import requests
-from archive_news_index import ArchiveNewsIndex, canonical_article_url, retry_time
+from archive_news_index import (ArchiveNewsIndex, INDEX_DATE_PROVENANCE, canonical_article_url,
+                                retry_time, verified_index_date)
 from archive_page import extract_article, iso_day
 from archive_routes import date_hint, indexed_captures, other_captures
 from build_arquivo_cdxj_index import NEWS_DOMAIN_HOST_ALIASES
@@ -870,9 +871,10 @@ def iter_hf_verified_news_for_day(month, day, years):
             while rows := cursor.fetchmany(ARQUIVO_NEWS_HF_BATCH_ROWS):
                 for values in rows:
                     row = dict(zip(names, values))
-                    published = iso_day(row.get("source_published_at"))
                     evidence = str(row.get("date_evidence") or row.get("source_date_evidence") or "").strip()
-                    if not published or published[5:] != target_day or not evidence:
+                    published = verified_index_date(row.get("source_published_at"), evidence,
+                                                    row.get("archive_capture_at"))
+                    if not published or published[5:] != target_day:
                         continue
                     payload = _remote_news_payload(row)
                     if not payload.get("title") or not (payload.get("ai_summary") or payload.get("summary")):
@@ -884,7 +886,7 @@ def iter_hf_verified_news_for_day(month, day, years):
                     # evidence method and publication date, but not the full
                     # per-element evidence list used by local replay records.
                     payload["source_date_verified"] = True
-                    payload["source_date_verification"] = "archive_news_index_v7"
+                    payload["source_date_verification"] = INDEX_DATE_PROVENANCE
                     payload["published"] = False
                     payload["source_published_at"] = published
                     payload["source_date_evidence"] = evidence

@@ -20,6 +20,17 @@ from archive_page import DATE_SOURCES, clean, iso_day
 
 
 SCHEMA_VERSION = 7
+INDEX_DATE_PROVENANCE = "archive_news_index_v7"
+
+
+def verified_index_date(published_at, evidence, capture_at):
+    """Validate the publication date and evidence carried by a verified index."""
+    day = iso_day(published_at)
+    try:
+        capture_day = datetime.strptime(str(capture_at), "%Y%m%d%H%M%S").date().isoformat()
+    except (TypeError, ValueError):
+        return ""
+    return day if day and evidence in DATE_SOURCES and day <= capture_day else ""
 
 
 def retry_time(outcome):

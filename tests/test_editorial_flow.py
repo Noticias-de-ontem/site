@@ -18,6 +18,12 @@ class EditorialFlowTests(unittest.TestCase):
         verified = dict(source, source_date_verified=True,
                         source_date_verification="archive_news_index_v7")
         self.assertEqual(p._source_publication_date_matches(verified, target), "2015-12-16")
+        for invalid in (
+            dict(verified, source_date_verification="unrecognized"),
+            dict(verified, archive_capture_at="20141216120000"),
+            dict(verified, source_date_evidence="capture:timestamp"),
+        ):
+            self.assertEqual(p._source_publication_date_matches(invalid, target), "")
 
     def test_same_day_named_action_survives_different_headline_rewrites(self):
         first = dict(year="2015", source_news_date="2015-12-11",
