@@ -19,6 +19,8 @@
   "nvidia_cooldown": 90,
   "gemini_cooldown": 12,
   "max_requests_per_day": 300,
+  "max_cpu_requests_per_day": 300,
+  "cpu_cooldown": 0,
   "provider_daily_request_limits": {"gemini": 200, "nvidia": 100},
   "max_gemini_hydrogen_requests_per_day": 48,
   "max_gemma_requests_per_day": 200,

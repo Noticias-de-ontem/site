@@ -74,13 +74,16 @@ def select_scheduled(posts, states, today, recovery_only=False):
 
 def daily_budget_exhausted(budget, max_requests, now=None, *, cloudflare_limit=0, cloudflare_available=False,
                            hydrogen_limit=0, hydrogen_available=False, gemma_limit=0, gemma_available=False,
-                           gemma_model_limit=0, production=False):
+                           gemma_model_limit=0, production=False, cpu_limit=0, cpu_available=False):
     now = now or datetime.now(timezone.utc)
     if budget.get("budget_day") != now.astimezone(timezone.utc).date().isoformat():
         return False
     hydrogen_requests = int(budget.get("gemini_hydrogen_requests", 0) or 0)
     gemma_requests = int(budget.get("gemma_requests", 0) or 0)
-    requests = (int(budget.get("requests", 0) or 0) - int(budget.get("cloudflare_requests", 0) or 0)
+    cpu_requests = int(budget.get("cpu_requests", 0) or 0)
+    if cpu_available and cpu_requests < cpu_limit:
+        return False
+    requests = (int(budget.get("requests", 0) or 0) - cpu_requests - int(budget.get("cloudflare_requests", 0) or 0)
                 - hydrogen_requests - gemma_requests)
     cloudflare_remaining = cloudflare_limit - int(budget.get("cloudflare_neurons_reserved", 0) or 0)
     model_counts = budget.get("gemma_model_requests", {})
@@ -119,6 +122,7 @@ def main():
     try:
         budget = json.loads(budget_path.read_text(encoding="utf-8"))
         models = json.loads((ROOT / "editorial_models.json").read_text(encoding="utf-8"))
+        from editorial_cpu import enabled as cpu_enabled
         if daily_budget_exhausted(budget, models["max_requests_per_day"],
                                   cloudflare_limit=models.get("max_cloudflare_neurons_per_day", 0),
                                   cloudflare_available=os.getenv("CLOUDFLARE_FREE_ONLY") == "1",
@@ -127,6 +131,7 @@ def main():
                                   gemma_limit=models.get("max_gemma_requests_per_day", 0),
                                   gemma_model_limit=models.get("max_gemma_model_requests_per_day", 0),
                                   gemma_available=os.getenv("GEMINI_CONFIGURED", "").lower() == "true",
+                                  cpu_limit=models.get("max_cpu_requests_per_day", 0), cpu_available=cpu_enabled(),
                                   production=os.getenv("EDITORIAL_PRODUCTION") == "1"):
             print("")
             return

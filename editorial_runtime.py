@@ -141,6 +141,7 @@ class EditorialRuntime:
                 except (OSError, ValueError, TypeError, AttributeError):
                     continue
             self.shared.update(budget_day=utc_day, requests=requests, providers=providers,
+                               cpu_requests=0,
                                cloudflare_requests=0,
                                gemini_hydrogen_requests=(CONFIG["max_gemini_hydrogen_requests_per_day"]
                                                          if hydrogen_seen else 0),
@@ -150,6 +151,7 @@ class EditorialRuntime:
             self.shared.pop("provider_requests", None)
         self.shared.setdefault("requests", 0)
         self.shared.setdefault("cloudflare_requests", 0)
+        self.shared.setdefault("cpu_requests", 0)
         self.shared.setdefault("gemini_hydrogen_requests", 0)
         self.shared.setdefault("gemma_requests", 0)
         if "gemma_model_requests" not in self.shared:
@@ -168,7 +170,7 @@ class EditorialRuntime:
                 provider = entry.split(":", 1)[0]
                 if provider in {"gemini", "nvidia"} and entry not in ({"gemini:gemini-4-hydrogen"} | {"gemini:" + m for m in GEMMA_MODELS}):
                     counts[provider] += 1
-            legacy = (self.shared["requests"] - self.shared["cloudflare_requests"]
+            legacy = (self.shared["requests"] - self.shared["cpu_requests"] - self.shared["cloudflare_requests"]
                       - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"])
             unknown = max(0, legacy - sum(counts.values()))
             self.shared["provider_requests"] = {p: counts[p] + unknown for p in ("gemini", "nvidia")}
@@ -208,6 +210,10 @@ class EditorialRuntime:
         # Use another available provider during long cooldowns. Independent
         # reviews still prefer a provider different from the analysis provider.
         entries = list(CONFIG["models"][role])
+        import editorial_cpu
+        cpu_available = editorial_cpu.enabled() and role != "vision"
+        if cpu_available:
+            entries.append("cpu:" + editorial_cpu.MODEL)
         if role == "proofread":
             # A second provider can complete copy checks when Gemini is busy.
             # Reuse the configured audit model without invalidating cached
@@ -215,6 +221,7 @@ class EditorialRuntime:
             entries = [entry for entry in CONFIG["models"]["audit"]
                        if entry.startswith("nvidia:")] + entries
         models = sorted(dict.fromkeys(entries), key=lambda entry: (
+            entry.startswith("cpu:"),
             entry.split(":", 1)[0] in avoid_providers,
             entry in avoid_models,
             wait_for(entry) > 15,
@@ -231,6 +238,10 @@ class EditorialRuntime:
             failures = []
             for entry in models:
                 provider, model = entry.split(":", 1)
+                if provider == "cpu" and not cpu_available:
+                    continue
+                if cpu_available and os.getenv("EDITORIAL_CPU_ONLY") == "1" and provider != "cpu":
+                    continue
                 if provider == "cloudflare" and not cloudflare_enabled():
                     continue
                 if provider == "gemini" and not os.getenv("GEMINI_API_KEY"):
@@ -249,7 +260,11 @@ class EditorialRuntime:
                     self.save()
                     raise ProviderFailure("budget_exhausted")
                 reservation = 0
-                if provider == "cloudflare":
+                if provider == "cpu":
+                    if self.shared["cpu_requests"] >= CONFIG["max_cpu_requests_per_day"]:
+                        failures.append(ProviderFailure("budget_exhausted"))
+                        continue
+                elif provider == "cloudflare":
                     try:
                         reservation = cloudflare_reservation(model, prompt)
                     except KeyError:
@@ -268,7 +283,7 @@ class EditorialRuntime:
                             >= CONFIG["max_gemma_model_requests_per_day"]):
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
-                elif (self.shared["requests"] - self.shared["cloudflare_requests"]
+                elif (self.shared["requests"] - self.shared["cpu_requests"] - self.shared["cloudflare_requests"]
                       - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"]
                       >= CONFIG["max_requests_per_day"]):
                     failures.append(ProviderFailure("budget_exhausted"))
@@ -293,7 +308,9 @@ class EditorialRuntime:
                     time.sleep(wait)
                 self.state["requests"] += 1
                 self.shared["requests"] += 1
-                if provider == "cloudflare":
+                if provider == "cpu":
+                    self.shared["cpu_requests"] += 1
+                elif provider == "cloudflare":
                     self.shared["cloudflare_requests"] += 1
                     # Reserve before sending, including failed or interrupted calls.
                     self.shared["cloudflare_neurons_reserved"] += reservation
@@ -359,6 +376,14 @@ class EditorialRuntime:
 
     @staticmethod
     def _send(provider, model, prompt, pool):
+        if provider == "cpu":
+            import editorial_cpu
+            try:
+                return editorial_cpu.complete(prompt, CONFIG["max_output_tokens"])
+            except ValueError as exc:
+                raise ProviderFailure("invalid_json") from exc
+            except (RuntimeError, OSError, requests.RequestException) as exc:
+                raise ProviderFailure("temporary") from exc
         timeout = CONFIG["timeout_seconds"]
         messages = [{"role": "user", "content": prompt}]
         if provider == "nvidia":
