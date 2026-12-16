@@ -133,3 +133,19 @@ def test_contextual_audit_requires_verbatim_evidence_in_both_records():
         assert len(p._audit_contextual_pairs(pairs, DAY, "pt")) == 1
     with patch.object(p, "decisions", return_value=[dict(answer, current_quote="O Acordo Aurora foi revogado.")]):
         assert p._audit_contextual_pairs(pairs, DAY, "pt") == []
+
+
+def test_international_anniversary_needs_independent_exceptional_review():
+    candidates = [{"title": f"Registo {i}", "historical_date": "2020-12-16"} for i in range(3)]
+
+    def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        assert kwargs["independent"] is True
+        if stage == "anniversary_audit":
+            return [{"idx": i, "source_match": True, "audience_scope": "portugal" if i < 2 else "international",
+                     "interest": 80 if i < 2 else 65, "reason": "Relevância documentada."}
+                    for i in range(len(records))]
+        assert stage == "anniversary_reconsider"
+        return [{"idx": 0, "exceptional": True, "reason": "Impacto internacional excecional."}]
+
+    with patch.object(p, "decisions", side_effect=decide):
+        assert len(p._audit_anniversary_suggestions(candidates, DAY, "pt")) == 3

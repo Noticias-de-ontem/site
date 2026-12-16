@@ -320,9 +320,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     prior_models = {str(records[i].get("_analysis_model", ""))
                                     for i in ids} - {""} if independent else set()
                     prior = {model.split(":", 1)[0] for model in prior_models}
+                    optional_context = stage in {"suggestions_context", "conditional_audit",
+                                                 "anniversary_audit", "anniversary_reconsider"}
                     raw = get_runtime(date).request(stage, prompt, pool, avoid_providers=prior,
                                                     avoid_models=prior_models,
-                                                    retry_transient=len(ids) == 1)
+                                                    retry_transient=len(ids) == 1 and not optional_context)
                 elif secondary:
                     try:
                         raw = _gemini_chat_json(prompt, timeout=150)

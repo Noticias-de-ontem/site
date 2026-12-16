@@ -62,6 +62,8 @@ Cada atualização avalia até dois lotes novos de pares. As decisões ficam
 guardadas para continuar a pesquisa nas atualizações seguintes. Se o fornecedor
 falhar, as ligações já verificadas podem ser combinadas com efemérides
 documentadas. Uma edição só é gravada quando contém três sugestões distintas.
+As efemérides internacionais com pontuações intermédias podem receber uma
+segunda avaliação explícita de relevância excecional antes de serem incluídas.
 
 ## Processo
 

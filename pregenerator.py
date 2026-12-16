@@ -2458,7 +2458,7 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
                 and type(row.get("interest")) is int and 0 <= row["interest"] <= 100
                 and _has_text(row, "reason"))
 
-    accepted = []
+    accepted, reconsider = [], []
     for start in range(0, len(candidates), 3):
         batch = candidates[start:start + 3]
         records = [{key: item.get(key, "") for key in
@@ -2478,8 +2478,36 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
             if row["source_match"] and row["interest"] >= floor:
                 accepted.append(dict(batch[row["idx"]], editorial_interest=row["interest"],
                                      relevance_reason=row["reason"]))
+            elif row["source_match"] and row["audience_scope"] == "international" and row["interest"] >= 60:
+                reconsider.append((batch[row["idx"]], row))
         if len(_distinct_external_suggestions(accepted, [])) >= 3 or unresolved:
             break
+    if len(_distinct_external_suggestions(accepted, [])) < 3 and reconsider:
+        # A numeric score can conflict with the reviewer's explanation of an
+        # internationally exceptional event. Ask for a separate, explicit
+        # judgement before including any such candidate.
+        reconsider.sort(key=lambda pair: pair[1]["interest"], reverse=True)
+        shortlist = reconsider[:3]
+        records = [dict(title=item.get("title", ""), summary=item.get("summary", ""),
+                        historical_date=item.get("historical_date", ""),
+                        source_url=item.get("source_url", ""), prior_reason=row["reason"],
+                        _analysis_model=row.get("_model", "")) for item, row in shortlist]
+        prompt = """Independently assess these documented historical events for a Portuguese audience.
+Return idx, exceptional (boolean), and reason. Accept only events of exceptional
+international historical significance with clear public interest for readers in Portugal.
+Assess the actual event and its documented consequences. Reject routine events and unsupported
+claims. A direct Portuguese connection is useful but is not essential for an event of
+exceptional international significance. Use only the supplied evidence."""
+        def valid_reconsideration(row):
+            return type(row.get("exceptional")) is bool and _has_text(row, "reason")
+        rows = decisions(nvidia_pool, "anniversary_reconsider", date_obj, lang, prompt, records,
+                         valid_reconsideration, 3, independent=True, allow_unresolved=True,
+                         defer_provider_failure=True)
+        for row in rows:
+            if row["exceptional"]:
+                item, original = shortlist[row["idx"]]
+                accepted.append(dict(item, editorial_interest=original["interest"],
+                                     relevance_reason=row["reason"]))
     return _distinct_external_suggestions(accepted, [])
 
 

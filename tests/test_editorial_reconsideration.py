@@ -117,7 +117,11 @@ class ReconsiderationTests(unittest.TestCase):
         rows = [dict(idx=0, source_match=True, audience_scope="portugal", interest=80, reason="Impacto"),
                 dict(idx=1, source_match=True, audience_scope="international", interest=80, reason="Limitado"),
                 dict(idx=2, source_match=False, audience_scope="portugal", interest=90, reason="Sem prova")]
-        with patch.object(p, "decisions", return_value=rows):
+        def decide(pool, stage, *args, **kwargs):
+            if stage == "anniversary_reconsider":
+                return [dict(idx=0, exceptional=False, reason="Impacto insuficiente.")]
+            return rows
+        with patch.object(p, "decisions", side_effect=decide):
             accepted = p._audit_anniversary_suggestions(candidates, date(2026, 12, 17), "pt")
         self.assertEqual([item["title"] for item in accepted], ["Evento 0"])
 
