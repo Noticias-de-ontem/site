@@ -6,6 +6,6 @@
   "attempt": 1,
   "error": "temporary",
   "retry_seconds": 30,
-  "retry_after": "2026-12-16T12:54:58.526011+00:00",
-  "requests": 357
+  "retry_after": "2026-12-16T12:58:54.264628+00:00",
+  "requests": 361
 }
