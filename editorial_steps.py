@@ -254,9 +254,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     for idx, record in enumerate(records):
         # Ranking hints vary with the size and ordering of a discovery wave.
         # Cache the editorial judgement by source evidence instead.
-        stable = ({k: v for k, v in record.items() if k not in {
-            "local_editorial_score", "selection_lane", "semantic_match"
-        }} if stage == "triage" else record)
+        ranking_fields = ({"local_editorial_score", "selection_lane", "semantic_match"}
+                          if stage == "triage" else
+                          {"from_triage", "initial_score", "local_score", "selection_lane"}
+                          if stage == "analysis" else set())
+        stable = {k: v for k, v in record.items() if k not in ranking_fields}
         path = root / (_digest(stable) + ".json")
         legacy = root / (_digest(record) + ".json")
         paths[idx] = path

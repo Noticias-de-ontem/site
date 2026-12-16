@@ -141,6 +141,28 @@ class EditorialStepsTests(unittest.TestCase):
                              [{"name": "A"}], lambda r: r.get("verdict") == "keep", 1)
         self.assertEqual(rows[0]["idx"], 0)
 
+    def test_analysis_cache_ignores_changing_ranking_hints(self):
+        class Pool:
+            models = ["test"]
+
+            def __init__(self):
+                self.calls = 0
+
+            def chat_json(self, prompt, timeout):
+                self.calls += 1
+                return '{"items":[{"idx":0,"score":4}]}'
+
+        pool = Pool()
+        record = {"headline": "A", "excerpt": "Source", "local_score": 50,
+                  "selection_lane": "strong", "initial_score": 4, "from_triage": "first"}
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            args = (pool, "analysis", date(2026, 12, 16), "pt", "rank")
+            decisions(*args, [record], lambda r: r.get("score") == 4, 1)
+            changed = dict(record, local_score=75, selection_lane="coverage", initial_score=3, from_triage="other")
+            rows = decisions(*args, [changed], lambda r: r.get("score") == 4, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(pool.calls, 1)
+
     def test_duplicates_bad_ids_and_omissions_are_never_valid(self):
         rows = [{"idx": 0}, {"idx": 0}, {"idx": 2}, {"idx": True}, {"idx": 5}, {"idx": "1"}]
         self.assertEqual(unique_rows({"items": rows}, range(4), lambda r: True), {2: {"idx": 2}})
