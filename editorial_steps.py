@@ -291,6 +291,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         from editorial_runtime import get_runtime
         get_runtime(date).cache_counts(stage, len(results), len(missing))
     print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.")
+    last_provider_failure = None
     for attempt in range(3):
         if not missing:
             break
@@ -347,7 +348,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # Long responses can time out or be truncated. Retry only
                     # these rows in smaller groups on the next pass.
                     retry_split = True
-                    print(f"[{stage}] Resposta indisponível ou incompleta, a dividir o lote.")
+                    last_provider_failure = cause
+                    print(f"[{stage}] {cause.kind}, a dividir o lote.")
                     continue
                 if (defer_provider_failure and isinstance(cause, ProviderFailure)
                         and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota",
@@ -382,7 +384,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         if len(missing) > 10 and attempt == 1 and not retry_split:
             break
     if missing and not allow_unresolved:
-        raise RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")
+        error = RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")
+        if last_provider_failure is not None:
+            raise error from last_provider_failure
+        raise error
     if missing:
         if unresolved_indices is not None:
             unresolved_indices.extend(missing)

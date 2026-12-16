@@ -80,6 +80,26 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(rows), 8)
         self.assertEqual(runner.sizes, [8, 2, 2, 2, 2])
 
+    def test_unrecovered_split_preserves_provider_failure(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                raise ProviderFailure("temporary", retry_at=90, status=503)
+
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=Runtime()):
+            with self.assertRaises(RuntimeError) as error:
+                decisions(StubPool(), "triage", date(2026, 12, 17), "pt", "test",
+                          [{"name": str(i)} for i in range(8)], lambda row: True, 8)
+        self.assertIsInstance(error.exception.__cause__, ProviderFailure)
+        self.assertEqual(error.exception.__cause__.kind, "temporary")
+        self.assertEqual(error.exception.__cause__.retry_at, 90)
+
     def test_alternate_provider_can_run_during_regular_nvidia_cooldown(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "EDITORIAL_AI_PROVIDER": "nvidia"}), \
              patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv, "_NVIDIA_INTERVAL", 60), \
