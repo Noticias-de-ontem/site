@@ -1,0 +1,15 @@
+name: Recover Deferred Editorial Editions
+
+on:
+  schedule:
+    - cron: '15 1,13,19 * * *'
+  workflow_dispatch:
+
+jobs:
+  recover:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/pregenerate_daily.yml
+    with:
+      recovery_only: true
+    secrets: inherit

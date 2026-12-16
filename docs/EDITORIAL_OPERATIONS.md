@@ -20,6 +20,10 @@ efetivas são definidas pelo fornecedor, modelo e projeto.
 Durante a migração de contagens antigas, pedidos sem fornecedor identificado
 contam para ambos os limites até ao dia seguinte.
 
+O fluxo diário prepara a edição completa. O fluxo `editorial_recovery.yml`
+retoma apenas edições suspensas cujo prazo de nova tentativa já passou e reutiliza
+as decisões guardadas. As verificações de contexto mantêm o seu horário próprio.
+
 O endpoint de desenvolvimento da NVIDIA é usado nos testes da branch `teste`.
 As execuções editoriais marcadas com `EDITORIAL_PRODUCTION=1` excluem a NVIDIA.
 Os termos da NVIDIA distinguem testes de utilização em produção. Ver o

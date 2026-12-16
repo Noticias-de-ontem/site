@@ -3,8 +3,12 @@ name: Pregenerate One Review Day
 on:
   schedule:
     - cron: '15 7 * * *'
-    - cron: '15 1,13,19 * * *'
     - cron: '10 5,11 * * *'
+  workflow_call:
+    inputs:
+      recovery_only:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       target_date:
@@ -29,7 +33,7 @@ concurrency:
 jobs:
   pregenerate:
     # Scheduled events run on the default branch; test branch runs are manual.
-    if: (github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste')
+    if: (github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -43,7 +47,7 @@ jobs:
         id: date
         env:
           TARGET_INPUT: ${{ inputs.target_date }}
-          RECOVERY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '15 1,13,19 * * *' }}
+          RECOVERY_ONLY: ${{ inputs.recovery_only || false }}
           CONTEXT_ONLY: ${{ (github.event_name == 'schedule' && github.event.schedule == '10 5,11 * * *') || (github.event_name == 'workflow_dispatch' && inputs.refresh_context) }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           GEMINI_CONFIGURED: ${{ secrets.GEMINI_API_KEY != '' }}
