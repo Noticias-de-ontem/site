@@ -4,7 +4,8 @@
   "status": "recovery_pending",
   "stage": "suggestions_context",
   "attempt": 1,
-  "error": "ValueError",
-  "retry_after": "2026-12-16T13:45:19.462089+00:00",
-  "requests": 350
+  "error": "temporary",
+  "retry_seconds": 30,
+  "retry_after": "2026-12-16T12:54:58.526011+00:00",
+  "requests": 357
 }
