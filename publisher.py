@@ -203,6 +203,7 @@ ARQUIVO_CAPTURE_HF_REPO = os.environ.get(
 )
 ARQUIVO_CAPTURE_HF_REVISION = os.environ.get("ARQUIVO_CAPTURE_HF_REVISION", "main")
 ARQUIVO_CAPTURE_HINTS_REVISION = os.environ.get("ARQUIVO_CAPTURE_HINTS_REVISION", "main")
+ARQUIVO_CAPTURE_HINTS_SEED = "6d59da177003536fcc489ee1f35d9e485aef9d92"
 ARQUIVO_CAPTURE_HF_BATCH_ROWS = max(
     32, int(os.environ.get("ARQUIVO_CAPTURE_HF_BATCH_ROWS", "1000"))
 )
@@ -692,23 +693,39 @@ def iter_hf_publication_hints_for_day(month, day):
     route_day = f"{month:02d}-{day:02d}"
     prefix = f"publication_hints/route_day={route_day}/"
     try:
-        api = HfApi(token=os.environ.get("HF_TOKEN") or None)
-        paths = [path for path in api.list_repo_files(
-            repo_id=ARQUIVO_CAPTURE_HF_REPO, revision=ARQUIVO_CAPTURE_HINTS_REVISION,
-            repo_type="dataset",
-        ) if path.startswith(prefix) and path.endswith(".parquet")]
-        if not paths:
+        revisions = []
+        # The immutable bootstrap covers all calendar days before the main
+        # capture exporter has produced its first publication-hint snapshot.
+        if (ARQUIVO_CAPTURE_HINTS_REVISION == "main"
+                and ARQUIVO_CAPTURE_HF_REPO == "MaNmAxImO/arquivo-pt-capture-index"):
+            revisions.append((ARQUIVO_CAPTURE_HINTS_SEED, [prefix + "data.parquet"]))
+        try:
+            api = HfApi(token=os.environ.get("HF_TOKEN") or None)
+            paths = [path for path in api.list_repo_files(
+                repo_id=ARQUIVO_CAPTURE_HF_REPO, revision=ARQUIVO_CAPTURE_HINTS_REVISION,
+                repo_type="dataset",
+            ) if path.startswith(prefix) and path.endswith(".parquet")]
+            revisions.append((ARQUIVO_CAPTURE_HINTS_REVISION, sorted(paths)))
+        except Exception as exc:
+            print(f"[Arquivo.pt][HF] Atualizações das pistas indisponíveis ({type(exc).__name__}).")
+        local = []
+        for revision, paths in revisions:
+            for path in paths:
+                try:
+                    local.append(str(hf_hub_download(
+                        repo_id=ARQUIVO_CAPTURE_HF_REPO, filename=path, repo_type="dataset",
+                        revision=revision, cache_dir=ARQUIVO_CAPTURE_HF_CACHE,
+                    )))
+                except Exception as exc:
+                    print(f"[Arquivo.pt][HF] Pista indisponível ({type(exc).__name__}).")
+        if not local:
             return
-        local = [str(hf_hub_download(
-            repo_id=ARQUIVO_CAPTURE_HF_REPO, filename=path, repo_type="dataset",
-            revision=ARQUIVO_CAPTURE_HINTS_REVISION, cache_dir=ARQUIVO_CAPTURE_HF_CACHE,
-        )) for path in sorted(paths)]
         with duckdb.connect(":memory:") as db:
             db.execute("SET memory_limit='128MB'")
             db.execute("SET threads=1")
             cursor = db.execute("""
                 SELECT url, captured_at, digest, mime, source_file
-                FROM read_parquet(?)
+                FROM read_parquet(?, union_by_name=true)
                 ORDER BY substr(captured_at, 1, 4) DESC, source_file, byte_offset
             """, [local])
             columns = [item[0] for item in cursor.description]

@@ -1,5 +1,10 @@
 # Arquitetura editorial e operação
 
+As pistas de URL de todos os dias têm uma cópia inicial imutável no Hugging Face,
+na revisão `6d59da177003536fcc489ee1f35d9e485aef9d92` do índice de capturas.
+O leitor da branch principal consulta essa cópia e as atualizações do índice.
+Uma pista de URL nunca substitui a verificação da data na página original.
+
 ## Objetivo
 
 A fila diária usa a coleção completa de capturas do Arquivo.pt como universo pesquisável. Não existe um corte editorial permanente de 30, 600 ou 2 400 notícias por dia. Limites numéricos e temporais configuram apenas cada execução; capturas e candidatos não processados mantêm-se elegíveis e o estado de leitura permite continuar em execuções posteriores.

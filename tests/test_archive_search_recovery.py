@@ -33,7 +33,8 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
                     "https://publico.pt/noticia/2016/12/16/story", "20161217120000",
                     "digest", "text/html", "2016/12-17.cdxj", 10])
                 db.execute("COPY hints TO '" + str(path).replace("'", "''") + "' (FORMAT PARQUET)")
-            with patch.object(huggingface_hub, "HfApi") as api, \
+            with patch.object(p, "ARQUIVO_CAPTURE_HINTS_REVISION", "test"), \
+                 patch.object(huggingface_hub, "HfApi") as api, \
                  patch.object(huggingface_hub, "hf_hub_download", return_value=str(path)):
                 api.return_value.list_repo_files.return_value = [
                     "publication_hints/route_day=12-16/data.parquet"]
@@ -44,6 +45,28 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             self.assertEqual(candidate["timestamp"], "20161217120000")
             self.assertFalse(candidate["verified_pointer"])
             self.assertNotIn("source_published_at", candidate)
+
+    def test_bootstrap_hints_remain_available_when_main_has_no_snapshot(self):
+        try:
+            import duckdb
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Parquet dependencies are not installed")
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "hints.parquet"
+            with duckdb.connect() as db:
+                db.execute("CREATE TABLE hints AS SELECT 'https://publico.pt/a' AS url, "
+                           "'20161217120000' AS captured_at, 'a' AS digest, 'text/html' AS mime, "
+                           "'2016/12-17.cdxj' AS source_file, 1::BIGINT AS byte_offset")
+                db.execute("COPY hints TO '" + str(path).replace("'", "''") + "' (FORMAT PARQUET)")
+            with patch.object(p, "ARQUIVO_CAPTURE_HINTS_REVISION", "main"), \
+                 patch.object(p, "ARQUIVO_CAPTURE_HF_REPO", "MaNmAxImO/arquivo-pt-capture-index"), \
+                 patch.object(huggingface_hub, "HfApi") as api, \
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(path)) as download:
+                api.return_value.list_repo_files.side_effect = OSError()
+                rows = list(p.iter_hf_publication_hints_for_day(12, 16))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(download.call_args.kwargs["revision"], p.ARQUIVO_CAPTURE_HINTS_SEED)
 
     def test_remote_capture_hints_prioritize_dates_and_interleave_years(self):
         try:
@@ -149,6 +172,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
              patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
              patch.object(p, "other_captures", return_value=[]), \
              patch.object(p, "_hf_capture_files_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
              patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
              patch.object(p, "select_arquivo_candidate_pool", return_value=[]), \
              patch.object(p, "cached_get", side_effect=ConnectionError("offline")) as request:
