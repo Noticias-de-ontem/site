@@ -243,6 +243,9 @@ def test_cloudflare_transport_extracts_neuron_meter():
         post.return_value.json.return_value = {"success": True, "result": {
             "choices": [{"message": {"content": "{}"}}], "usage": {"neurons": 3.2}}}
         assert runtime.EditorialRuntime._send("cloudflare", "@cf/openai/gpt-oss-20b", "Teste", Pool()) == runtime.MeteredResponse("{}", 3.2)
+        payload = post.call_args.kwargs["json"]
+        assert payload["response_format"] == {"type": "json_object"}
+        assert payload["reasoning_effort"] == "low"
 
 
 def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):

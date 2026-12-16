@@ -405,6 +405,7 @@ class EditorialRuntime:
                                                                CONFIG["max_cloudflare_output_tokens"])}
             if model == "@cf/openai/gpt-oss-20b":
                 payload["reasoning_effort"] = "low"
+                payload["response_format"] = {"type": "json_object"}
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)
         if not response.ok:
             raise ProviderFailure(failure_kind(response.status_code, response.text),

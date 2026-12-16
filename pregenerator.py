@@ -1552,12 +1552,15 @@ def _analyse_sources(batch, lang, date, feedback, history, unresolved_sources=No
 Assess each source independently. Reject as eligible=false with a short reason when weak or routine.
 An institutional act by a former officeholder must be identified by the institution or office.
 Exclude personal views, promotional content, preliminary stages of settled events and expired regimes.
-Evaluate relevance on {date.isoformat()}: reject completed events whose public impact was confined to
-the immediate episode. Require evidence of lasting consequences, structural change, exceptional
-historical significance, collective memory or an unresolved issue. National scale,
-temporary disruption, past media attention, or routine recurrence alone do not establish present relevance.
-An anniversary can be valuable for its documented historical importance without a new development.
-Keep the event in its original historical context and assess its interest for Portuguese readers.
+The original publication day and month have been verified against the edition {date.isoformat()}.
+The earlier publication year is intentional. Assess the story as a historical anniversary, keeping
+its original context and making no claim that a past decision or temporary situation is current.
+Judge whether the specific documented event offers a compelling retrospective story for readers in
+Portugal. A significant completed outcome can be interesting through its historical importance,
+collective impact at the time or continuing consequences. Do not require a new development or proof
+of ongoing effects for an event whose historical significance is clear. Reject routine actions,
+minor temporary episodes and predictions that lack an independently interesting outcome. If the
+story's value depends on an ongoing situation, require evidence that it still applies.
 For each eligible source return only idx, eligible=true, category (EDUCAÇÃO, ECONOMIA, POLÍTICA, SAÚDE,
 JUSTIÇA, SOCIEDADE, CULTURA, DESPORTO, CIÊNCIA, TECNOLOGIA or MUNDIAL), audience_scope (portugal or
 international), audience_interest_score (integer 0–100), reason (specific reader interest in Portuguese),
@@ -1646,13 +1649,12 @@ def _red_team_editorial_review(options, lang, current_date, *, reconsider=False)
 Act as an independent editor. Audit the source excerpt against the proposed fact and its relevance
 to a reader in Portugal. Reject stale, opinion-led, routine, weak or unsupported items. Require
 exceptional significance for international stories. Verify the action, status, identity and scale.
-Judge relevance on the exact edition date. A completed event may remain relevant through documented
-lasting consequences, lasting structural change, exceptional historical significance or collective
-memory, even without an unresolved issue. For events whose relevance depended on a temporary situation,
-check whether that situation is still active. Temporary disruption, national scale, or prominence at
-the time alone is insufficient. Reject it when the source shows no current or lasting public significance.
-An anniversary can be valuable because of the event's documented historical importance alone.
-Do not require a new development on the edition date. Keep the event explicitly in its historical context.
+Judge relevance on the exact edition date as a historical retrospective. The event may be complete.
+Its documented historical importance, collective impact at the time or lasting consequences can
+make it compelling today. Do not require a new development or proof of ongoing effects when the
+historical significance is clear. Reject routine or weak episodes and claims that misrepresent a
+past action as current. When the story depends on a temporary situation still being active, verify
+that premise. Keep the event explicitly in its historical context.
 Use only that item's evidence. Return idx, edition (copy {current_date.isoformat()} exactly),
 verdict (accept, reject or uncertain), source_match (boolean), current_relevance (boolean),
 independent_interest (integer 0 to 100 for the Portuguese audience) and reason in Portuguese.

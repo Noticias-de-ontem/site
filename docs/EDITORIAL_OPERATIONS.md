@@ -39,7 +39,7 @@ Os segredos `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` podem existir sem
 ativar a integração. Depois de confirmar o plano no painel da Cloudflare, definir
 a variável GitHub Actions `CLOUDFLARE_FREE_ONLY` como `1`. A variável é uma
 confirmação manual do plano. Se o plano mudar, retirar a variável antes de voltar
-a executar. A Cloudflare reserva até 8 000 neurónios por dia para este projeto,
+a executar. A Cloudflare reserva até 9 000 neurónios por dia para este projeto,
 estimados com o tamanho do pedido e o máximo de saída. O limite é separado dos
 limites diários dos restantes fornecedores. Os valores são limites locais,
 podem diferir do consumo real e não incluem outros projetos da conta. No plano
@@ -49,6 +49,8 @@ O plano Paid pode cobrar excedentes. Consultar os
 Os pedidos Cloudflare limitam a saída a 3 072 tokens. Os modelos Gemma do Google
 precedem as alternativas remotas, que são usadas quando necessário. A auditoria
 prefere uma origem diferente da análise quando disponível.
+O GPT-OSS 20B é a primeira alternativa Cloudflare para texto. Os ensaios com
+respostas estruturadas mostraram maior consistência do que as alternativas testadas.
 Após uma resposta com consumo comunicado pela Cloudflare, a reserva é ajustada
 ao valor comunicado com margem de 10% e um neurónio adicional. Em caso de falha
 ou ausência dessa informação, mantém-se a reserva integral.
