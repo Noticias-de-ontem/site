@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 import shutil
 import sqlite3
+import tempfile
 from datetime import datetime, timezone
 
 DEFAULT_DATASET = "MaNmAxImO/arquivo-pt-capture-index"
@@ -133,7 +134,11 @@ def export_publication_hints(con, output_dir):
     """Export cross-day URL hints from an attached read-only capture database."""
     output_dir = Path(output_dir)
     (output_dir / "publication_hints").mkdir(parents=True, exist_ok=True)
-    con.execute("""COPY (
+    # DuckDB can produce many small files per partition while streaming a large
+    # table. Compact them before upload so a daily reader needs only one file.
+    with tempfile.TemporaryDirectory(prefix="publication-hints-", dir=output_dir.parent) as temp:
+        staged = Path(temp) / "partitions"
+        con.execute("""COPY (
         WITH capture_rows AS (
             SELECT source_file, byte_offset, captured_at, url, digest, mime,
                    CASE WHEN source_file GLOB '[0-9][0-9][0-9][0-9]/*'
@@ -156,8 +161,19 @@ def export_publication_hints(con, output_dir):
         FROM dated
         WHERE hinted_date IS NOT NULL
           AND (source_day = '' OR strftime(hinted_date, '%m-%d') <> source_day)
-    ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
-            PARTITION_BY (route_day))""", [str(output_dir / "publication_hints")])
+        ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
+                PARTITION_BY (route_day))""", [str(staged)])
+        if not staged.exists():
+            return
+        for partition in sorted(staged.iterdir()):
+            if not partition.is_dir() or not partition.name.startswith("route_day="):
+                continue
+            destination = output_dir / "publication_hints" / partition.name / "data.parquet"
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            pattern = (partition / "*.parquet").as_posix().replace("'", "''")
+            target = destination.as_posix().replace("'", "''")
+            con.execute(f"COPY (SELECT * FROM read_parquet('{pattern}', hive_partitioning=false)) "
+                        f"TO '{target}' (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 100000)")
 
 
 def export_parquet(db_path, output_dir, *, allow_incomplete=False):

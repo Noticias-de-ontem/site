@@ -57,7 +57,7 @@ class CaptureIndexExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as output:
             destination = export_parquet(self.root, output)
             files = sorted(Path(destination).glob("publication_hints/route_day=01-02/*.parquet"))
-            self.assertTrue(files)
+            self.assertEqual([path.name for path in files], ["data.parquet"])
             with duckdb.connect() as database:
                 rows = database.execute(
                     "SELECT url, route_year, route_day FROM read_parquet(?)", [str(files[0])]
