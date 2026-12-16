@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-16",
-  "requests": 537,
+  "requests": 545,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -45,21 +45,21 @@
       "next_at": 1797435827.543998
     },
     "cloudflare:@cf/google/gemma-4-26b-a4b-it": {
-      "next_at": 1797437881.2930899,
-      "retry_at": 1797437959.367778,
+      "next_at": 1797439392.0089858,
+      "retry_at": 1797439470.087537,
       "last_kind": "temporary"
     },
     "provider:cloudflare": {
-      "next_at": 1797437965.3690073
+      "next_at": 1797439392.0089858
     },
     "cloudflare:@cf/openai/gpt-oss-20b": {
-      "next_at": 1797437965.3690073
+      "next_at": 1797439291.9606779
     },
     "cloudflare:@cf/qwen/qwen3.8-27b": {}
   },
-  "cloudflare_requests": 39,
+  "cloudflare_requests": 47,
   "gemini_hydrogen_requests": 20,
-  "cloudflare_neurons_reserved": 7582,
+  "cloudflare_neurons_reserved": 8941,
   "provider_requests": {
     "gemini": 200,
     "nvidia": 100
