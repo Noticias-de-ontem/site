@@ -146,6 +146,7 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "captures").mkdir(exist_ok=True)
+    (output_dir / "publication_hints").mkdir(exist_ok=True)
     (output_dir / "digest_representatives").mkdir(exist_ok=True)
     (output_dir / "manifests").mkdir(exist_ok=True)
     duckdb_temp = output_dir.parent / "duckdb_temp"
@@ -175,6 +176,36 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
             FROM capture_db.main.captures
         ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
                 PARTITION_BY (source_day))""", [str(output_dir / "captures")])
+        # A URL date is only a retrieval hint.  Partitioning these pointers by
+        # that hint lets the daily reader inspect captures made on a different
+        # CDXJ day without downloading all 366 capture-day partitions.  The
+        # page is still fetched and its publication date is independently
+        # verified before it can enter the factual news index.
+        con.execute("""COPY (
+            WITH capture_rows AS (
+                SELECT source_file, byte_offset, captured_at, url, digest, mime,
+                       CASE WHEN source_file GLOB '[0-9][0-9][0-9][0-9]/*'
+                         THEN replace(substr(source_file,6),'.cdxj','') ELSE '' END AS source_day,
+                       regexp_extract(url, '^https?://[^/?#]+([^?#]*)', 1) AS url_path
+                FROM capture_db.main.captures
+            ), dated AS (
+                SELECT source_file, byte_offset, captured_at, url, digest, mime, source_day,
+                       try_strptime(
+                         regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 1)
+                         || '-' || lpad(regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 2), 2, '0')
+                         || '-' || lpad(regexp_extract(url_path, '/((?:19|20)[0-9]{2})[-_/]([0-9]{1,2})[-_/]([0-9]{1,2})(?:[-_/.?#]|$)', 3), 2, '0'),
+                         '%Y-%m-%d'
+                       ) AS hinted_date
+                FROM capture_rows
+            )
+            SELECT url, captured_at, digest, mime, source_file, byte_offset,
+                   strftime(hinted_date, '%Y') AS route_year,
+                   strftime(hinted_date, '%m-%d') AS route_day
+            FROM dated
+            WHERE hinted_date IS NOT NULL
+              AND (source_day = '' OR strftime(hinted_date, '%m-%d') <> source_day)
+        ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD,
+                PARTITION_BY (route_day))""", [str(output_dir / "publication_hints")])
         con.execute("""COPY (
             SELECT digest, source_file, byte_offset, captured_at, url, mime,
                    substr(digest,1,2) AS prefix
@@ -195,6 +226,11 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
         "captures": counts[0],
         "duplicates": counts[1] or 0,
         "invalid": counts[2] or 0,
+        "publication_hints": {
+            "partition": "route_day",
+            "columns": ["url", "captured_at", "digest", "mime", "source_file", "byte_offset", "route_year", "route_day"],
+            "description": "Datas de URL são apenas pistas de recuperação. A data de publicação exige validação da página recuperada.",
+        },
         "description": "Índice de todas as capturas processadas até este checkpoint; complete indica cobertura integral dos ficheiros disponíveis.",
     }
     # Keep the completeness declaration next to the public partitions. A

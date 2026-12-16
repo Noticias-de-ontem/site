@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from archive_capture_export import _complete, manifest_regresses
+from archive_capture_export import _complete, export_parquet, manifest_regresses
 from archive_digest_index import INDEX_NAME, build
 from archive_inventory import inventory
 from build_arquivo_cdxj_index import selected_sources
@@ -19,9 +19,15 @@ class CaptureIndexExportTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         (self.root / "2015").mkdir()
-        row = {"url": "https://publico.pt/2015/01/01/noticia", "digest": "A", "mime": "text/html"}
+        rows = [
+            {"url": "https://publico.pt/2015/01/01/noticia", "digest": "A", "mime": "text/html"},
+            # Captured on 1 January but with a URL date for 2 January.
+            {"url": "https://publico.pt/2015/01/02/noticia", "digest": "B", "mime": "text/html"},
+        ]
         (self.root / "2015/01-01.cdxj").write_bytes(
-            ("20150101000000 " + json.dumps(row) + "\n").encode()
+            ("\n".join(
+                f"{row['url']} 20150101000000 {json.dumps(row)}" for row in rows
+            ) + "\n").encode()
         )
         inventory(self.root, workers=1)
         build(self.root)
@@ -39,7 +45,25 @@ class CaptureIndexExportTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             _complete(database)
         summary = _complete(database, require_complete=False)
-        self.assertEqual(summary, (1, 0, 0))
+        self.assertEqual(summary, (2, 0, 0))
+
+    def test_publication_hints_are_partitioned_by_url_date_and_exclude_same_capture_day(self):
+        try:
+            import duckdb  # noqa: F401
+        except ImportError:
+            self.skipTest("Parquet dependency is not installed")
+        with tempfile.TemporaryDirectory() as output:
+            destination = export_parquet(self.root, output)
+            files = sorted(Path(destination).glob("publication_hints/route_day=01-02/*.parquet"))
+            self.assertTrue(files)
+            with duckdb.connect() as database:
+                rows = database.execute(
+                    "SELECT url, route_year, route_day FROM read_parquet(?)", [str(files[0])]
+                ).fetchall()
+            self.assertEqual(rows, [("https://publico.pt/2015/01/02/noticia", "2015", "01-02")])
+            self.assertFalse(list(Path(destination).glob("publication_hints/route_day=01-01/*.parquet")))
+            manifest = json.loads((Path(destination) / "index_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["publication_hints"]["partition"], "route_day")
 
     def test_remote_source_limit_keeps_selection_resumable(self):
         args = Namespace(
