@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-16",
-  "requests": 480,
+  "requests": 481,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,7 +8,7 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1797432133.1681828
+      "next_at": 1797432506.614292
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
@@ -34,8 +34,8 @@
       "last_kind": "temporary"
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1797432133.1681828,
-      "retry_at": 1797432151.514245,
+      "next_at": 1797432506.614292,
+      "retry_at": 1797432524.9802434,
       "last_kind": "temporary"
     }
   },
@@ -46,9 +46,9 @@
     "gemini": 200,
     "nvidia": 100
   },
-  "gemma_requests": 186,
+  "gemma_requests": 187,
   "gemma_model_requests": {
     "gemma-4-26b-a4b-it": 100,
-    "gemma-4-31b-it": 86
+    "gemma-4-31b-it": 87
   }
 }

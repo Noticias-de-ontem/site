@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-18",
+  "version": 1,
+  "status": "recovery_pending",
+  "stage": "triage",
+  "attempt": 1,
+  "error": "temporary",
+  "retry_seconds": 29.99652910232544,
+  "retry_after": "2026-12-16T14:53:14.983753+00:00",
+  "requests": 1
+}
