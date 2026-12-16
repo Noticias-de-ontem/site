@@ -61,3 +61,18 @@ def needs_day_quality_refresh(posts):
         return sum(reviewed_interest_tier(option) == "high" for post in pending
                    for option in post.get("options", [])) < 8
     return False
+
+
+def hidden_pending_review_ids(posts):
+    """Hide incomplete or outdated Portuguese drafts until they are regenerated."""
+    from collections import defaultdict
+    from editorial_calendar import is_calendar_edition
+
+    days = defaultdict(list)
+    for post in posts:
+        if (post.get("lang", "pt") == "pt" and post.get("date")
+                and is_calendar_edition(post)):
+            days[post["date"]].append(post)
+    return {post.get("id") for day in days.values() if needs_day_quality_refresh(day)
+            for post in day if post.get("id")
+            and str(post.get("status", "pending")).lower() == "pending"}

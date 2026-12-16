@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
 from editorial_copy_rules import needs_day_quality_refresh
+from editorial_calendar import is_calendar_edition
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
 
@@ -31,6 +32,7 @@ def select(posts, states, today, recovery=False):
         return None
     requested = sorted({date.fromisoformat(p["date"]) for p in posts
                         if p.get("lang", "pt") == "pt"
+                        and is_calendar_edition(p)
                         and p.get("review_action") in {"regenerate", "refresh_image"}
                         and p.get("date", "") >= today.isoformat()
                         and p.get("date", "") < end.isoformat()
@@ -43,6 +45,18 @@ def select(posts, states, today, recovery=False):
                        and post.get("lang", "pt") == "pt"]
             if edition and needs_day_quality_refresh(edition):
                 return day
+    pending_days = {}
+    for post in posts:
+        if post.get("lang", "pt") == "pt" and is_calendar_edition(post):
+            try:
+                day = date.fromisoformat(post["date"])
+            except (KeyError, ValueError):
+                continue
+            if today <= day < end and day not in states:
+                pending_days.setdefault(day, []).append(post)
+    for day, edition in sorted(pending_days.items()):
+        if needs_day_quality_refresh(edition):
+            return day
     candidates = list(posts)
     for day, state in states.items():
         if today <= day < end and state.get("status") in {"recovery_pending", "attention_required"}:
@@ -58,6 +72,12 @@ def select_scheduled(posts, states, today, recovery_only=False):
     return recovery if recovery_only else recovery or select(posts, states, today)
 
 
+def daily_budget_exhausted(budget, max_requests, now=None):
+    now = now or datetime.now(timezone.utc)
+    return (budget.get("budget_day") == now.astimezone(timezone.utc).date().isoformat()
+            and int(budget.get("requests", 0) or 0) >= max_requests)
+
+
 def main():
     today = max(FIRST_EDITION, datetime.now(ZoneInfo("Europe/Lisbon")).date())
     explicit = os.getenv("TARGET_INPUT", "").strip()
@@ -67,6 +87,15 @@ def main():
             raise SystemExit("Data anterior ao lançamento.")
         print(day)
         return
+    budget_path = ROOT / "editorial_runs" / "provider_budget.json"
+    try:
+        budget = json.loads(budget_path.read_text(encoding="utf-8"))
+        models = json.loads((ROOT / "editorial_models.json").read_text(encoding="utf-8"))
+        if daily_budget_exhausted(budget, models["max_requests_per_day"]):
+            print("")
+            return
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
     posts = json.loads((ROOT / "pending_posts.json").read_text(encoding="utf-8"))
     states = {}
     for path in (ROOT / "editorial_runs").glob("*.json"):

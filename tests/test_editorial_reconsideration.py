@@ -1,13 +1,65 @@
 import unittest
-from datetime import date
+import json
+import tempfile
+from contextlib import chdir
+from datetime import date, datetime, timezone
+from pathlib import Path
 from unittest.mock import patch
 import pregenerator as p
-from editorial_copy_rules import needs_day_quality_refresh
-from scripts.select_editorial_day import select
+from editorial_copy_rules import hidden_pending_review_ids, needs_day_quality_refresh
+from scripts.select_editorial_day import daily_budget_exhausted, select
 from scripts.next_review_date import next_review_date
 
 
 class ReconsiderationTests(unittest.TestCase):
+    def test_budget_resets_at_utc_day_boundary(self):
+        budget = {"budget_day": "2026-12-16", "requests": 250}
+        self.assertTrue(daily_budget_exhausted(budget, 250, datetime(2026, 12, 16, 23, 59, tzinfo=timezone.utc)))
+        self.assertFalse(daily_budget_exhausted(budget, 250, datetime(2026, 12, 17, tzinfo=timezone.utc)))
+
+    def test_failed_discovery_clears_previous_complete_metrics(self):
+        day = date(2026, 12, 17)
+        with tempfile.TemporaryDirectory() as work, chdir(work):
+            path = Path("temp_pregen/editorial_batches") / str(day) / "selection_metrics.json"
+            path.parent.mkdir(parents=True)
+            path.write_text('{"complete": true}', encoding="utf-8")
+            with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+                 patch.object(p, "_source_publication_date_matches", return_value="2020-12-17"), \
+                 patch.object(p, "_triage_all_dated_candidates", side_effect=RuntimeError("failure")):
+                with self.assertRaises(RuntimeError):
+                    p.rank_all_stories_for_day([dict(title="Notícia", url="https://example.org/a")],
+                                               "pt", current_date=day)
+            self.assertFalse(json.loads(path.read_text(encoding="utf-8"))["complete"])
+
+    def test_finish_reserve_is_reviewed_before_further_discovery(self):
+        day = date(2026, 12, 17)
+        articles = [dict(title=f"Notícia {i}", url=f"https://example.org/{i}",
+                         article_url=f"https://example.org/{i}", audience_interest_score=80,
+                         editorial_tier="high", _triage_score=4) for i in range(10)]
+
+        def review(batch, *args, reconsider=False):
+            if reconsider:
+                return [dict(item, editorial_tier="lower_relevance") for item in batch]
+            return batch[:8]
+
+        def choose(items, *_):
+            return {1: items[:5], 2: items[5:10]}
+
+        with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+             patch.object(p, "_source_publication_date_matches", return_value="2020-12-17"), \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a,**kw: (batch, [])), \
+             patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "_red_team_editorial_review", side_effect=review) as audits, \
+             patch.object(p, "_editorial_finish_reserve_due", return_value=True), \
+             patch.object(p, "_distinct_reports", side_effect=lambda batch: batch), \
+             patch.object(p, "_same_reported_event", return_value=False), \
+             patch.object(p, "select_diverse_slot_options", side_effect=choose), \
+             patch.object(p, "_draft_selected", side_effect=lambda batch,*a: batch):
+            result = p.rank_all_stories_for_day(articles, "pt", current_date=day)
+        self.assertEqual(len(result), 10)
+        self.assertTrue(any(call.kwargs.get("reconsider") for call in audits.call_args_list))
+        self.assertEqual(sum(row["editorial_tier"] == "lower_relevance" for row in result), 2)
+
     def test_moved_publication_cannot_fill_a_missing_edition_slot(self):
         day = date(2026, 12, 18)
         posts = [dict(id="pt_2026-12-18_1", date=str(day), lang="pt", slot=1,
@@ -24,6 +76,13 @@ class ReconsiderationTests(unittest.TestCase):
         self.assertEqual(select([invalid], {day: {"status": "ready"}}, day), day)
         approved = dict(invalid, status="approved")
         self.assertFalse(needs_day_quality_refresh([approved]))
+
+    def test_incomplete_drafts_are_hidden_until_refresh_without_hiding_publications(self):
+        day = date(2026, 12, 17)
+        draft = dict(id="pt_2026-12-17_1", date=str(day), lang="pt", status="pending", options=[{}])
+        published = dict(id="pt_2026-11-02_2", date=str(day), lang="pt", status="published")
+        self.assertEqual(hidden_pending_review_ids([draft, published]), {draft["id"]})
+        self.assertEqual(select([draft, published], {}, day), day)
 
     def test_strong_second_score_cannot_promote_a_weak_first_score(self):
         day = date(2026, 12, 17)

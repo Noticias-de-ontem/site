@@ -5,6 +5,6 @@
   "stage": "audit",
   "attempt": 1,
   "error": "budget_exhausted",
-  "retry_after": "2026-12-16T11:04:03.865220+00:00",
+  "retry_after": "2026-12-17T00:05:00+00:00",
   "requests": 224
 }

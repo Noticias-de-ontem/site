@@ -10,6 +10,12 @@ O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execuçã
 4. Prepara dois slots de cinco opções e três sugestões externas. Até duas opções de interesse moderado podem aparecer assinaladas para revisão manual quando existem pelo menos oito opções de interesse elevado e a evidência factual foi validada. A aprovação automática exclui essas opções.
 5. A auditoria determinística verifica a edição antes de atualizar a fila. Uma edição incompleta deixa a fila anterior intacta. A preparação dos textos aprovados em PT e EN continua no workflow de preparação após aprovação.
 
+Quando o orçamento de pedidos ou o tempo restante diminui, o processo pode
+reavaliar uma reserva antes de continuar a pesquisa. As opções de menor
+interesse continuam a exigir validação factual independente e ficam assinaladas
+para aprovação manual. Se não houver oito opções fortes e uma reserva segura,
+a edição fica pendente de recuperação.
+
 O estado da data guarda o resultado e o relatório de auditoria. As métricas de pedidos, modelos, duração e utilização da cache ficam em `temp_pregen/editorial_runtime/` e são incluídas no artefacto da execução. Os dados intermédios são reutilizados através da cache do GitHub Actions. A concorrência por branch impede duas execuções deste workflow em simultâneo.
 
 ## Modelos e limites

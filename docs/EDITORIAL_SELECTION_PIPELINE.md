@@ -11,6 +11,9 @@ A fila diária usa a coleção completa de capturas do Arquivo.pt como universo 
 
 ## Seleção das notícias principais
 
+As publicações deslocadas no calendário conservam a identidade original.
+A seleção e a auditoria contam apenas os lugares da edição da data pedida.
+
 1. O índice CDXJ guarda URLs, digests e horas de captura. Estes dados identificam páginas a recuperar, mas não determinam a data da notícia. As partições `publication_hints` permitem procurar também URLs com uma data diferente do dia de captura. A elegibilidade editorial exige a data original da página com evidência verificável e separada da data de captura.
 2. Para cada edição, a primeira classificação local ordena todos os candidatos com data original confirmada que já estão disponíveis. Usa critérios explícitos de interesse em Portugal, impacto concreto, surpresa, relevância na data editorial, reconhecimento, clareza e originalidade. A pontuação local é apenas uma ordem de pesquisa: não prova factos nem elimina registos.
 3. A triagem externa recebe uma seleção estratificada (65% melhores sinais, 20% cobertura de anos/temas, 15% exploração). Todos os outros candidatos ficam numa reserva progressiva. A IA aprofunda os melhores e pede mais candidatos quando ainda não há dez histórias distintas que passem a revisão independente.

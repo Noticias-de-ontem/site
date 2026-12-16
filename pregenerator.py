@@ -6,6 +6,7 @@ import json
 import os
 import re
 import socket
+import time
 import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -17,7 +18,7 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
-from editorial_copy_rules import specific_headline
+from editorial_copy_rules import hidden_pending_review_ids, specific_headline
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
@@ -1338,6 +1339,16 @@ def _safe_lower_interest(option):
         return False
 
 
+def _editorial_finish_reserve_due(current_date):
+    """Leave capacity for independent fallback review, copy and suggestions."""
+    if os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1":
+        return False
+    from editorial_runtime import get_runtime
+    runtime = get_runtime(current_date)
+    requests_left = EDITORIAL_CONFIG["max_requests_per_day"] - runtime.shared["requests"]
+    return requests_left <= 80 or runtime.deadline - time.monotonic() <= 3600
+
+
 def _eligible_for_independent_review(option):
     """Use a wider preliminary screen before the independent interest decision."""
     try:
@@ -2043,6 +2054,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     reconsideration_queue = []
     low_triage_reserve = []
     lane_counts = {}
+    analyzed_count = 0
+    reviewed_count = 0
     def count_lanes(items):
         for item in items:
             lane = item.get("_triage_lane", "strong")
@@ -2084,6 +2097,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
     # Consume archive waves lazily so a warm index can complete an edition
     # without waiting for every possible replay.
+    report(False)  # A previous successful run must not mask a new failure.
     discovery = iter(discovery_batches)
     enqueue([source for wave in chain((news_items,), further_batches) for source in wave])
 
@@ -2097,17 +2111,32 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     initial_review_budget = batch_size("PREGENERATOR_INDEPENDENT_REVIEW_BUDGET", 16, 8, 1200)
     analysis_budget = initial_analysis_budget
     review_budget = initial_review_budget
-    analyzed_count = 0
-    reviewed_count = 0
     awaiting_independent_review = []
     unresolved_analysis = []
     retried_analysis = False
+    def reconsider_next():
+        reconsideration_queue.sort(key=lambda a: a.get("audience_interest_score", 0), reverse=True)
+        reconsider = reconsideration_queue[:4]
+        del reconsideration_queue[:4]
+        reconsider = [a for a in reconsider if not any(
+            _same_reported_event(a, old) for old in (*audited, *existing_options))]
+        if reconsider:
+            audited.extend(_red_team_editorial_review(reconsider, lang, current_date, reconsider=True))
+
     while True:
+        report(False)
         # Keep alternate sources available if the first version fails drafting.
         pool = [drafted.get(a["article_url"], a) for a in _distinct_reports(audited)]
         pool.sort(key=lambda a: a.get("editorial_tier") == "lower_relevance")
         high = [a for a in pool if a.get("editorial_tier") != "lower_relevance"]
         lower = [a for a in pool if a.get("editorial_tier") == "lower_relevance"]
+        # Prepare a fact-checked reserve before exhausting the daily allowance.
+        # Further discovery still runs if there are fewer than eight strong
+        # options or if the reserve cannot complete the edition.
+        if (8 <= len(high) < 10 and len(high) + len(lower) < 10 and reconsideration_queue
+                and _editorial_finish_reserve_due(current_date)):
+            reconsider_next()
+            continue
         pool = high + lower[:max(0, min(2, 10 - len(high)))] if len(high) >= 8 else high
         slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2]) if len(pool) >= 10 else {}
         chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
@@ -2171,14 +2200,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     retried_analysis = True
                     continue
                 if exhausted and reconsideration_queue:
-                    reconsideration_queue.sort(key=lambda a: a.get("audience_interest_score", 0), reverse=True)
-                    reconsider = reconsideration_queue[:4]
-                    del reconsideration_queue[:4]
-                    reconsider = [a for a in reconsider if not any(
-                        _same_reported_event(a, old) for old in (*audited, *existing_options))]
-                    if reconsider:
-                        audited.extend(_red_team_editorial_review(
-                            reconsider, lang, current_date, reconsider=True))
+                    reconsider_next()
                     continue
                 if exhausted and not awaiting_independent_review:
                     break
@@ -3640,17 +3662,19 @@ def regenerate_marked_posts(pending_posts, target_date=None):
 
 def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     pending_posts = list(editorial_queue(pending_posts))
+    hidden_ids = hidden_pending_review_ids(pending_posts)
+    hidden_review_ids = json.dumps(sorted(hidden_ids), ensure_ascii=False)
     embedded_posts = json.dumps(pending_posts, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     review_today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     today_key = review_today.isoformat()
     month_options = json.dumps(sorted({
         post.get("date", "")[:7] for post in pending_posts
-        if post.get("date") and post.get("lang") == lang_filter
+        if post.get("date") and post.get("lang") == lang_filter and post.get("id") not in hidden_ids
         and str(post.get("date") or "") >= today_key
         and (post.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION
              or str(post.get("status", "pending")).lower() in {"approved", "published", "skip"})
     }))
-    upcoming_posts = [post for post in pending_posts if post.get("lang") == lang_filter
+    upcoming_posts = [post for post in pending_posts if post.get("lang") == lang_filter and post.get("id") not in hidden_ids
                       and str(post.get("date") or "") >= today_key
                       and (post.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION
                            or str(post.get("status", "pending")).lower() in {"approved", "published", "skip"})]
@@ -3990,6 +4014,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
     <script>
         const posts = @@POSTS@@;
+        const hiddenReviewIds = new Set(@@HIDDEN_REVIEW_IDS@@);
         const monthOptions = @@MONTHS@@;
         const initialFocusMonth = @@FOCUS_MONTH@@;
         const reviewToday = (() => {
@@ -4094,6 +4119,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
 
         function matchesFilters(post, option) {
+            if (hiddenReviewIds.has(post.id)) return false;
             if ((post.lang || "") !== fixedLang) return false;
             const status = post.status || "pending";
             if (String(post.date || "") < reviewToday) return false;
@@ -4153,6 +4179,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             const counts = { total: 0, open: 0, approved: 0, published: 0, refresh: 0 };
             const byDate = new Map();
             posts.forEach(post => {
+                if (hiddenReviewIds.has(post.id)) return;
                 if ((post.lang || "") !== fixedLang) return;
                 const st = post.status || "pending";
                 if (String(post.date || "") < reviewToday) return;
@@ -4880,6 +4907,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 """
     html = (
         html.replace("@@POSTS@@", embedded_posts)
+        .replace("@@HIDDEN_REVIEW_IDS@@", hidden_review_ids)
         .replace("@@MONTHS@@", month_options)
         .replace("@@PIPELINE_VERSION@@", EDITORIAL_PIPELINE_VERSION)
         .replace("@@FOCUS_MONTH@@", json.dumps(initial_focus_month))
