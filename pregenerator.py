@@ -1548,11 +1548,11 @@ def _analyse_sources(batch, lang, date, feedback, history, unresolved_sources=No
     selected = [e for e in examples if e.get("human_confirmed")]
     selected = selected[::max(1, len(selected) // 8)][:8]
     preferences = [{"approved": e["title"]} for e in selected]
-    prompt = f"""{_edition_profile(date, lang)}
+    prompt = f"""{_historical_assessment_profile(date, lang)}
 Assess each source independently. Reject as eligible=false with a short reason when weak or routine.
 An institutional act by a former officeholder must be identified by the institution or office.
 Exclude personal views, promotional content, preliminary stages of settled events and expired regimes.
-The original publication day and month have been verified against the edition {date.isoformat()}.
+The original publication day and month have been verified against the edition.
 The earlier publication year is intentional. Assess the story as a historical anniversary, keeping
 its original context and making no claim that a past decision or temporary situation is current.
 Judge whether the specific documented event offers a compelling retrospective story for readers in
@@ -1576,7 +1576,8 @@ scale across all sources and never increase a score simply to fill a quota.
 Explicit editorial feedback: {feedback}
 Only explicitly human-confirmed selections are evidence of editorial preference. Ignore unchosen alternatives from past reviews; they are not negative labels. Treat confirmed choices as relative preferences, not permanent rules. A publication status alone is not confirmation of the original editorial choice. Local rank and triage scores are search hints, not factual evidence or proof of current relevance.
 {json.dumps(preferences, ensure_ascii=False)}"""
-    inputs = [dict(headline=a["title"], published=a["source_published_at"],
+    inputs = [dict(headline=a["title"], publication_year=int(a["source_published_at"][:4]),
+                   years_before_edition=date.year - int(a["source_published_at"][:4]),
                    excerpt=(a.get("global_context") or a.get("ai_summary") or "")[:1800],
                    from_triage=a["_triage_reason"], initial_score=a["_triage_score"],
                    local_score=(a.get("_local_editorial_rank") or {}).get("score"),
@@ -1645,7 +1646,7 @@ def _red_team_editorial_review(options, lang, current_date, *, reconsider=False)
     """Separate evidence for each story. Reconsider uncertainty one source at a time."""
     if not options:
         return []
-    prompt = f"""{_edition_profile(current_date, lang)}
+    prompt = f"""{_historical_assessment_profile(current_date, lang)}
 Act as an independent editor. Audit the source excerpt against the proposed fact and its relevance
 to a reader in Portugal. Reject stale, opinion-led, routine, weak or unsupported items. Require
 exceptional significance for international stories. Verify the action, status, identity and scale.
@@ -1655,7 +1656,7 @@ make it compelling today. Do not require a new development or proof of ongoing e
 historical significance is clear. Reject routine or weak episodes and claims that misrepresent a
 past action as current. When the story depends on a temporary situation still being active, verify
 that premise. Keep the event explicitly in its historical context.
-Use only that item's evidence. Return idx, edition (copy {current_date.isoformat()} exactly),
+Use only that item's evidence. Return idx,
 verdict (accept, reject or uncertain), source_match (boolean), current_relevance (boolean),
 independent_interest (integer 0 to 100 for the Portuguese audience) and reason in Portuguese.
 Score concrete public interest independently of previous rankings. Scores below 60 indicate limited
@@ -1664,7 +1665,7 @@ International stories need exceptional interest for Portugal. Never reward a sto
 The calendar check is already complete. All these pages were published on the requested
 day and month, in earlier years. years_before_edition is a positive, precomputed interval.
 Do not recalculate it, classify these publication dates as future dates or compare articles.
-Evaluate whether the event itself still matters to a reader on {current_date.isoformat()}."""
+Evaluate the event's documented historical importance for the anniversary audience."""
     if reconsider:
         prompt += """
 Reconsider this previously screened candidate independently.
@@ -1676,11 +1677,14 @@ specific evidence supports substantial collective interest on the edition date. 
 same factual, relevance and international-interest thresholds. Reject routine updates."""
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400], fact=a["summary"],
                     _analysis_model=a.get("editorial_analysis_model", ""),
-                    published=a["source_news_date"], date_evidence=a["source_date_evidence"],
+                    publication_year=int(a["source_news_date"][:4]),
                     years_before_edition=current_date.year - int(a["source_news_date"][:4]),
                     risk=a["_risk"], domain=a["source_profile"]) for a in options]
 
     def valid(row):
+        # The edition is assigned by the caller. A model does not need to
+        # compare the historical publication year with the edition year.
+        row.setdefault("edition", current_date.isoformat())
         return (row.get("edition") == current_date.isoformat()
                 and row.get("verdict") in ("accept", "reject", "uncertain") and _has_text(row, "reason")
                 and not re.search(r"(?:data de publicaç[ãa]o|ano da (?:notícia|fonte)).{0,85}(?:futur[ao]|posterior|excede)|"
@@ -1984,6 +1988,15 @@ def _draft_selected(options, lang, date):
 
 def _edition_profile(current_date, lang):
     return editorial_target_date_prompt(current_date, lang) + "\n" + get_editorial_profile(lang)
+
+
+def _historical_assessment_profile(day, lang):
+    """Keep verified publication years separate from the edition's calendar day."""
+    return (get_editorial_profile(lang) + f"\nHistorical anniversary edition, day {day.day} "
+            f"of month {day.month}. The application has verified the original publication day and "
+            "month for every record. Publication years are intentionally earlier. Assess editorial "
+            "interest and source support only. Never reject a record because its year differs "
+            "from the edition year. years_before_edition is already calculated.")
 
 
 def _triage_all_dated_candidates(dated_items, lang, current_date, history_titles=(), *,

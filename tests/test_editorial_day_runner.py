@@ -1,5 +1,6 @@
 import json
 import sys
+from datetime import date
 from types import SimpleNamespace
 
 import editorial_runtime
@@ -116,3 +117,36 @@ def test_forced_regeneration_recovers_without_overwriting_existing_queue(tmp_pat
     assert generate_editorial_day.main() == 0
     assert seen == [False, False]
     assert "regenerate_pending" not in json.loads(state_path.read_text(encoding="utf-8"))
+
+
+def test_historical_assessment_does_not_confuse_publication_and_edition_year(monkeypatch):
+    day = date(2026, 12, 17)
+    article = {"title": "Decisão documentada", "source_published_at": "2017-12-17",
+               "_triage_reason": "Interesse", "_triage_score": 4}
+
+    def analyse(pool, stage, target, lang, prompt, records, valid, size, **kwargs):
+        assert "2026-12-17" not in prompt
+        assert records[0]["publication_year"] == 2017
+        assert records[0]["years_before_edition"] == 9
+        assert "published" not in records[0]
+        return []
+
+    monkeypatch.setattr(pregenerator, "decisions", analyse)
+    assert pregenerator._analyse_sources([article], "pt", day, "", []) == []
+
+    option = dict(_source_headline="Decisão documentada", _source_context="Fonte", summary="Facto",
+                  source_news_date="2017-12-17", source_date_evidence="meta:pubdate",
+                  _risk="", source_profile="example.org", editorial_tier="high",
+                  audience_scope="portugal", audience_interest_score=80)
+
+    def audit(pool, stage, target, lang, prompt, records, valid, size, **kwargs):
+        assert "2026-12-17" not in prompt
+        assert records[0]["publication_year"] == 2017
+        row = dict(verdict="accept", source_match=True, current_relevance=True,
+                   independent_interest=80, reason="Interesse concreto.")
+        assert valid(row)
+        assert row["edition"] == "2026-12-17"
+        return []
+
+    monkeypatch.setattr(pregenerator, "decisions", audit)
+    assert pregenerator._red_team_editorial_review([option], "pt", day) == []
