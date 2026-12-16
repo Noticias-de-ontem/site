@@ -165,7 +165,8 @@ def lead_photos(raw, url, stamp):
     return photos[:3]
 
 
-def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024):
+def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024,
+                    reject_later_updates=False):
     if not raw or not re.fullmatch(r"\d{14}", stamp):
         return None
     data = raw[:max_bytes]
@@ -204,6 +205,19 @@ def extract_article(raw, url, stamp, domain="", *, max_bytes=2 * 1024 * 1024):
             if key in PUBLICATION_FIELDS:
                 dates.append((value, "meta:" + key))
     structured = list(_articles(doc, belongs))
+    if reject_later_updates:
+        # A live publisher page may have changed since the indexed capture.
+        # Reject explicit later updates before using its text as historical evidence.
+        modified_fields = {"article:modified_time", "og:updated_time", "datemodified",
+                           "dc.date.modified", "lastmodified", "dateupdated"}
+        modified = [a.get("dateModified") for a in structured]
+        for node in doc.xpath("//meta[@content] | //time[@datetime]"):
+            key = (node.get("property") or node.get("name") or node.get("itemprop") or "").lower()
+            if belongs(node) and key in modified_fields:
+                modified.append(node.get("content") or node.get("datetime"))
+        capture_day = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}"
+        if any(day > capture_day for value in modified if (day := iso_day(value))):
+            return None
     dates.extend((a.get("datePublished"), "jsonld:datePublished") for a in structured)
     byline_evidence = []
     printed = _print_article(doc, url)

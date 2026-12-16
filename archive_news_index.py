@@ -45,7 +45,7 @@ def retry_time(outcome):
 # No model decisions, feedback, generated copy or edition-specific flags.
 _SOURCE_FIELDS = (
     "url", "source_url", "global_context", "archive_capture_at", "source_url_date",
-    "source_profile", "domain", "source_platform", "publication_evidence", "byline_evidence",
+    "source_profile", "domain", "source_platform", "source_access_method", "publication_evidence", "byline_evidence",
 )
 
 

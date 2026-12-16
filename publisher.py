@@ -19,7 +19,7 @@ from archive_news_index import (ArchiveNewsIndex, INDEX_DATE_PROVENANCE, canonic
                                 retry_time, verified_index_date)
 from archive_page import extract_article, iso_day
 from archive_routes import date_hint, indexed_captures, other_captures
-from build_arquivo_cdxj_index import NEWS_DOMAIN_HOST_ALIASES
+from build_arquivo_cdxj_index import NEWS_DOMAINS, NEWS_DOMAIN_HOST_ALIASES
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -915,6 +915,44 @@ def infer_category_from_text(text, lang):
 
 
 
+def fetch_publisher_page(art):
+    """Read an original article when archive replay is unavailable."""
+    from lxml.etree import ParserError
+    from urllib.parse import urlsplit, urlunsplit
+
+    url, stamp = art["url"], art["timestamp"]
+    try:
+        parts = urlsplit(url)
+        allowed = _article_domain(url, [{"domain": domain} for domain in NEWS_DOMAINS])
+        if (parts.scheme not in ("http", "https") or not allowed or parts.username or parts.password
+                or parts.port not in (None, 443 if parts.scheme == "https" else 80)):
+            return None, "publisher_not_allowed"
+        # Use HTTPS and do not follow redirects to unrelated hosts.
+        original = urlunsplit(("https", parts.hostname, parts.path, parts.query, ""))
+        with requests.get(original, timeout=(4, 8), stream=True, allow_redirects=False,
+                          headers={"User-Agent": "NoticiasDeOntem/1.0 (article verification)"}) as response:
+            if response.status_code != 200:
+                return None, f"http_{response.status_code}"
+            if "html" not in response.headers.get("Content-Type", "").lower():
+                return None, "publisher_unavailable"
+            chunks, length = [], 0
+            for chunk in response.iter_content(chunk_size=65536):
+                length += len(chunk)
+                if length > ARQUIVO_REPLAY_HTML_MAX_BYTES:
+                    return None, "publisher_too_large"
+                chunks.append(chunk)
+        page = extract_article(b"".join(chunks), original, stamp, allowed,
+                               max_bytes=ARQUIVO_REPLAY_HTML_MAX_BYTES, reject_later_updates=True)
+        if not page or not page.get("source_published_at") or not page.get("publication_evidence"):
+            return None, "publisher_unverified"
+        page.update(source_url=original, source_access_method="publisher")
+        return ArchiveNewsIndex.describe(page), ""
+    except (requests.RequestException, OSError) as exc:
+        return None, type(exc).__name__
+    except (ValueError, UnicodeError, ParserError):
+        return None, "publisher_unavailable"
+
+
 def fetch_archive_page(art):
     from lxml.etree import ParserError
 
@@ -922,14 +960,55 @@ def fetch_archive_page(art):
     try:
         response = cached_get(f"https://arquivo.pt/noFrame/replay/{stamp}/{url}", timeout=6)
         if response.status_code != 200:
+            fallback, _ = fetch_publisher_page(art)
+            if fallback:
+                fallback["_archive_replay_failure"] = f"http_{response.status_code}"
+                return fallback, ""
             return None, f"http_{response.status_code}"
         page = extract_article(response.content, url, stamp, art["domain"],
                                max_bytes=ARQUIVO_REPLAY_HTML_MAX_BYTES)
         if not page:
             return None, "no_article"
         return ArchiveNewsIndex.describe(page), ""
-    except (requests.RequestException, ValueError, UnicodeError, OSError, ParserError) as exc:
+    except (requests.RequestException, OSError) as exc:
+        fallback, _ = fetch_publisher_page(art)
+        if fallback:
+            fallback["_archive_replay_failure"] = type(exc).__name__
+            return fallback, ""
         return None, type(exc).__name__
+    except (ValueError, UnicodeError, ParserError) as exc:
+        return None, type(exc).__name__
+
+
+def archive_replay_fetcher():
+    """Avoid repeatedly contacting an unavailable archive during one discovery."""
+    import threading
+
+    lock = threading.Lock()
+    failures = 0
+    bypass = False
+
+    def fetch(art):
+        nonlocal failures, bypass
+        with lock:
+            use_publisher = bypass
+        if use_publisher:
+            return fetch_publisher_page(art)
+        page, outcome = fetch_archive_page(art)
+        failure = (page or {}).get("_archive_replay_failure") or outcome
+        unavailable = failure in {
+            "ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "SSLError",
+            "ProxyError", "ChunkedEncodingError", "http_408", "http_429",
+            "http_500", "http_502", "http_503", "http_504",
+        }
+        with lock:
+            failures = failures + 1 if unavailable else 0
+            if failures >= 6 and not bypass:
+                bypass = True
+                print("[Arquivo.pt] Replay indisponível. A verificar as páginas originais dos jornais.", flush=True)
+        return page, outcome
+
+    return fetch
 
 
 def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None, force_online=False):
@@ -1341,7 +1420,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     from itertools import chain
     yield from _replay_waves(
         chain(ordered, remote_candidates()), known, metadata_index,
-        fetch_archive_page, month, day, max_items, known_already_yielded=True
+        archive_replay_fetcher(), month, day, max_items, known_already_yielded=True
     )
 
 

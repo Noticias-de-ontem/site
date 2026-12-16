@@ -1,7 +1,7 @@
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import publisher as p
 
@@ -15,6 +15,53 @@ class _EmptyMetadataIndex:
 
 
 class ArchiveSearchRecoveryTests(unittest.TestCase):
+    def test_publisher_fallback_requires_a_verified_original_article(self):
+        article = {"url": "http://www.publico.pt/noticia/arquivo", "timestamp": "20161216120000",
+                   "domain": "publico.pt"}
+        html = b"""<html><head><meta property="article:published_time" content="2015-12-16"></head>
+        <body><article><h1>Parliament announces a new national measure</h1>
+        <p>The parliament adopted a national measure affecting access to public services.</p>
+        </article></body></html>"""
+        response = MagicMock(status_code=200, headers={"Content-Type": "text/html"})
+        response.__enter__.return_value = response
+        response.iter_content.return_value = [html]
+        with patch.object(p.requests, "get", return_value=response) as get:
+            page, error = p.fetch_publisher_page(article)
+            self.assertEqual(error, "")
+            self.assertEqual(page["source_published_at"], "2015-12-16")
+            self.assertEqual(page["source_url"], "https://www.publico.pt/noticia/arquivo")
+            self.assertEqual(page["source_access_method"], "publisher")
+            self.assertFalse(get.call_args.kwargs["allow_redirects"])
+        with patch.object(p.requests, "get") as get:
+            self.assertIsNone(p.fetch_publisher_page(dict(article, url="http://127.0.0.1/private"))[0])
+            self.assertIsNone(p.fetch_publisher_page(dict(article, url="https://publico.pt.evil.example/a"))[0])
+            get.assert_not_called()
+        response.status_code = 302
+        with patch.object(p.requests, "get", return_value=response):
+            self.assertIsNone(p.fetch_publisher_page(article)[0])
+        response.status_code = 200
+        response.iter_content.return_value = [html.replace(
+            b"</head>", b'<meta property="article:modified_time" content="2020-01-01"></head>')]
+        with patch.object(p.requests, "get", return_value=response):
+            self.assertIsNone(p.fetch_publisher_page(article)[0])
+
+    def test_archive_outage_uses_publisher_without_fabricating_replay(self):
+        article = {"url": "https://www.publico.pt/noticia/arquivo", "timestamp": "20161216120000"}
+        fallback = {"source_url": article["url"], "source_access_method": "publisher"}
+        with patch.object(p, "cached_get", side_effect=p.requests.ConnectionError), \
+             patch.object(p, "fetch_publisher_page", return_value=(fallback, "")):
+            self.assertEqual(p.fetch_archive_page(article), (fallback, ""))
+
+    def test_replay_circuit_switches_to_publishers_after_network_failures(self):
+        fetch = p.archive_replay_fetcher()
+        with patch.object(p, "fetch_archive_page", return_value=(None, "ConnectionError")) as archive, \
+             patch.object(p, "fetch_publisher_page", return_value=({"title": "Original"}, "")) as publisher:
+            for _ in range(6):
+                fetch({})
+            self.assertEqual(fetch({}), ({"title": "Original"}, ""))
+            self.assertEqual(archive.call_count, 6)
+            publisher.assert_called_once()
+
     def test_verified_records_are_yielded_before_live_discovery(self):
         record = {"url": "https://example.org/article", "archive_capture_at": "20161216120000",
                   "year": "2015"}
