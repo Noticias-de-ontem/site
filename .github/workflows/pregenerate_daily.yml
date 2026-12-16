@@ -87,9 +87,10 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET: MaNmAxImO/arquivo-pt-news-index
-        run: >-
-          python archive_semantic_index.py --root arquivo_cdxj
-          --dataset "$HF_DATASET" --restore-dataset --skip-embeddings
+        run: |
+          target="${{ steps.date.outputs.value }}"
+          python archive_semantic_index.py --root arquivo_cdxj \
+            --dataset "$HF_DATASET" --restore-dataset --restore-day "${target:5:5}" --skip-embeddings
 
       - name: Verify the restored edition index
         id: verify

@@ -557,19 +557,24 @@ def upload_partitions(root, *, dataset=DATASET_DEFAULT, token=None, only_day=Non
     return len(additions)
 
 
-def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None):
+def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None, calendar_day=None):
     """Restore factual rows and any stored vectors from the public Parquet shards."""
     import duckdb
     from huggingface_hub import snapshot_download
     from archive_news_index import (ArchiveNewsIndex, INDEX_DATE_PROVENANCE, SCHEMA_VERSION,
                                     verified_index_date)
 
+    if calendar_day is not None:
+        if not re.fullmatch(r"\d{2}-\d{2}", calendar_day):
+            raise ValueError("O dia do calendário deve usar MM-DD.")
+        datetime.strptime("2000-" + calendar_day, "%Y-%m-%d")
+    pattern = f"articles/calendar_day={calendar_day}/year=*.parquet" if calendar_day else "articles/calendar_day=*/year=*.parquet"
     token = _read_dataset_token(token)
     snapshot = Path(snapshot_download(
         repo_id=dataset, repo_type="dataset", token=token,
-        allow_patterns=["articles/calendar_day=*/year=*.parquet"], max_workers=8,
+        allow_patterns=[pattern], max_workers=8,
     ))
-    files = sorted(snapshot.glob("articles/calendar_day=*/year=*.parquet"))
+    files = sorted(snapshot.glob(pattern))
     if not files:
         raise FileNotFoundError(f"O dataset {dataset} ainda não contém partições articles/*.parquet.")
     root = Path(root)
@@ -660,13 +665,14 @@ def main():
     parser.add_argument("--query-day", help="Restringir a consulta a notícias publicadas em MM-DD.")
     parser.add_argument("--top-k", type=int, default=20)
     parser.add_argument("--restore-dataset", action="store_true", help="Restaurar artigos e embeddings do dataset HF.")
+    parser.add_argument("--restore-day", help="Restringir a restauração às partições de publicação MM-DD.")
     parser.add_argument("--upload", action="store_true", help="Criar/atualizar o dataset HF público.")
     parser.add_argument("--upload-since", help="Enviar apenas partições com vetores atualizados desde este ISO UTC.")
     parser.add_argument("--dataset", default=DATASET_DEFAULT)
     parser.add_argument("--skip-embeddings", action="store_true")
     args = parser.parse_args()
     if args.restore_dataset:
-        restore_dataset(args.root, dataset=args.dataset)
+        restore_dataset(args.root, dataset=args.dataset, calendar_day=args.restore_day)
     if args.download_model:
         download_model(args.root)
     if not args.skip_embeddings:

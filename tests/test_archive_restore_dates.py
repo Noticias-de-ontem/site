@@ -31,6 +31,8 @@ class ArchiveRestoreDateTests(unittest.TestCase):
             snapshot = root / "snapshot"
             shard = snapshot / "articles" / "calendar_day=12-16" / "year=2015.parquet"
             shard.parent.mkdir(parents=True)
+            other_shard = snapshot / "articles" / "calendar_day=12-17" / "year=2015.parquet"
+            other_shard.parent.mkdir(parents=True)
             with duckdb.connect(":memory:") as db:
                 db.execute("""CREATE TABLE facts (
                     article_key VARCHAR, canonical_url VARCHAR, archive_capture_at VARCHAR,
@@ -43,12 +45,27 @@ class ArchiveRestoreDateTests(unittest.TestCase):
                      "time:published", "Notícia inválida", "Resumo."),
                 ])
                 db.execute("COPY facts TO '" + str(shard).replace("'", "''") + "' (FORMAT PARQUET)")
+                db.execute("COPY facts TO '" + str(other_shard).replace("'", "''") + "' (FORMAT PARQUET)")
             restored_root = root / "restored"
             restored_root.mkdir()
-            with patch.object(huggingface_hub, "snapshot_download", return_value=str(snapshot)), \
+            with patch.object(huggingface_hub, "snapshot_download", return_value=str(snapshot)) as download, \
                  patch("archive_semantic_index._read_dataset_token", return_value=None):
-                self.assertEqual(restore_dataset(restored_root), 1)
+                self.assertEqual(restore_dataset(restored_root, calendar_day="12-16"), 1)
+            self.assertEqual(download.call_args.kwargs["allow_patterns"],
+                             ["articles/calendar_day=12-16/year=*.parquet"])
             row, = ArchiveNewsIndex(restored_root / INDEX_DB).for_day(12, 16)
             self.assertEqual(row["source_date_verification"], INDEX_DATE_PROVENANCE)
             row["source_origin"] = "arquivo.pt"
             self.assertEqual(_source_publication_date_matches(row, date(2026, 12, 16)), "2015-12-16")
+
+    def test_restore_rejects_invalid_calendar_days_before_download(self):
+        try:
+            import duckdb
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Parquet dependencies are not installed")
+        for day in ("../*", "02-30", "12-1"):
+            with patch.object(huggingface_hub, "snapshot_download") as download:
+                with self.assertRaises(ValueError):
+                    restore_dataset(".", calendar_day=day)
+                download.assert_not_called()
