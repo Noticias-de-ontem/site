@@ -36,7 +36,9 @@ def test_context_batches_resume_without_repeating_completed_requests(tmp_path):
     assert runner.calls == 3
 
 
-def test_context_batches_repair_invalid_schema_and_accept_explicit_items(tmp_path):
+@pytest.mark.parametrize("response", ['{"items":[{"pool_index":0,"current_index":0}]}',
+                                      '[{"pool_index":0,"current_index":0}]'])
+def test_context_batches_repair_invalid_schema_and_accept_explicit_items(tmp_path, response):
     class Runtime:
         state = {"events": []}
         calls = 0
@@ -46,7 +48,7 @@ def test_context_batches_repair_invalid_schema_and_accept_explicit_items(tmp_pat
             self.state["events"].append({"model": "gemini:test"})
             if self.calls == 1:
                 return '{"matches":null}'
-            return '{"items":[{"pool_index":0,"current_index":0}]}'
+            return response
 
     runner = Runtime()
     with chdir(tmp_path), patch("editorial_runtime.get_runtime", return_value=runner):

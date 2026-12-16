@@ -2818,6 +2818,8 @@ def _contextual_match_batches(date_obj, instruction, pool_payload, article_paylo
     from editorial_runtime import get_runtime, ProviderFailure
 
     def normalize_matches(payload):
+        if isinstance(payload, list):
+            payload = {"matches": payload}
         if not isinstance(payload, dict):
             return None
         for key in ("matches", "items", "suggestions", "correspondences"):
