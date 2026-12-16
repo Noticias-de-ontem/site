@@ -1,0 +1,23 @@
+from scripts.merge_editorial_state import merge_budget, merge_state
+
+
+def test_budget_preserves_concurrent_usage_and_longest_cooldown():
+    base = {"budget_day": "2026-12-16", "requests": 5, "providers": {}}
+    current = {"budget_day": "2026-12-16", "requests": 8,
+               "providers": {"gemini": {"next_at": 30}}}
+    generated = {"budget_day": "2026-12-16", "requests": 12,
+                 "providers": {"gemini": {"next_at": 20, "retry_at": 50, "last_kind": "rate_limit"}}}
+    merged = merge_budget(base, current, generated)
+    assert merged["requests"] == 15
+    assert merged["providers"]["gemini"] == {"next_at": 30, "retry_at": 50, "last_kind": "rate_limit"}
+
+
+def test_budget_does_not_restore_yesterday():
+    current = {"budget_day": "2026-12-17", "requests": 2}
+    assert merge_budget({}, current, {"budget_day": "2026-12-16", "requests": 30}) == current
+
+
+def test_failed_retry_cannot_overwrite_ready_edition():
+    ready = {"status": "ready"}
+    assert merge_state({}, ready, {"status": "recovery_pending"}) == ready
+    assert merge_state({}, {"status": "recovery_pending"}, ready) == ready

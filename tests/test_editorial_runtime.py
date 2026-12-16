@@ -219,3 +219,20 @@ def test_invalid_model_request_can_fall_back_and_json_is_repaired(tmp_path, monk
 
     assert '"items"' in runner.request("analysis", "prompt", Pool(), send)
     assert [event["result"] for event in runner.state["events"]] == ["invalid_request", "ok"]
+
+
+def test_proofreading_can_use_nvidia_when_gemini_is_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "proofread", ["gemini:first"])
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", ["nvidia:second"])
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(provider)
+        if provider == "nvidia":
+            raise runtime.ProviderFailure("temporary")
+        return "{}"
+
+    assert runner.request("proofread", "prompt", Pool(), send) == "{}"
+    assert calls == ["nvidia", "gemini"]

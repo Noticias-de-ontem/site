@@ -115,7 +115,14 @@ class EditorialRuntime:
 
         # Use another available provider during long cooldowns. Independent
         # reviews still prefer a provider different from the analysis provider.
-        models = sorted(CONFIG["models"][role], key=lambda entry: (
+        entries = list(CONFIG["models"][role])
+        if role == "proofread":
+            # A second provider can complete copy checks when Gemini is busy.
+            # Reuse the configured audit model without invalidating cached
+            # editorial judgements when only provider fallback changes.
+            entries = [entry for entry in CONFIG["models"]["audit"]
+                       if entry.startswith("nvidia:")] + entries
+        models = sorted(dict.fromkeys(entries), key=lambda entry: (
             entry.split(":", 1)[0] in avoid_providers,
             wait_for(entry) > 15,
             wait_for(entry) if wait_for(entry) > 15 else 0,

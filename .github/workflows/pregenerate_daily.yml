@@ -229,21 +229,31 @@ jobs:
             git restore --worktree -- .
             git fetch origin "$GITHUB_REF_NAME"
             if ! git rebase "origin/$GITHUB_REF_NAME"; then
-              conflicts="$(git diff --name-only --diff-filter=U)"
-              if [[ "$conflicts" != "pending_posts.json" ]]; then
+              resolved=true
+              while IFS= read -r conflict; do
+                case "$conflict" in
+                  pending_posts.json) kind=queue ;;
+                  editorial_runs/provider_budget.json) kind=budget ;;
+                  editorial_runs/????-??-??.json) kind=state ;;
+                  *) resolved=false; break ;;
+                esac
+                git show ":1:$conflict" > "$RUNNER_TEMP/merge-base.json" 2>/dev/null || printf '{}' > "$RUNNER_TEMP/merge-base.json"
+                git show ":2:$conflict" > "$RUNNER_TEMP/merge-current.json"
+                git show ":3:$conflict" > "$RUNNER_TEMP/merge-generated.json"
+                if [[ "$kind" == queue ]]; then
+                  python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/merge-base.json" \
+                    --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                else
+                  python scripts/merge_editorial_state.py --kind "$kind" --base "$RUNNER_TEMP/merge-base.json" \
+                    --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                fi
+                git add -- "$conflict"
+              done < <(git diff --name-only --diff-filter=U)
+              if [[ "$resolved" != true ]]; then
                 git rebase --abort 2>/dev/null || true
                 sleep 3
                 continue
               fi
-              git show :1:pending_posts.json > "$RUNNER_TEMP/queue-base.json"
-              git show :2:pending_posts.json > "$RUNNER_TEMP/queue-current.json"
-              git show :3:pending_posts.json > "$RUNNER_TEMP/queue-generated.json"
-              python scripts/merge_pending_posts.py \
-                --base "$RUNNER_TEMP/queue-base.json" \
-                --current "$RUNNER_TEMP/queue-current.json" \
-                --generated "$RUNNER_TEMP/queue-generated.json" \
-                --output pending_posts.json
-              git add pending_posts.json
               if ! GIT_EDITOR=true git rebase --continue; then
                 git rebase --abort 2>/dev/null || true
                 sleep 3

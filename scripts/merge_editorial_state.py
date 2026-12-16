@@ -1,0 +1,53 @@
+"""Merge editorial runtime state when two workflow commits overlap."""
+
+import argparse
+import json
+from copy import deepcopy
+from pathlib import Path
+
+
+def merge_budget(base, current, generated):
+    """Keep both runs' usage and the longest provider cooldowns."""
+    day = max(current.get("budget_day", ""), generated.get("budget_day", ""))
+    if not day:
+        return deepcopy(current or generated)
+    current_day = current.get("budget_day") == day
+    generated_day = generated.get("budget_day") == day
+    if not generated_day:
+        return deepcopy(current)
+    if not current_day:
+        return deepcopy(generated)
+    baseline = int(base.get("requests", 0)) if base.get("budget_day") == day else 0
+    result = deepcopy(current)
+    result["requests"] = int(current.get("requests", 0)) + max(0, int(generated.get("requests", 0)) - baseline)
+    providers = result.setdefault("providers", {})
+    for key, entry in generated.get("providers", {}).items():
+        saved = providers.setdefault(key, {})
+        for field in ("next_at", "retry_at"):
+            if entry.get(field, 0) > saved.get(field, 0):
+                saved[field] = entry[field]
+                if field == "retry_at" and "last_kind" in entry:
+                    saved["last_kind"] = entry["last_kind"]
+    return result
+
+
+def merge_state(base, current, generated):
+    """Protect a completed edition from a stale failed attempt."""
+    if generated == base or (current.get("status") == "ready" and generated.get("status") != "ready"):
+        return deepcopy(current)
+    return deepcopy(generated or current)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kind", choices=("budget", "state"), required=True)
+    for name in ("base", "current", "generated", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    args = parser.parse_args()
+    values = [json.loads(path.read_text(encoding="utf-8")) for path in (args.base, args.current, args.generated)]
+    merged = (merge_budget if args.kind == "budget" else merge_state)(*values)
+    args.output.write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
