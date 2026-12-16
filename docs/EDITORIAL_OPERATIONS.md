@@ -50,6 +50,13 @@ novas avaliações.
 
 O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execução agendada corre na branch predefinida do repositório. Na branch `teste` pode ser executada manualmente com a data pretendida. A execução manual não publica nas redes sociais.
 
+As sugestões condicionais pesquisam o catálogo global e cruzam os resultados
+com títulos atuais de fontes públicas. Uma ordenação local identifica pares
+específicos para análise em pequenos lotes. Uma segunda revisão verifica a
+ligação documental antes de apresentar até três sugestões. O contexto recente
+é guardado durante seis horas para permitir retomar a mesma edição. Uma
+atualização explícita do contexto ignora essa cópia.
+
 ## Processo
 
 1. Restaura o índice verificado do Hugging Face. Uma falha interrompe a geração e regista a data em `editorial_runs/`.

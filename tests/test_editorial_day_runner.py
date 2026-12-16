@@ -16,7 +16,7 @@ def setup_runner(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["generate", "--date", "2026-12-15"])
     monkeypatch.setattr(generate_editorial_day.time, "sleep", lambda _: None)
     monkeypatch.setattr(editorial_runtime, "get_runtime",
-                        lambda day: SimpleNamespace(state={"requests": 0, "events": []}, save=lambda: None))
+                        lambda day: SimpleNamespace(state={"requests": 0, "events": []}, shared={}, save=lambda: None))
 
 
 def test_incomplete_generation_keeps_queue_untouched(tmp_path, monkeypatch):
@@ -75,7 +75,7 @@ def test_incomplete_discovery_with_successful_api_calls_runs_only_once(tmp_path,
     setup_runner(tmp_path, monkeypatch)
     monkeypatch.setattr(editorial_runtime, "get_runtime",
                         lambda day: SimpleNamespace(state={"requests": 5, "events": [{"result": "ok"}]},
-                                                    save=lambda: None))
+                                                    shared={}, save=lambda: None))
     calls = []
     monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", lambda *a, **k: calls.append(1))
     monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
