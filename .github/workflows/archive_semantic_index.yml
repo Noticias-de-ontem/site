@@ -40,7 +40,7 @@ jobs:
         run: python -m pip install -r requirements-archive-semantic.txt -r requirements-archive-storage.txt
 
       - name: Restore pinned E5 model cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             archive_cdxj/models/multilingual-e5-small
