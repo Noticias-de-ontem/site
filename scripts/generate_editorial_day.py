@@ -30,8 +30,9 @@ def write_json(path, value):
 
 def retry_after(state, runtime, now):
     from editorial_runtime import CONFIG
-    if (state.get("error") == "budget_exhausted"
-            and runtime.shared.get("requests", 0) >= CONFIG["max_requests_per_day"]):
+    if (state.get("error") == "budget_exhausted" and (
+            runtime.shared.get("requests", 0) >= CONFIG["max_requests_per_day"]
+            or runtime.shared.get("gemma_requests", 0) >= CONFIG["max_gemma_requests_per_day"])):
         return (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
     delay = max(3600, min(86400, float(state.get("retry_seconds", 0) or 0)))
     return now + timedelta(seconds=delay)

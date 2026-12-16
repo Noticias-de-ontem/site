@@ -5,12 +5,14 @@ import os
 import re
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
 
 CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
+GEMMA_MODEL = "gemma-4-26b-a4b-it"
 
 
 class ProviderFailure(RuntimeError):
@@ -60,7 +62,16 @@ def gemini_generation_config(model, max_tokens):
     config = {"responseMimeType": "application/json", "maxOutputTokens": max_tokens}
     if model == "gemini-4-hydrogen":
         config["thinkingConfig"] = {"thinkingLevel": "LOW"}
+    elif model == GEMMA_MODEL:
+        config["thinkingConfig"] = {"thinkingLevel": "MINIMAL"}
     return config
+
+
+def gemini_daily_reset_seconds(now):
+    """Google API daily quotas reset at midnight Pacific time."""
+    local = datetime.fromtimestamp(now, ZoneInfo("America/Los_Angeles"))
+    reset = (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(1, reset.timestamp() - now)
 
 
 class EditorialRuntime:
@@ -90,7 +101,7 @@ class EditorialRuntime:
             # Recover earlier editions when upgrading from per-edition state
             # or when the shared budget is first created.
             requests, providers = 0, dict(self.shared.get("providers", {}))
-            cloudflare_seen = hydrogen_seen = False
+            cloudflare_seen = hydrogen_seen = gemma_seen = False
             for path in self.path.parent.glob("????-??-??.json"):
                 try:
                     prior = json.loads(path.read_text(encoding="utf-8"))
@@ -101,6 +112,8 @@ class EditorialRuntime:
                                            for event in prior.get("events", []))
                     hydrogen_seen |= any(event.get("model") == "gemini:gemini-4-hydrogen"
                                          for event in prior.get("events", []))
+                    gemma_seen |= any(event.get("model") == "gemini:" + GEMMA_MODEL
+                                      for event in prior.get("events", []))
                     for key, value in prior.get("providers", {}).items():
                         saved = providers.setdefault(key, {})
                         saved["next_at"] = max(saved.get("next_at", 0), value.get("next_at", 0))
@@ -112,12 +125,14 @@ class EditorialRuntime:
                                cloudflare_requests=0,
                                gemini_hydrogen_requests=(CONFIG["max_gemini_hydrogen_requests_per_day"]
                                                          if hydrogen_seen else 0),
+                               gemma_requests=(CONFIG["max_gemma_requests_per_day"] if gemma_seen else 0),
                                cloudflare_neurons_reserved=(CONFIG["max_cloudflare_neurons_per_day"]
                                                            if cloudflare_seen else 0))
             self.shared.pop("provider_requests", None)
         self.shared.setdefault("requests", 0)
         self.shared.setdefault("cloudflare_requests", 0)
         self.shared.setdefault("gemini_hydrogen_requests", 0)
+        self.shared.setdefault("gemma_requests", 0)
         self.shared.setdefault("cloudflare_neurons_reserved", 0)
         if "provider_requests" not in self.shared:
             # Older budgets contain only a total. Use recorded events and charge
@@ -126,10 +141,10 @@ class EditorialRuntime:
             for event in self.state.get("events", []):
                 entry = str(event.get("model", ""))
                 provider = entry.split(":", 1)[0]
-                if provider in {"gemini", "nvidia"} and entry != "gemini:gemini-4-hydrogen":
+                if provider in {"gemini", "nvidia"} and entry not in {"gemini:gemini-4-hydrogen", "gemini:" + GEMMA_MODEL}:
                     counts[provider] += 1
             legacy = (self.shared["requests"] - self.shared["cloudflare_requests"]
-                      - self.shared["gemini_hydrogen_requests"])
+                      - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"])
             unknown = max(0, legacy - sum(counts.values()))
             self.shared["provider_requests"] = {p: counts[p] + unknown for p in ("gemini", "nvidia")}
         providers = self.shared.setdefault("providers", {})
@@ -193,6 +208,10 @@ class EditorialRuntime:
                 if provider == "nvidia" and os.getenv("EDITORIAL_PRODUCTION") == "1":
                     # The developer endpoint is licensed for testing and development.
                     continue
+                if provider == "gemini" and model.startswith("gemini-") and os.getenv("EDITORIAL_PRODUCTION") == "1":
+                    # These models can be billed on paid projects. Production
+                    # uses the explicitly free-only Gemma model by default.
+                    continue
                 state = self.state["providers"].setdefault(entry, {})
                 if state.get("retry_at", 0) > self.clock():
                     last = ProviderFailure(state.get("last_kind", "rate_limit"),
@@ -217,8 +236,12 @@ class EditorialRuntime:
                     if self.shared["gemini_hydrogen_requests"] >= CONFIG["max_gemini_hydrogen_requests_per_day"]:
                         last = ProviderFailure("budget_exhausted")
                         continue
+                elif provider == "gemini" and model == GEMMA_MODEL:
+                    if self.shared["gemma_requests"] >= CONFIG["max_gemma_requests_per_day"]:
+                        last = ProviderFailure("budget_exhausted")
+                        continue
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]
-                      - self.shared["gemini_hydrogen_requests"]
+                      - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"]
                       >= CONFIG["max_requests_per_day"]):
                     last = ProviderFailure("budget_exhausted")
                     continue
@@ -241,6 +264,8 @@ class EditorialRuntime:
                     self.shared["cloudflare_neurons_reserved"] += reservation
                 elif provider == "gemini" and model == "gemini-4-hydrogen":
                     self.shared["gemini_hydrogen_requests"] += 1
+                elif provider == "gemini" and model == GEMMA_MODEL:
+                    self.shared["gemma_requests"] += 1
                 else:
                     counts = self.shared["provider_requests"]
                     counts[provider] = counts.get(provider, 0) + 1
@@ -268,6 +293,9 @@ class EditorialRuntime:
                     last = ProviderFailure("invalid_json")
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600,
                          "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
+                if last.kind == "daily_quota" and provider == "gemini":
+                    delay = gemini_daily_reset_seconds(self.clock())
+                last.retry_at = max(delay, last.retry_at)
                 state["retry_at"] = self.clock() + max(delay, last.retry_at)
                 state["last_kind"] = last.kind
                 event = {"stage": stage, "model": entry, "result": last.kind}
@@ -310,7 +338,7 @@ class EditorialRuntime:
         elif provider == "gemini":
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
-            if model == "gemini-4-hydrogen":
+            if model in {"gemini-4-hydrogen", GEMMA_MODEL}:
                 timeout = max(timeout, 120)
             payload = {"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": gemini_generation_config(model, CONFIG["max_output_tokens"])}

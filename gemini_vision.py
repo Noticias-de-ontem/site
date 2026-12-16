@@ -24,7 +24,7 @@ CACHE_FILE = ROOT / "gemini_photo_cache.json"
 # Cada modelo tem quota própria na free tier (quotaId "...PerModel"): quando
 # um esgota (dia) ou falha (404), passa ao seguinte; aliases como
 # "gemini-flash-latest" apontam para o mesmo modelo e não trazem quota nova.
-from editorial_runtime import CONFIG, gemini_generation_config
+from editorial_runtime import CONFIG, GEMMA_MODEL, gemini_generation_config
 DEFAULT_MODELS = [entry.split(":", 1)[1] for entry in CONFIG["models"]["vision"]]
 
 ANALYSIS_MAX_EDGE = 832
@@ -92,6 +92,8 @@ def _active_models():
     models = list(DEFAULT_MODELS)
     if configured:
         models = [configured] + [m for m in models if m != configured]
+    if os.getenv("EDITORIAL_PRODUCTION") == "1":
+        models = [m for m in models if m == GEMMA_MODEL]
     return models
 
 
@@ -200,7 +202,7 @@ def _call_model(model, key, inline, prompt_text):
         headers={"Content-Type": "application/json", "x-goog-api-key": key},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+    with urllib.request.urlopen(request, timeout=120 if model == GEMMA_MODEL else REQUEST_TIMEOUT) as response:
         data = json.load(response)
     candidates = data.get("candidates") or []
     if not candidates:
@@ -276,7 +278,9 @@ def _throttle():
 
 def _photo_cache_key(source, news_title=""):
     digest = hashlib.sha256(Path(source).read_bytes())
-    digest.update(json.dumps(["vision-v2", news_title, DEFAULT_MODELS], ensure_ascii=False).encode("utf-8"))
+    # Provider routing changes do not invalidate an already validated crop.
+    cache_models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    digest.update(json.dumps(["vision-v2", news_title, cache_models], ensure_ascii=False).encode("utf-8"))
     return "sha256:" + digest.hexdigest()
 
 

@@ -73,16 +73,22 @@ def select_scheduled(posts, states, today, recovery_only=False):
 
 
 def daily_budget_exhausted(budget, max_requests, now=None, *, cloudflare_limit=0, cloudflare_available=False,
-                           hydrogen_limit=0, hydrogen_available=False):
+                           hydrogen_limit=0, hydrogen_available=False, gemma_limit=0, gemma_available=False,
+                           production=False):
     now = now or datetime.now(timezone.utc)
     if budget.get("budget_day") != now.astimezone(timezone.utc).date().isoformat():
         return False
     hydrogen_requests = int(budget.get("gemini_hydrogen_requests", 0) or 0)
+    gemma_requests = int(budget.get("gemma_requests", 0) or 0)
     requests = (int(budget.get("requests", 0) or 0) - int(budget.get("cloudflare_requests", 0) or 0)
-                - hydrogen_requests)
+                - hydrogen_requests - gemma_requests)
     cloudflare_remaining = cloudflare_limit - int(budget.get("cloudflare_neurons_reserved", 0) or 0)
+    if production:
+        return (not (gemma_available and gemma_requests < gemma_limit)
+                and not (cloudflare_available and cloudflare_remaining > 0))
     return (requests >= max_requests and not (cloudflare_available and cloudflare_remaining > 0)
-            and not (hydrogen_available and hydrogen_requests < hydrogen_limit))
+            and not (hydrogen_available and hydrogen_requests < hydrogen_limit)
+            and not (gemma_available and gemma_requests < gemma_limit))
 
 
 def select_context_day(posts, today):
@@ -113,7 +119,10 @@ def main():
                                   cloudflare_limit=models.get("max_cloudflare_neurons_per_day", 0),
                                   cloudflare_available=os.getenv("CLOUDFLARE_FREE_ONLY") == "1",
                                   hydrogen_limit=models.get("max_gemini_hydrogen_requests_per_day", 0),
-                                  hydrogen_available=os.getenv("GEMINI_CONFIGURED", "").lower() == "true"):
+                                  hydrogen_available=os.getenv("GEMINI_CONFIGURED", "").lower() == "true",
+                                  gemma_limit=models.get("max_gemma_requests_per_day", 0),
+                                  gemma_available=os.getenv("GEMINI_CONFIGURED", "").lower() == "true",
+                                  production=os.getenv("EDITORIAL_PRODUCTION") == "1"):
             print("")
             return
     except (OSError, ValueError, TypeError, KeyError):

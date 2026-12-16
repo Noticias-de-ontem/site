@@ -21,6 +21,15 @@ class ReconsiderationTests(unittest.TestCase):
         budget.update(requests=298, gemini_hydrogen_requests=48)
         self.assertTrue(daily_budget_exhausted(budget, 250, now, hydrogen_limit=48, hydrogen_available=True))
 
+    def test_production_waits_for_a_free_provider_budget(self):
+        now = datetime(2026, 12, 16, tzinfo=timezone.utc)
+        budget = {"budget_day": "2026-12-16", "requests": 294, "gemma_requests": 100}
+        self.assertTrue(daily_budget_exhausted(budget, 300, now, production=True,
+                                              gemma_limit=100, gemma_available=True))
+        self.assertFalse(daily_budget_exhausted(budget, 300, now, production=True,
+                                               gemma_limit=100, gemma_available=True,
+                                               cloudflare_limit=8000, cloudflare_available=True))
+
     def test_failed_discovery_clears_previous_complete_metrics(self):
         day = date(2026, 12, 17)
         with tempfile.TemporaryDirectory() as work, chdir(work):

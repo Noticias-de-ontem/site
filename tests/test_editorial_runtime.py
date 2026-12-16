@@ -25,6 +25,16 @@ def test_retry_after_distinguishes_daily_budget_and_provider_delay():
     assert retry_after({"error": "budget_exhausted"}, runner, now) == datetime(
         2026, 12, 17, 0, 5, tzinfo=timezone.utc)
     assert retry_after({"error": "rate_limit", "retry_seconds": 7200}, runner, now) == now + timedelta(hours=2)
+    runner.shared = {"requests": 100, "gemma_requests": runtime.CONFIG["max_gemma_requests_per_day"]}
+    assert retry_after({"error": "budget_exhausted"}, runner, now) == datetime(
+        2026, 12, 17, 0, 5, tzinfo=timezone.utc)
+
+
+def test_gemini_daily_reset_uses_pacific_midnight():
+    now = datetime(2026, 12, 16, 12, tzinfo=timezone.utc).timestamp()
+    assert runtime.gemini_daily_reset_seconds(now) == 20 * 3600
+    summer = datetime(2026, 7, 16, 12, tzinfo=timezone.utc).timestamp()
+    assert runtime.gemini_daily_reset_seconds(summer) == 19 * 3600
 
 
 def test_nvidia_transport_requests_json_without_extended_reasoning():
@@ -168,14 +178,35 @@ def test_cloudflare_has_separate_conservative_daily_budget(tmp_path, monkeypatch
 def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "test")
-    monkeypatch.setitem(runtime.CONFIG["models"], "audit", ["nvidia:first", "gemini:second"])
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", ["nvidia:first", "gemini:gemini-3.8-flash", "gemini:" + runtime.GEMMA_MODEL])
     runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
     calls = []
     def send(provider, model, prompt, pool):
-        calls.append(provider)
+        calls.append((provider, model))
         return "{}"
     runner.request("audit", "prompt", Pool(), send)
-    assert calls == ["gemini"]
+    assert calls == [("gemini", runtime.GEMMA_MODEL)]
+
+
+def test_gemma_free_model_has_bounded_separate_budget(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:" + runtime.GEMMA_MODEL])
+    monkeypatch.setitem(runtime.CONFIG, "max_gemma_requests_per_day", 1)
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    runner.shared["requests"] = runtime.CONFIG["max_requests_per_day"]
+    assert runner.request("analysis", "prompt", Pool(), lambda *args: "{}") == "{}"
+    assert runner.shared["gemma_requests"] == 1
+    assert runtime.gemini_generation_config(runtime.GEMMA_MODEL, 100)["thinkingConfig"] == {"thinkingLevel": "MINIMAL"}
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), lambda *args: "{}")
+
+
+def test_production_vision_uses_free_only_model(monkeypatch):
+    from gemini_vision import _active_models
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("GEMINI_VISION_MODEL", "gemini-3.8-flash")
+    assert _active_models() == [runtime.GEMMA_MODEL]
 
 
 def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):
