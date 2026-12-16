@@ -6,7 +6,7 @@ A fila diária usa a coleção completa de capturas do Arquivo.pt como universo 
 
 ## Seleção das notícias principais
 
-1. O índice CDXJ guarda URLs, digests e horas de captura. Estes dados identificam páginas a recuperar, mas não determinam a data da notícia. A elegibilidade editorial exige a data original da página com evidência verificável e separada da data de captura.
+1. O índice CDXJ guarda URLs, digests e horas de captura. Estes dados identificam páginas a recuperar, mas não determinam a data da notícia. As partições `publication_hints` permitem procurar também URLs com uma data diferente do dia de captura. A elegibilidade editorial exige a data original da página com evidência verificável e separada da data de captura.
 2. Para cada edição, a primeira classificação local ordena todos os candidatos com data original confirmada que já estão disponíveis. Usa critérios explícitos de interesse em Portugal, impacto concreto, surpresa, relevância na data editorial, reconhecimento, clareza e originalidade. A pontuação local é apenas uma ordem de pesquisa: não prova factos nem elimina registos.
 3. A triagem externa recebe uma seleção estratificada (65% melhores sinais, 20% cobertura de anos/temas, 15% exploração). Todos os outros candidatos ficam numa reserva progressiva. A IA aprofunda os melhores e pede mais candidatos quando ainda não há dez histórias distintas que passem a revisão independente.
 4. Cada dia só fica completo com dois slots, cinco opções por slot e dez histórias distintas. As verificações finais cobrem data-alvo, evidência, qualidade e integridade do texto. Uma execução incompleta mantém o dia pendente para recuperação; não substitui opções antigas por uma lista curta.
@@ -27,13 +27,14 @@ O modo predefinido é shadow. A aprovação parcial ou autónoma pode ser ativad
 
 A geração diária, a recuperação de dias incompletos, a recuperação progressiva de capturas e a criação de vetores executam em GitHub Actions. Hugging Face conserva os índices factuais, vetores e estado de recuperação. O modelo semântico E5 é opcional para a triagem; quando não está disponível, a ordenação local e a procura lexical continuam funcionais.
 
-A geração processa um dia por edição. Cada execução pode recuperar até 12 000 capturas e gastar até quatro horas nessa recuperação. Estes são limites operacionais para respeitar APIs e quotas gratuitas; o cursor e os dados factuais permitem continuar depois. Os prompts usam pausas, modelos de recurso e validação de respostas para lidar com limites da NVIDIA/Gemini.
+A geração processa um dia por edição. Cada execução pode tentar recuperar até 12 000 capturas, com um orçamento de dez minutos para essa pesquisa. Estes são limites operacionais para respeitar APIs e quotas gratuitas. O estado guardado permite retomar a pesquisa. A geração diária tem verificações adicionais para retentar apenas edições cujo prazo de recuperação já passou. Os prompts usam pausas, modelos de recurso e validação de respostas para lidar com limites da NVIDIA/Gemini.
 
 ## Limites que continuam visíveis
 
 - O índice factual cobre artigos que já foram recuperados e verificados; ainda não representa o texto de cada captura CDXJ. A varredura progressiva continua a aumentar essa cobertura.
 - Uma edição pode precisar de mais de uma execução quando a recuperação encontra poucos artigos com data original comprovada ou quando a auditoria editorial rejeita candidatos. A fila não deve forçar dez notícias fracas para esconder essa falta.
-- O teste local de dezembro mostrou que uma janela de 90 minutos encontrou sete histórias elegíveis após analisar 218 fontes distintas para 15 de dezembro. Por isso, a execução diária foi ampliada para quatro horas, e o relatório de qualidade regista a completude de cada data sem alterar a fila.
+- URLs sem uma data no caminho só chegam ao dia editorial correto depois de a recuperação progressiva confirmar a data na página. A cobertura depende desse processo e da disponibilidade das páginas.
+- O relatório de qualidade regista a completude de cada data sem alterar a fila.
 - A unidade local e `D:\arquivo_cdxj` servem para inspeção e testes iniciais. A operação normal futura não depende de um computador local ligado.
 
 ## Trabalho manual necessário
