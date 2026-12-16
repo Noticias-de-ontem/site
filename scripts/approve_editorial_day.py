@@ -12,7 +12,7 @@ from editorial_approval import approval_mode, approval_plan
 from editorial_calendar import is_calendar_edition
 
 
-def refresh(options, edition):
+def refresh(options, edition, *, detailed=False):
     # Import the provider only when automatic approval is enabled and eligible.
     from pregenerator import get_current_portugal_news_context, nvidia_pool, _story_tokens
     from editorial_steps import decisions
@@ -39,7 +39,10 @@ verified (boolean), and reason. If evidence is insufficient return verified=fals
                 and isinstance(row.get("reason"), str) and bool(row["reason"].strip()))
     rows = decisions(nvidia_pool, "automatic_refresh", edition, "pt", prompt, records, valid, 4,
                      independent=True, allow_unresolved=True)
-    return [row["idx"] for row in rows if row["verified"]]
+    verified = [row["idx"] for row in rows if row["verified"]]
+    if detailed:
+        return {"verified_indices": verified, "rejected_indices": [row["idx"] for row in rows if not row["verified"]]}
+    return verified
 
 
 def build_reserve_recovery(posts):
@@ -122,7 +125,8 @@ def main():
     posts = json.loads(path.read_text(encoding="utf-8"))
     today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     mode = approval_mode()
-    choices = approval_plan(posts, today, mode, refresh, recover=build_reserve_recovery(posts))
+    choices = approval_plan(posts, today, mode, lambda options, day: refresh(options, day, detailed=True),
+                            recover=build_reserve_recovery(posts))
     if args.apply:
         for post, index in choices:
             post.update(selected_option=index, status="approved", approval_source="automatic",

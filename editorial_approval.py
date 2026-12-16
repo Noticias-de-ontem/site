@@ -218,15 +218,22 @@ def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_r
         while recovery_round <= max(0, int(max_recovery_rounds)):
             if not candidates:
                 verified = set()
+                rejected_indices = set()
             else:
                 try:
                     result = refresh([o for _, o in candidates], edition)
                     if isinstance(result, dict):
+                        rejected_indices = {index for index in result.get("rejected_indices", [])
+                                            if type(index) is int and 0 <= index < len(candidates)}
                         result = result.get("verified_indices", result.get("verified", []))
+                    else:
+                        rejected_indices = None
                     verified = {
                         index for index in result or []
                         if type(index) is int and 0 <= index < len(candidates)
                     }
+                    if rejected_indices is None:
+                        rejected_indices = set(range(len(candidates))) - verified
                 except Exception as exc:
                     # A rate limit, timeout, or malformed provider response is
                     # a reason to retry later, never a reason to approve.
@@ -236,6 +243,7 @@ def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_r
             if choice:
                 i, option = choice
                 stamp = datetime.now(timezone.utc).isoformat()
+                post.pop("automatic_revalidation_error", None)
                 option["publication_revalidated_at"] = stamp
                 option["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
                 post["publication_revalidated_at"] = stamp
@@ -244,6 +252,10 @@ def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_r
                 choices.append((post, i))
                 break
 
+            if candidates and len(verified | rejected_indices) < len(candidates):
+                # Missing model rows remain eligible for a later review.
+                post["automatic_revalidation_error"] = "incomplete_review"
+                break
             if candidates:
                 rejected_urls = post.setdefault("automatic_rejected_urls", [])
                 for _index, rejected in candidates:

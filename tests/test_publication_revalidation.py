@@ -157,6 +157,31 @@ class PublicationRevalidationTests(unittest.TestCase):
         self.assertEqual(recovered, [])
         self.assertEqual(post["automatic_revalidation_error"], "TimeoutError")
 
+    def test_incomplete_review_does_not_reject_or_replace_unanswered_options(self):
+        edition = date(2026, 12, 15)
+        posts = [{"id": f"pt_{edition}_{slot}", "date": str(edition), "slot": slot, "lang": "pt",
+                  "status": "pending", "options": [dict(make_option(), article_url=f"https://example.org/{slot}")]}
+                 for slot in (1, 2)]
+        recovered = []
+        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+            choices = approval_plan(posts, edition, "partial",
+                                    lambda *_: {"verified_indices": [], "rejected_indices": []},
+                                    recover=lambda *args: recovered.append(args))
+        self.assertEqual(choices, [])
+        self.assertEqual(recovered, [])
+        self.assertTrue(all("automatic_rejected_urls" not in post for post in posts))
+        self.assertTrue(all(post["automatic_revalidation_error"] == "incomplete_review" for post in posts))
+
+    def test_partial_review_reports_only_explicit_decisions(self):
+        from scripts.approve_editorial_day import refresh
+
+        options = [make_option(title=f"Decisão pública relevante {i}") for i in range(3)]
+        with patch("pregenerator.get_current_portugal_news_context", return_value=[]), \
+             patch("editorial_steps.decisions", return_value=[{"idx": 0, "verified": True},
+                                                             {"idx": 2, "verified": False}]):
+            result = refresh(options, date(2026, 12, 15), detailed=True)
+        self.assertEqual(result, {"verified_indices": [0], "rejected_indices": [2]})
+
 
 if __name__ == "__main__":
     unittest.main()
