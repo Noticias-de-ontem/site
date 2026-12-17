@@ -2,11 +2,12 @@
   "date": "2026-12-17",
   "version": 1,
   "status": "recovery_pending",
-  "stage": "audit",
+  "stage": "analysis",
   "regenerate_pending": true,
   "attempt": 1,
   "error": "temporary",
-  "retry_seconds": 5.485625505447388,
-  "retry_after": "2026-12-17T08:29:18.563862+00:00",
-  "requests": 64
+  "retry_seconds": 9.228572845458984,
+  "retry_after": "2026-12-17T09:23:26.053097+00:00",
+  "requests": 111,
+  "cpu_requests": 14
 }
