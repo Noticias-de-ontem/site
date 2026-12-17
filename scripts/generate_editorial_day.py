@@ -90,7 +90,7 @@ def main():
     day = args.date
     from pregenerator import (FIRST_EDITION, generate_pending_posts_for_interval,
                               regenerate_marked_posts, refresh_marked_post_images)
-    from editorial_runtime import get_runtime, ProviderFailure, run_seconds
+    from editorial_runtime import get_runtime, ProviderFailure, provider_failure_in_chain, run_seconds
     from editorial_copy_rules import needs_day_quality_refresh
     from editorial_calendar import is_calendar_edition
     from audit_editorial_day import audit_day
@@ -160,9 +160,7 @@ def main():
                 state["stage"] = "ready"
                 break
             except RuntimeError as exc:
-                cause = exc
-                while cause.__cause__ is not None:
-                    cause = cause.__cause__
+                cause = provider_failure_in_chain(exc)
                 kind = cause.kind if isinstance(cause, ProviderFailure) else "technical_error"
                 state["error"] = kind
                 if isinstance(cause, ProviderFailure) and cause.retry_at:

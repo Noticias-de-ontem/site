@@ -9,6 +9,19 @@ from editorial_approval import eligible_option
 from pregenerator import _safe_lower_interest, shadow_recommendation
 from scripts.select_editorial_day import select, select_scheduled, release_budget_retries
 from scripts.generate_editorial_day import retry_after
+
+
+def test_provider_failure_preserves_classification_through_transport_chain():
+    try:
+        try:
+            raise TimeoutError("transport")
+        except TimeoutError as exc:
+            raise runtime.ProviderFailure("temporary", 120) from exc
+    except runtime.ProviderFailure as exc:
+        wrapper = RuntimeError("wrapper")
+        wrapper.__cause__ = exc
+    assert runtime.provider_failure_in_chain(wrapper).kind == "temporary"
+    assert runtime.provider_failure_in_chain(ValueError("unrelated")) is None
 from scripts.select_editorial_day import daily_budget_exhausted
 from editorial_budget import minimum_cloudflare_reservation
 from editorial_steps import decisions, production_cache_allowed

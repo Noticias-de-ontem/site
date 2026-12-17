@@ -365,10 +365,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 print(f"[{stage}] Resposta inválida, a recuperar o lote.")
                 continue
             except (NvidiaModelError, NvidiaQuotaExceeded, RuntimeError) as exc:
-                from editorial_runtime import ProviderFailure
-                cause = exc
-                while cause.__cause__ is not None:
-                    cause = cause.__cause__
+                from editorial_runtime import ProviderFailure, provider_failure_in_chain
+                cause = provider_failure_in_chain(exc)
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
                     cpu_split = retry_split = True
                     print(f"[{stage}] A dividir o lote para a alternativa CPU.")

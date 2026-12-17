@@ -46,9 +46,12 @@ def test_cpu_schema_matches_editorial_validators():
     assert fields["eligible"]["type"] == "boolean"
     assert fields["audience_interest_score"]["maximum"] == 100
     assert "justification" in fields["relevance"]["properties"]
+    assert fields["fact"]["maxLength"] == 400
     audit = cpu.response_schema("audit_single", 1)["properties"]["items"]["items"]
     assert audit["properties"]["verdict"]["enum"] == ["accept", "reject", "uncertain"]
     assert audit["properties"]["source_match"]["type"] == "boolean"
+    draft = cpu.response_schema("draft", 1)["properties"]["items"]["items"]["properties"]
+    assert draft["title"]["maxLength"] == 120
     for stage in ("triage", "draft", "draft_repair", "proofread", "headline_audit",
                   "anniversary_audit", "anniversary_reconsider", "suggestions_context",
                   "conditional_audit", "translation_audit"):

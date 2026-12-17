@@ -170,6 +170,10 @@ def response_schema(stage, count):
         return {"type": "array", "items": item, "maxItems": maximum}
     def enum(*values):
         return {"type": "string", "enum": list(values)}
+    def bounded_text(length):
+        return {"type": "string", "maxLength": length}
+    copy_fields = {"title": bounded_text(120), "overlay_description": bounded_text(220),
+                   "summary": bounded_text(300), "caption": bounded_text(700)}
     if stage == "draft_article":
         return obj({"body": text})
     if stage == "suggestions":
@@ -183,24 +187,22 @@ def response_schema(stage, count):
         fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": text}
     elif stage == "analysis":
         from historical_relevance import SCORE_KEYS
-        relevance = obj({**{key: score for key in SCORE_KEYS}, "justification": text})
-        fields = {"eligible": boolean, "reason": text,
+        relevance = obj({**{key: score for key in SCORE_KEYS}, "justification": bounded_text(360)})
+        fields = {"eligible": boolean, "reason": bounded_text(360),
                   "category": {"type": "string", "enum": ["EDUCAÇÃO", "ECONOMIA", "POLÍTICA", "SAÚDE",
                                 "JUSTIÇA", "SOCIEDADE", "CULTURA", "DESPORTO", "CIÊNCIA", "TECNOLOGIA", "MUNDIAL"]},
                   "audience_scope": {"type": "string", "enum": ["portugal", "international"]},
-                  "audience_interest_score": score, "fact": text, "risk": text, "relevance": relevance}
+                  "audience_interest_score": score, "fact": bounded_text(400), "risk": bounded_text(240), "relevance": relevance}
     elif stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
         fields = {"verdict": enum("accept", "reject", "uncertain"),
                   "source_match": boolean, "current_relevance": boolean,
                   "independent_interest": score, "reason": text}
     elif stage == "proofread":
-        fields = {"verdict": enum("keep", "correct", "reject"),
-                  **{key: text for key in ("title", "overlay_description", "summary", "caption")}}
+        fields = {"verdict": enum("keep", "correct", "reject"), **copy_fields}
     elif stage in {"draft", "draft_repair"}:
         # Formatting is assigned by the application. Keep CPU generation focused
         # on the factual copy, which is independently checked downstream.
-        fields = {**{key: text for key in ("title", "overlay_description", "summary", "caption", "image_theme")},
-                  "rejected": boolean}
+        fields = {**copy_fields, "image_theme": bounded_text(80), "rejected": boolean}
     elif stage == "headline_audit":
         fields = {"verdict": enum("accept", "reject"), "source_match": boolean,
                   "copy_supported": boolean, "reason": text}

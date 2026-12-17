@@ -24,6 +24,17 @@ class ProviderFailure(RuntimeError):
         self.kind, self.retry_at, self.status = kind, retry_at, status
 
 
+def provider_failure_in_chain(error):
+    """Keep the provider classification when a transport error is chained."""
+    seen = set()
+    while error is not None and id(error) not in seen:
+        if isinstance(error, ProviderFailure):
+            return error
+        seen.add(id(error))
+        error = error.__cause__
+    return None
+
+
 @dataclass(frozen=True)
 class MeteredResponse:
     text: str

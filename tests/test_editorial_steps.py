@@ -29,6 +29,32 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_chained_transport_error_is_deferred_as_provider_failure(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, *args, **kwargs):
+                try:
+                    raise TimeoutError("transport timeout")
+                except TimeoutError as exc:
+                    raise ProviderFailure("temporary", 120) from exc
+
+        runner, unresolved = Runtime(), []
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "analysis", date(2026, 12, 16), "pt", "test",
+                             [{"name": "one"}], lambda row: True, 1, allow_unresolved=True,
+                             unresolved_indices=unresolved, defer_provider_failure=True)
+        self.assertEqual(rows, [])
+        self.assertEqual(unresolved, [0])
+        self.assertEqual(runner.state["deferred_provider_failure"]["kind"], "temporary")
+
     def test_draft_provider_failure_preserves_validated_rows(self):
         from editorial_runtime import ProviderFailure
 
