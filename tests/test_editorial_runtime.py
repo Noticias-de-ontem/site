@@ -72,6 +72,31 @@ def test_cloudflare_documented_error_codes(code, kind):
     assert runtime.cloudflare_failure_kind(429, body) == kind
 
 
+def test_cloudflare_daily_limit_is_not_a_rolling_24_hour_cooldown():
+    assert runtime.cloudflare_failure_kind(429, '{"error":"daily quota exceeded"}') == "budget_exhausted"
+
+
+def test_cpu_is_last_resort_and_is_counted_separately(tmp_path, monkeypatch):
+    import editorial_cpu
+    monkeypatch.setattr(editorial_cpu, "enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:" + runtime.GEMMA_MODEL])
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    calls = []
+    def send(provider, model, prompt, pool):
+        calls.append(provider)
+        if provider == "gemini":
+            raise runtime.ProviderFailure("temporary", status=503)
+        return '{"items":[]}'
+    assert runner.request("analysis", "prompt", Pool(), send, retry_transient=False) == '{"items":[]}'
+    assert calls == ["gemini", "cpu"]
+    assert runner.shared["cpu_requests"] == runner.state["cpu_requests"] == 1
+    assert runner.shared["gemma_pacific_requests"] == 1
+    assert production_cache_allowed({"_model": "cpu:" + editorial_cpu.MODEL})
+
+
 def test_production_cache_requires_free_model_provenance(monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})

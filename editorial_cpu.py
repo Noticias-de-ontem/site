@@ -1,0 +1,133 @@
+"""Optional, temporary CPU inference on a GitHub-hosted Linux runner."""
+
+import atexit
+import hashlib
+import os
+import socket
+import subprocess
+import sys
+import tarfile
+import time
+from pathlib import Path
+
+MODEL = "qwen3-4b-instruct-2507-q4_k_m"
+MODEL_URL = ("https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-GGUF/resolve/"
+             "2e3111ee687c782aa2656e54378b4c48edafa28b/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
+MODEL_SHA256 = "0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef"
+ARCHIVE_URL = "https://github.com/ggml-org/llama.cpp/releases/download/b13411/llama-b13411-bin-ubuntu-x64.tar.gz"
+ARCHIVE_SHA256 = "8e847516eed1f63fdb10921594470212d9c62cedcbeda764b3d0e4914c559dd9"
+_process = None
+_endpoint = None
+_started = None
+
+
+class CPUUnavailable(Exception):
+    pass
+
+
+def enabled():
+    return (os.getenv("EDITORIAL_CPU_FALLBACK") == "1" and os.getenv("GITHUB_ACTIONS") == "true"
+            and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
+            and sys.platform.startswith("linux") and bool(os.getenv("RUNNER_TEMP")))
+
+
+def download(url, destination, expected):
+    import requests
+    if destination.exists() and checksum(destination) == expected:
+        return
+    partial = destination.with_suffix(destination.suffix + ".part")
+    digest = hashlib.sha256()
+    with requests.get(url, stream=True, timeout=(30, 180)) as response:
+        response.raise_for_status()
+        with partial.open("wb") as stream:
+            for chunk in response.iter_content(1024 * 1024):
+                if chunk:
+                    digest.update(chunk)
+                    stream.write(chunk)
+    if digest.hexdigest() != expected:
+        partial.unlink(missing_ok=True)
+        raise CPUUnavailable("download checksum mismatch")
+    partial.replace(destination)
+
+
+def checksum(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def stop():
+    global _process, _endpoint
+    if _process is not None:
+        _process.terminate()
+        try:
+            _process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            _process.kill()
+        _process = None
+    _endpoint = None
+
+
+def endpoint():
+    import requests
+    global _process, _endpoint, _started
+    if not enabled():
+        raise CPUUnavailable("CPU fallback is disabled")
+    if _process is not None and _process.poll() is None and _endpoint:
+        return _endpoint
+    stop()
+    root = Path(os.environ["RUNNER_TEMP"]) / "editorial-cpu"
+    root.mkdir(parents=True, exist_ok=True)
+    model, archive = root / "model.gguf", root / "llama.tar.gz"
+    try:
+        print("[IA CPU] A preparar o modelo temporário no runner.", flush=True)
+        download(ARCHIVE_URL, archive, ARCHIVE_SHA256)
+        download(MODEL_URL, model, MODEL_SHA256)
+        binary = next(root.rglob("llama-server"), None)
+        if binary is None:
+            with tarfile.open(archive, "r:gz") as bundle:
+                bundle.extractall(root / "llama", filter="data")
+            binary = next((root / "llama").rglob("llama-server"), None)
+        if binary is None:
+            raise CPUUnavailable("llama-server not found")
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        env = os.environ.copy()
+        env["LD_LIBRARY_PATH"] = str(binary.parent) + ":" + env.get("LD_LIBRARY_PATH", "")
+        with (root / "server.log").open("ab") as log:
+            _process = subprocess.Popen([str(binary), "--model", str(model), "--host", "127.0.0.1",
+                                         "--port", str(port), "--threads", "4", "--ctx-size", "16384",
+                                         "--parallel", "1", "--n-gpu-layers", "0", "--jinja"],
+                                        stdout=log, stderr=subprocess.STDOUT, env=env)
+        atexit.register(stop)
+        url = f"http://127.0.0.1:{port}"
+        deadline = time.monotonic() + 300
+        while time.monotonic() < deadline and _process.poll() is None:
+            try:
+                if requests.get(url + "/health", timeout=2).status_code == 200:
+                    _endpoint, _started = url, time.monotonic()
+                    return url
+            except requests.RequestException:
+                pass
+            time.sleep(2)
+        stop()
+        raise CPUUnavailable("server did not become ready")
+    except (OSError, tarfile.TarError, subprocess.SubprocessError, requests.RequestException) as exc:
+        stop()
+        raise CPUUnavailable(type(exc).__name__) from exc
+
+
+def ask(prompt):
+    import requests
+    url = endpoint()
+    if time.monotonic() - _started > 7200:
+        raise CPUUnavailable("CPU time limit reached")
+    try:
+        response = requests.post(url + "/v1/chat/completions", timeout=300, json={
+            "model": MODEL, "messages": [{"role": "user", "content": prompt}], "temperature": 0.1,
+            "max_tokens": 3072, "response_format": {"type": "json_object"},
+        })
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
+    except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
+        raise CPUUnavailable(type(exc).__name__) from exc

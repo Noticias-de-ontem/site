@@ -21,6 +21,9 @@ def production_cache_allowed(row):
     if os.getenv("EDITORIAL_PRODUCTION") != "1":
         return True
     provider, _, model = str(row.get("_model", "")).partition(":")
+    if provider == "cpu":
+        from editorial_cpu import MODEL, enabled
+        return enabled() and model == MODEL
     return ((provider == "gemini" and model in GEMMA_MODELS)
             or (provider == "cloudflare" and model in EDITORIAL_CONFIG["cloudflare_neurons_per_token"]))
 

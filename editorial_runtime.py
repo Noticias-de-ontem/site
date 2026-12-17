@@ -6,12 +6,12 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
-from editorial_budget import stage_limits
+from editorial_budget import stage_limits, gemma_budget_day, recorded_gemma_day
 
 CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
 GEMMA_MODEL = "gemma-4-26b-a4b-it"
@@ -56,7 +56,8 @@ def cloudflare_failure_kind(status, body):
         return "rate_limit"
     if codes & {3042, 5028, 5035}:
         return "model_unavailable"
-    return failure_kind(status, body)
+    kind = failure_kind(status, body)
+    return "budget_exhausted" if kind == "daily_quota" else kind
 
 
 def retry_seconds(response):
@@ -116,28 +117,6 @@ def gemini_daily_reset_seconds(now):
     return max(1, reset.timestamp() - now)
 
 
-def gemma_budget_day(now=None):
-    now = now or datetime.now(timezone.utc)
-    return now.astimezone(ZoneInfo("America/Los_Angeles")).date().isoformat()
-
-
-def recorded_gemma_day(budget, now=None):
-    day = budget.get("gemma_budget_day") or budget.get("budget_day")
-    if ("gemma_budget_day" not in budget and day and not budget.get("gemma_requests", 0)
-            and any(budget.get("gemma_model_requests", {}).values())):
-        # Older budgets could carry model counts over UTC midnight while
-        # resetting the aggregate. Attribute those counts to the prior day.
-        try:
-            return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
-        except ValueError:
-            return None
-    if "gemma_budget_day" not in budget and day and budget.get("gemma_requests", 0):
-        now = now or datetime.now(timezone.utc)
-        if day == now.astimezone(timezone.utc).date().isoformat():
-            return gemma_budget_day(now)
-    return day
-
-
 class EditorialRuntime:
     def __init__(self, day, root=Path("temp_pregen/editorial_runtime"), clock=time.time):
         self.path = Path(root).resolve() / (str(day) + ".json")
@@ -154,7 +133,7 @@ class EditorialRuntime:
             self.state.setdefault(key, default)
         utc_day = datetime.now(timezone.utc).date().isoformat()
         if self.state.get("budget_day") != utc_day:
-            self.state.update(budget_day=utc_day, requests=0, stages={}, events=[])
+            self.state.update(budget_day=utc_day, requests=0, cpu_requests=0, stages={}, events=[])
         try:
             self.shared = json.loads(self.shared_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -193,6 +172,7 @@ class EditorialRuntime:
                 except (OSError, ValueError, TypeError, AttributeError):
                     continue
             self.shared.update(budget_day=utc_day, requests=requests, providers=providers,
+                               cpu_requests=0,
                                cloudflare_requests=0,
                                gemini_hydrogen_requests=(CONFIG["max_gemini_hydrogen_requests_per_day"]
                                                          if hydrogen_seen else 0),
@@ -212,6 +192,7 @@ class EditorialRuntime:
         self.shared["gemma_budget_day"] = pacific_day
         self.shared.setdefault("requests", 0)
         self.shared.setdefault("cloudflare_requests", 0)
+        self.shared.setdefault("cpu_requests", 0)
         self.shared.setdefault("gemini_hydrogen_requests", 0)
         self.shared.setdefault("gemma_requests", 0)
         if "gemma_model_requests" not in self.shared:
@@ -231,12 +212,23 @@ class EditorialRuntime:
                 if provider in {"gemini", "nvidia"} and entry not in ({"gemini:gemini-4-hydrogen"} | {"gemini:" + m for m in GEMMA_MODELS}):
                     counts[provider] += 1
             legacy = (self.shared["requests"] - self.shared["cloudflare_requests"]
-                      - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"])
+                      - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"]
+                      - self.shared.get("cpu_requests", 0))
             unknown = max(0, legacy - sum(counts.values()))
             self.shared["provider_requests"] = {p: counts[p] + unknown for p in ("gemini", "nvidia")}
         providers = self.shared.setdefault("providers", {})
         for key, value in self.state["providers"].items():
             providers.setdefault(key, value)
+        # Older runs treated Cloudflare's daily limit as a rolling 24-hour
+        # cooldown. It resets at UTC midnight instead.
+        for key, entry in providers.items():
+            if key.startswith("cloudflare:") and entry.get("last_kind") == "daily_quota":
+                failed_at = datetime.fromtimestamp(max(0, entry.get("retry_at", 0) - 86400), timezone.utc)
+                reset = (failed_at + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+                entry.update(last_kind="budget_exhausted", retry_at=reset)
+            if (key.startswith("cloudflare:") and entry.get("last_kind") == "budget_exhausted"
+                    and entry.get("retry_at", 0) > self.clock()):
+                self.shared["cloudflare_neurons_reserved"] = CONFIG["max_cloudflare_neurons_per_day"]
         self.state["providers"] = providers
         self.started = time.monotonic()
         self.deadline = time.monotonic() + run_seconds()
@@ -272,6 +264,9 @@ class EditorialRuntime:
         # Use another available provider during long cooldowns. Independent
         # reviews still prefer a provider different from the analysis provider.
         entries = list(CONFIG["models"][role])
+        from editorial_cpu import MODEL as CPU_MODEL, enabled as cpu_enabled
+        if cpu_enabled():
+            entries.append("cpu:" + CPU_MODEL)
         if role == "proofread":
             # A second provider can complete copy checks when Gemini is busy.
             # Reuse the configured audit model without invalidating cached
@@ -279,6 +274,7 @@ class EditorialRuntime:
             entries = [entry for entry in CONFIG["models"]["audit"]
                        if entry.startswith("nvidia:")] + entries
         models = sorted(dict.fromkeys(entries), key=lambda entry: (
+            entry.startswith("cpu:"),
             entry.split(":", 1)[0] in avoid_providers,
             entry in avoid_models,
             wait_for(entry) > 15,
@@ -304,6 +300,8 @@ class EditorialRuntime:
                 if provider == "nvidia" and os.getenv("EDITORIAL_PRODUCTION") == "1":
                     # The developer endpoint is licensed for testing and development.
                     continue
+                if provider == "cpu" and not cpu_enabled():
+                    continue
                 if provider == "gemini" and model.startswith("gemini-") and os.getenv("EDITORIAL_PRODUCTION") == "1":
                     # These models can be billed on paid projects. Production
                     # uses the explicitly free-only Gemma model by default.
@@ -313,7 +311,11 @@ class EditorialRuntime:
                     self.save()
                     raise ProviderFailure("budget_exhausted")
                 reservation = 0
-                if provider == "cloudflare":
+                if provider == "cpu":
+                    if self.state.get("cpu_requests", 0) >= 300:
+                        failures.append(ProviderFailure("budget_exhausted"))
+                        continue
+                elif provider == "cloudflare":
                     try:
                         reservation = cloudflare_reservation(model, prompt)
                     except KeyError:
@@ -333,6 +335,7 @@ class EditorialRuntime:
                         continue
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]
                       - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"]
+                      - self.shared.get("cpu_requests", 0)
                       >= CONFIG["max_requests_per_day"]):
                     failures.append(ProviderFailure("budget_exhausted"))
                     continue
@@ -356,7 +359,10 @@ class EditorialRuntime:
                     time.sleep(wait)
                 self.state["requests"] += 1
                 self.shared["requests"] += 1
-                if provider == "cloudflare":
+                if provider == "cpu":
+                    self.state["cpu_requests"] = self.state.get("cpu_requests", 0) + 1
+                    self.shared["cpu_requests"] = self.shared.get("cpu_requests", 0) + 1
+                elif provider == "cloudflare":
                     self.shared["cloudflare_requests"] += 1
                     # Reserve before sending, including failed or interrupted calls.
                     self.shared["cloudflare_neurons_reserved"] += reservation
@@ -372,7 +378,7 @@ class EditorialRuntime:
                     counts[provider] = counts.get(provider, 0) + 1
                 self.state["current_stage"] = stage
                 self.state["stages"][stage] = self.state["stages"].get(stage, 0) + 1
-                state["next_at"] = self.clock() + CONFIG.get(provider + "_cooldown", 12)
+                state["next_at"] = self.clock() + CONFIG.get(provider + "_cooldown", 0 if provider == "cpu" else 12)
                 provider_state["next_at"] = state["next_at"]
                 self.save()
                 try:
@@ -441,6 +447,12 @@ class EditorialRuntime:
 
     @staticmethod
     def _send(provider, model, prompt, pool):
+        if provider == "cpu":
+            from editorial_cpu import CPUUnavailable, ask
+            try:
+                return ask(prompt)
+            except CPUUnavailable as exc:
+                raise ProviderFailure("model_unavailable", 300) from exc
         timeout = CONFIG["timeout_seconds"]
         messages = [{"role": "user", "content": prompt}]
         if provider == "nvidia":

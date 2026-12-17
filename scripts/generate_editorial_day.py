@@ -63,7 +63,8 @@ def retry_after(state, runtime, now):
                 return now + timedelta(seconds=gemini_daily_reset_seconds(now.timestamp()) + 300)
             return (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
     legacy_requests = (runtime.shared.get("requests", 0) - runtime.shared.get("cloudflare_requests", 0)
-                       - runtime.shared.get("gemini_hydrogen_requests", 0) - runtime.shared.get("gemma_requests", 0))
+                       - runtime.shared.get("gemini_hydrogen_requests", 0) - runtime.shared.get("gemma_requests", 0)
+                       - runtime.shared.get("cpu_requests", 0))
     if (state.get("error") == "budget_exhausted" and (
             (os.getenv("EDITORIAL_PRODUCTION") != "1" and legacy_requests >= CONFIG["max_requests_per_day"])
             or runtime.shared.get("gemma_requests", 0) >= CONFIG["max_gemma_requests_per_day"] or models_exhausted)):
@@ -176,6 +177,7 @@ def main():
         if state["status"] == "recovery_pending":
             state["retry_after"] = retry_after(state, runtime, datetime.now(timezone.utc)).isoformat()
         state["requests"] = runtime.state["requests"]
+        state["cpu_requests"] = runtime.state.get("cpu_requests", 0)
         if state["status"] != "ready":
             state["stage"] = runtime.state.get("current_stage", state["stage"])
         runtime.save()

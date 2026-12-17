@@ -14,7 +14,7 @@ Hydrogen apresentou falhas e esgotou a quota no teste, pelo que saiu da rotaçã
 Não são ativadas funcionalidades pagas de pesquisa ou faturação. Consultar os
 [preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os
 [limites do projeto](https://ai.google.dev/gemini-api/docs/rate-limits).
-O limite local de cada modelo Gemma é de 100 pedidos por dia UTC, até 200 em conjunto. Os limites de teste dos
+O limite local de cada modelo Gemma é de 100 pedidos por dia no fuso do Pacífico, até 200 em conjunto. Os limites de teste dos
 outros modelos são 200 pedidos Gemini e 100 NVIDIA por dia UTC. As quotas
 efetivas são definidas pelo fornecedor, modelo e projeto.
 Durante a migração de contagens antigas, pedidos sem fornecedor identificado
@@ -45,8 +45,8 @@ podem diferir do consumo real e não incluem outros projetos da conta. No plano
 Free, a Cloudflare disponibiliza 10 000 neurónios por dia e rejeita o excesso.
 O plano Paid pode cobrar excedentes. Consultar os
 [preços e limites da Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/).
-Os pedidos Cloudflare limitam a saída a 3 072 tokens. A triagem e a análise usam
-primeiro o GPT-OSS 20B. A redação prefere os modelos Gemma do Google. A auditoria
+Os pedidos Cloudflare limitam a saída a 3 072 tokens. A triagem prefere
+GPT-OSS 20B. A análise e a redação preferem os modelos Gemma do Google. A auditoria
 prefere uma origem diferente da análise quando disponível.
 O GPT-OSS 20B é a primeira alternativa Cloudflare para texto. Os ensaios com
 respostas estruturadas mostraram maior consistência do que as alternativas testadas.
@@ -58,7 +58,17 @@ ao valor comunicado com margem de 10% e um neurónio adicional. Em caso de falha
 ou ausência dessa informação, mantém-se a reserva integral.
 Na triagem e análise, ficam reservados 2 000 neurónios Cloudflare e 40 pedidos
 Gemma para a auditoria, redação e sugestões. Os limites por modelo reservam
-também 20 pedidos. Quando a capacidade termina, a edição aguarda a reposição.
+também 20 pedidos. Quando a capacidade remota termina, pode entrar a alternativa temporária.
+
+Se os fornecedores gratuitos falharem, o workflow diário pode usar Qwen3 4B
+temporariamente na CPU do runner Linux do GitHub. O modelo e o llama.cpp têm
+revisões e SHA-256 fixados em `editorial_cpu.py`. São descarregados apenas quando
+necessários para a pasta temporária do runner. O processo termina com a execução.
+O limite é de 300 pedidos por edição e dia UTC e duas horas de utilização do
+servidor. O modelo não é usado na aprovação nem na publicação. Uma verificação
+manual sem alterar a fila está disponível em `pregenerate_daily.yml` com
+`cpu_smoke=true` na branch `teste`. A qualidade da alternativa exige validação
+editorial nas edições de teste.
 
 As respostas validadas são reutilizadas quando muda apenas a configuração dos
 fornecedores. O ficheiro `editorial_cache_compat_v1.json` conserva a identidade

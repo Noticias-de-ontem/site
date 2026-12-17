@@ -23,7 +23,7 @@ def _merge_utc_budget(base, current, generated):
     baseline = int(base.get("requests", 0)) if base.get("budget_day") == day else 0
     result = deepcopy(current)
     result["requests"] = int(current.get("requests", 0)) + max(0, int(generated.get("requests", 0)) - baseline)
-    for field in ("cloudflare_requests", "cloudflare_neurons_reserved", "gemini_hydrogen_requests", "gemma_requests"):
+    for field in ("cloudflare_requests", "cloudflare_neurons_reserved", "gemini_hydrogen_requests", "gemma_requests", "cpu_requests"):
         prior = int(base.get(field, 0)) if base.get("budget_day") == day else 0
         result[field] = int(current.get(field, 0)) + max(0, int(generated.get(field, 0)) - prior)
     base_counts = base.get("provider_requests", {}) if base.get("budget_day") == day else {}
@@ -49,7 +49,7 @@ def merge_budget(base, current, generated):
     result = _merge_utc_budget(base, current, generated)
     if not any("gemma_budget_day" in value for value in (base, current, generated)):
         return result
-    from editorial_runtime import recorded_gemma_day
+    from editorial_budget import recorded_gemma_day
     day = max(filter(None, (recorded_gemma_day(current), recorded_gemma_day(generated))), default=None)
     if day is None:
         return result
