@@ -14034,5 +14034,37 @@
         "created_at": "2026-12-17T23:48:01+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "published_post",
+        "lang": "pt",
+        "date": "2026-12-17",
+        "slot": "evening",
+        "platform": "facebook",
+        "post_id": "pt_2026-12-17_2",
+        "image_url": "https://i.ibb.co/HLDRMmWJ/post-pt.jpg",
+        "delete_url": "https://ibb.co/GfvG1gKh/6aeae023229478a9cd48566441c86226",
+        "platform_post_id": "1030669413467151_122143013738824703",
+        "platform_post_url": "https://www.facebook.com/122136509126824703/posts/122143013738824703",
+        "published_at": "2026-12-17T23:50:12.926906",
+        "created_at": "2026-12-17T23:50:12+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "published_post",
+        "lang": "en",
+        "date": "2026-12-17",
+        "slot": "evening",
+        "platform": "facebook",
+        "post_id": "en_2026-12-17_2",
+        "image_url": "https://i.ibb.co/mVpTTvgV/post-en.jpg",
+        "delete_url": "https://ibb.co/yc2PPh7c/57a1ce8af0fbdb75f523cfa0c4aae7ba",
+        "platform_post_id": "1318455601360516_122120216769541219",
+        "platform_post_url": "https://www.facebook.com/122096313699541219/posts/122120216769541219",
+        "published_at": "2026-12-17T23:51:28.806613",
+        "created_at": "2026-12-17T23:51:28+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
