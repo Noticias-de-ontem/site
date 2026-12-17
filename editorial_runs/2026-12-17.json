@@ -1,9 +1,8 @@
 {
   "date": "2026-12-17",
   "version": 1,
-  "status": "recovery_pending",
-  "stage": "suggestions",
-  "regenerate_pending": true,
+  "status": "ready",
+  "stage": "ready",
   "attempt": 1,
   "audit": {
     "target_date": "2026-12-17",
@@ -12,12 +11,12 @@
       "1": {
         "entries": 1,
         "options": 5,
-        "external_suggestions": 2
+        "external_suggestions": 3
       },
       "2": {
         "entries": 1,
         "options": 5,
-        "external_suggestions": 2
+        "external_suggestions": 3
       }
     },
     "distinct_stories_across_slots": 10,
@@ -28,15 +27,10 @@
     "options_with_clean_text": 10,
     "translation_pairs_checked": 0,
     "translation_pairs_matching": 0,
-    "complete": false,
-    "issues": [
-      "slot_1_has_2_external_suggestions",
-      "slot_2_has_2_external_suggestions"
-    ],
+    "complete": true,
+    "issues": [],
     "warnings": []
   },
-  "error": "insufficient_verified_candidates",
-  "retry_after": "2026-12-17T13:32:48.210058+00:00",
-  "requests": 263,
-  "cpu_requests": 57
+  "requests": 282,
+  "cpu_requests": 63
 }
