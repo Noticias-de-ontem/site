@@ -895,11 +895,17 @@ def _remote_news_payload(row):
             "people_candidates": decode(row.get("people_candidates"), []),
             "institution_candidates": decode(row.get("institution_candidates"), []),
         }
-    payload.setdefault("url", row.get("url") or row.get("canonical_url") or "")
-    payload.setdefault("archive_capture_at", row.get("archive_capture_at") or "")
-    payload.setdefault("source_published_at", row.get("source_published_at") or "")
-    payload.setdefault("source_date_evidence", row.get("date_evidence") or "")
-    payload.setdefault("canonical_url", row.get("canonical_url") or "")
+    for key, value in {
+        "url": row.get("url") or row.get("canonical_url"),
+        "source_url": row.get("source_url"),
+        "archive_capture_at": row.get("archive_capture_at"),
+        "source_published_at": row.get("source_published_at"),
+        "source_date_evidence": row.get("date_evidence") or row.get("source_date_evidence"),
+        "source_access_method": row.get("source_access_method"),
+        "canonical_url": row.get("canonical_url"),
+    }.items():
+        if not payload.get(key) and value:
+            payload[key] = value
     return payload
 
 

@@ -12,14 +12,15 @@ import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import requests
 
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
-from editorial_copy_rules import hidden_pending_review_ids, reviewed_interest_tier, specific_headline
+from editorial_copy_rules import (headline_summary_share_subject, hidden_pending_review_ids,
+                                  reviewed_interest_tier, specific_headline)
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
@@ -581,6 +582,26 @@ def _source_publication_date_matches(option, current_date):
     return published.isoformat()
 
 
+def _article_archive_reference(article):
+    """Preserve a confirmed replay without inventing one for a publisher fallback."""
+    source = normalize_text(article.get("source_url") or article.get("url"))
+    original = normalize_text(article.get("url") or source)
+    stamp = str(article.get("archive_capture_at") or "")
+    try:
+        datetime.strptime(stamp, "%Y%m%d%H%M%S")
+    except ValueError:
+        return source, "", original
+    for candidate in (source, original):
+        match = re.fullmatch(r"https://arquivo\.pt/wayback/(\d{14})/(https?://.+)", candidate)
+        if match and match[1] == stamp and is_valid_article_url(candidate):
+            return candidate, stamp, match[2]
+    if (article.get("source_access_method") in {"archive", "arquivo.pt", "replay"}
+            and original.startswith(("http://", "https://")) and urlparse(original).hostname != "arquivo.pt"
+            and is_valid_article_url(original)):
+        return f"https://arquivo.pt/wayback/{stamp}/{original}", stamp, original
+    return source, "", original
+
+
 def _source_supports_generated_headline(option, *, allow_semantic_match=False):
     """Reject headlines whose central claims cannot be traced to their source."""
     headline = normalize_text(option.get("_source_headline", ""))
@@ -813,6 +834,19 @@ def review_image_path(lang, date_str, option, index):
     directory = os.path.join("images", "review", lang)
     os.makedirs(directory, exist_ok=True)
     return os.path.join(directory, f"{date_str}_{index + 1:02d}_{year}_{title}.jpg")
+
+
+def review_public_url(path):
+    """Use the committed image as a public fallback in a public GitHub repository."""
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    ref = os.environ.get("GITHUB_REF_NAME", "")
+    visibility = os.environ.get("EDITORIAL_REPOSITORY_VISIBILITY", "")
+    if visibility != "public" or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo) or not ref:
+        return ""
+    relative = str(path).replace("\\", "/")
+    if not relative.startswith("images/review/") or ".." in relative.split("/"):
+        return ""
+    return f"https://raw.githubusercontent.com/{repo}/{quote(ref, safe='')}/{quote(relative, safe='/')}"
 
 
 _WAYBACK_RESOLUTION_CACHE = {}
@@ -1597,7 +1631,7 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
         if not row["eligible"]:
             continue
         article = batch[row["idx"]]
-        source = article.get("source_url") or article.get("url") or ""
+        source, capture, original_url = _article_archive_reference(article)
         option = dict(title=article["title"], summary=row["fact"], category=row["category"].upper(),
                       year=str(article["year"]), editorial_tier="high", audience_scope=row["audience_scope"],
                       audience_interest_score=row["audience_interest_score"], audience_interest_rationale=row["reason"],
@@ -1607,8 +1641,10 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
                       source_platform=article.get("source_platform", ""), source_profile=article.get("source_profile", ""),
                       source_news_date=_source_publication_date_matches(article, date),
                       source_news_date_verified=True, source_date_evidence=article.get("source_date_evidence", ""),
+                      archive_capture_at=capture, original_article_url=original_url,
+                      source_access_method=article.get("source_access_method") or ("archive" if capture else "publisher"),
                       _source_headline=article["title"], _source_context=(article.get("global_context") or article.get("ai_summary") or ""),
-                      _risk=row.get("risk", ""), _capture=article.get("archive_capture_at", ""),
+                      _risk=row.get("risk", ""),
                       # Keep a compact, versioned E5 vector with the selected
                       # option so weekly preference training works on cloud
                       # runners without the local SQLite archive cache.
@@ -1741,7 +1777,8 @@ title, overlay_description, summary and caption. Use one paragraph without hasht
 for the caption. Reject only if a faithful correction is impossible."""
     prompt += """
 Reject topic labels, unattributed statements, rhetorical judgements and metaphorical headlines.
-Identify the documented action and its subject. When a person's significance is essential,
+The headline and summary must foreground the same specific development, even when the source
+contains several developments. Identify the documented action and its subject. When a person's significance is essential,
 include the supported role or contribution. Never convert an opinion into a factual claim."""
     records = [dict(evidence[row["idx"]], copy={k: row[k] for k in fields}) for row in submitted]
     def valid(row):
@@ -1819,6 +1856,8 @@ the source identifies it. Avoid abbreviated weekdays and other relative referenc
 and explain the event. Avoid pronouns or unexplained references that depend on the original article.
 Avoid topic-only labels, rhetorical judgements and unattributed statements. Identify a person's
 documented role or contribution when it establishes the story's public significance.
+Make the headline describe the same specific development as the summary and caption. Do not copy
+a source headline that foregrounds a different detail from the selected fact.
 Use normal Portuguese sentence capitalization and the complete names or relevant offices supported
 by the source. Reject copy when the actor or action cannot be identified reliably.
 For each idx return title (complete independent headline, prefer concise wording, maximum {MAX_EDITORIAL_TITLE_LENGTH} characters),
@@ -1885,6 +1924,9 @@ with the concrete development. Reject the item if the evidence cannot support a 
                 and _source_supports_generated_headline(draft, allow_semantic_match=True)[0]):
             semantic_candidates.append((draft, option, row.get("_model", "")))
             continue
+        if not failures and not headline_summary_share_subject(draft.get("title"), draft.get("summary")):
+            semantic_candidates.append((draft, option, row.get("_model", "")))
+            continue
         if failures:
             print(f"[Redação] Texto inválido ({', '.join(failures)}): {draft['title'][:70]}")
             print(f"[Redação] Manchete da fonte: {normalize_text(option.get('_source_headline', ''))[:160]}")
@@ -1894,7 +1936,8 @@ with the concrete development. Reject the item if the evidence cannot support a 
         prompt = """Independently verify each proposed Portuguese post against its supplied source.
 Check the headline and every factual claim in the summary, overlay and caption. Verify the actor,
 action, status, scope, numbers and attribution. A paraphrase may use different words, but must describe
-the same documented event. Reject inferred facts, unsupported identities, altered legal status, claims
+the same documented development. The headline must foreground the fact in the summary, not another
+detail from the same article. Reject inferred facts, unsupported identities, altered legal status, claims
 that a proposal happened, and claims that a completed event is still pending. If evidence is insufficient,
 reject. Return idx, verdict (accept or reject), source_match (boolean), copy_supported (boolean) and reason."""
         evidence = [dict(source=option["_source_headline"], excerpt=option["_source_context"][:2400],
@@ -1910,6 +1953,7 @@ reject. Return idx, verdict (accept or reject), source_match (boolean), copy_sup
         for check in checked:
             if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
                 draft, option, _ = semantic_candidates[check["idx"]]
+                draft["headline_fact_alignment_verified"] = True
                 results.append(finish(draft, option))
     return results
 
@@ -1926,7 +1970,7 @@ def _source_excerpt_draft(option, lang, edition):
         sentence = normalize_text(sentence)
         if (not 35 <= len(sentence) <= 340 or sentence[-1:] not in ".!?"
                 or _WEEKDAY_RE.search(sentence) or _RELATIVE_TIME_RE.search(sentence)
-                or re.search(r'[“”"]', sentence)):
+                or re.search(r'[“”"]', sentence) or not headline_summary_share_subject(title, sentence)):
             continue
         draft = dict(option, title=title, summary=sentence, overlay_description=sentence,
                      caption=sentence, image_theme=title, highlight_text="", layout_preference="template_1",
@@ -3520,14 +3564,20 @@ def _archived_lead_photo(option):
                     continue
                 overlap = len(keywords & other_words)
                 if overlap >= 4:
-                    alternatives.append((not (other.get("domain") or "").startswith("amp."), overlap, link))
+                    alternatives.append((not (other.get("domain") or "").startswith("amp."), overlap, link, other["title"]))
     except (sqlite3.Error, OSError, ValueError, KeyError):
         return None, ""
-    for _, _, link in sorted(alternatives, reverse=True)[:3]:
-        photo, url = _single_archived_photo(dict(option, article_url=link))
+    for _, _, link, title in sorted(alternatives, reverse=True)[:3]:
+        photo, url = _single_archived_photo(dict(option, article_url=link, source_headline=title))
         if photo is not None:
             return photo, url
     return None, ""
+
+
+def _archive_headline_matches(expected, actual):
+    left, right = _story_tokens(expected), _story_tokens(actual)
+    return bool(left and right and len(left & right) >= min(3, len(left), len(right))
+                and len(left & right) / min(len(left), len(right)) >= 0.65)
 
 
 def _single_archived_photo(option):
@@ -3547,7 +3597,9 @@ def _single_archived_photo(option):
         if response.status_code != 200:
             return None, ""
         page = extract_article(response.content, url, stamp)
-        if not page or not page["source_published_at"] or iso_day(page["source_published_at"]) != option.get("source_news_date"):
+        if (not page or not page["source_published_at"]
+                or iso_day(page["source_published_at"]) != option.get("source_news_date")
+                or not _archive_headline_matches(option.get("source_headline"), page.get("title"))):
             return None, ""
         photos = lead_photos(response.content, url, stamp)
     except errors:
@@ -3572,36 +3624,18 @@ def _single_archived_photo(option):
 def match_option_to_article(option, articles):
     if not articles:
         return None
-    if option.get("source_news_date_verified"):
-        url = option.get("article_url")
-        return next((a for a in articles if url and url in (a.get("source_url"), a.get("url"))), None)
-    opt_year = option.get("year", "")
-    opt_title = (option.get("title") or "").lower()
-    
-    same_year_articles = [art for art in articles if str(art.get("year") or art.get("date", ""))[:4] == opt_year]
-    if not same_year_articles:
-        return None
-        
-    if len(same_year_articles) == 1:
-        return same_year_articles[0]
-        
-    best_match = same_year_articles[0]
-    max_matches = -1
-    for art in same_year_articles:
-        art_title = (art.get("title") or "").lower()
-        art_context = art.get("global_context") or ""
-        if isinstance(art_context, list):
-            art_context = " ".join(str(x) for x in art_context)
-        elif not isinstance(art_context, str):
-            art_context = str(art_context)
-        art_context = art_context.lower()
-        words = [w for w in opt_title.split() if len(w) > 3]
-        matches = sum(1 for w in words if w in art_title or w in art_context)
-        if matches > max_matches:
-            max_matches = matches
-            best_match = art
-            
-    return best_match
+    def identity(value):
+        value = re.sub(r"^https?://arquivo\.pt/(?:wayback|noFrame/replay)/\d{14}(?:im_)?/", "", str(value or ""), flags=re.I)
+        return canonical_article_url(value) if value else ""
+
+    url = identity(option.get("article_url"))
+    if url:
+        return next((a for a in articles if any(identity(a.get(k)) == url for k in ("source_url", "url"))), None)
+    title = _fold_search_token(option.get("title", ""))
+    year = str(option.get("year") or "")[:4]
+    matches = [a for a in articles if title and year and _fold_search_token(a.get("title", "")) == title
+               and str(a.get("year") or a.get("date", ""))[:4] == year]
+    return matches[0] if len(matches) == 1 else None
 
 
 def format_standard_caption(caption, year, category, platform="instagram", lang="pt"):
@@ -3647,8 +3681,13 @@ def prepare_options_for_review(
                     elif candidate_background_url:
                         print(f"[{lang}] Imagem do artigo ignorada: URL temporario do Instagram/Facebook CDN.")
 
-        if not (option.get("source_news_date_verified") is True
-                and re.match(r"^https://arquivo\.pt/wayback/\d{14}/https?://", option.get("article_url", ""))):
+        if option.get("source_news_date_verified") is True:
+            # A verified publisher fallback is still a valid citation. The
+            # legacy resolver can erase it when no replay exists for its year.
+            if not is_valid_article_url(option.get("article_url", "")):
+                option["source_news_date_verified"] = False
+                option["source_date_evidence"] = ""
+        else:
             option["article_url"] = resolve_verified_article_url(
                 option.get("article_url", "") or matched_article_url,
                 option.get("year", ""),
@@ -3693,7 +3732,7 @@ def prepare_options_for_review(
             )
             imgbb_url = imgbb_upload.get("url", "")
             local_review_url = stable_img_path.replace(os.sep, "/")
-            option["image_url"] = imgbb_url or local_review_url
+            option["image_url"] = imgbb_url or review_public_url(local_review_url) or local_review_url
             option["image_delete_url"] = imgbb_upload.get("delete_url", "")
             option["local_image_path"] = local_review_url
             background_src = ""

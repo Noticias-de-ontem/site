@@ -23,7 +23,8 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
-from editorial_copy_rules import reviewed_interest_tier, specific_headline
+from editorial_copy_rules import headline_summary_share_subject, reviewed_interest_tier, specific_headline
+from en_sync import is_valid_article_url
 
 _TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
 _EN_TEXT_FIELDS = ("title_en", "summary_en", "body_en", "caption_en")
@@ -154,6 +155,9 @@ def audit_day(posts, target, *, project_root=None):
                 if str(post.get("status", "pending")).lower() == "pending":
                     if not specific_headline(title):
                         issues.append(f"slot_{slot}_option_has_nonspecific_headline")
+                    if (not headline_summary_share_subject(title, option.get("summary"))
+                            and option.get("headline_fact_alignment_verified") is not True):
+                        issues.append(f"slot_{slot}_option_has_unverified_headline_focus")
                     tier = reviewed_interest_tier(option)
                     interest_tiers.append(tier)
                     if tier is None:
@@ -176,6 +180,11 @@ def audit_day(posts, target, *, project_root=None):
                 warnings.append(f"slot_{slot}_option_source_title_not_checkable")
 
             url = str(option.get("article_url") or "").strip().rstrip("/").casefold()
+            if not is_valid_article_url(option.get("article_url")):
+                if str(post.get("status", "pending")).lower() == "pending":
+                    issues.append(f"slot_{slot}_option_missing_valid_source_url")
+                else:
+                    warnings.append(f"slot_{slot}_legacy_source_url_missing")
             year = str(option.get("year") or "").strip()
             story_key = ("url", url, year) if url else ("title", title.casefold(), year)
             unique_stories.add(story_key)

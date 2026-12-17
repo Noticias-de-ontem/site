@@ -76,6 +76,16 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertIn("slot_1_has_truncated_title", report["issues"])
         self.assertIn("slot_1_has_text_encoding_or_truncation_artifact", report["issues"])
 
+    def test_different_headline_focus_requires_semantic_verification(self):
+        posts = _posts(bad={1: {"summary": "Os transportes ferroviários terão horários diferentes."}})
+        self.assertIn("slot_1_option_has_unverified_headline_focus", audit_day(posts, self.target)["issues"])
+        posts[0]["options"][0]["headline_fact_alignment_verified"] = True
+        self.assertTrue(audit_day(posts, self.target)["complete"])
+
+    def test_missing_source_url_cannot_pass_as_verified(self):
+        posts = _posts(bad={1: {"article_url": ""}})
+        self.assertIn("slot_1_option_missing_valid_source_url", audit_day(posts, self.target)["issues"])
+
     def test_missing_provenance_is_a_warning_for_published_legacy_data(self):
         posts = _posts(status="published", bad={1: {"background_source_url": ""}})
         report = audit_day(posts, self.target)

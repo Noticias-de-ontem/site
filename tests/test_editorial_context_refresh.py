@@ -8,7 +8,9 @@ from scripts.select_editorial_day import select_context_day
 
 
 def edition():
-    option = {"title": "Decisão pública com impacto no país", "audience_scope": "portugal",
+    option = {"title": "Decisão pública com impacto no país", "summary": "A decisão pública afeta o país.",
+              "article_url": "https://example.org/noticia",
+              "audience_scope": "portugal",
               "audience_interest_score": 80, "editorial_tier": "high",
               "independent_editorial_review": {"interest": 80, "source_match": True,
                                                "current_relevance": True}}

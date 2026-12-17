@@ -491,6 +491,8 @@ def sync_approved_pt_to_en(
             or existing_en_opt.get("overlay_description") != summary_en
             or existing_en_opt.get("category") != en_category
         )
+        background_source = str(pt_opt.get("background_source_url") or "") if local_bg else str(
+            existing_en_opt.get("background_source_url") or "")
 
         if needs_render:
             mirror_path.mkdir(parents=True, exist_ok=True)
@@ -523,6 +525,8 @@ def sync_approved_pt_to_en(
                     year=pt_year,
                     relevance_level=en_relevance.get("level"),
                 )
+                if bg_image is None and isinstance(render_details, dict):
+                    background_source = str(render_details.get("background_source_url") or "")
                 if temp_render_file.is_file() and temp_render_file.stat().st_size > 1024:
                     shutil.copyfile(temp_render_file, en_mirror_file)
                     en_image_url = expected_mirror_url
@@ -559,6 +563,9 @@ def sync_approved_pt_to_en(
             "source_news_date": pt_opt.get("source_news_date", ""),
             "source_news_date_verified": bool(pt_opt.get("source_news_date_verified")),
             "source_date_evidence": pt_opt.get("source_date_evidence", ""),
+            "archive_capture_at": pt_opt.get("archive_capture_at", ""),
+            "original_article_url": pt_opt.get("original_article_url", ""),
+            "source_access_method": pt_opt.get("source_access_method", ""),
             "source_headline": pt_opt.get("source_headline", ""),
             "editorial_source_excerpt": pt_opt.get("editorial_source_excerpt", ""),
             "independent_editorial_review": dict(pt_opt.get("independent_editorial_review") or {}),
@@ -568,7 +575,7 @@ def sync_approved_pt_to_en(
             "image_url": en_image_url,
             "image_delete_url": "",
             "local_image_path": en_local_image_path,
-            "background_source_url": str(pt_opt.get("background_source_url") or ""),
+            "background_source_url": background_source,
             "local_background_path": str(local_bg).replace("\\", "/") if local_bg else "",
         }
 

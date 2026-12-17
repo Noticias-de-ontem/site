@@ -113,7 +113,7 @@ def main():
         for query in queries:
             print(f"\n== {post_id}: a pesquisar '{query}'", flush=True)
             try:
-                image, source_url = fetch_background_image(query, "pt", target_size=TARGET_SIZE)
+                image, source_url = fetch_background_image(query, "pt", target_size=TARGET_SIZE, story_title=title)
             except Exception as exc:
                 print(f"   pesquisa falhou: {exc}", flush=True)
                 continue

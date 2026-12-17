@@ -432,6 +432,7 @@ class EditorialFlowTests(unittest.TestCase):
                "highlight_text": "fonte 1", "layout_preference": "template_1",
                "conditional_trigger": "", "breaking_candidate": False, "networks": []}
         with patch.object(p, "decisions", side_effect=[[row], [{"idx": 0, "verdict": "keep"}]]), \
+             patch.object(p, "headline_summary_share_subject", return_value=True), \
              patch.object(p, "_is_valid_option_title", return_value=True), \
              patch.object(p, "_has_accidental_english_in_portuguese", return_value=False), \
              patch.object(p, "_has_internal_editorial_artifact", return_value=False), \

@@ -215,9 +215,23 @@ def _build_background_search_query(title, background_query, category):
     return query_clean[:180].strip()
 
 
+def _background_search_candidates(title, theme, category):
+    """Keep every automatic image search anchored to the story."""
+    title = " ".join(str(title or "").split())
+    theme = " ".join(str(theme or "").split())
+    category = " ".join(str(category or "").split())
+    short_theme = " ".join(theme.split()[:3])
+    candidates = (" ".join(filter(None, (title, theme, category))), title,
+                  " ".join(filter(None, (title, short_theme))))
+    return list(dict.fromkeys(value[:220].strip() for value in candidates if value))
+
+
 def _is_blocked_image_candidate(url, mime="", metadata_text=""):
     value = f"{url or ''} {metadata_text or ''}".casefold()
     if any(term in value for term in BLOCKED_IMAGE_URL_TERMS):
+        return True
+    labels = _fold_text_for_compare(unquote(value)).replace("_", " ")
+    if re.search(r"\b(?:chart|graph|diagram|map|plot|grafico|diagrama|mapa|fatalities)\b", labels):
         return True
     if mime:
         mime_value = str(mime).casefold()
@@ -565,7 +579,39 @@ def _page_title_relevant(query, title):
     return bool(query_tokens & title_tokens)
 
 
-def _fetch_wikipedia_lead_image(query, lang, target_size, exclude_urls=None):
+def _image_matches_story(story_title, metadata):
+    """Require a meaningful link between an automatic image and the story."""
+    if not story_title:
+        return True
+    title = _fold_text_for_compare(story_title)
+    candidate = _fold_text_for_compare(unquote(str(metadata or "")).replace("_", " "))
+    if re.search(r"\b(?:chart|graph|diagram|map|grafico|diagrama|mapa|fatalities)\b", candidate):
+        return False
+    generic = _TITLE_STOPWORDS | {
+        "file", "commons", "wikimedia", "wikipedia", "image", "imagem", "photo", "foto",
+        "portugal", "nacional", "governo", "ministro", "ministra", "presidente", "politica",
+        "parlamento", "tribunal", "assembleia", "policia", "partido", "empresa", "estado",
+        "ministerio", "camara", "autoridade", "presidencia", "justica",
+        "noticia", "noticias", "anuncia", "anunciou", "revela", "revelou", "aprova", "aprovou",
+        "decide", "decidiu", "afirma", "afirmou", "sobre", "depois", "novo", "nova", "novos", "novas",
+        "assina", "assinam", "sobe", "desce", "descida", "aprovação", "aprovações",
+    }
+    def terms(value):
+        return {word for word in re.findall(r"[a-z0-9]+", value)
+                if len(word) >= 4 and word not in generic and not word.isdigit()}
+    left, right = terms(title), terms(candidate)
+    matches = {word for word in left if word in right or (len(word) >= 6 and any(
+        len(other) >= 6 and word[:5] == other[:5] for other in right))}
+    named = set(re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", str(story_title)))
+    first = str(story_title).split(maxsplit=1)[0] if str(story_title).split() else ""
+    if first.istitle() and len(first) >= 5:
+        named.add(first)
+    named = {_fold_text_for_compare(word) for word in named} - generic
+    candidate_words = set(re.findall(r"[a-z0-9]+", candidate))
+    return bool(named & candidate_words) or len(matches) >= 2 or any(len(word) >= 7 for word in matches)
+
+
+def _fetch_wikipedia_lead_image(query, lang, target_size, exclude_urls=None, story_title=""):
     """Fotografia principal do artigo da Wikipédia sobre o tema."""
     excluded = {url for url in (exclude_urls or []) if url}
     wiki_langs = [lang] + (["en"] if lang != "en" else [])
@@ -591,7 +637,7 @@ def _fetch_wikipedia_lead_image(query, lang, target_size, exclude_urls=None):
             pages = (res.json().get("query", {}) or {}).get("pages", {}) or {}
             for page in sorted(pages.values(), key=lambda item: item.get("index", 99)):
                 page_title = str(page.get("title", ""))
-                if not _page_title_relevant(query, page_title):
+                if not _page_title_relevant(query, page_title) or not _image_matches_story(story_title, page_title):
                     continue
                 thumb_url = (page.get("thumbnail") or {}).get("source", "")
                 if not thumb_url or thumb_url in excluded:
@@ -614,7 +660,7 @@ def _fetch_wikipedia_lead_image(query, lang, target_size, exclude_urls=None):
 _OPENVERSE_DISABLED = False
 
 
-def _fetch_openverse_image(query, lang, target_size, exclude_urls=None):
+def _fetch_openverse_image(query, lang, target_size, exclude_urls=None, story_title=""):
     """Pesquisa imagens licenciadas em toda a internet via Openverse."""
     global _OPENVERSE_DISABLED
     if _OPENVERSE_DISABLED:
@@ -652,7 +698,8 @@ def _fetch_openverse_image(query, lang, target_size, exclude_urls=None):
             metadata_text = " ".join(
                 str(item.get(key) or "") for key in ("title", "creator", "foreign_landing_url")
             )
-            if _is_blocked_image_candidate(image_url, metadata_text=metadata_text):
+            if (_is_blocked_image_candidate(image_url, metadata_text=metadata_text)
+                    or not _image_matches_story(story_title, item.get("title") or item.get("foreign_landing_url"))):
                 continue
             try:
                 image = _download_image_from_url(image_url, headers=_UA_HEADERS)
@@ -672,8 +719,10 @@ def fetch_background_image(
     target_size=TARGET_SIZE,
     manual_url="",
     exclude_urls=None,
+    story_title="",
     **kwargs,
 ):
+    story_title = story_title or query
     if manual_url:
         if is_volatile_image_url(manual_url):
             print(f"[{lang}] Imagem manual ignorada: URL temporario do Instagram/Facebook CDN.")
@@ -735,7 +784,8 @@ def fetch_background_image(
                         continue
                     source_url = info.get("descriptionurl") or image_url
                     metadata_text = f"{page.get('title', '')} {source_url}"
-                    if _is_blocked_image_candidate(image_url, info.get("mime", ""), metadata_text):
+                    if (_is_blocked_image_candidate(image_url, info.get("mime", ""), metadata_text)
+                            or not _image_matches_story(story_title, page.get("title"))):
                         continue
                     try:
                         image = _download_image_from_url(image_url, headers=headers)
@@ -750,10 +800,10 @@ def fetch_background_image(
     # 2. Wikipédia costuma ter a fotografia principal de pessoas, equipas e
     # lugares; o Openverse pesquisa imagens licenciadas por toda a internet.
     if query:
-        image, source_url = _fetch_wikipedia_lead_image(query, lang, target_size, exclude_urls)
+        image, source_url = _fetch_wikipedia_lead_image(query, lang, target_size, exclude_urls, story_title)
         if image:
             return image, source_url
-        image, source_url = _fetch_openverse_image(query, lang, target_size, exclude_urls)
+        image, source_url = _fetch_openverse_image(query, lang, target_size, exclude_urls, story_title)
         if image:
             return image, source_url
 
@@ -789,6 +839,9 @@ def fetch_background_image(
                         img_archive_url,
                         metadata_text=" ".join(str(item.get(key, "")) for key in ("title", "pageTitle", "imgAlt", "pageLinkToArchive")),
                     ):
+                        continue
+                    image_metadata = " ".join(str(item.get(key) or "") for key in ("title", "pageTitle", "imgAlt"))
+                    if not _image_matches_story(story_title, image_metadata):
                         continue
                     try:
                         image = _download_image_from_url(img_archive_url, headers=headers)
@@ -2198,21 +2251,14 @@ def create_image_with_text(
     background_source_url = ""
 
     if background_image is None:
-        query = _build_background_search_query(title_to_draw, background_query, category_to_draw)
-        theme_query = _normalize_text_value(background_query)
-        short_theme = " ".join(theme_query.split()[:3]) if theme_query else ""
-        title_query = _normalize_text_value(title_to_draw)
-        query_candidates = []
-        for candidate in (theme_query, short_theme, title_query, query):
-            if candidate and candidate not in query_candidates:
-                query_candidates.append(candidate)
-        for candidate in query_candidates[:3]:
+        for candidate in _background_search_candidates(title_to_draw, background_query, category_to_draw):
             background_image, background_source_url = fetch_background_image(
                 candidate,
                 lang,
                 target_size=TARGET_SIZE,
                 manual_url=manual_background_url,
                 exclude_urls=exclude_background_urls,
+                story_title=title_to_draw,
             )
             if background_image is not None:
                 break

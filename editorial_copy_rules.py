@@ -4,6 +4,25 @@ import re
 import unicodedata
 
 
+def headline_summary_share_subject(title, summary):
+    """Detect obvious shifts in focus between a headline and its summary.
+
+    Low overlap needs a separate semantic review because faithful paraphrases
+    can use different words.
+    """
+    stop = {"para", "pela", "pelo", "como", "mais", "entre", "sobre", "apos", "esta", "este",
+            "esse", "essa", "uma", "umas", "seus", "suas", "será", "foi", "sido"}
+
+    def words(value):
+        folded = "".join(c for c in unicodedata.normalize("NFKD", str(value or "").casefold())
+                         if not unicodedata.combining(c))
+        return {word for word in re.findall(r"[a-z0-9]{4,}", folded) if word not in stop}
+
+    left, right = words(title), words(summary)
+    return bool(left & right or any(len(a) >= 6 and len(b) >= 6 and a[:5] == b[:5]
+                                    for a in left for b in right))
+
+
 def specific_headline(title):
     text = str(title or "")
     folded = "".join(c for c in unicodedata.normalize("NFKD", text.lower())
@@ -45,11 +64,16 @@ def reviewed_interest_tier(option):
 
 def needs_quality_refresh(post):
     """Only pending drafts can be refreshed automatically."""
+    from en_sync import is_valid_article_url
+
     if str(post.get("status", "pending")).lower() != "pending":
         return False
     options = post.get("options") or []
     return (len(options) != 5 or len(post.get("external_suggestions") or []) != 3
             or any(not isinstance(option, dict) or not specific_headline(option.get("title"))
+                   or not is_valid_article_url(option.get("article_url"))
+                   or (not headline_summary_share_subject(option.get("title"), option.get("summary"))
+                       and option.get("headline_fact_alignment_verified") is not True)
                    or not reviewed_interest_tier(option) for option in options))
 
 

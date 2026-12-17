@@ -82,9 +82,10 @@ def publication_revalidation_status(option, edition, *, now=None, checked_at=Non
         return False, "source date is invalid"
     if published.year >= edition.year or (published.month, published.day) != (edition.month, edition.day):
         return False, "source date does not match the target edition"
+    from en_sync import is_valid_article_url
     if (option.get("source_news_date_verified") is not True
             or not option.get("source_date_evidence")
-            or not option.get("article_url")
+            or not is_valid_article_url(option.get("article_url"))
             or not option.get("source_headline")
             or not option.get("editorial_source_excerpt")):
         return False, "source evidence is incomplete"
@@ -216,6 +217,8 @@ def approval_mode(posts=None, as_of=None, certificate_path=None):
 
 def eligible_option(option, edition, mode):
     """Require independent evidence, complete copy and an attributed image."""
+    from en_sync import is_valid_article_url
+
     if reviewed_interest_tier(option) != "high":
         return False
     review = option.get("independent_editorial_review") or {}
@@ -230,7 +233,7 @@ def eligible_option(option, edition, mode):
         not option.get("editorial_source_fallback")
         and published.year < edition.year and (published.month, published.day) == (edition.month, edition.day)
         and option.get("source_news_date_verified") is True and option.get("source_date_evidence")
-        and option.get("article_url") and option.get("editorial_source_excerpt") and option.get("source_headline")
+        and is_valid_article_url(option.get("article_url")) and option.get("editorial_source_excerpt") and option.get("source_headline")
         and review.get("edition") == edition.isoformat() and review.get("source_match") is True
         and review.get("current_relevance") is True and minimum <= score <= 100
         and option.get("audience_scope") in {"portugal", "international"}
