@@ -2,10 +2,11 @@
   "date": "2026-12-17",
   "version": 1,
   "status": "recovery_pending",
-  "stage": "triage",
+  "stage": "analysis",
   "regenerate_pending": true,
   "attempt": 1,
-  "error": "budget_exhausted",
-  "retry_after": "2026-12-18T00:05:00+00:00",
-  "requests": 52
+  "error": "temporary",
+  "retry_seconds": 30,
+  "retry_after": "2026-12-17T08:13:05.687433+00:00",
+  "requests": 55
 }
