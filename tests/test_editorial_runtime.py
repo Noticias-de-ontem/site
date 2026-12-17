@@ -361,9 +361,13 @@ def test_temporary_outage_is_not_hidden_by_an_exhausted_fallback(tmp_path, monke
     assert error.value.retry_at >= 30
 
 
-def test_production_vision_uses_free_only_model(monkeypatch):
+@pytest.mark.parametrize("production", [True, False])
+def test_vision_uses_free_only_models(monkeypatch, production):
     from gemini_vision import _active_models
-    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    if production:
+        monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    else:
+        monkeypatch.delenv("EDITORIAL_PRODUCTION", raising=False)
     monkeypatch.setenv("GEMINI_VISION_MODEL", "gemini-3.8-flash")
     assert _active_models() == [runtime.GEMMA_MODEL, "gemma-4-31b-it"]
 

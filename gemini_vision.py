@@ -89,11 +89,10 @@ def api_key():
 def _active_models():
     env = _load_env()
     configured = (os.environ.get("GEMINI_VISION_MODEL") or env.get("GEMINI_VISION_MODEL") or "").strip()
-    models = list(DEFAULT_MODELS)
-    if configured:
+    # Keep photo analysis on the free-only models for local builds as well.
+    models = [model for model in DEFAULT_MODELS if model in GEMMA_MODELS]
+    if configured in GEMMA_MODELS:
         models = [configured] + [m for m in models if m != configured]
-    if os.getenv("EDITORIAL_PRODUCTION") == "1":
-        models = [m for m in models if m in GEMMA_MODELS]
     return models
 
 

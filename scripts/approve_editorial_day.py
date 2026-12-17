@@ -41,7 +41,9 @@ publication dates. Return idx, verified (boolean), and reason. If evidence is in
         row.setdefault("edition", edition.isoformat())
         return (row.get("edition") == edition.isoformat() and type(row.get("verified")) is bool
                 and isinstance(row.get("reason"), str) and bool(row["reason"].strip()))
-    rows = decisions(nvidia_pool, "automatic_audit", edition, "pt", prompt, records, valid, 4,
+    # Reuse an independent check within the hour, then obtain fresh evidence.
+    window = datetime.now(ZoneInfo("UTC")).strftime("%Y%m%d%H")
+    rows = decisions(nvidia_pool, "automatic_audit_" + window, edition, "pt", prompt, records, valid, 4,
                      independent=True, allow_unresolved=True)
     verified = [row["idx"] for row in rows if row["verified"]]
     if detailed:
