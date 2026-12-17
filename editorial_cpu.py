@@ -34,6 +34,20 @@ def seconds_remaining():
     return None if _started is None else max(0, MAX_SECONDS - (time.monotonic() - _started))
 
 
+def prompt_item_count(prompt):
+    """Decision prompts end with a JSON array of records."""
+    try:
+        rows = json.loads(prompt.rsplit("\n", 1)[-1])
+        return len(rows) if isinstance(rows, list) else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def max_items(stage):
+    # Long CPU generations can exceed the server's request timeout.
+    return 4 if stage == "triage" else 1
+
+
 def enabled():
     return (os.getenv("EDITORIAL_CPU_FALLBACK") == "1" and os.getenv("GITHUB_ACTIONS") == "true"
             and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
@@ -204,11 +218,7 @@ def ask(prompt, stage=None):
         raise CPUUnavailable("CPU time limit reached")
     url = endpoint()
     try:
-        try:
-            records = json.loads(prompt.rsplit("\n", 1)[-1])
-            count = len(records) if isinstance(records, list) else 0
-        except (ValueError, TypeError):
-            count = 0
+        count = prompt_item_count(prompt)
         schema = response_schema(stage, count)
         payload = {"model": SERVER_MODEL, "messages": [{"role": "user", "content": prompt}],
                    "temperature": 0.1, "max_tokens": 3072, "chat_template_kwargs": {"enable_thinking": False},

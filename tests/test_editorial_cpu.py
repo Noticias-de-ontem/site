@@ -70,3 +70,10 @@ def test_cpu_timeout_stops_server_and_is_recoverable():
             EditorialRuntime._send("cpu", cpu.MODEL, "prompt", None, stage="audit")
     assert failure.value.kind == "temporary"
     stop.assert_called_once()
+
+
+def test_cpu_prompt_batch_limits():
+    assert cpu.prompt_item_count('instructions\n[{"idx":0},{"idx":1}]') == 2
+    assert cpu.prompt_item_count("instructions") == 0
+    assert cpu.max_items("triage") == 4
+    assert cpu.max_items("analysis") == cpu.max_items("audit") == 1

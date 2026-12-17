@@ -323,7 +323,9 @@ class EditorialRuntime:
                     raise ProviderFailure("budget_exhausted")
                 reservation = 0
                 if provider == "cpu":
-                    from editorial_cpu import FINISH_RESERVE_SECONDS, seconds_remaining
+                    from editorial_cpu import FINISH_RESERVE_SECONDS, max_items, prompt_item_count, seconds_remaining
+                    if stage not in {"suggestions", "draft_article"} and prompt_item_count(prompt) > max_items(stage):
+                        raise ProviderFailure("split_required")
                     cpu_seconds = seconds_remaining()
                     if (cpu_seconds == 0 or (role in {"triage", "analysis"} and cpu_seconds is not None
                                             and cpu_seconds <= FINISH_RESERVE_SECONDS)):

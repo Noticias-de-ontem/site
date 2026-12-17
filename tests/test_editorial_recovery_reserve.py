@@ -1,10 +1,14 @@
 from datetime import date
 from unittest.mock import patch
+from types import SimpleNamespace
+import json
 
 import requests
 
 import post_templates
 import pregenerator as p
+import editorial_runtime as runtime
+from editorial_steps import decisions
 
 
 def test_image_search_does_not_repeat_unreachable_host():
@@ -52,3 +56,22 @@ def test_used_titles_ignore_unsaved_and_same_edition(monkeypatch):
              {"lang": "pt", "date": "2026-12-17", "external_suggestions": [{"title": "Atual"}]}]
     monkeypatch.setattr(p, "load_json", lambda *args: posts)
     assert p._load_used_external_titles("pt", date(2026, 12, 17)) == ["Anterior"]
+
+
+def test_decisions_resume_in_small_batches_for_cpu(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("EDITORIAL_RUNTIME_ENABLED", "1")
+    calls = []
+    runner = SimpleNamespace(state={"events": []}, cache_counts=lambda *args: None)
+    def request(stage, prompt, *args, **kwargs):
+        rows = json.loads(prompt.rsplit("\n", 1)[-1])
+        calls.append(len(rows))
+        if len(rows) > 1:
+            raise runtime.ProviderFailure("split_required")
+        runner.state["events"].append({"model": "cloudflare:@cf/openai/gpt-oss-20b"})
+        return '{"items":[{"idx":0,"ok":true}]}'
+    runner.request = request
+    monkeypatch.setattr(runtime, "get_runtime", lambda *args: runner)
+    rows = decisions(None, "analysis", date(2026, 12, 17), "pt", "Review",
+                     [{"title": str(i)} for i in range(4)], lambda row: row.get("ok") is True, 4)
+    assert len(rows) == 4 and calls == [4, 1, 1, 1, 1]

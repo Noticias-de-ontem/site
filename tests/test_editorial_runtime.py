@@ -45,6 +45,19 @@ def test_cpu_reserves_time_for_finishing(tmp_path, monkeypatch):
     assert runner.request("audit", "prompt", Pool(), lambda *args: '{}') == '{}'
 
 
+def test_cpu_requires_smaller_batches_without_charging(tmp_path, monkeypatch):
+    import editorial_cpu as cpu
+    monkeypatch.setattr(cpu, "enabled", lambda: True)
+    monkeypatch.setattr(cpu, "seconds_remaining", lambda: None)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [])
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    with pytest.raises(runtime.ProviderFailure) as failure:
+        runner.request("analysis", 'instructions\n[{"idx":0},{"idx":1}]', Pool(),
+                       lambda *args: pytest.fail("Oversized CPU request"), retry_transient=False)
+    assert failure.value.kind == "split_required"
+    assert runner.shared.get("cpu_requests", 0) == 0
+
+
 def test_production_always_uses_free_runtime_even_without_explicit_flag(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")

@@ -314,6 +314,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         get_runtime(date).cache_counts(stage, len(results), len(missing))
     print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.")
     last_provider_failure = None
+    cpu_split = False
     for attempt in range(3):
         if not missing:
             break
@@ -321,7 +322,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         provider_failed = False
         # Invalid/omitted items are never scored as weak. Retry in compact
         # groups, then separately for unresolved audit or writing decisions.
-        if not attempt:
+        if cpu_split:
+            step = 4 if stage == "triage" else 1
+        elif not attempt:
             step = size
         elif stage == "triage":
             step = min(12 if attempt == 1 else 6, max(1, size // 2))
@@ -366,6 +369,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 cause = exc
                 while cause.__cause__ is not None:
                     cause = cause.__cause__
+                if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
+                    cpu_split = retry_split = True
+                    print(f"[{stage}] A dividir o lote para a alternativa CPU.")
+                    continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "invalid_json" and len(ids) > 1:
                     # Malformed output can be truncated. A service outage cannot
                     # be repaired by splitting the same request repeatedly.
