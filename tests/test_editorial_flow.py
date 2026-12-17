@@ -47,7 +47,7 @@ class EditorialFlowTests(unittest.TestCase):
     def test_external_partial_selection_retains_choices_and_fills_from_dated_feed(self):
         events = [dict(year=y, text=f"Acontecimento {y}") for y in range(2000, 2004)]
         with patch.object(p.requests, "get") as get, patch.object(p, "_load_used_external_titles", return_value=[]), \
-             patch.object(p, "_record_used_external_titles"), patch.object(p, "NVIDIA_DISABLED", False), \
+             patch.object(p, "NVIDIA_DISABLED", False), \
              patch.object(p, "score_nvidia_candidate", return_value=0), \
              patch.object(p, "_audit_anniversary_suggestions", side_effect=lambda rows, *_: rows[:3]), \
              patch.object(p.nvidia_pool, "has_keys", return_value=True), \

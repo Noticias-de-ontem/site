@@ -19,7 +19,7 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
-from editorial_copy_rules import hidden_pending_review_ids, specific_headline
+from editorial_copy_rules import hidden_pending_review_ids, reviewed_interest_tier, specific_headline
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
@@ -1198,39 +1198,13 @@ def _parse_day_month(value):
         return None
 
 
-def _load_used_external_titles(lang):
-    try:
-        state = load_pregeneration_state()
-    except Exception:
-        return []
-    if not isinstance(state, dict):
-        return []
-    by_lang = state.get("external_suggestion_titles") or {}
-    titles = by_lang.get(lang) or []
-    return [normalize_text(t) for t in titles if normalize_text(t)]
-
-
-def _record_used_external_titles(lang, titles):
-    try:
-        state = load_pregeneration_state()
-    except Exception:
-        state = {}
-    if not isinstance(state, dict):
-        state = {}
-    by_lang = state.get("external_suggestion_titles") or {}
-    if not isinstance(by_lang, dict):
-        by_lang = {}
-    existing = [normalize_text(t) for t in (by_lang.get(lang) or []) if normalize_text(t)]
-    for title in titles:
-        norm = normalize_text(title)
-        if norm and norm not in existing:
-            existing.append(norm)
-    by_lang[lang] = existing[-500:]
-    state["external_suggestion_titles"] = by_lang
-    try:
-        save_pregeneration_state(state)
-    except Exception as exc:
-        print(f"[pregen] nao foi possivel guardar memoria de sugestoes externas: {exc}")
+def _load_used_external_titles(lang, exclude_date=None):
+    """Only saved editions establish previous use of an external suggestion."""
+    posts = load_json(PENDING_POSTS_FILE, [])
+    return [normalize_text(s.get("title")) for post in posts if isinstance(post, dict)
+            and post.get("lang", "pt") == lang and post.get("date") != str(exclude_date)
+            for s in post.get("external_suggestions", []) or []
+            if isinstance(s, dict) and normalize_text(s.get("title"))]
 
 
 MAX_EDITORIAL_TITLE_LENGTH = 120
@@ -2119,9 +2093,43 @@ def _distinct_reports(options):
     return unique
 
 
+def _archive_suggestion_reserves(options, selected, edition, lang):
+    """Offer independently reviewed archive stories only when other suggestions fall short."""
+    reserves = []
+    for option in sorted(options, key=lambda a: -a.get("audience_interest_score", 0)):
+        review = option.get("independent_editorial_review") or {}
+        if reviewed_interest_tier(option) != "high" or review.get("edition") != edition.isoformat():
+            continue
+        try:
+            published = datetime.fromisoformat(option.get("source_news_date", "")).date()
+        except (ValueError, TypeError):
+            continue
+        if (published.year >= edition.year or (published.month, published.day) != (edition.month, edition.day)
+                or option.get("source_news_date_verified") is not True or not option.get("source_date_evidence")
+                or not is_valid_article_url(option.get("article_url", ""))):
+            continue
+        title = normalize_text(option.get("title", ""))
+        summary = normalize_text(option.get("summary", ""))
+        if (not _is_valid_option_title(title) or not specific_headline(title) or not summary
+                or _has_accidental_english_in_portuguese(option, lang)
+                or _is_stale_or_non_action_story(option, edition)
+                or any(option.get("article_url") == old.get("article_url")
+                       or _same_reported_event(option, old) for old in list(selected) + reserves)):
+            continue
+        reserves.append({"suggestion_type": "archive", "source_type": "verified_archive",
+                         "year": str(published.year), "source_news_date": published.isoformat(),
+                         "source_date_evidence": option["source_date_evidence"],
+                         "source_url": option["article_url"], "category": option.get("category", ""),
+                         "title": title, "summary": summary,
+                         "relevance_reason": review.get("reason", "")})
+        if len(reserves) == 3:
+            break
+    return reserves
+
+
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None,
                              allow_partial_pool=False, *, further_batches=(), discovery_batches=(),
-                             existing_options=()):
+                             existing_options=(), suggestion_reserve=None):
     """Score all currently available dated candidates before external triage.
 
     Only the first stratified wave is sent to external triage. All remaining
@@ -2309,6 +2317,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             continue
         pending = [o for o in chosen if o["article_url"] not in drafted]
         if not pending:
+            if suggestion_reserve is not None:
+                suggestion_reserve.extend(_archive_suggestion_reserves(
+                    pool, list(chosen) + list(existing_options), current_date, lang))
             print(f"[Seleção] {len(queue)} triadas, {start} análises aprofundadas, 10 opções prontas.")
             report(True)
             return chosen
@@ -2551,7 +2562,7 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
         print(f"[pregen] Fonte de efemérides indisponível para {date_obj}: {exc}")
 
     excluded = {normalize_text(title).casefold() for title in exclude_titles or []}
-    excluded.update(normalize_text(title).casefold() for title in _load_used_external_titles(lang))
+    excluded.update(normalize_text(title).casefold() for title in _load_used_external_titles(lang, date_obj))
     existing = [o.get("title", "") for o in existing_options or []]
     for event in events:
         title = normalize_text(event.get("text", ""))
@@ -2711,8 +2722,6 @@ Titles already used or shown for this date:
     # preferred items and then the remaining feed candidates before display.
     ordered = chosen + [item for item in candidates if item not in chosen]
     chosen = _audit_anniversary_suggestions(ordered, date_obj, lang)
-    if chosen:
-        _record_used_external_titles(lang, [item["title"] for item in chosen])
     return chosen
 
 def get_current_portugal_news_context():
@@ -3197,7 +3206,7 @@ def generate_archive_contextual_suggestions(date_obj, lang, existing_options=Non
     return _audit_contextual_pairs(pairs, date_obj, lang)[:3]
 
 
-def generate_day_suggestions(date_obj, lang, existing_options=None):
+def generate_day_suggestions(date_obj, lang, existing_options=None, archive_reserve=()):
     """Return up to three suggestions, sharing space with current contextual links."""
     contextual = generate_archive_contextual_suggestions(date_obj, lang, existing_options)
     anniversary = (generate_external_day_suggestions(date_obj, lang, existing_options)
@@ -3205,10 +3214,10 @@ def generate_day_suggestions(date_obj, lang, existing_options=None):
     result = []
     seen = set()
     ordered = contextual[:2] + anniversary[:1]
-    ordered += contextual[2:] + anniversary[1:]
+    ordered += contextual[2:] + anniversary[1:] + list(archive_reserve)
     for suggestion in ordered:
         key = normalize_text(suggestion.get("title", "")).casefold()
-        if not key or key in seen:
+        if not key or key in seen or len(_distinct_external_suggestions(result, [suggestion])) == len(result):
             continue
         seen.add(key)
         result.append(suggestion)
@@ -3254,7 +3263,7 @@ def normalize_pending_post(post):
         if not isinstance(suggestion, dict):
             continue
         suggestion_type = normalize_text(suggestion.get("suggestion_type", "anniversary")).lower()
-        if suggestion_type not in {"anniversary", "contextual"}:
+        if suggestion_type not in {"anniversary", "contextual", "archive"}:
             suggestion_type = "anniversary"
         try:
             target_date = datetime.strptime(str(post.get("date", "")), "%Y-%m-%d").date()
@@ -3275,13 +3284,22 @@ def normalize_pending_post(post):
                     continue
             except (TypeError, ValueError, OverflowError):
                 continue
+        if suggestion_type == "archive":
+            try:
+                published = datetime.fromisoformat(suggestion.get("source_news_date", "")).date()
+                if (not target_date or published.year >= target_date.year
+                        or (published.month, published.day) != (target_date.month, target_date.day)
+                        or not suggestion.get("source_date_evidence") or not suggestion.get("source_url")):
+                    continue
+            except (TypeError, ValueError):
+                continue
         external_suggestions.append(
             {
                 **{
                     k: suggestion[k]
                     for k in (
                         "day", "month", "source_url", "date_source_url", "historical_date",
-                        "source_type", "date_evidence",
+                        "source_type", "date_evidence", "source_news_date", "source_date_evidence",
                         "current_event_title", "current_event_url", "current_context_seen_date",
                         "current_context_date_kind",
                         "event_name", "event_phase",
@@ -3827,6 +3845,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
 
         print(f"[{lang}] A regenerar {date_str} com {len(matching_news)} noticias.")
         all_selected_history = build_selected_history(pending_posts, lang=lang)
+        archive_reserve = []
         options_list = rank_all_stories_for_day(
             matching_news,
             lang,
@@ -3834,6 +3853,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
             selected_history=all_selected_history,
             current_date=post_date,
             discovery_batches=waves,
+            suggestion_reserve=archive_reserve,
         )
         if not options_list:
             print(f"[{lang}] Falha da IA em {date_str}.")
@@ -3869,7 +3889,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
             )
             continue
 
-        external_suggestions = generate_day_suggestions(post_date, lang, options_list)
+        external_suggestions = generate_day_suggestions(post_date, lang, options_list, archive_reserve)
 
         prepared_by_id = {}
         for sibling in replaceable_siblings:
@@ -4652,7 +4672,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                     <div class="option-copy">
                         <div class="option-head-line">
                             <span class="option-year">${escapeHtml(suggestion.suggestion_type === "contextual" ? (suggestion.historical_date || suggestion.year || "") : (suggestion.year || ""))}</span>
-                            <span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${suggestion.suggestion_type === "contextual" ? "Ligação à atualidade" : "Efeméride"}</span>
+                            <span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${suggestion.suggestion_type === "contextual" ? "Ligação à atualidade" : suggestion.suggestion_type === "archive" ? "Notícia do arquivo" : "Efeméride"}</span>
                             ${suggestion.category ? `<span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${escapeHtml(suggestion.category)}</span>` : ""}
                         </div>
                         <span class="option-title">${escapeHtml(suggestion.title || "")}</span>
@@ -5037,7 +5057,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 const post = posts[postIndex];
                 const sug = (post.external_suggestions || [])[sugIdx];
                 if (!sug) return;
-                const historicalDate = sug.historical_date || sug.year;
+                const historicalDate = sug.historical_date || sug.source_news_date || sug.year;
                 const currentContext = sug.current_event_title ? ` Ligação à atualidade: ${sug.current_event_title}. ${sug.relevance_reason || sug.summary || ""}` : "";
                 post.review_note = `Gera opções baseadas no evento de ${historicalDate}: ${sug.title} (${sug.summary}).${currentContext}`;
                 post.review_action = "regenerate";
@@ -5757,9 +5777,11 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
         waves = _edition_batches(current_date, lang, source_mode)
         matching_news = next(waves, [])
         all_selected_history = build_selected_history(pending_posts, lang=lang)
+        archive_reserve = []
         options_list = rank_all_stories_for_day(
             matching_news, lang, selected_history=all_selected_history, current_date=current_date,
             discovery_batches=waves,
+            suggestion_reserve=archive_reserve,
             existing_options=[o for entry in pending_posts if entry.get("date") == date_str and entry.get("lang") == lang
                               and is_calendar_edition(entry)
                               and entry.get("id") not in stale_pending_ids
@@ -5777,7 +5799,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             current_date += timedelta(days=1)
             continue
 
-        external_suggestions = generate_day_suggestions(current_date, lang, options_list)
+        external_suggestions = generate_day_suggestions(current_date, lang, options_list, archive_reserve)
 
         slot_options_map = select_diverse_slot_options(
             options_list,

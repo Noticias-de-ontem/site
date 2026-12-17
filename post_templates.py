@@ -479,6 +479,7 @@ _UA_HEADERS = {
         "NoticiasDeOntem/1.0 (https://github.com/Noticias-de-ontem/site; background image lookup)"
     )
 }
+_SEARCH_COOLDOWN = {}
 
 
 def _search_get(url, params=None, headers=None, timeout=10, attempts=3):
@@ -489,21 +490,38 @@ def _search_get(url, params=None, headers=None, timeout=10, attempts=3):
     timeouts curtos do Arquivo.pt/Openverse rebentavam a procura a
     primeira; um soluco de rede ja nao deixa o post sem foto.
     """
+    host = urlparse(url).hostname or url
+    if _SEARCH_COOLDOWN.get(host, 0) > time.monotonic():
+        return None
     last_exc = None
     for attempt in range(1, attempts + 1):
         try:
             res = requests.get(url, params=params, headers=headers or _UA_HEADERS, timeout=timeout)
+            if res.status_code == 429:
+                _SEARCH_COOLDOWN[host] = time.monotonic() + 120
+                return None
             if res.status_code == 200 or 400 <= res.status_code < 500:
                 return res
             print(f"Busca de imagem: HTTP {res.status_code} em {url} (tentativa {attempt}/{attempts}).")
             last_exc = None
-        except Exception as exc:  # timeout, ligacao, DNS
+        except requests.exceptions.ConnectionError as exc:
+            # An unreachable host affects every subsequent image query too.
+            _SEARCH_COOLDOWN[host] = time.monotonic() + 300
+            print(f"Busca de imagem: ligação indisponível em {host}; a usar outra fonte.")
+            return None
+        except requests.exceptions.Timeout as exc:
+            last_exc = exc
+            _SEARCH_COOLDOWN[host] = time.monotonic() + 300
+            print(f"Busca de imagem: tempo esgotado em {host}; a usar outra fonte.")
+            return None
+        except requests.exceptions.RequestException as exc:
             last_exc = exc
             print(f"Busca de imagem: erro transitorio em {url} (tentativa {attempt}/{attempts}): {exc}")
         if attempt < attempts:
             time.sleep(2 * attempt)
     if last_exc is not None:
         print(f"Busca de imagem: desistiu de {url} apos {attempts} tentativas ({last_exc}).")
+    _SEARCH_COOLDOWN[host] = time.monotonic() + 60
     return None
 
 

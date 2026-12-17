@@ -252,6 +252,18 @@ def audit_day(posts, target, *, project_root=None):
         count = len(suggestions)
         if count != 3:
             issues.append(f"slot_{post.get('slot')}_has_{count}_external_suggestions")
+        for suggestion in suggestions:
+            if isinstance(suggestion, dict) and suggestion.get("suggestion_type") == "archive":
+                try:
+                    published = date.fromisoformat(suggestion.get("source_news_date", ""))
+                    valid_archive = (published.year < target.year
+                                     and (published.month, published.day) == (target.month, target.day)
+                                     and bool(suggestion.get("source_url"))
+                                     and bool(suggestion.get("source_date_evidence")))
+                except (TypeError, ValueError):
+                    valid_archive = False
+                if not valid_archive:
+                    issues.append(f"slot_{post.get('slot')}_archive_suggestion_missing_evidence")
         if any(isinstance(item, dict) and item.get("suggestion_type") == "contextual"
                and not item.get("context_evidence") for item in suggestions):
             warnings.append(f"slot_{post.get('slot')}_legacy_context_needs_verification")
