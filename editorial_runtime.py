@@ -382,7 +382,8 @@ class EditorialRuntime:
                 provider_state["next_at"] = state["next_at"]
                 self.save()
                 try:
-                    result = (transport or self._send)(provider, model, prompt, pool)
+                    result = (transport(provider, model, prompt, pool) if transport else
+                              self._send(provider, model, prompt, pool, stage=stage))
                     if provider == "cloudflare" and isinstance(result, MeteredResponse):
                         # The provider reports the actual neuron charge. Keep a
                         # margin and retain the full reservation on failed calls.
@@ -446,12 +447,14 @@ class EditorialRuntime:
         raise last
 
     @staticmethod
-    def _send(provider, model, prompt, pool):
+    def _send(provider, model, prompt, pool, *, stage=None):
         if provider == "cpu":
             from editorial_cpu import CPUUnavailable, ask
             try:
-                return ask(prompt)
+                return ask(prompt, stage=stage)
             except CPUUnavailable as exc:
+                if str(exc) == "timeout":
+                    raise ProviderFailure("temporary", 120) from exc
                 raise ProviderFailure("model_unavailable", 300) from exc
         timeout = CONFIG["timeout_seconds"]
         messages = [{"role": "user", "content": prompt}]

@@ -36,3 +36,31 @@ def test_download_checks_digest_before_using_file(tmp_path):
         assert not destination.exists()
         cpu.download("https://example.test/model", destination, hashlib.sha256(data).hexdigest())
     assert destination.read_bytes() == data
+
+
+def test_cpu_schema_matches_editorial_validators():
+    analysis = cpu.response_schema("analysis", 2)["properties"]["items"]
+    assert analysis["minItems"] == analysis["maxItems"] == 2
+    fields = analysis["items"]["properties"]
+    assert fields["idx"]["maximum"] == 1
+    assert fields["eligible"]["type"] == "boolean"
+    assert fields["audience_interest_score"]["maximum"] == 100
+    assert "justification" in fields["relevance"]["properties"]
+    audit = cpu.response_schema("audit_single", 1)["properties"]["items"]["items"]
+    assert audit["properties"]["verdict"]["enum"] == ["accept", "reject", "uncertain"]
+    assert audit["properties"]["source_match"]["type"] == "boolean"
+    assert cpu.response_schema("draft", 1) is None
+    assert cpu.response_schema("analysis", 0) is None
+
+
+def test_cpu_timeout_stops_server_and_is_recoverable():
+    import requests
+    from editorial_runtime import EditorialRuntime, ProviderFailure
+
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "_started", 10**12), patch.object(cpu, "stop") as stop, \
+            patch("requests.post", side_effect=requests.Timeout):
+        with pytest.raises(ProviderFailure) as failure:
+            EditorialRuntime._send("cpu", cpu.MODEL, "prompt", None, stage="audit")
+    assert failure.value.kind == "temporary"
+    stop.assert_called_once()

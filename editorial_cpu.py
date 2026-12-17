@@ -2,6 +2,7 @@
 
 import atexit
 import hashlib
+import json
 import os
 import socket
 import subprocess
@@ -119,17 +120,59 @@ def endpoint():
         raise CPUUnavailable(type(exc).__name__) from exc
 
 
-def ask(prompt):
+def response_schema(stage, count):
+    """Constrain common editorial responses to the same types as their validators."""
+    if not 1 <= count <= 120:
+        return None
+    text = {"type": "string"}
+    boolean = {"type": "boolean"}
+    score = {"type": "integer", "minimum": 0, "maximum": 100}
+    def obj(properties):
+        return {"type": "object", "properties": properties, "required": list(properties),
+                "additionalProperties": False}
+    if stage == "triage":
+        fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": text}
+    elif stage == "analysis":
+        from historical_relevance import SCORE_KEYS
+        relevance = obj({**{key: score for key in SCORE_KEYS}, "justification": text})
+        fields = {"eligible": boolean, "reason": text,
+                  "category": {"type": "string", "enum": ["EDUCAÇÃO", "ECONOMIA", "POLÍTICA", "SAÚDE",
+                                "JUSTIÇA", "SOCIEDADE", "CULTURA", "DESPORTO", "CIÊNCIA", "TECNOLOGIA", "MUNDIAL"]},
+                  "audience_scope": {"type": "string", "enum": ["portugal", "international"]},
+                  "audience_interest_score": score, "fact": text, "risk": text, "relevance": relevance}
+    elif stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
+        fields = {"verdict": {"type": "string", "enum": ["accept", "reject", "uncertain"]},
+                  "source_match": boolean, "current_relevance": boolean,
+                  "independent_interest": score, "reason": text}
+    else:
+        return None
+    return obj({"items": {"type": "array", "minItems": count, "maxItems": count,
+                          "items": obj({"idx": {"type": "integer", "minimum": 0, "maximum": count - 1},
+                                        **fields})}})
+
+
+def ask(prompt, stage=None):
     import requests
     url = endpoint()
     if time.monotonic() - _started > 7200:
         raise CPUUnavailable("CPU time limit reached")
     try:
-        response = requests.post(url + "/v1/chat/completions", timeout=300, json={
-            "model": SERVER_MODEL, "messages": [{"role": "user", "content": prompt}], "temperature": 0.1,
-            "max_tokens": 3072, "response_format": {"type": "json_object"},
-        })
+        try:
+            records = json.loads(prompt.rsplit("\n", 1)[-1])
+            count = len(records) if isinstance(records, list) else 0
+        except (ValueError, TypeError):
+            count = 0
+        schema = response_schema(stage, count)
+        payload = {"model": SERVER_MODEL, "messages": [{"role": "user", "content": prompt}],
+                   "temperature": 0.1, "max_tokens": 3072,
+                   "response_format": ({"type": "json_schema", "json_schema": {"schema": schema}}
+                                       if schema else {"type": "json_object"})}
+        response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"]
+    except requests.Timeout as exc:
+        # A timed-out generation may still occupy the single server slot.
+        stop()
+        raise CPUUnavailable("timeout") from exc
     except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
         raise CPUUnavailable(type(exc).__name__) from exc
