@@ -51,6 +51,14 @@ def test_archive_reserve_fills_only_after_context_and_anniversaries():
         assert p.generate_day_suggestions(date(2026, 12, 17), "pt", [], archive) == context + anniversary + archive
 
 
+def test_optional_anniversary_research_is_bounded_when_reserves_are_available():
+    archive = [{"title": f"Reserva {i}", "suggestion_type": "archive"} for i in range(3)]
+    with patch.object(p, "generate_archive_contextual_suggestions", return_value=[]), \
+            patch.object(p, "generate_external_day_suggestions", return_value=[]) as anniversaries:
+        assert p.generate_day_suggestions(date(2026, 12, 17), "pt", [], archive) == archive
+    assert anniversaries.call_args.kwargs["max_audits"] == 6
+
+
 def test_used_titles_ignore_unsaved_and_same_edition(monkeypatch):
     posts = [{"lang": "pt", "date": "2026-12-16", "external_suggestions": [{"title": "Anterior"}]},
              {"lang": "pt", "date": "2026-12-17", "external_suggestions": [{"title": "Atual"}]}]
@@ -96,3 +104,24 @@ def test_selection_continues_to_find_a_reviewed_suggestion_reserve(monkeypatch):
     reserve = []
     chosen = p.rank_all_stories_for_day(articles, "pt", current_date=day, suggestion_reserve=reserve)
     assert len(chosen) == 10 and reserve == [{"title": "Reserva"}]
+
+
+def test_selection_continues_until_three_reviewed_reserves_or_archive_exhaustion(monkeypatch):
+    articles = [dict(title=f"Notícia {i}", url=f"https://example.org/{i}",
+                     article_url=f"https://example.org/{i}", audience_interest_score=90,
+                     editorial_tier="high", _triage_score=4) for i in range(14)]
+    monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
+    monkeypatch.setattr(p, "batch_size", lambda *args: 10)
+    monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-17")
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    monkeypatch.setattr(p, "_analyse_sources", lambda batch, *a: batch)
+    monkeypatch.setattr(p, "_red_team_editorial_review", lambda batch, *a, **k: batch)
+    monkeypatch.setattr(p, "_distinct_reports", lambda batch: batch)
+    monkeypatch.setattr(p, "select_diverse_slot_options", lambda batch, *a: {1: batch[:5], 2: batch[5:10]})
+    monkeypatch.setattr(p, "_draft_selected", lambda batch, *a: batch)
+    monkeypatch.setattr(p, "_archive_suggestion_reserves",
+                        lambda batch, chosen, *a: [{"title": item["title"]} for item in batch
+                                                  if item["article_url"] not in {x["article_url"] for x in chosen}][:3])
+    reserve = []
+    chosen = p.rank_all_stories_for_day(articles, "pt", current_date=date(2026, 12, 17), suggestion_reserve=reserve)
+    assert len(chosen) == 10 and len(reserve) == 3

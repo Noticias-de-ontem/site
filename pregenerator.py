@@ -2270,7 +2270,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         pool.sort(key=lambda a: a.get("editorial_tier") == "lower_relevance")
         high = [a for a in pool if a.get("editorial_tier") != "lower_relevance"]
         lower = [a for a in pool if a.get("editorial_tier") == "lower_relevance"]
-        # Prepare a fact-checked reserve before exhausting the daily allowance.
+        # Prepare up to three fact-checked alternatives before exhausting the
+        # daily allowance. They fill gaps when contextual sources are unavailable.
         # Further discovery still runs if there are fewer than eight strong
         # options or if the reserve cannot complete the edition.
         if (8 <= len(high) < 10 and len(high) + len(lower) < 10 and reconsideration_queue
@@ -2285,7 +2286,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         # the same eligible archive until one is available or it is exhausted.
         reserve = (_archive_suggestion_reserves(pool, chosen + list(existing_options), current_date, lang)
                    if suggestion_reserve is not None and len(chosen) == 10 else [])
-        need_reserve = (suggestion_reserve is not None and len(chosen) == 10 and not reserve
+        need_reserve = (suggestion_reserve is not None and len(chosen) == 10 and len(reserve) < 3
                         and all(o["article_url"] in drafted for o in chosen))
         if len(chosen) != 10 or need_reserve:
             if awaiting_independent_review:
@@ -2532,8 +2533,10 @@ def _distinct_external_suggestions(preferred, candidates):
     return selected
 
 
-def _audit_anniversary_suggestions(candidates, date_obj, lang):
+def _audit_anniversary_suggestions(candidates, date_obj, lang, max_candidates=None):
     """Keep only documented anniversaries with independent public interest."""
+    if max_candidates is not None:
+        candidates = candidates[:max_candidates]
     prompt = f"""{get_editorial_profile(lang)}
 Review each historical event for the edition dated {date_obj.isoformat()}.
 Check that the supplied source and historical date support the event. Assess the
@@ -2601,7 +2604,7 @@ exceptional international significance. Use only the supplied evidence."""
     return _distinct_external_suggestions(accepted, [])
 
 
-def generate_external_day_suggestions(date_obj, lang, existing_options=None, exclude_titles=None):
+def generate_external_day_suggestions(date_obj, lang, existing_options=None, exclude_titles=None, *, max_audits=None):
     """Combine efemérides verificadas da Wikipédia com propostas próprias da IA."""
     feed_url = f"https://{lang}.wikipedia.org/api/rest_v1/feed/onthisday/events/{date_obj:%m/%d}"
     candidates = []
@@ -2775,7 +2778,8 @@ Titles already used or shown for this date:
     # A calendar match alone cannot establish editorial relevance. Review the
     # preferred items and then the remaining feed candidates before display.
     ordered = chosen + [item for item in candidates if item not in chosen]
-    chosen = _audit_anniversary_suggestions(ordered, date_obj, lang)
+    chosen = (_audit_anniversary_suggestions(ordered, date_obj, lang, max_audits)
+              if max_audits is not None else _audit_anniversary_suggestions(ordered, date_obj, lang))
     return chosen
 
 def get_current_portugal_news_context():
@@ -3263,8 +3267,13 @@ def generate_archive_contextual_suggestions(date_obj, lang, existing_options=Non
 def generate_day_suggestions(date_obj, lang, existing_options=None, archive_reserve=()):
     """Return up to three suggestions, sharing space with current contextual links."""
     contextual = generate_archive_contextual_suggestions(date_obj, lang, existing_options)
-    anniversary = (generate_external_day_suggestions(date_obj, lang, existing_options)
-                   if len(contextual) < 3 else [])
+    # Verified archive alternatives let us bound optional anniversary research.
+    # Continue to prefer independently verified contextual and anniversary links.
+    if len(contextual) < 3 and len(archive_reserve) >= 3 - len(contextual):
+        anniversary = generate_external_day_suggestions(date_obj, lang, existing_options, max_audits=6)
+    else:
+        anniversary = (generate_external_day_suggestions(date_obj, lang, existing_options)
+                       if len(contextual) < 3 else [])
     result = []
     seen = set()
     ordered = contextual[:2] + anniversary[:1]
