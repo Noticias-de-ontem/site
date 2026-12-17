@@ -14002,5 +14002,37 @@
         "created_at": "2026-12-16T21:48:35+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "published_post",
+        "lang": "pt",
+        "date": "2026-12-17",
+        "slot": "morning",
+        "platform": "facebook",
+        "post_id": "pt_2026-12-17_1",
+        "image_url": "https://i.ibb.co/TsRBH1J/post-pt.jpg",
+        "delete_url": "https://ibb.co/NMp6Lrf/2884c9f76fe8340588d0bc1a32905f39",
+        "platform_post_id": "1030669413467151_122143013180824703",
+        "platform_post_url": "https://www.facebook.com/122136509126824703/posts/122143013180824703",
+        "published_at": "2026-12-17T23:47:18.884854",
+        "created_at": "2026-12-17T23:47:18+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "published_post",
+        "lang": "en",
+        "date": "2026-12-17",
+        "slot": "morning",
+        "platform": "facebook",
+        "post_id": "en_2026-12-17_1",
+        "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-17_1.jpg",
+        "delete_url": "",
+        "platform_post_id": "1318455601360516_122120216031541219",
+        "platform_post_url": "https://www.facebook.com/122096313699541219/posts/122120216031541219",
+        "published_at": "2026-12-17T23:48:01.834365",
+        "created_at": "2026-12-17T23:48:01+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
