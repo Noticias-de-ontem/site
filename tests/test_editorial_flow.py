@@ -325,8 +325,8 @@ class EditorialFlowTests(unittest.TestCase):
             self.assertEqual(p._audit_contextual_pairs([pair], date(2026, 12, 15), "pt"), [])
 
     def test_relative_time_is_detected_in_historical_copy(self):
-        self.assertTrue(p._RELATIVE_TIME_RE.search("O prémio foi anunciado hoje"))
-        self.assertFalse(p._RELATIVE_TIME_RE.search("O prémio distinguiu a obra"))
+        self.assertTrue(p.has_relative_time("O prémio foi anunciado hoje"))
+        self.assertFalse(p.has_relative_time("O prémio distinguiu a obra"))
 
     def test_resolution_headline_keeps_its_procedural_status(self):
         item = dict(_source_headline="Parlamento aprova projeto de resolução sobre carreiras",

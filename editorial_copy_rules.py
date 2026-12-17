@@ -4,6 +4,17 @@ import re
 import unicodedata
 
 
+_RELATIVE_TIME = re.compile(
+    r"\b(?:hoje|ontem|amanh[ãa]|anteontem|agora|nesta semana|esta semana|"
+    r"(?:pr[oó]xim[oa]s?|passad[oa]s?)\s+(?:ano|m[eê]s|semana|dia)s?|"
+    r"(?:ano|m[eê]s|semana|dia)\s+(?:seguinte|passad[oa]|pr[oó]xim[oa]))\b", re.I)
+
+
+def has_relative_time(text):
+    """Detect time references that depend on the source's publication date."""
+    return bool(_RELATIVE_TIME.search(str(text or "")))
+
+
 def headline_summary_share_subject(title, summary):
     """Detect obvious shifts in focus between a headline and its summary.
 
@@ -27,6 +38,8 @@ def specific_headline(title):
     text = str(title or "")
     folded = "".join(c for c in unicodedata.normalize("NFKD", text.lower())
                      if not unicodedata.combining(c))
+    if re.match(r"^(?:(?:a|o|as|os)\s+)?(?:primeir[oa]s?\s+)?(?:reac(?:ao|oes)|respostas?)\b", folded):
+        return False
     action = re.search(r"\b(?:aprov|rejeit|decid|anunci|revel|determin|orden|"
                        r"conden|proib|criou|cria|fecha|fechou|reduz|aument|"
                        r"morre|faleceu|afirm|disse|diz|explic|alert|prev[eê]|"
@@ -71,6 +84,7 @@ def needs_quality_refresh(post):
     options = post.get("options") or []
     return (len(options) != 5 or len(post.get("external_suggestions") or []) != 3
             or any(not isinstance(option, dict) or not specific_headline(option.get("title"))
+                   or any(has_relative_time(option.get(key)) for key in ("title", "summary", "caption", "overlay_description"))
                    or not is_valid_article_url(option.get("article_url"))
                    or (not headline_summary_share_subject(option.get("title"), option.get("summary"))
                        and option.get("headline_fact_alignment_verified") is not True)

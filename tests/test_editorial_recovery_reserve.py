@@ -8,7 +8,17 @@ import requests
 import post_templates
 import pregenerator as p
 import editorial_runtime as runtime
+from editorial_copy_rules import has_relative_time, specific_headline
 from editorial_steps import decisions
+
+
+def test_historical_copy_rejects_relative_dates_and_unspecified_reactions():
+    assert has_relative_time("A medida começa no próximo ano")
+    assert has_relative_time("A decisão foi anunciada no mês seguinte")
+    assert not has_relative_time("A medida foi anunciada em 2022")
+    assert not specific_headline("A primeira reação da instituição às buscas")
+    assert specific_headline("A instituição suspendeu três contratos")
+    assert not p._is_valid_option_title("A medida começa no próximo ano")
 
 
 def test_image_search_does_not_repeat_unreachable_host():

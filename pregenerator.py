@@ -19,7 +19,7 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
-from editorial_copy_rules import (headline_summary_share_subject, hidden_pending_review_ids,
+from editorial_copy_rules import (has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
                                   reviewed_interest_tier, specific_headline)
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
@@ -344,7 +344,6 @@ SUBSTANTIVE_ANNIVERSARY_MARKERS = [
 
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
-_RELATIVE_TIME_RE = re.compile(r"\b(?:hoje|ontem|amanh[ãa]|anteontem|agora|nesta semana|esta semana)\b", re.I)
 
 _WEEKDAY_RE = re.compile(
     r"\b(?:segunda-feira|terça-feira|quarta-feira|quinta-feira|sexta-feira|sábado|domingo|"
@@ -1247,7 +1246,7 @@ MAX_EDITORIAL_TITLE_LENGTH = 120
 def _is_valid_option_title(title):
     text = normalize_text(clean_headline_text(title))
     # Completeness is checked separately from the visual length limit.
-    if not text or len(text) > MAX_EDITORIAL_TITLE_LENGTH:
+    if not text or len(text) > MAX_EDITORIAL_TITLE_LENGTH or has_relative_time(text):
         return False
     words = text.split()
     if any(len(word.strip("“”\"'.,;:!?()[]{}")) == 1 and word.lower().strip("“”\"'.,;:!?()[]{}") not in {"a", "e", "o", "à", "á", "é", "ó"} for word in words):
@@ -1848,7 +1847,10 @@ def _draft_selected_once(options, lang, date, *, repair=False):
 Write the review text for these already vetted sources, entirely in European Portuguese.
 Copy the action, scope and legal status accurately. Never make an expired proposal sound pending.
 For institutional acts by former officeholders use the office or institution as the subject.
-No dates, weekdays, years or relative time expressions in the copy. Never add unsupported numbers.
+Avoid weekdays and relative time expressions. Include a year when needed to distinguish a past
+event from the source publication date. Never add unsupported numbers. When a source revisits a
+one-off event, identify the documented development and its actual historical context. Reject a
+recap that offers no distinct, significant development for the edition's audience.
 Do not copy a truncated title.
 Name the subject explicitly and describe the concrete action. Replace vague roles and figurative
 headlines with the documented action and its object. For institutional acts, use the office when
@@ -1915,7 +1917,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
         if _is_stale_or_non_action_story(draft, date) or _planned_campaign_spending(draft):
             failures.append("ação ou contexto temporal")
         if any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
-               or _RELATIVE_TIME_RE.search(draft[k]) for k in fields):
+               or has_relative_time(draft[k]) for k in fields):
             failures.append("texto truncado ou referência temporal")
         supported, reason = _source_supports_generated_headline(draft)
         if not supported:
@@ -1961,7 +1963,6 @@ reject. Return idx, verdict (accept or reject), source_match (boolean), copy_sup
 def _source_excerpt_draft(option, lang, edition):
     """Recover a faithful draft from the verified source after writing fails."""
     title = normalize_text(option.get("_source_headline", ""))
-    title = normalize_text(_RELATIVE_TIME_RE.sub("", title))
     excerpt = normalize_text(option.get("_source_context", ""))
     if not _is_valid_option_title(title) or not excerpt or _WEEKDAY_RE.search(title):
         return None
@@ -1969,7 +1970,7 @@ def _source_excerpt_draft(option, lang, edition):
     for sentence in sentences:
         sentence = normalize_text(sentence)
         if (not 35 <= len(sentence) <= 340 or sentence[-1:] not in ".!?"
-                or _WEEKDAY_RE.search(sentence) or _RELATIVE_TIME_RE.search(sentence)
+                or _WEEKDAY_RE.search(sentence) or has_relative_time(sentence)
                 or re.search(r'[“”"]', sentence) or not headline_summary_share_subject(title, sentence)):
             continue
         draft = dict(option, title=title, summary=sentence, overlay_description=sentence,
