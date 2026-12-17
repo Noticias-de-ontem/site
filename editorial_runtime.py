@@ -259,7 +259,7 @@ class EditorialRuntime:
         self.save()
 
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True):
-        role = ("suggestions" if "suggestions" in stage else "audit" if "audit" in stage else "proofread" if "proofread" in stage
+        role = ("suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
         limits = stage_limits(CONFIG, role, os.getenv("EDITORIAL_PRODUCTION") == "1")
@@ -323,6 +323,12 @@ class EditorialRuntime:
                     raise ProviderFailure("budget_exhausted")
                 reservation = 0
                 if provider == "cpu":
+                    from editorial_cpu import FINISH_RESERVE_SECONDS, seconds_remaining
+                    cpu_seconds = seconds_remaining()
+                    if (cpu_seconds == 0 or (role in {"triage", "analysis"} and cpu_seconds is not None
+                                            and cpu_seconds <= FINISH_RESERVE_SECONDS)):
+                        failures.append(ProviderFailure("budget_exhausted"))
+                        continue
                     if self.shared.get("cpu_requests", 0) >= CONFIG["max_cpu_requests_per_day"]:
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue

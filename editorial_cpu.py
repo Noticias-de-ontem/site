@@ -21,10 +21,17 @@ MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
 _process = None
 _endpoint = None
 _started = None
+MAX_SECONDS = 7200
+FINISH_RESERVE_SECONDS = 1200
 
 
 class CPUUnavailable(Exception):
     pass
+
+
+def seconds_remaining():
+    """Return the remaining inference window after the server starts."""
+    return None if _started is None else max(0, MAX_SECONDS - (time.monotonic() - _started))
 
 
 def enabled():
@@ -108,7 +115,9 @@ def endpoint():
         while time.monotonic() < deadline and _process.poll() is None:
             try:
                 if requests.get(url + "/health", timeout=2).status_code == 200:
-                    _endpoint, _started = url, time.monotonic()
+                    _endpoint = url
+                    if _started is None:
+                        _started = time.monotonic()
                     return url
             except requests.RequestException:
                 pass
@@ -191,9 +200,9 @@ def response_schema(stage, count):
 
 def ask(prompt, stage=None):
     import requests
-    url = endpoint()
-    if time.monotonic() - _started > 7200:
+    if seconds_remaining() == 0:
         raise CPUUnavailable("CPU time limit reached")
+    url = endpoint()
     try:
         try:
             records = json.loads(prompt.rsplit("\n", 1)[-1])

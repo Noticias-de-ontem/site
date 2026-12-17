@@ -32,6 +32,19 @@ def test_invalid_cpu_decision_is_recorded_and_backed_off(tmp_path):
     assert runner.state["providers"][model]["last_kind"] == "invalid_json"
 
 
+def test_cpu_reserves_time_for_finishing(tmp_path, monkeypatch):
+    import editorial_cpu as cpu
+    monkeypatch.setattr(cpu, "enabled", lambda: True)
+    monkeypatch.setattr(cpu, "seconds_remaining", lambda: 60)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [])
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", [])
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    with pytest.raises(runtime.ProviderFailure) as failure:
+        runner.request("analysis", "prompt", Pool(), lambda *args: '{}', retry_transient=False)
+    assert failure.value.kind == "budget_exhausted"
+    assert runner.request("audit", "prompt", Pool(), lambda *args: '{}') == '{}'
+
+
 def test_production_always_uses_free_runtime_even_without_explicit_flag(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
