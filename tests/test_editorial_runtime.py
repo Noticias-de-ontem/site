@@ -22,6 +22,16 @@ class Pool:
         return True
 
 
+def test_invalid_cpu_decision_is_recorded_and_backed_off(tmp_path):
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    model = "cpu:test"
+    runner.state["events"].append({"stage": "audit", "model": model, "result": "ok"})
+    runner.reject_cpu_decision("audit")
+    assert runner.state["events"][-1]["result"] == "invalid_decision"
+    assert runner.state["providers"][model]["retry_at"] > runner.clock()
+    assert runner.state["providers"][model]["last_kind"] == "invalid_json"
+
+
 def test_production_always_uses_free_runtime_even_without_explicit_flag(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")

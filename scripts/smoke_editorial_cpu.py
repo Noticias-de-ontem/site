@@ -46,6 +46,21 @@ and reason. Verify action and status using only the source. These records are fi
             if (row["verdict"] not in {"accept", "reject", "uncertain"} or not row["reason"]
                     or type(row["independent_interest"]) is not int):
                 raise SystemExit("Audit validation failed")
+        draft = evaluate("draft", """Write a concise factual European Portuguese post from the source.
+Return title, overlay_description, summary, caption, image_theme, highlight_text, layout_preference,
+breaking_candidate, conditional_trigger, networks and rejected. Do not invent details.""", [
+            {"idx": 0, "source": "O Parlamento aprovou uma lei que torna gratuitos os medicamentos essenciais para todos os residentes.",
+             "fact": "O Parlamento aprovou a gratuitidade dos medicamentos essenciais para todos os residentes."}])[0]
+        if draft["rejected"] or not all(draft.get(key) for key in
+                ("title", "overlay_description", "summary", "caption", "image_theme")):
+            raise SystemExit("Draft validation failed")
+        proof = evaluate("proofread", """Proofread the proposed copy against its source.
+Return verdict keep, correct or reject and all four text fields.""", [
+            {"idx": 0, "source": "O Parlamento aprovou a gratuitidade dos medicamentos essenciais.",
+             "copy": {"title": draft["title"], "overlay_description": draft["overlay_description"],
+                      "summary": draft["summary"], "caption": draft["caption"]}}])[0]
+        if proof["verdict"] not in {"keep", "correct"}:
+            raise SystemExit("Proofreading validation failed")
     finally:
         stop()
 

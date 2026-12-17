@@ -49,7 +49,13 @@ def test_cpu_schema_matches_editorial_validators():
     audit = cpu.response_schema("audit_single", 1)["properties"]["items"]["items"]
     assert audit["properties"]["verdict"]["enum"] == ["accept", "reject", "uncertain"]
     assert audit["properties"]["source_match"]["type"] == "boolean"
-    assert cpu.response_schema("draft", 1) is None
+    for stage in ("triage", "draft", "draft_repair", "proofread", "headline_audit",
+                  "anniversary_audit", "anniversary_reconsider", "suggestions_context",
+                  "conditional_audit", "translation_audit"):
+        assert cpu.response_schema(stage, 1)["properties"]["items"]["minItems"] == 1
+    assert "body" in cpu.response_schema("draft_article", 0)["properties"]
+    assert "ai_suggestions" in cpu.response_schema("suggestions", 0)["properties"]
+    assert cpu.response_schema("unknown", 1) is None
     assert cpu.response_schema("analysis", 0) is None
 
 

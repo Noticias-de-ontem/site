@@ -122,14 +122,25 @@ def endpoint():
 
 def response_schema(stage, count):
     """Constrain common editorial responses to the same types as their validators."""
-    if not 1 <= count <= 120:
-        return None
     text = {"type": "string"}
     boolean = {"type": "boolean"}
     score = {"type": "integer", "minimum": 0, "maximum": 100}
     def obj(properties):
         return {"type": "object", "properties": properties, "required": list(properties),
                 "additionalProperties": False}
+    def array(item, maximum):
+        return {"type": "array", "items": item, "maxItems": maximum}
+    def enum(*values):
+        return {"type": "string", "enum": list(values)}
+    if stage == "draft_article":
+        return obj({"body": text})
+    if stage == "suggestions":
+        proposal = obj({key: text for key in ("year", "title", "summary", "historical_date",
+                                               "source_url", "date_evidence")})
+        return obj({"wikipedia_indices": array({"type": "integer", "minimum": 0, "maximum": 23}, 3),
+                    "ai_suggestions": array(proposal, 3)})
+    if not 1 <= count <= 120:
+        return None
     if stage == "triage":
         fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": text}
     elif stage == "analysis":
@@ -141,9 +152,36 @@ def response_schema(stage, count):
                   "audience_scope": {"type": "string", "enum": ["portugal", "international"]},
                   "audience_interest_score": score, "fact": text, "risk": text, "relevance": relevance}
     elif stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
-        fields = {"verdict": {"type": "string", "enum": ["accept", "reject", "uncertain"]},
+        fields = {"verdict": enum("accept", "reject", "uncertain"),
                   "source_match": boolean, "current_relevance": boolean,
                   "independent_interest": score, "reason": text}
+    elif stage == "proofread":
+        fields = {"verdict": enum("keep", "correct", "reject"),
+                  **{key: text for key in ("title", "overlay_description", "summary", "caption")}}
+    elif stage in {"draft", "draft_repair"}:
+        fields = {**{key: text for key in ("title", "overlay_description", "summary", "caption",
+                                           "image_theme", "highlight_text", "conditional_trigger")},
+                  "layout_preference": enum("template_1", "template_2", "template_3", "template_4"),
+                  "breaking_candidate": boolean, "rejected": boolean,
+                  "networks": array(enum("instagram", "facebook"), 2)}
+    elif stage == "headline_audit":
+        fields = {"verdict": enum("accept", "reject"), "source_match": boolean,
+                  "copy_supported": boolean, "reason": text}
+    elif stage == "anniversary_audit":
+        fields = {"source_match": boolean, "audience_scope": enum("portugal", "international"),
+                  "interest": score, "reason": text}
+    elif stage == "anniversary_reconsider":
+        fields = {"exceptional": boolean, "reason": text}
+    elif stage == "suggestions_context":
+        fields = {"supported": boolean, "event_name": text,
+                  "phase": enum("", "preparação", "campanha", "debate", "decisão", "resultado", "consequência", "outra"),
+                  "reason": text}
+    elif stage == "conditional_audit":
+        fields = {"same_event": boolean, "direct_link": boolean, "supported": boolean, "reason": text,
+                  "event_anchor": text, "anchor_kind": enum("", "event", "measure", "process"),
+                  "historical_quote": text, "current_quote": text}
+    elif stage == "translation_audit":
+        fields = {"equivalent": boolean, "reason": text}
     else:
         return None
     return obj({"items": {"type": "array", "minItems": count, "maxItems": count,
@@ -164,7 +202,7 @@ def ask(prompt, stage=None):
             count = 0
         schema = response_schema(stage, count)
         payload = {"model": SERVER_MODEL, "messages": [{"role": "user", "content": prompt}],
-                   "temperature": 0.1, "max_tokens": 3072,
+                   "temperature": 0.1, "max_tokens": 3072, "chat_template_kwargs": {"enable_thinking": False},
                    "response_format": ({"type": "json_schema", "json_schema": {"schema": schema}}
                                        if schema else {"type": "json_object"})}
         response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)

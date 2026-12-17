@@ -394,6 +394,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     row["_model"] = event["model"]
             if len(accepted) < len(ids):
                 print(f"[{stage}] {len(ids)-len(accepted)} decisões ausentes, repetidas ou inválidas.")
+                if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
+                    get_runtime(date).reject_cpu_decision(stage)
             for local, row in accepted.items():
                 idx = ids[local]
                 results[idx] = dict(row, idx=idx)

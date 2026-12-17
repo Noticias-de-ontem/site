@@ -247,6 +247,17 @@ class EditorialRuntime:
         counts["misses"] += misses
         self.save()
 
+    def reject_cpu_decision(self, stage):
+        """Back off when valid JSON fails the editorial row validator."""
+        events = self.state["events"]
+        if not events or events[-1].get("stage") != stage or not events[-1].get("model", "").startswith("cpu:"):
+            return
+        event = events[-1]
+        event["result"] = "invalid_decision"
+        state = self.state["providers"].setdefault(event["model"], {})
+        state.update(retry_at=self.clock() + 180, last_kind="invalid_json")
+        self.save()
+
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True):
         role = ("suggestions" if "suggestions" in stage else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
