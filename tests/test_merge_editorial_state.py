@@ -46,6 +46,28 @@ def test_budget_does_not_restore_yesterday():
     assert merge_budget({}, current, {"budget_day": "2026-12-16", "requests": 30}) == current
 
 
+def test_merge_keeps_pacific_usage_across_utc_midnight():
+    base = {"budget_day": "2026-12-16", "gemma_budget_day": "2026-12-16", "requests": 5,
+            "gemma_pacific_requests": 5, "gemma_model_requests": {"26b": 3, "31b": 2}}
+    current = dict(base, budget_day="2026-12-17", requests=1, gemma_pacific_requests=6,
+                   gemma_model_requests={"26b": 4, "31b": 2})
+    generated = dict(base, requests=7, gemma_pacific_requests=7,
+                     gemma_model_requests={"26b": 3, "31b": 4})
+    result = merge_budget(base, current, generated)
+    assert result["gemma_pacific_requests"] == 8
+    assert result["gemma_model_requests"] == {"26b": 4, "31b": 4}
+
+
+def test_merge_preserves_new_pacific_day_after_reset():
+    old = {"budget_day": "2026-12-17", "gemma_budget_day": "2026-12-16", "requests": 20,
+           "gemma_pacific_requests": 200, "gemma_model_requests": {"26b": 100, "31b": 100}}
+    new = dict(old, requests=22, gemma_budget_day="2026-12-17", gemma_pacific_requests=2,
+               gemma_model_requests={"26b": 2, "31b": 0})
+    result = merge_budget(old, old, new)
+    assert result["gemma_pacific_requests"] == 2
+    assert result["gemma_model_requests"] == {"26b": 2, "31b": 0}
+
+
 def test_failed_retry_cannot_overwrite_ready_edition():
     ready = {"status": "ready"}
     assert merge_state({}, ready, {"status": "recovery_pending"}) == ready

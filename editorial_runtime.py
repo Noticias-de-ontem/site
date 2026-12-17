@@ -6,7 +6,7 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -116,6 +116,28 @@ def gemini_daily_reset_seconds(now):
     return max(1, reset.timestamp() - now)
 
 
+def gemma_budget_day(now=None):
+    now = now or datetime.now(timezone.utc)
+    return now.astimezone(ZoneInfo("America/Los_Angeles")).date().isoformat()
+
+
+def recorded_gemma_day(budget, now=None):
+    day = budget.get("gemma_budget_day") or budget.get("budget_day")
+    if ("gemma_budget_day" not in budget and day and not budget.get("gemma_requests", 0)
+            and any(budget.get("gemma_model_requests", {}).values())):
+        # Older budgets could carry model counts over UTC midnight while
+        # resetting the aggregate. Attribute those counts to the prior day.
+        try:
+            return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        except ValueError:
+            return None
+    if "gemma_budget_day" not in budget and day and budget.get("gemma_requests", 0):
+        now = now or datetime.now(timezone.utc)
+        if day == now.astimezone(timezone.utc).date().isoformat():
+            return gemma_budget_day(now)
+    return day
+
+
 class EditorialRuntime:
     def __init__(self, day, root=Path("temp_pregen/editorial_runtime"), clock=time.time):
         self.path = Path(root).resolve() / (str(day) + ".json")
@@ -139,6 +161,13 @@ class EditorialRuntime:
             self.shared = {}
         if not isinstance(self.shared, dict):
             self.shared = {}
+        # Google daily quotas reset at Pacific midnight, independently of
+        # Cloudflare's UTC reset. Preserve that counter across UTC midnight.
+        prior_gemma_day = recorded_gemma_day(self.shared)
+        prior_counts = self.shared.get("gemma_model_requests", {})
+        prior_gemma_requests = self.shared.get("gemma_pacific_requests", max(
+            int(self.shared.get("gemma_requests", 0)), sum(int(v) for v in prior_counts.values())))
+        recovered_gemma = False
         if self.shared.get("budget_day") != utc_day:
             # Recover earlier editions when upgrading from per-edition state
             # or when the shared budget is first created.
@@ -171,6 +200,16 @@ class EditorialRuntime:
                                cloudflare_neurons_reserved=(CONFIG["max_cloudflare_neurons_per_day"]
                                                            if cloudflare_seen else 0))
             self.shared.pop("provider_requests", None)
+            recovered_gemma = gemma_seen
+        pacific_day = gemma_budget_day()
+        if prior_gemma_day == pacific_day:
+            self.shared["gemma_pacific_requests"] = prior_gemma_requests
+        elif recovered_gemma:
+            self.shared["gemma_pacific_requests"] = self.shared["gemma_requests"]
+        else:
+            self.shared["gemma_pacific_requests"] = 0
+            self.shared["gemma_model_requests"] = {model: 0 for model in GEMMA_MODELS}
+        self.shared["gemma_budget_day"] = pacific_day
         self.shared.setdefault("requests", 0)
         self.shared.setdefault("cloudflare_requests", 0)
         self.shared.setdefault("gemini_hydrogen_requests", 0)
@@ -179,7 +218,7 @@ class EditorialRuntime:
             recorded = Counter(str(event.get("model", "")).split(":", 1)[-1]
                                for event in self.state.get("events", [])
                                if str(event.get("model", "")) in {"gemini:" + m for m in GEMMA_MODELS})
-            unknown = max(0, self.shared["gemma_requests"] - sum(recorded.values()))
+            unknown = max(0, self.shared["gemma_pacific_requests"] - sum(recorded.values()))
             self.shared["gemma_model_requests"] = {model: recorded[model] + unknown for model in GEMMA_MODELS}
         self.shared.setdefault("cloudflare_neurons_reserved", 0)
         if "provider_requests" not in self.shared:
@@ -287,7 +326,7 @@ class EditorialRuntime:
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "gemini" and model in GEMMA_MODELS:
-                    if (self.shared["gemma_requests"] >= limits["gemma"]
+                    if (self.shared["gemma_pacific_requests"] >= limits["gemma"]
                             or self.shared["gemma_model_requests"].get(model, 0)
                             >= limits["gemma_model"]):
                         failures.append(ProviderFailure("budget_exhausted"))
@@ -325,6 +364,7 @@ class EditorialRuntime:
                     self.shared["gemini_hydrogen_requests"] += 1
                 elif provider == "gemini" and model in GEMMA_MODELS:
                     self.shared["gemma_requests"] += 1
+                    self.shared["gemma_pacific_requests"] += 1
                     counts = self.shared["gemma_model_requests"]
                     counts[model] = counts.get(model, 0) + 1
                 else:

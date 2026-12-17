@@ -45,12 +45,18 @@ def retry_after(state, runtime, now):
         stage = getattr(runtime, "state", {}).get("current_stage", "")
         limits = stage_limits(CONFIG, stage, True)
         gemma_available = bool(os.getenv("GEMINI_API_KEY"))
-        gemma_exhausted = (runtime.shared.get("gemma_requests", 0) >= limits["gemma"]
+        gemma_exhausted = (runtime.shared.get("gemma_pacific_requests", runtime.shared.get("gemma_requests", 0)) >= limits["gemma"]
                            or all(int(model_counts.get(model, 0)) >= limits["gemma_model"]
                                   for model in GEMMA_MODELS))
         cf_available = cloudflare_enabled()
         cf_exhausted = (limits["cloudflare"] - runtime.shared.get("cloudflare_neurons_reserved", 0)
                         < minimum_cloudflare_reservation(CONFIG))
+        if state.get("error") == "budget_exhausted" and gemma_available and gemma_exhausted:
+            google_reset = now + timedelta(seconds=gemini_daily_reset_seconds(now.timestamp()) + 300)
+            if not cf_available:
+                return google_reset
+            cloudflare_reset = (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+            return min(google_reset, cloudflare_reset)
         if ((gemma_available or cf_available) and (not gemma_available or gemma_exhausted)
                 and (not cf_available or cf_exhausted)):
             if not cf_available:

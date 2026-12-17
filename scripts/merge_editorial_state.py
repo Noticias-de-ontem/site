@@ -2,11 +2,14 @@
 
 import argparse
 import json
+import sys
 from copy import deepcopy
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-def merge_budget(base, current, generated):
+
+def _merge_utc_budget(base, current, generated):
     """Keep both runs' usage and the longest provider cooldowns."""
     day = max(current.get("budget_day", ""), generated.get("budget_day", ""))
     if not day:
@@ -39,6 +42,31 @@ def merge_budget(base, current, generated):
                 saved[field] = entry[field]
                 if field == "retry_at" and "last_kind" in entry:
                     saved["last_kind"] = entry["last_kind"]
+    return result
+
+
+def merge_budget(base, current, generated):
+    result = _merge_utc_budget(base, current, generated)
+    if not any("gemma_budget_day" in value for value in (base, current, generated)):
+        return result
+    from editorial_runtime import recorded_gemma_day
+    day = max(filter(None, (recorded_gemma_day(current), recorded_gemma_day(generated))), default=None)
+    if day is None:
+        return result
+    def counts(value):
+        return value.get("gemma_model_requests", {}) if recorded_gemma_day(value) == day else {}
+    def total(value):
+        if recorded_gemma_day(value) != day:
+            return 0
+        return int(value.get("gemma_pacific_requests", value.get("gemma_requests", 0)))
+    base_counts, current_counts, generated_counts = map(counts, (base, current, generated))
+    result["gemma_budget_day"] = day
+    result["gemma_pacific_requests"] = total(current) + max(0, total(generated) - total(base))
+    result["gemma_model_requests"] = {
+        model: int(current_counts.get(model, 0)) + max(0, int(generated_counts.get(model, 0))
+                                                       - int(base_counts.get(model, 0)))
+        for model in current_counts.keys() | generated_counts.keys()
+    }
     return result
 
 

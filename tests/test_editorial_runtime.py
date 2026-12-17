@@ -7,7 +7,7 @@ import pytest
 import editorial_runtime as runtime
 from editorial_approval import eligible_option
 from pregenerator import _safe_lower_interest, shadow_recommendation
-from scripts.select_editorial_day import select, select_scheduled
+from scripts.select_editorial_day import select, select_scheduled, release_budget_retries
 from scripts.generate_editorial_day import retry_after
 from scripts.select_editorial_day import daily_budget_exhausted
 from editorial_budget import minimum_cloudflare_reservation
@@ -408,6 +408,44 @@ def test_gemma_model_limit_falls_back_to_other_free_model(tmp_path, monkeypatch)
     runner.request("analysis", "prompt", Pool(), send)
     assert calls == [second]
     assert runner.shared["gemma_model_requests"][second] == 1
+
+
+def test_gemma_budget_survives_utc_midnight_and_resets_at_pacific_midnight(tmp_path, monkeypatch):
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    today = datetime.now(timezone.utc).date()
+    prior = (today - timedelta(days=1)).isoformat()
+    monkeypatch.setattr(runtime, "gemma_budget_day", lambda: prior)
+    (tmp_path / "_providers.json").write_text(json.dumps({
+        "budget_day": prior, "requests": 5, "gemma_requests": 5,
+        "gemma_budget_day": prior, "gemma_pacific_requests": 5,
+        "gemma_model_requests": {runtime.GEMMA_MODEL: 5},
+    }), encoding="utf-8")
+    runner = runtime.EditorialRuntime(today, root=tmp_path)
+    assert runner.shared["gemma_requests"] == 0
+    assert runner.shared["gemma_pacific_requests"] == 5
+    assert runner.shared["gemma_model_requests"][runtime.GEMMA_MODEL] == 5
+    runner.save()
+    monkeypatch.setattr(runtime, "gemma_budget_day", lambda: today.isoformat())
+    runner = runtime.EditorialRuntime(today, root=tmp_path)
+    assert runner.shared["gemma_pacific_requests"] == 0
+    assert not any(runner.shared["gemma_model_requests"].values())
+
+
+def test_legacy_carried_gemma_counts_expire_at_pacific_reset():
+    legacy = {"budget_day": "2026-12-17", "gemma_requests": 0,
+              "gemma_model_requests": {runtime.GEMMA_MODEL: 100}}
+    assert runtime.recorded_gemma_day(legacy) == "2026-12-16"
+    assert runtime.gemma_budget_day(datetime(2026, 12, 17, 7, 59, tzinfo=timezone.utc)) == "2026-12-16"
+    assert runtime.gemma_budget_day(datetime(2026, 12, 17, 8, 0, tzinfo=timezone.utc)) == "2026-12-17"
+
+
+def test_budget_retry_released_when_google_quota_resets():
+    now = datetime(2026, 12, 17, 8, 1, tzinfo=timezone.utc)
+    states = {now.date(): {"status": "recovery_pending", "error": "budget_exhausted",
+                           "retry_after": "2026-12-18T00:05:00+00:00"}}
+    budget = {"budget_day": "2026-12-17", "gemma_budget_day": "2026-12-16"}
+    release_budget_retries(states, budget, now)
+    assert states[now.date()]["retry_after"] == now.isoformat()
 
 
 def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):
