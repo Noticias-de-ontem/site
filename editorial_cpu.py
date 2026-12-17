@@ -59,7 +59,7 @@ def output_tokens(stage):
                  "headline_audit", "translation_audit", "anniversary_audit", "anniversary_reconsider"}:
         return 768
     if stage in {"draft", "draft_repair", "proofread"}:
-        return 2048
+        return 1280 if stage != "proofread" else 1600
     return 3072
 
 
@@ -197,11 +197,10 @@ def response_schema(stage, count):
         fields = {"verdict": enum("keep", "correct", "reject"),
                   **{key: text for key in ("title", "overlay_description", "summary", "caption")}}
     elif stage in {"draft", "draft_repair"}:
-        fields = {**{key: text for key in ("title", "overlay_description", "summary", "caption",
-                                           "image_theme", "highlight_text", "conditional_trigger")},
-                  "layout_preference": enum("template_1", "template_2", "template_3", "template_4"),
-                  "breaking_candidate": boolean, "rejected": boolean,
-                  "networks": array(enum("instagram", "facebook"), 2)}
+        # Formatting is assigned by the application. Keep CPU generation focused
+        # on the factual copy, which is independently checked downstream.
+        fields = {**{key: text for key in ("title", "overlay_description", "summary", "caption", "image_theme")},
+                  "rejected": boolean}
     elif stage == "headline_audit":
         fields = {"verdict": enum("accept", "reject"), "source_match": boolean,
                   "copy_supported": boolean, "reason": text}
@@ -235,13 +234,24 @@ def ask(prompt, stage=None):
     try:
         count = prompt_item_count(prompt)
         schema = response_schema(stage, count)
+        if stage in {"draft", "draft_repair"}:
+            prompt = ("For this response return only title, overlay_description, summary, caption, "
+                      "image_theme and rejected for each idx. Keep the factual copy concise. "
+                      "The application assigns formatting and networks.\n" + prompt)
         payload = {"model": SERVER_MODEL, "messages": [{"role": "user", "content": prompt}],
                    "temperature": 0.1, "max_tokens": output_tokens(stage), "chat_template_kwargs": {"enable_thinking": False},
                    "response_format": ({"type": "json_schema", "json_schema": {"schema": schema}}
                                        if schema else {"type": "json_object"})}
         response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)
         response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
+        content = response.json()["choices"][0]["message"]["content"]
+        if stage in {"draft", "draft_repair"}:
+            data = json.loads(content)
+            for row in data["items"]:
+                row.update(highlight_text="", conditional_trigger="", layout_preference="template_1",
+                           breaking_candidate=False, networks=[])
+            return json.dumps(data, ensure_ascii=False)
+        return content
     except requests.Timeout as exc:
         # A timed-out generation may still occupy the single server slot.
         stop()

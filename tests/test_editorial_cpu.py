@@ -81,3 +81,20 @@ def test_cpu_prompt_batch_limits():
     assert cpu.output_tokens("analysis") == 1536
     assert cpu.output_tokens("audit") == 768
     assert cpu.output_tokens("draft_article") == 3072
+
+
+def test_cpu_draft_assigns_formatting_without_model_generation():
+    import json
+    from unittest.mock import Mock
+
+    response = Mock()
+    response.json.return_value = {"choices": [{"message": {"content": json.dumps({"items": [
+        {"idx": 0, "title": "Título", "summary": "Facto", "overlay_description": "Descrição",
+         "caption": "Legenda", "image_theme": "Tema", "rejected": False}]})}}]}
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", return_value=response) as post:
+        row = json.loads(cpu.ask('instructions\n[{"idx":0}]', stage="draft"))["items"][0]
+    fields = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]["properties"]["items"]["items"]["properties"]
+    assert "networks" not in fields and "caption" in fields
+    assert row["layout_preference"] == "template_1" and row["networks"] == []
