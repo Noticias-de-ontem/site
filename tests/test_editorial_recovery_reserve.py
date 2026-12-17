@@ -75,3 +75,24 @@ def test_decisions_resume_in_small_batches_for_cpu(tmp_path, monkeypatch):
     rows = decisions(None, "analysis", date(2026, 12, 17), "pt", "Review",
                      [{"title": str(i)} for i in range(4)], lambda row: row.get("ok") is True, 4)
     assert len(rows) == 4 and calls == [4, 1, 1, 1, 1]
+
+
+def test_selection_continues_to_find_a_reviewed_suggestion_reserve(monkeypatch):
+    day = date(2026, 12, 17)
+    articles = [dict(title=f"Notícia {i}", url=f"https://example.org/{i}",
+                     article_url=f"https://example.org/{i}", audience_interest_score=90,
+                     editorial_tier="high", _triage_score=4) for i in range(11)]
+    monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
+    monkeypatch.setattr(p, "batch_size", lambda *args: 10)
+    monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-17")
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    monkeypatch.setattr(p, "_analyse_sources", lambda batch, *a: batch)
+    monkeypatch.setattr(p, "_red_team_editorial_review", lambda batch, *a, **k: batch)
+    monkeypatch.setattr(p, "_distinct_reports", lambda batch: batch)
+    monkeypatch.setattr(p, "select_diverse_slot_options", lambda batch, *a: {1: batch[:5], 2: batch[5:10]})
+    monkeypatch.setattr(p, "_draft_selected", lambda batch, *a: batch)
+    monkeypatch.setattr(p, "_archive_suggestion_reserves",
+                        lambda batch, chosen, *a: [{"title": "Reserva"}] if len(batch) > len(chosen) else [])
+    reserve = []
+    chosen = p.rank_all_stories_for_day(articles, "pt", current_date=day, suggestion_reserve=reserve)
+    assert len(chosen) == 10 and reserve == [{"title": "Reserva"}]

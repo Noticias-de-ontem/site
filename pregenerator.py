@@ -2236,7 +2236,14 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         pool = high + lower[:max(0, min(2, 10 - len(high)))] if len(high) >= 8 else high
         slots = select_diverse_slot_options(pool, current_date, list(history), [1, 2]) if len(pool) >= 10 else {}
         chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
-        if len(chosen) != 10:
+        # A reviewed spare can complete the suggestion list when current
+        # context and anniversaries supply fewer than three. Continue through
+        # the same eligible archive until one is available or it is exhausted.
+        reserve = (_archive_suggestion_reserves(pool, chosen + list(existing_options), current_date, lang)
+                   if suggestion_reserve is not None and len(chosen) == 10 else [])
+        need_reserve = (suggestion_reserve is not None and len(chosen) == 10 and not reserve
+                        and all(o["article_url"] in drafted for o in chosen))
+        if len(chosen) != 10 or need_reserve:
             if awaiting_independent_review:
                 if reviewed_count >= review_budget:
                     review_budget += initial_review_budget
@@ -2298,6 +2305,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 if exhausted and reconsideration_queue:
                     reconsider_next()
                     continue
+                if exhausted and len(chosen) == 10:
+                    suggestion_reserve.extend(reserve)
+                    report(True)
+                    return chosen
                 if exhausted and not awaiting_independent_review:
                     break
                 continue
@@ -2318,8 +2329,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         pending = [o for o in chosen if o["article_url"] not in drafted]
         if not pending:
             if suggestion_reserve is not None:
-                suggestion_reserve.extend(_archive_suggestion_reserves(
-                    pool, list(chosen) + list(existing_options), current_date, lang))
+                suggestion_reserve.extend(reserve)
             print(f"[Seleção] {len(queue)} triadas, {start} análises aprofundadas, 10 opções prontas.")
             report(True)
             return chosen
