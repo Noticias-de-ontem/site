@@ -38,6 +38,13 @@ def invalidate_pending(targets):
 def retry_after(state, runtime, now):
     from editorial_budget import minimum_cloudflare_reservation, stage_limits
     from editorial_runtime import CONFIG, GEMMA_MODELS, cloudflare_enabled, gemini_daily_reset_seconds
+    from editorial_cpu import enabled as cpu_enabled
+    # A transient failure of the hosted fallback can recover before either
+    # remote provider's daily quota resets.
+    if (state.get("error") in {"temporary", "rate_limit", "invalid_json"} and cpu_enabled()
+            and runtime.shared.get("cpu_requests", 0) < CONFIG["max_cpu_requests_per_day"]):
+        delay = max(300, min(3600, float(state.get("retry_seconds", 0) or 0)))
+        return now + timedelta(seconds=delay)
     model_counts = runtime.shared.get("gemma_model_requests", {})
     models_exhausted = bool(model_counts) and all(
         int(count) >= CONFIG["max_gemma_model_requests_per_day"] for count in model_counts.values())
@@ -136,11 +143,15 @@ def main():
                 if not report["complete"]:
                     events = runtime.state.get("events", [])
                     last_result = events[-1]["result"] if events else ""
+                    deferred = runtime.state.get("deferred_provider_failure", {})
                     # Discovery has already exhausted its available sources
                     # or time budget. Preserve progress for the next run.
                     state["status"] = "recovery_pending"
-                    state["error"] = (last_result if last_result and last_result != "ok"
-                                      else "insufficient_verified_candidates")
+                    state["error"] = (deferred.get("kind") or
+                                      (last_result if last_result and last_result != "ok"
+                                       else "insufficient_verified_candidates"))
+                    if deferred.get("retry_seconds"):
+                        state["retry_seconds"] = deferred["retry_seconds"]
                     break
                 write_json(queue, posts)
                 state["status"] = "ready"

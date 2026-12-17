@@ -48,6 +48,21 @@ def max_items(stage):
     return 4 if stage == "triage" else 1
 
 
+def output_tokens(stage):
+    # Bound short decisions so a small local model cannot consume the entire
+    # request window producing verbose explanations.
+    if stage == "triage":
+        return 1024
+    if stage == "analysis":
+        return 1536
+    if stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single",
+                 "headline_audit", "translation_audit", "anniversary_audit", "anniversary_reconsider"}:
+        return 768
+    if stage in {"draft", "draft_repair", "proofread"}:
+        return 2048
+    return 3072
+
+
 def enabled():
     return (os.getenv("EDITORIAL_CPU_FALLBACK") == "1" and os.getenv("GITHUB_ACTIONS") == "true"
             and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
@@ -221,7 +236,7 @@ def ask(prompt, stage=None):
         count = prompt_item_count(prompt)
         schema = response_schema(stage, count)
         payload = {"model": SERVER_MODEL, "messages": [{"role": "user", "content": prompt}],
-                   "temperature": 0.1, "max_tokens": 3072, "chat_template_kwargs": {"enable_thinking": False},
+                   "temperature": 0.1, "max_tokens": output_tokens(stage), "chat_template_kwargs": {"enable_thinking": False},
                    "response_format": ({"type": "json_schema", "json_schema": {"schema": schema}}
                                        if schema else {"type": "json_object"})}
         response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)

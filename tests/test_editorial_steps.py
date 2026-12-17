@@ -44,13 +44,16 @@ class EditorialStepsTests(unittest.TestCase):
                 self.state["events"].append({"model": "gemini:test"})
                 return '{"items":[{"idx":0,"score":4}]}'
 
+        unresolved = []
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
              patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
              patch("editorial_runtime.get_runtime", return_value=Runtime()):
             rows = decisions(StubPool(), "draft", date(2026, 12, 16), "pt", "test",
                              [{"name": str(i)} for i in range(3)], lambda row: row.get("score") == 4,
-                             1, allow_unresolved=True, defer_provider_failure=True)
+                             1, allow_unresolved=True, unresolved_indices=unresolved,
+                             defer_provider_failure=True)
         self.assertEqual([row["idx"] for row in rows], [0])
+        self.assertEqual(unresolved, [1, 2])
 
     def test_truncated_runtime_responses_retry_only_in_smaller_groups(self):
         from editorial_runtime import ProviderFailure

@@ -1622,7 +1622,7 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
     rows = decisions(
         nvidia_pool, "analysis", date, lang, prompt, inputs, valid,
         batch_size("PREGENERATOR_ANALYSIS_BATCH_SIZE", EDITORIAL_CONFIG["analysis_batch"], 6, 16),
-        allow_unresolved=True, unresolved_indices=unresolved_indices,
+        allow_unresolved=True, unresolved_indices=unresolved_indices, defer_provider_failure=True,
     )
     if unresolved_sources is not None:
         unresolved_sources.extend(batch[i] for i in unresolved_indices)
@@ -1715,7 +1715,7 @@ same factual, relevance and international-interest thresholds. Reject routine up
     stage = "audit_reconsider" if reconsider else "audit"
     rows = decisions(nvidia_pool, stage, current_date, lang, prompt, records, valid,
                      batch_size("PREGENERATOR_FINAL_AUDIT_BATCH_SIZE", 4, 1, 5), independent=True,
-                     allow_unresolved=True)
+                     allow_unresolved=True, defer_provider_failure=True)
     accepted = []
     for row in rows:
         option = options[row["idx"]]
@@ -1724,7 +1724,7 @@ same factual, relevance and international-interest thresholds. Reject routine up
             row = decisions(nvidia_pool, stage + "_single", current_date, lang,
                             prompt + "\nResolve this single uncertainty; reject if still in doubt.",
                             [dict(evidence, uncertainty=row["reason"])], valid, 1,
-                            independent=True, allow_unresolved=True)
+                            independent=True, allow_unresolved=True, defer_provider_failure=True)
             if not row:
                 continue
             row = row[0]

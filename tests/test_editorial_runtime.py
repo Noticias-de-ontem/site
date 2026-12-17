@@ -101,6 +101,17 @@ def test_free_capacity_accounts_for_minimum_cloudflare_reservation(monkeypatch):
     assert retry_after({"error": "temporary"}, runner, now) == datetime(2026, 12, 17, 0, 5, tzinfo=timezone.utc)
 
 
+def test_transient_cpu_failure_can_recover_before_remote_quota_reset(monkeypatch):
+    monkeypatch.setattr("editorial_cpu.enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    now = datetime(2026, 12, 16, 16, tzinfo=timezone.utc)
+    runner = SimpleNamespace(shared={"gemma_requests": runtime.CONFIG["max_gemma_requests_per_day"],
+                                     "gemma_pacific_requests": runtime.CONFIG["max_gemma_requests_per_day"],
+                                     "cloudflare_neurons_reserved": runtime.CONFIG["max_cloudflare_neurons_per_day"],
+                                     "cpu_requests": 20})
+    assert retry_after({"error": "temporary", "retry_seconds": 120}, runner, now) == now + timedelta(minutes=5)
+
+
 @pytest.mark.parametrize(("code", "kind"), [(3036, "budget_exhausted"), (3040, "rate_limit"),
                                             (5035, "model_unavailable")])
 def test_cloudflare_documented_error_codes(code, kind):
