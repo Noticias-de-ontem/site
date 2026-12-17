@@ -34,7 +34,7 @@ on:
         type: boolean
 
 concurrency:
-  group: editorial-generation-daily-${{ github.ref }}
+  group: ${{ inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-daily-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -51,6 +51,7 @@ jobs:
       - name: Test temporary CPU model
         env:
           EDITORIAL_CPU_FALLBACK: "1"
+          EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
         run: python scripts/smoke_editorial_cpu.py
 
   pregenerate:
@@ -73,6 +74,7 @@ jobs:
           CONTEXT_ONLY: ${{ (github.event_name == 'schedule' && github.event.schedule == '10 5,11 * * *') || (github.event_name == 'workflow_dispatch' && inputs.refresh_context) }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_CPU_FALLBACK: "1"
+          EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
           GEMINI_CONFIGURED: ${{ secrets.GEMINI_API_KEY != '' }}
           EDITORIAL_PRODUCTION: "1"
         run: |
@@ -167,6 +169,7 @@ jobs:
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_PRODUCTION: "1"
           EDITORIAL_CPU_FALLBACK: "1"
+          EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
           ARQUIVO_CAPTURE_HINTS_REVISION: ${{ github.ref_name == 'teste' && 'editorial-test' || 'main' }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}

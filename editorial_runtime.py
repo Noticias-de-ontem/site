@@ -312,7 +312,7 @@ class EditorialRuntime:
                     raise ProviderFailure("budget_exhausted")
                 reservation = 0
                 if provider == "cpu":
-                    if self.state.get("cpu_requests", 0) >= 300:
+                    if self.shared.get("cpu_requests", 0) >= CONFIG["max_cpu_requests_per_day"]:
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "cloudflare":

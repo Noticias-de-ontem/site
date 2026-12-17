@@ -64,7 +64,7 @@ Se os fornecedores gratuitos falharem, o workflow diário pode usar Qwen3 4B
 temporariamente na CPU do runner Linux do GitHub. O modelo e o llama.cpp têm
 revisões e SHA-256 fixados em `editorial_cpu.py`. São descarregados apenas quando
 necessários para a pasta temporária do runner. O processo termina com a execução.
-O limite é de 300 pedidos por edição e dia UTC e duas horas de utilização do
+O limite é de 300 pedidos por dia UTC em conjunto e duas horas de utilização do
 servidor. O modelo não é usado na aprovação nem na publicação. Uma verificação
 manual sem alterar a fila está disponível em `pregenerate_daily.yml` com
 `cpu_smoke=true` na branch `teste`. A qualidade da alternativa exige validação

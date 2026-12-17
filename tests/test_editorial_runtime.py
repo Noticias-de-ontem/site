@@ -97,6 +97,21 @@ def test_cpu_is_last_resort_and_is_counted_separately(tmp_path, monkeypatch):
     assert production_cache_allowed({"_model": "cpu:" + editorial_cpu.MODEL})
 
 
+def test_cpu_limit_is_shared_across_editions(tmp_path, monkeypatch):
+    import editorial_cpu
+    monkeypatch.setattr(editorial_cpu, "enabled", lambda: True)
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [])
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_requests_per_day", 1)
+    first = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    first.request("analysis", "prompt", Pool(), lambda *args: '{}')
+    second = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        second.request("analysis", "prompt", Pool(), lambda *args: pytest.fail("CPU limit exceeded"))
+    now = datetime.now(timezone.utc)
+    assert daily_budget_exhausted(second.shared, 300, now, production=True, cpu_available=True, cpu_limit=1)
+
+
 def test_production_cache_requires_free_model_provenance(monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})

@@ -294,9 +294,17 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         paths[idx] = path
         try:
             row = json.loads((path if path.exists() else legacy).read_text(encoding="utf-8"))
+            migrated_cpu = False
+            if isinstance(row, dict):
+                from editorial_cpu import MODEL as CPU_MODEL, SERVER_MODEL, enabled as cpu_enabled
+                # The first hosted CPU trial used this alias with the same pinned
+                # model and llama.cpp release. Record their immutable fingerprint.
+                if cpu_enabled() and row.get("_model") == "cpu:" + SERVER_MODEL:
+                    row["_model"] = "cpu:" + CPU_MODEL
+                    migrated_cpu = True
             if isinstance(row, dict) and production_cache_allowed(row) and valid(row):
                 results[idx] = dict(row, idx=idx)
-                if path != legacy and not path.exists():
+                if migrated_cpu or (path != legacy and not path.exists()):
                     path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
         except (OSError, ValueError, TypeError):
             continue

@@ -10,12 +10,13 @@ import tarfile
 import time
 from pathlib import Path
 
-MODEL = "qwen3-4b-instruct-2507-q4_k_m"
+SERVER_MODEL = "qwen3-4b-instruct-2507-q4_k_m"
 MODEL_URL = ("https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-GGUF/resolve/"
              "2e3111ee687c782aa2656e54378b4c48edafa28b/Qwen3-4B-Instruct-2507-Q4_K_M.gguf")
 MODEL_SHA256 = "0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef"
 ARCHIVE_URL = "https://github.com/ggml-org/llama.cpp/releases/download/b13411/llama-b13411-bin-ubuntu-x64.tar.gz"
 ARCHIVE_SHA256 = "8e847516eed1f63fdb10921594470212d9c62cedcbeda764b3d0e4914c559dd9"
+MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
 _process = None
 _endpoint = None
 _started = None
@@ -28,6 +29,7 @@ class CPUUnavailable(Exception):
 def enabled():
     return (os.getenv("EDITORIAL_CPU_FALLBACK") == "1" and os.getenv("GITHUB_ACTIONS") == "true"
             and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.getenv("EDITORIAL_REPOSITORY_VISIBILITY") == "public"
             and sys.platform.startswith("linux") and bool(os.getenv("RUNNER_TEMP")))
 
 
@@ -124,7 +126,7 @@ def ask(prompt):
         raise CPUUnavailable("CPU time limit reached")
     try:
         response = requests.post(url + "/v1/chat/completions", timeout=300, json={
-            "model": MODEL, "messages": [{"role": "user", "content": prompt}], "temperature": 0.1,
+            "model": SERVER_MODEL, "messages": [{"role": "user", "content": prompt}], "temperature": 0.1,
             "max_tokens": 3072, "response_format": {"type": "json_object"},
         })
         response.raise_for_status()

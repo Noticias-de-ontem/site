@@ -73,23 +73,24 @@ def select_scheduled(posts, states, today, recovery_only=False):
     return recovery if recovery_only else recovery or select(posts, states, today)
 
 
-def release_budget_retries(states, budget, now, cpu_available=False):
+def release_budget_retries(states, budget, now, cpu_available=False, cpu_limit=300):
     """Allow older retry records to resume when either free quota resets."""
     from editorial_budget import gemma_budget_day, recorded_gemma_day
     utc_day = now.astimezone(timezone.utc).date().isoformat()
     reset = (budget.get("budget_day") != utc_day
              or recorded_gemma_day(budget, now) != gemma_budget_day(now))
-    if reset or cpu_available:
+    cpu_capacity = cpu_available and (budget.get("budget_day") != utc_day
+                                    or int(budget.get("cpu_requests", 0)) < cpu_limit)
+    if reset or cpu_capacity:
         for state in states.values():
-            if (state.get("status") == "recovery_pending" and state.get("error") == "budget_exhausted"
-                    and (reset or state.get("cpu_requests", 0) < 300)):
+            if state.get("status") == "recovery_pending" and state.get("error") == "budget_exhausted":
                 state["retry_after"] = now.isoformat()
 
 
 def daily_budget_exhausted(budget, max_requests, now=None, *, cloudflare_limit=0, cloudflare_available=False,
                            hydrogen_limit=0, hydrogen_available=False, gemma_limit=0, gemma_available=False,
                            gemma_model_limit=0, production=False, cloudflare_min_reservation=1,
-                           cpu_available=False):
+                           cpu_available=False, cpu_limit=300):
     now = now or datetime.now(timezone.utc)
     from editorial_budget import gemma_budget_day, recorded_gemma_day
     if budget.get("budget_day") != now.astimezone(timezone.utc).date().isoformat():
@@ -102,11 +103,12 @@ def daily_budget_exhausted(budget, max_requests, now=None, *, cloudflare_limit=0
                 - int(budget.get("cpu_requests", 0) or 0))
     cloudflare_remaining = cloudflare_limit - int(budget.get("cloudflare_neurons_reserved", 0) or 0)
     model_counts = budget.get("gemma_model_requests", {}) if gemma_current else {}
+    cpu_has_capacity = cpu_available and int(budget.get("cpu_requests", 0)) < cpu_limit
     gemma_has_capacity = (gemma_requests < gemma_limit and
                           (not gemma_model_limit or not model_counts
                            or any(int(count) < gemma_model_limit for count in model_counts.values())))
     if production:
-        return (not cpu_available and not (gemma_available and gemma_has_capacity)
+        return (not cpu_has_capacity and not (gemma_available and gemma_has_capacity)
                 and not (cloudflare_available and cloudflare_remaining >= cloudflare_min_reservation))
     return (requests >= max_requests and not (cloudflare_available and cloudflare_remaining >= cloudflare_min_reservation)
             and not (hydrogen_available and hydrogen_requests < hydrogen_limit)
@@ -136,6 +138,7 @@ def main():
         return
     budget_path = ROOT / "editorial_runs" / "provider_budget.json"
     budget = {}
+    models = {}
     try:
         budget = json.loads(budget_path.read_text(encoding="utf-8"))
         models = json.loads((ROOT / "editorial_models.json").read_text(encoding="utf-8"))
@@ -149,6 +152,7 @@ def main():
                                   gemma_model_limit=models.get("max_gemma_model_requests_per_day", 0),
                                   gemma_available=os.getenv("GEMINI_CONFIGURED", "").lower() == "true",
                                   cpu_available=cpu_enabled(),
+                                  cpu_limit=models.get("max_cpu_requests_per_day", 300),
                                   production=os.getenv("EDITORIAL_PRODUCTION") == "1"):
             print("")
             return
@@ -164,7 +168,8 @@ def main():
             states[date.fromisoformat(path.stem)] = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             continue
-    release_budget_retries(states, budget, datetime.now(timezone.utc), cpu_available=cpu_enabled())
+    release_budget_retries(states, budget, datetime.now(timezone.utc), cpu_available=cpu_enabled(),
+                           cpu_limit=models.get("max_cpu_requests_per_day", 300))
     recovery_only = os.getenv("RECOVERY_ONLY", "").lower() == "true"
     day = select_scheduled(posts, states, today, recovery_only)
     print(day or "")
