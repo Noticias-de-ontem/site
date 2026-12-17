@@ -11,7 +11,7 @@ from scripts.select_editorial_day import select, select_scheduled
 from scripts.generate_editorial_day import retry_after
 from scripts.select_editorial_day import daily_budget_exhausted
 from editorial_budget import minimum_cloudflare_reservation
-from editorial_steps import production_cache_allowed
+from editorial_steps import decisions, production_cache_allowed
 from types import SimpleNamespace
 
 
@@ -20,6 +20,20 @@ class Pool:
 
     def has_keys(self):
         return True
+
+
+def test_production_always_uses_free_runtime_even_without_explicit_flag(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.delenv("EDITORIAL_RUNTIME_ENABLED", raising=False)
+    runner = SimpleNamespace(state={"events": [{"model": "cloudflare:@cf/openai/gpt-oss-20b"}]},
+                             request=lambda *args, **kwargs: '{"items":[{"idx":0,"ok":true}]}',
+                             cache_counts=lambda *args: None)
+    monkeypatch.setattr(runtime, "get_runtime", lambda *args: runner)
+    pool = SimpleNamespace(chat_json=lambda *args, **kwargs: pytest.fail("Legacy provider used"))
+    rows = decisions(pool, "automatic_audit", datetime(2026, 12, 17).date(), "pt", "Review", [{"title": "News"}],
+                     lambda row: row.get("ok") is True, 1)
+    assert rows[0]["_model"] == "cloudflare:@cf/openai/gpt-oss-20b"
 
 
 def test_retry_after_distinguishes_daily_budget_and_provider_delay():

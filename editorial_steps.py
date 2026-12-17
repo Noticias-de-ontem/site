@@ -268,6 +268,8 @@ def unique_rows(payload, expected, valid):
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
               allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
+    runtime_enabled = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
+                       or os.getenv("EDITORIAL_PRODUCTION") == "1")
     provider = os.getenv("EDITORIAL_AI_PROVIDER", "nvidia").lower()
     secondary = independent and provider == "nvidia" and bool(os.getenv("GEMINI_API_KEY"))
     identity = _digest([4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, instruction, provider,
@@ -296,7 +298,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         except (OSError, ValueError, TypeError):
             continue
     missing = [i for i in range(len(records)) if i not in results]
-    if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+    if runtime_enabled:
         from editorial_runtime import get_runtime
         get_runtime(date).cache_counts(stage, len(results), len(missing))
     print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.")
@@ -325,7 +327,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                       + json.dumps(data, ensure_ascii=False, separators=(",", ":")))
             print(f"[{stage}] {len(ids)} artigos, tentativa {attempt + 1}.")
             try:
-                if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+                if runtime_enabled:
                     from editorial_runtime import get_runtime
                     prior_models = {str(records[i].get("_analysis_model", ""))
                                     for i in ids} - {""} if independent else set()
@@ -374,7 +376,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     if isinstance(row, dict) and isinstance(row.get("idx"), str) and row["idx"].isdigit():
                         row["idx"] = int(row["idx"])
             accepted = unique_rows(parsed, range(len(ids)), valid)
-            if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            if runtime_enabled:
                 from editorial_runtime import get_runtime
                 event = get_runtime(date).state["events"][-1]
                 for row in accepted.values():

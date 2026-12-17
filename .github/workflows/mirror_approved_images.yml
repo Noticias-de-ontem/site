@@ -64,6 +64,7 @@ jobs:
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_PRODUCTION: "1"
           EDITORIAL_RUNTIME_ENABLED: "1"
+          EDITORIAL_SHARED_BUDGET_PATH: editorial_runs/provider_budget.json
           EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'auto' }}
           EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
         run: python -u pregenerator.py --finalize-approved
@@ -89,28 +90,37 @@ jobs:
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           target_branch="$GITHUB_REF_NAME"
           git add -- pending_posts.json
+          if [[ -f editorial_runs/provider_budget.json ]]; then git add -- editorial_runs/provider_budget.json; fi
           if ! git diff --staged --quiet; then
             git commit -m "chore: preserve translation progress [skip ci]"
             pushed=false
             for attempt in 1 2 3; do
               git fetch origin "$target_branch"
               if ! git rebase "origin/$target_branch"; then
-                conflicts="$(git diff --name-only --diff-filter=U)"
-                if [[ "$conflicts" != "pending_posts.json" ]]; then
+                resolved=true
+                while IFS= read -r conflict; do
+                  case "$conflict" in
+                    pending_posts.json) kind=queue ;;
+                    editorial_runs/provider_budget.json) kind=budget ;;
+                    *) resolved=false; break ;;
+                  esac
+                  git show ":1:$conflict" > "$RUNNER_TEMP/merge-base.json" 2>/dev/null || printf '{}' > "$RUNNER_TEMP/merge-base.json"
+                  git show ":2:$conflict" > "$RUNNER_TEMP/merge-current.json"
+                  git show ":3:$conflict" > "$RUNNER_TEMP/merge-generated.json"
+                  if [[ "$kind" == queue ]]; then
+                    python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                  else
+                    python scripts/merge_editorial_state.py --kind budget --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                  fi
+                  git add -- "$conflict"
+                done < <(git diff --name-only --diff-filter=U)
+                if [[ "$resolved" != true ]]; then
                   git rebase --abort || true
-                  echo "Rebase falhou na tentativa $attempt."
                   sleep 3
                   continue
                 fi
-                git show :1:pending_posts.json > "$RUNNER_TEMP/queue-base.json"
-                git show :2:pending_posts.json > "$RUNNER_TEMP/queue-current.json"
-                git show :3:pending_posts.json > "$RUNNER_TEMP/queue-mirrored.json"
-                python scripts/merge_pending_posts.py \
-                  --base "$RUNNER_TEMP/queue-base.json" \
-                  --current "$RUNNER_TEMP/queue-current.json" \
-                  --generated "$RUNNER_TEMP/queue-mirrored.json" \
-                  --output pending_posts.json
-                git add pending_posts.json
                 if ! GIT_EDITOR=true git rebase --continue; then
                   git rebase --abort || true
                   sleep 3
@@ -140,6 +150,7 @@ jobs:
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           target_branch="$GITHUB_REF_NAME"
           git add -A -- pending_posts.json
+          if [[ -f editorial_runs/provider_budget.json ]]; then git add -- editorial_runs/provider_budget.json; fi
           for path in site/images/approved site/images/backgrounds; do
             if [ -e "$path" ]; then git add -A -- "$path"; fi
           done
@@ -149,22 +160,30 @@ jobs:
             for attempt in 1 2 3; do
               git fetch origin "$target_branch"
               if ! git rebase "origin/$target_branch"; then
-                conflicts="$(git diff --name-only --diff-filter=U)"
-                if [[ "$conflicts" != "pending_posts.json" ]]; then
+                resolved=true
+                while IFS= read -r conflict; do
+                  case "$conflict" in
+                    pending_posts.json) kind=queue ;;
+                    editorial_runs/provider_budget.json) kind=budget ;;
+                    *) resolved=false; break ;;
+                  esac
+                  git show ":1:$conflict" > "$RUNNER_TEMP/merge-base.json" 2>/dev/null || printf '{}' > "$RUNNER_TEMP/merge-base.json"
+                  git show ":2:$conflict" > "$RUNNER_TEMP/merge-current.json"
+                  git show ":3:$conflict" > "$RUNNER_TEMP/merge-generated.json"
+                  if [[ "$kind" == queue ]]; then
+                    python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                  else
+                    python scripts/merge_editorial_state.py --kind budget --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                  fi
+                  git add -- "$conflict"
+                done < <(git diff --name-only --diff-filter=U)
+                if [[ "$resolved" != true ]]; then
                   git rebase --abort || true
-                  echo "Rebase falhou na tentativa $attempt."
                   sleep 3
                   continue
                 fi
-                git show :1:pending_posts.json > "$RUNNER_TEMP/queue-base.json"
-                git show :2:pending_posts.json > "$RUNNER_TEMP/queue-current.json"
-                git show :3:pending_posts.json > "$RUNNER_TEMP/queue-mirrored.json"
-                python scripts/merge_pending_posts.py \
-                  --base "$RUNNER_TEMP/queue-base.json" \
-                  --current "$RUNNER_TEMP/queue-current.json" \
-                  --generated "$RUNNER_TEMP/queue-mirrored.json" \
-                  --output pending_posts.json
-                git add pending_posts.json
                 if ! GIT_EDITOR=true git rebase --continue; then
                   git rebase --abort || true
                   sleep 3

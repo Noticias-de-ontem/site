@@ -19,9 +19,14 @@ jobs:
     env:
       EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'auto' }}
       EDITORIAL_PRODUCTION: "1"
+      EDITORIAL_RUNTIME_ENABLED: "1"
+      EDITORIAL_SHARED_BUDGET_PATH: editorial_runs/provider_budget.json
       EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,14 +36,35 @@ jobs:
           python-version: '3.12'
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Restore editorial evidence
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
       - name: Review today's choices
         run: python scripts/approve_editorial_day.py --apply
+      - name: Save editorial evidence
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
+          key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save approved choices
         id: save
+        if: always()
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add -- pending_posts.json
+          if [[ -f editorial_runs/provider_budget.json ]]; then git add -- editorial_runs/provider_budget.json; fi
           if [[ -f editorial_runs/approval_activation.json ]]; then git add -- editorial_runs/approval_activation.json; fi
           if git diff --cached --quiet -- pending_posts.json; then posts_changed=false; else posts_changed=true; fi
           if git diff --cached --quiet; then exit 0; fi
@@ -46,18 +72,21 @@ jobs:
           for attempt in 1 2 3; do
             git fetch origin "$GITHUB_REF_NAME"
             if ! git rebase "origin/$GITHUB_REF_NAME"; then
-              conflicts="$(git diff --name-only --diff-filter=U)"
-              if [[ "$conflicts" != 'pending_posts.json' ]]; then
-                git rebase --abort || true
-                exit 1
-              fi
-              git show :1:pending_posts.json > "$RUNNER_TEMP/base.json"
-              git show :2:pending_posts.json > "$RUNNER_TEMP/current.json"
-              git show :3:pending_posts.json > "$RUNNER_TEMP/generated.json"
-              python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/base.json" \
-                --current "$RUNNER_TEMP/current.json" --generated "$RUNNER_TEMP/generated.json" \
-                --output pending_posts.json
-              git add pending_posts.json
+              while IFS= read -r conflict; do
+                git show ":1:$conflict" > "$RUNNER_TEMP/base.json"
+                git show ":2:$conflict" > "$RUNNER_TEMP/current.json"
+                git show ":3:$conflict" > "$RUNNER_TEMP/generated.json"
+                case "$conflict" in
+                  pending_posts.json)
+                    python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/base.json" \
+                      --current "$RUNNER_TEMP/current.json" --generated "$RUNNER_TEMP/generated.json" --output "$conflict" ;;
+                  editorial_runs/provider_budget.json)
+                    python scripts/merge_editorial_state.py --kind budget --base "$RUNNER_TEMP/base.json" \
+                      --current "$RUNNER_TEMP/current.json" --generated "$RUNNER_TEMP/generated.json" --output "$conflict" ;;
+                  *) git rebase --abort || true; exit 1 ;;
+                esac
+                git add -- "$conflict"
+              done < <(git diff --name-only --diff-filter=U)
               GIT_EDITOR=true git rebase --continue
             fi
             if git push origin "HEAD:$GITHUB_REF_NAME"; then

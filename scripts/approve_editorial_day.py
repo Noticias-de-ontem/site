@@ -25,19 +25,23 @@ def refresh(options, edition, *, detailed=False):
         context = [a for a in related[:8] if len(words & _story_tokens(a["title"])) >= 2]
         records.append({"headline": option["source_headline"], "excerpt": option["editorial_source_excerpt"],
                         "proposed_title": option["title"], "summary": option["summary"],
-                        "previous_review": option["independent_editorial_review"], "current_context": context})
-    prompt = f"""Independently recheck each article for publication on {edition.isoformat()}.
+                        "previous_review": option["independent_editorial_review"], "current_context": context,
+                        "_analysis_model": option["independent_editorial_review"].get("model")
+                        or option.get("editorial_analysis_model", "")})
+    prompt = f"""Independently recheck each historical article for the edition on day {edition.day} of month {edition.month}.
 Use only its evidence. Verify the proposed headline and summary against the source, including
 actor, status, scope and numbers. Reject expired decisions, unsupported claims, opinion, routine
 events and weak interest for Portugal. International events need exceptional relevance. A past
-event needs documented lasting significance. Current context is a set of possible links, not proof
+event can merit attention through documented historical importance, collective impact at the time
+or lasting consequences. Publication dates have already been checked and precede the edition.
+Current context is a set of possible links, not proof
 of relevance. Use it only when the connection is supported and distinguish observation dates from
-publication dates. Return idx, edition (copy {edition.isoformat()}),
-verified (boolean), and reason. If evidence is insufficient return verified=false."""
+publication dates. Return idx, verified (boolean), and reason. If evidence is insufficient return verified=false."""
     def valid(row):
+        row.setdefault("edition", edition.isoformat())
         return (row.get("edition") == edition.isoformat() and type(row.get("verified")) is bool
                 and isinstance(row.get("reason"), str) and bool(row["reason"].strip()))
-    rows = decisions(nvidia_pool, "automatic_refresh", edition, "pt", prompt, records, valid, 4,
+    rows = decisions(nvidia_pool, "automatic_audit", edition, "pt", prompt, records, valid, 4,
                      independent=True, allow_unresolved=True)
     verified = [row["idx"] for row in rows if row["verified"]]
     if detailed:
