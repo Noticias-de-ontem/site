@@ -5,6 +5,7 @@ import json
 import urllib.error
 
 import editorial_runtime
+from editorial_budget import stage_limits
 
 
 def test_cache_uses_content_and_context(tmp_path):
@@ -36,6 +37,42 @@ def test_photo_uses_cloudflare_when_google_is_unavailable(tmp_path, monkeypatch)
     monkeypatch.setattr(gemini_vision, "api_key", lambda: "")
     monkeypatch.setattr(gemini_vision, "_cloudflare_analysis", lambda source, title: {"subject": title})
     assert gemini_vision.analyze_photo(image, use_cache=False, news_title="title") == {"subject": "title"}
+
+
+def test_free_cloudflare_vision_is_preferred_and_cached(tmp_path, monkeypatch):
+    image = tmp_path / "photo.jpg"
+    image.write_bytes(b"image")
+    saved = {}
+    monkeypatch.setattr(gemini_vision, "cloudflare_enabled", lambda: True)
+    monkeypatch.setattr(gemini_vision, "_load_cache", lambda: {})
+    monkeypatch.setattr(gemini_vision, "_save_cache", saved.update)
+    monkeypatch.setattr(gemini_vision, "_cloudflare_analysis", lambda *_: {"subject": "photo"})
+    monkeypatch.setattr(gemini_vision, "api_key", lambda: (_ for _ in ()).throw(AssertionError()))
+    assert gemini_vision.analyze_photo(image)["subject"] == "photo"
+    assert next(iter(saved.values()))["_model"].startswith("cloudflare:")
+
+
+def test_free_cloudflare_vision_failure_uses_google_once(tmp_path, monkeypatch):
+    image = tmp_path / "photo.jpg"
+    image.write_bytes(b"image")
+    calls = []
+    monkeypatch.setattr(gemini_vision, "cloudflare_enabled", lambda: True)
+    monkeypatch.setattr(gemini_vision, "_cloudflare_analysis", lambda *_: calls.append("cloudflare"))
+    monkeypatch.setattr(gemini_vision, "api_key", lambda: "test")
+    monkeypatch.setattr(gemini_vision, "_prepare_inline_data", lambda *_: ({}, {}))
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", "budget.json")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(gemini_vision, "_budgeted_gemini_analysis",
+                        lambda *_: (calls.append("gemini") or {"subject": "photo"}, "gemma"))
+    assert gemini_vision.analyze_photo(image, use_cache=False)["subject"] == "photo"
+    assert calls == ["cloudflare", "gemini"]
+
+
+def test_vision_preserves_production_budget_for_final_copy():
+    limits = stage_limits(editorial_runtime.CONFIG, "vision", True)
+    assert limits["cloudflare"] == (editorial_runtime.CONFIG["max_cloudflare_neurons_per_day"]
+                                    - editorial_runtime.CONFIG["finish_reserve_cloudflare_neurons"])
+    assert limits["gemma_model"] < editorial_runtime.CONFIG["max_gemma_model_requests_per_day"]
 
 
 def test_budgeted_vision_uses_shared_runtime_and_records_model(monkeypatch):

@@ -184,6 +184,14 @@ O estado da data guarda o resultado e o relatório de auditoria. As métricas de
 
 Os modelos e limites estão em `editorial_models.json`. A ordem dos fornecedores pode mudar na auditoria para privilegiar um fornecedor diferente do usado na análise. Quando isso não é possível, a revisão regista `same_provider_fallback`.
 
+Na verificação de 18 de dezembro de 2026, os três modelos de texto configurados
+na Cloudflare devolveram JSON válido. A visão da Gemma na Cloudflare também
+respondeu. A Gemma 26B respondeu em texto na Google. A Gemma 31B em texto e os
+dois modelos de visão devolveram erros temporários 503. O fluxo passa a tentar
+a visão da Cloudflare primeiro quando a opção gratuita está ativa e conserva
+a Google como alternativa. A reserva para redação e revisão permanece protegida.
+Consultar a [execução de verificação](https://github.com/Noticias-de-ontem/site/actions/runs/50268236811).
+
 Configure as chaves existentes como secrets do GitHub Actions. Cloudflare é opcional. Para o ativar, crie os secrets `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` com acesso a Workers AI e a variável `CLOUDFLARE_FREE_ONLY=1` apenas se a conta estiver no plano gratuito. O código não altera planos nem ativa faturação. Uma conta paga pode cobrar utilização acima da franquia, pelo que a verificação do plano é necessária antes de ativar esta opção.
 
 Erros temporários são repetidos dentro da execução com limites de rondas e tempo. Quotas diárias e limites de orçamento deixam a edição para recuperação posterior. Erros de credenciais ou pedidos inválidos exigem atenção. Consulte `editorial_runs/<data>.json` e o artefacto do workflow para identificar o estágio e a causa.

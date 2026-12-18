@@ -25,7 +25,7 @@ CACHE_FILE = ROOT / "gemini_photo_cache.json"
 # Cada modelo tem quota própria na free tier (quotaId "...PerModel"): quando
 # um esgota (dia) ou falha (404), passa ao seguinte; aliases como
 # "gemini-flash-latest" apontam para o mesmo modelo e não trazem quota nova.
-from editorial_runtime import CONFIG, GEMMA_MODELS, gemini_generation_config
+from editorial_runtime import CONFIG, GEMMA_MODELS, cloudflare_enabled, gemini_generation_config
 DEFAULT_MODELS = [entry.split(":", 1)[1] for entry in CONFIG["models"]["vision"]]
 
 ANALYSIS_MAX_EDGE = 832
@@ -352,7 +352,13 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
     if use_cache and isinstance(cached, dict) and cached.get("_final"):
         return cached.get("_final")
 
+    cloudflare_attempted = False
+
     def fallback():
+        nonlocal cloudflare_attempted
+        if cloudflare_attempted:
+            return None
+        cloudflare_attempted = True
         analysis = _cloudflare_analysis(source, news_title)
         if analysis and use_cache:
             cache[cache_key] = {"_final": analysis, "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"}
@@ -360,6 +366,13 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
         if analysis and verbose:
             print(f"[cloudflare] {Path(source).name}: análise visual concluída.")
         return analysis
+
+    # The free Cloudflare vision endpoint has recently responded while both
+    # Google vision models returned 503. Retain Google as the alternate.
+    if cloudflare_enabled():
+        analysis = fallback()
+        if analysis:
+            return analysis
 
     key = api_key()
     if not key:
