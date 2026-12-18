@@ -271,7 +271,7 @@ class EditorialRuntime:
         self.save()
 
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True,
-                only_provider=None, extra_input_tokens=0):
+                only_provider=None, extra_input_tokens=0, max_attempts=None):
         role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
@@ -315,7 +315,8 @@ class EditorialRuntime:
                     "daily_quota": 3, "credentials": 4, "invalid_request": 4,
                     "temporary": 5, "rate_limit": 5, "invalid_json": 5}
         max_wait = 150 if cpu_enabled() and stage in {"anniversary_audit", "anniversary_reconsider"} else 60
-        for attempt in range(CONFIG["attempts"]):
+        attempts = CONFIG["attempts"] if max_attempts is None else max(1, min(CONFIG["attempts"], int(max_attempts)))
+        for attempt in range(attempts):
             retry_times = []
             failures = []
             for entry in models:
@@ -473,7 +474,7 @@ class EditorialRuntime:
                        default=ProviderFailure("no_available_provider"))
             short_rate_limit = last.kind == "rate_limit" and last.retry_at <= 60
             if ((not retry_transient and not short_rate_limit)
-                    or attempt + 1 >= CONFIG["attempts"] or not retry_times):
+                    or attempt + 1 >= attempts or not retry_times):
                 break
             wait = max(0, min(retry_times) - self.clock())
             # Brief transient failures can recover during this run. Longer

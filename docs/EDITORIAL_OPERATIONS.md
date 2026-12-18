@@ -39,7 +39,7 @@ Os segredos `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` podem existir sem
 ativar a integração. Depois de confirmar o plano no painel da Cloudflare, definir
 a variável GitHub Actions `CLOUDFLARE_FREE_ONLY` como `1`. A variável é uma
 confirmação manual do plano. Se o plano mudar, retirar a variável antes de voltar
-a executar. A Cloudflare reserva até 9 000 neurónios por dia para este projeto,
+a executar. A Cloudflare reserva até 9 700 neurónios por dia para este projeto,
 estimados com o tamanho do pedido e o máximo de saída. O limite é separado dos
 limites diários dos restantes fornecedores. Os valores são limites locais,
 podem diferir do consumo real e não incluem outros projetos da conta. No plano
@@ -65,7 +65,7 @@ desse modelo ainda depende dos ensaios completos.
 Após uma resposta com consumo comunicado pela Cloudflare, a reserva é ajustada
 ao valor comunicado com margem de 10% e um neurónio adicional. Em caso de falha
 ou ausência dessa informação, mantém-se a reserva integral.
-Na triagem e análise, ficam reservados 2 000 neurónios Cloudflare e 40 pedidos
+Na triagem e análise, ficam reservados 2 700 neurónios Cloudflare e 40 pedidos
 Gemma para a auditoria, redação e sugestões. Os limites por modelo reservam
 também 20 pedidos. Quando a capacidade remota termina, pode entrar a alternativa temporária.
 
@@ -119,7 +119,9 @@ público. A seleção da data, recuperação e validação continuam no GitHub.
 
 O workflow `pregenerate_daily.yml` aceita `scheduler_setup=true` na branch `teste`.
 O modo de configuração valida primeiro o envio de uma execução de teste sem alterar
-a revisão. Depois publica o Worker com o segredo e verifica os três horários.
+a revisão. Depois publica o Worker com o segredo e verifica os três horários UTC.
+O Worker solicita a edição diária às 07:15, a recuperação às 00:10, 08:10,
+13:10 e 19:10 e a atualização de contexto às 05:10 e 11:10.
 O Worker não expõe uma página pública.
 
 Para o ativar no plano gratuito, configurar estes segredos no repositório.
@@ -271,8 +273,9 @@ durável e evita exigir uma conta D1.
 
 Os workflows de recuperação do arquivo, vetores, contexto, geração, preparação,
 aprovação, publicação e auditoria têm grupos de concorrência próprios. O agendamento
-diário preenche lacunas nos próximos 14 dias. A recuperação volta a verificar
-edições incompletas a cada seis horas. Após várias tentativas, o estado assinala
+diário escolhe uma edição de cada vez dentro de uma janela de 14 dias. Na `teste`,
+o Worker solicita a recuperação nos horários UTC indicados acima. Na `main`, o
+workflow de recuperação tem o seu próprio agendamento. Após várias tentativas, o estado assinala
 atenção e aumenta o intervalo para 48 horas. Datas passadas permanecem no histórico.
 O agendamento nativo do publicador serve de recuperação quando o agendador externo
 falha. Os horários do GitHub podem sofrer atrasos.

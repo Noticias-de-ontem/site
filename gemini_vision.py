@@ -221,6 +221,18 @@ class GeminiUnavailableError(Exception):
 # limite diário, pelo que esgotar um não impede usar os restantes.
 _MODEL_DAILY_EXHAUSTED = set()
 _MODEL_UNAVAILABLE = set()
+_MODEL_RETRY_AFTER = {}
+
+
+def _retry_temporary_model(model, retry, verbose):
+    """Retry one transient failure, then cool down this model for later photos."""
+    if retry == 0:
+        if verbose:
+            print(f"[gemini] {model}: falha temporária, nova tentativa em 10s.")
+        time.sleep(10)
+        return True
+    _MODEL_RETRY_AFTER[model] = time.monotonic() + 120
+    return False
 
 
 def exhausted_models():
@@ -330,7 +342,7 @@ def _budgeted_gemini_analysis(inline, news_title, key):
         day = datetime.now(timezone.utc).date().isoformat()
         runtime = active_runtime() or get_runtime(day)
         text = runtime.request("vision", _prompt(news_title), None, send,
-                               only_provider="gemini", retry_transient=False)
+                               only_provider="gemini", retry_transient=True, max_attempts=2)
         analysis = normalize_analysis(_extract_json(text))
         return (analysis, used[-1]) if analysis and used else (None, None)
     except ProviderFailure:
@@ -400,9 +412,11 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title="", allow_leg
     if _ALL_MODELS_UNAVAILABLE:
         return fallback()
 
-    available = [model for model in _active_models() if model not in _MODEL_DAILY_EXHAUSTED and model not in _MODEL_UNAVAILABLE]
+    models = [model for model in _active_models()
+              if model not in _MODEL_DAILY_EXHAUSTED and model not in _MODEL_UNAVAILABLE]
+    available = [model for model in models if _MODEL_RETRY_AFTER.get(model, 0) <= time.monotonic()]
     if not available:
-        _ALL_MODELS_UNAVAILABLE = True
+        _ALL_MODELS_UNAVAILABLE = not models
         return fallback()
 
     for attempt, model in enumerate(available):
@@ -434,6 +448,9 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title="", allow_leg
                             print(f"[gemini] {model}: limite por MINUTO; a aguardar {wait:.0f}s (retry {minute_waits}/1)")
                         time.sleep(wait)
                         continue
+                    if not per_day:
+                        _MODEL_RETRY_AFTER[model] = time.monotonic() + max(30, min(retry_delay or 60, 120))
+                        break
                     # Quota diária é por modelo: esgota este e salta para o
                     # próximo do pool, que tem o seu próprio limite.
                     _MODEL_DAILY_EXHAUSTED.add(model)
@@ -441,7 +458,11 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title="", allow_leg
                     if verbose:
                         print(f"[gemini] {model}: quota DIARIA esgotada; a trocar para {remaining[0] if remaining else '(nenhum)'}")
                     break
-                if exc.code in (404, 400):
+                if exc.code == 408 or 500 <= exc.code < 600:
+                    if _retry_temporary_model(model, retry, verbose):
+                        continue
+                    break
+                if exc.code in (400, 401, 403, 404):
                     # Modelo indisponível para esta chave: não voltar a tentar.
                     _MODEL_UNAVAILABLE.add(model)
                     if verbose:
@@ -454,7 +475,9 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title="", allow_leg
             except (urllib.error.URLError, ValueError, OSError) as exc:
                 if verbose:
                     print(f"[gemini] {model} falhou ({exc}); tentativa {attempt + 1}.{retry + 1}")
-                _MODEL_UNAVAILABLE.add(model)
+                if _retry_temporary_model(model, retry, verbose):
+                    continue
                 break
-    _ALL_MODELS_UNAVAILABLE = True
+    _ALL_MODELS_UNAVAILABLE = not any(model not in _MODEL_DAILY_EXHAUSTED and model not in _MODEL_UNAVAILABLE
+                                      for model in _active_models())
     return fallback()

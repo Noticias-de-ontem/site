@@ -119,7 +119,7 @@ A seleção dá prioridade a impacto coletivo em Portugal e a histórias com con
 
 As sugestões externas incluem efemérides verificadas no dia exato e, quando há ligação concreta, notícias históricas da bolsa associadas a acontecimentos atuais. O contexto recente combina feeds de RTP, SIC Notícias e Público com a API DOC do GDELT. A IA identifica a fase e explica a ligação. Ambas aparecem na mesma lista de sugestões por dia. As versões em inglês continuam a ser criadas depois da aprovação da versão portuguesa. A geração usa Gemma e Cloudflare no plano gratuito, com uma alternativa temporária no runner do GitHub. A análise visual usa Gemma. As quotas gratuitas variam. O workflow não introduz um fornecedor pago alternativo nem inicia a geração de um lote de dois meses.
 
-A operação e os modos de aprovação estão descritos em [Operação editorial](docs/EDITORIAL_OPERATIONS.md). No GitHub, os workflows agendados só correm a partir da branch predefinida. O workflow diário está configurado para main; durante o desenvolvimento em teste, as alterações não geram uma fila nova automaticamente.
+A operação e os modos de aprovação estão descritos em [Operação editorial](docs/EDITORIAL_OPERATIONS.md). O GitHub executa os seus agendamentos na branch predefinida. Na `teste`, um Worker Cloudflare solicita a geração diária, a recuperação e a atualização de contexto.
 
 Alternativa direta ao `popular_site`:
 
@@ -167,6 +167,8 @@ Reconstruídas em cada `build_site.py`: notícias cobertas e intervalo temporal 
 
 - `NVIDIA_API_KEY`, `NVIDIA_MODEL` — análise e preparação editorial;
 - `GEMINI_API_KEY` — análise de fotos (ponto focal, caras, texto, adequação; com cache em `gemini_photo_cache.json` e fallback OpenCV sem chave);
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` — acesso à Workers AI. A integração exige `CLOUDFLARE_FREE_ONLY=1` após confirmação do plano gratuito;
+- `CLOUDFLARE_SCHEDULER_API_TOKEN`, `EDITORIAL_GITHUB_APP_CLIENT_ID`, `EDITORIAL_GITHUB_APP_INSTALLATION_ID`, `EDITORIAL_GITHUB_APP_PRIVATE_KEY` — configuração do agendador da `teste`, descrita na operação editorial;
 - `IMGBB_API_KEY` — alojamento de imagens de revisão;
 - `IG_ACCESS_TOKEN_PT`, `IG_USER_ID_PT` — publicação no Instagram;
 - `SITE_API_URL`, `SITE_SYNC_TOKEN` — sincronização dinâmica;

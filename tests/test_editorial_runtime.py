@@ -904,3 +904,21 @@ def test_proofreading_can_use_nvidia_when_gemini_is_unavailable(tmp_path, monkey
 
     assert runner.request("proofread", "prompt", Pool(), send) == "{}"
     assert calls == ["nvidia", "gemini"]
+
+
+def test_vision_can_limit_transient_retries(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "vision", ["gemini:" + runtime.GEMMA_MODEL])
+    now = [1000.0]
+    monkeypatch.setattr(runtime.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path, clock=lambda: now[0])
+    calls = []
+
+    def unavailable(*args):
+        calls.append(1)
+        raise runtime.ProviderFailure("temporary", status=503)
+
+    with pytest.raises(runtime.ProviderFailure, match="temporary"):
+        runner.request("vision", "prompt", None, unavailable, only_provider="gemini", max_attempts=2)
+    assert len(calls) == 2

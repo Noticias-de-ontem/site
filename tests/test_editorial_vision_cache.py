@@ -90,6 +90,7 @@ def test_budgeted_vision_uses_shared_runtime_and_records_model(monkeypatch):
     class Runner:
         def request(self, stage, prompt, pool, send, **options):
             assert stage == "vision" and options["only_provider"] == "gemini"
+            assert options["retry_transient"] and options["max_attempts"] == 2
             return send("gemini", "gemma-test", prompt, pool)
 
     monkeypatch.setattr(editorial_runtime, "active_runtime", lambda: None)
@@ -127,3 +128,31 @@ def test_budgeted_vision_classifies_daily_quota(monkeypatch):
     monkeypatch.setattr(editorial_runtime, "get_runtime", lambda day: Runner())
     monkeypatch.setattr(gemini_vision, "_call_model", fail)
     assert gemini_vision._budgeted_gemini_analysis({}, "title", "key") == (None, None)
+
+
+def test_direct_vision_retries_temporary_errors_without_disabling_model(tmp_path, monkeypatch):
+    image = tmp_path / "photo.jpg"
+    image.write_bytes(b"photo")
+    calls = []
+    result = json.dumps({"banner_focus": [0.5, 0.5], "cover_focus": [0.4, 0.4], "relevant": True})
+
+    def call_model(*args):
+        calls.append(1)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError("https://example.org", 503, "temporary", {}, None)
+        return result
+
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setattr(gemini_vision, "cloudflare_enabled", lambda: False)
+    monkeypatch.setattr(gemini_vision, "api_key", lambda: "test")
+    monkeypatch.setattr(gemini_vision, "_prepare_inline_data", lambda *a, **k: ({}, None))
+    monkeypatch.setattr(gemini_vision, "_active_models", lambda: ["model"])
+    monkeypatch.setattr(gemini_vision, "_MODEL_DAILY_EXHAUSTED", set())
+    monkeypatch.setattr(gemini_vision, "_MODEL_UNAVAILABLE", set())
+    monkeypatch.setattr(gemini_vision, "_MODEL_RETRY_AFTER", {})
+    monkeypatch.setattr(gemini_vision, "_ALL_MODELS_UNAVAILABLE", False)
+    monkeypatch.setattr(gemini_vision, "_throttle", lambda: None)
+    monkeypatch.setattr(gemini_vision.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(gemini_vision, "_call_model", call_model)
+    assert gemini_vision.analyze_photo(image, use_cache=False, verbose=False)["relevant"]
+    assert len(calls) == 2 and not gemini_vision._MODEL_UNAVAILABLE

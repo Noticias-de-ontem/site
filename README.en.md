@@ -133,6 +133,8 @@ Rebuilt on every `build_site.py` run: stories covered and time range (from CDXJ 
 
 - `NVIDIA_API_KEY`, `NVIDIA_MODEL` — editorial analysis and preparation;
 - `GEMINI_API_KEY` — photo analysis (framing, faces, embedded text, suitability; cached in `gemini_photo_cache.json`, OpenCV fallback without a key);
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` — Workers AI access. Integration requires `CLOUDFLARE_FREE_ONLY=1` after confirming the free plan;
+- `CLOUDFLARE_SCHEDULER_API_TOKEN`, `EDITORIAL_GITHUB_APP_CLIENT_ID`, `EDITORIAL_GITHUB_APP_INSTALLATION_ID`, `EDITORIAL_GITHUB_APP_PRIVATE_KEY` — test-branch scheduler configuration, described in the editorial operations guide;
 - `IMGBB_API_KEY` — review image hosting;
 - `IG_ACCESS_TOKEN_PT`, `IG_USER_ID_PT` — Instagram publishing;
 - `SITE_API_URL`, `SITE_SYNC_TOKEN` — dynamic sync;

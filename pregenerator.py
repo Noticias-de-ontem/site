@@ -2664,6 +2664,45 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
                 and _has_text(row, "reason"))
 
     accepted, reconsider = [], []
+
+    def review_disputed():
+        # A numeric score can conflict with the reviewer's explanation of an
+        # internationally exceptional event. Reassess the strongest candidates
+        # before consuming the rest of the feed's review budget.
+        reconsider.sort(key=lambda pair: pair[1]["interest"], reverse=True)
+        prompt = """Independently assess these documented historical events for a Portuguese audience.
+Return idx, exceptional (boolean), and reason. Accept only events of exceptional
+international historical significance with clear public interest for readers in Portugal.
+Assess the actual event and its documented consequences. Reject routine events and unsupported
+claims. A direct Portuguese connection is useful but is not essential for an event of
+exceptional international significance. Use only the supplied evidence."""
+        def valid_reconsideration(row):
+            return type(row.get("exceptional")) is bool and _has_text(row, "reason")
+        # A rejection in the first three must not hide the remaining
+        # documented candidates. Stop when the list is full or the provider
+        # cannot finish a batch, leaving unresolved decisions for recovery.
+        for start in range(0, len(reconsider), 3):
+            shortlist = reconsider[start:start + 3]
+            records = [dict(title=item.get("title", ""), summary=item.get("summary", ""),
+                            historical_date=item.get("historical_date", ""),
+                            source_url=item.get("source_url", ""), prior_reason=row["reason"],
+                            _analysis_model=row.get("_model", "")) for item, row in shortlist]
+            unresolved = []
+            rows = decisions(nvidia_pool, "anniversary_reconsider", date_obj, lang, prompt, records,
+                             valid_reconsideration, 3, independent=True, allow_unresolved=True,
+                             unresolved_indices=unresolved, defer_provider_failure=True)
+            for row in rows:
+                if row["exceptional"]:
+                    item, original = shortlist[row["idx"]]
+                    accepted.append(dict(item, editorial_interest=original["interest"],
+                                         relevance_reason=row["reason"]))
+            if unresolved:
+                return False
+            if len(_distinct_external_suggestions(accepted, [])) >= 3:
+                break
+        reconsider.clear()
+        return True
+
     for start in range(0, len(candidates), 3):
         batch = candidates[start:start + 3]
         records = [{key: item.get(key, "") for key in
@@ -2685,34 +2724,15 @@ interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied 
                                      relevance_reason=row["reason"]))
             elif row["source_match"] and row["audience_scope"] == "international" and row["interest"] >= 60:
                 reconsider.append((batch[row["idx"]], row))
-        if len(_distinct_external_suggestions(accepted, [])) >= 3 or unresolved:
+        if len(_distinct_external_suggestions(accepted, [])) >= 3:
             break
-    if len(_distinct_external_suggestions(accepted, [])) < 3 and reconsider:
-        # A numeric score can conflict with the reviewer's explanation of an
-        # internationally exceptional event. Ask for a separate, explicit
-        # judgement before including any such candidate.
-        reconsider.sort(key=lambda pair: pair[1]["interest"], reverse=True)
-        shortlist = reconsider[:3]
-        records = [dict(title=item.get("title", ""), summary=item.get("summary", ""),
-                        historical_date=item.get("historical_date", ""),
-                        source_url=item.get("source_url", ""), prior_reason=row["reason"],
-                        _analysis_model=row.get("_model", "")) for item, row in shortlist]
-        prompt = """Independently assess these documented historical events for a Portuguese audience.
-Return idx, exceptional (boolean), and reason. Accept only events of exceptional
-international historical significance with clear public interest for readers in Portugal.
-Assess the actual event and its documented consequences. Reject routine events and unsupported
-claims. A direct Portuguese connection is useful but is not essential for an event of
-exceptional international significance. Use only the supplied evidence."""
-        def valid_reconsideration(row):
-            return type(row.get("exceptional")) is bool and _has_text(row, "reason")
-        rows = decisions(nvidia_pool, "anniversary_reconsider", date_obj, lang, prompt, records,
-                         valid_reconsideration, 3, independent=True, allow_unresolved=True,
-                         defer_provider_failure=True)
-        for row in rows:
-            if row["exceptional"]:
-                item, original = shortlist[row["idx"]]
-                accepted.append(dict(item, editorial_interest=original["interest"],
-                                     relevance_reason=row["reason"]))
+        if (start // 3) % 2 == 1 or start + 3 >= len(candidates) or unresolved:
+            if not review_disputed():
+                break
+            if len(_distinct_external_suggestions(accepted, [])) >= 3:
+                break
+        if unresolved:
+            break
     return _distinct_external_suggestions(accepted, [])
 
 

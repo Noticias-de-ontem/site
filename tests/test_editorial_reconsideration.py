@@ -143,3 +143,42 @@ class ReconsiderationTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+def test_anniversary_reconsideration_continues_after_rejections():
+    candidates = [{"title": f"Acontecimento distinto {i}", "historical_date": "2000-12-17"}
+                  for i in range(5)]
+    calls = []
+
+    def decide(pool, stage, day, lang, prompt, records, *args, **kwargs):
+        calls.append((stage, len(records)))
+        if stage == "anniversary_audit":
+            return [dict(idx=i, source_match=True, audience_scope="international", interest=80,
+                         reason="Interesse intermédio.") for i in range(len(records))]
+        assert stage == "anniversary_reconsider"
+        return [dict(idx=i, exceptional=not row["title"].endswith(("2", "4")), reason="Revisão independente.")
+                for i, row in enumerate(records)]
+
+    with patch.object(p, "decisions", side_effect=decide):
+        accepted = p._audit_anniversary_suggestions(candidates, date(2026, 12, 17), "pt")
+    assert len(accepted) == 3
+    assert calls.count(("anniversary_reconsider", 3)) == 1
+    assert ("anniversary_reconsider", 2) in calls
+
+
+def test_anniversary_reconsideration_stops_before_auditing_entire_feed():
+    candidates = [{"title": f"Acontecimento distinto {i}"} for i in range(30)]
+    audited = []
+
+    def decide(pool, stage, day, lang, prompt, records, *args, **kwargs):
+        if stage == "anniversary_audit":
+            audited.extend(records)
+            return [dict(idx=i, source_match=True, audience_scope="international", interest=80,
+                         reason="Interesse intermédio.") for i in range(len(records))]
+        assert stage == "anniversary_reconsider"
+        return [dict(idx=i, exceptional=True, reason="Interesse excecional.") for i in range(len(records))]
+
+    with patch.object(p, "decisions", side_effect=decide):
+        accepted = p._audit_anniversary_suggestions(candidates, date(2026, 12, 17), "pt")
+    assert len(accepted) == 3
+    assert len(audited) == 6
+
