@@ -2,14 +2,46 @@
   "date": "2026-12-19",
   "version": 1,
   "status": "recovery_pending",
-  "stage": "triage",
+  "stage": "vision",
   "started_on": "2026-12-18",
-  "started_at": "2026-12-18T13:31:02+00:00",
+  "started_at": "2026-12-18T13:55:37+00:00",
   "regenerate_pending": true,
   "attempt": 1,
+  "audit": {
+    "target_date": "2026-12-19",
+    "entries": 2,
+    "slots": {
+      "1": {
+        "entries": 1,
+        "options": 5,
+        "external_suggestions": 3
+      },
+      "2": {
+        "entries": 1,
+        "options": 5,
+        "external_suggestions": 3
+      }
+    },
+    "distinct_stories_across_slots": 10,
+    "options_with_verified_target_date": 10,
+    "options_with_image_reference": 10,
+    "options_with_image_provenance": 10,
+    "options_with_source_title_match": 9,
+    "options_with_clean_text": 10,
+    "translation_pairs_checked": 0,
+    "translation_pairs_matching": 0,
+    "complete": false,
+    "issues": [
+      "slot_2_option_source_title_mismatch"
+    ],
+    "warnings": [
+      "slot_1_has_title_over_60_characters",
+      "slot_2_has_title_over_60_characters"
+    ]
+  },
   "error": "temporary",
-  "retry_seconds": 57.52164077758789,
-  "retry_after": "2026-12-18T13:45:25.329853+00:00",
-  "requests": 220,
-  "cpu_requests": 47
+  "retry_seconds": 18.30103325843811,
+  "retry_after": "2026-12-18T15:14:27.680479+00:00",
+  "requests": 300,
+  "cpu_requests": 87
 }

@@ -15263,5 +15263,31 @@
         "created_at": "2026-12-18T08:59:06+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-19",
+        "option_index": 3,
+        "title": "Governo alarga inquérito a denúncias de violência no SEF",
+        "year": "2020",
+        "image_url": "https://i.ibb.co/pv3FkjGB/2026-12-19-04-2020-governo-alarga-inquerito-a-denuncias-de-violencia-no-sef.jpg",
+        "delete_url": "https://ibb.co/yn8jxFGc/f92b2767c17fdf99d3d87055057c993b",
+        "created_at": "2026-12-18T15:09:22+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-19",
+        "option_index": 4,
+        "title": "Boaventura de Sousa Santos desiste de ação cível contra denunciantes",
+        "year": "2025",
+        "image_url": "https://i.ibb.co/bjWD8q1D/2026-12-19-05-2025-boaventura-de-sousa-santos-desiste-de-acao-civel-contra-denunciantes.jpg",
+        "delete_url": "https://ibb.co/vCwRKg1R/36a3e74159b21fc094b049322331e781",
+        "created_at": "2026-12-18T15:09:27+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
