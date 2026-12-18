@@ -140,6 +140,34 @@ def test_selection_continues_until_three_reviewed_reserves_or_archive_exhaustion
     assert len(chosen) == 10 and len(reserve) == 3
 
 
+def test_contextual_suggestions_avoid_unnecessary_archive_scans(monkeypatch):
+    articles = [dict(title=f"Notícia {i}", url=f"https://example.org/{i}",
+                     article_url=f"https://example.org/{i}", audience_interest_score=90,
+                     editorial_tier="high", _triage_score=4) for i in range(10)]
+    monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
+    monkeypatch.setattr(p, "batch_size", lambda *args: 10)
+    monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-17")
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    monkeypatch.setattr(p, "_analyse_sources", lambda batch, *a: batch)
+    monkeypatch.setattr(p, "_red_team_editorial_review", lambda batch, *a, **k: batch)
+    monkeypatch.setattr(p, "_distinct_reports", lambda batch: batch)
+    monkeypatch.setattr(p, "select_diverse_slot_options", lambda batch, *a: {1: batch[:5], 2: batch[5:10]})
+    monkeypatch.setattr(p, "_draft_selected", lambda batch, *a: batch)
+    monkeypatch.setattr(p, "_archive_suggestion_reserves", lambda *a: [])
+    suggestions = [{"title": f"Contexto diferente {i}"} for i in range(3)]
+    monkeypatch.setattr(p, "generate_day_suggestions", lambda *a: suggestions)
+
+    def unexpected_discovery():
+        raise AssertionError("Archive scan is unnecessary when suggestions are complete")
+        yield
+
+    results = []
+    chosen = p.rank_all_stories_for_day(articles, "pt", current_date=date(2026, 12, 17),
+                                       discovery_batches=unexpected_discovery(),
+                                       suggestion_reserve=[], suggestion_results=results)
+    assert len(chosen) == 10 and results == suggestions
+
+
 def test_disputed_stories_are_reconsidered_before_scanning_the_whole_archive(monkeypatch):
     articles = [dict(title=f"Notícia {i}", url=f"https://example.org/{i}",
                      article_url=f"https://example.org/{i}", audience_interest_score=85,

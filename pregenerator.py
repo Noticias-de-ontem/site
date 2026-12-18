@@ -2234,7 +2234,7 @@ def _archive_suggestion_reserves(options, selected, edition, lang):
 
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None,
                              allow_partial_pool=False, *, further_batches=(), discovery_batches=(),
-                             existing_options=(), suggestion_reserve=None):
+                             existing_options=(), suggestion_reserve=None, suggestion_results=None):
     """Score all currently available dated candidates before external triage.
 
     Only the first stratified wave is sent to external triage. All remaining
@@ -2316,6 +2316,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     awaiting_independent_review = []
     unresolved_analysis = []
     retried_analysis = False
+    suggestion_cache = {}
     def reconsider_next():
         def priority(a):
             review = a.get("_independent_screen") or {}
@@ -2359,8 +2360,18 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         # the same eligible archive until one is available or it is exhausted.
         reserve = (_archive_suggestion_reserves(pool, chosen + list(existing_options), current_date, lang)
                    if suggestion_reserve is not None and len(chosen) == 10 else [])
-        need_reserve = (suggestion_reserve is not None and len(chosen) == 10 and len(reserve) < 3
-                        and all(o["article_url"] in drafted for o in chosen))
+        drafts_ready = len(chosen) == 10 and all(o["article_url"] in drafted for o in chosen)
+        suggestions = []
+        if suggestion_results is not None and drafts_ready:
+            # Check contextual and anniversary suggestions before scanning more
+            # archive records solely to fill the three suggestion slots.
+            key = tuple((o["article_url"], o.get("title", "")) for o in chosen)
+            if key not in suggestion_cache:
+                suggestion_cache[key] = generate_day_suggestions(current_date, lang, chosen, reserve)
+            suggestions = _distinct_external_suggestions(suggestion_cache[key], reserve)
+            need_reserve = len(suggestions) < 3
+        else:
+            need_reserve = (suggestion_reserve is not None and drafts_ready and len(reserve) < 3)
         if len(chosen) != 10 or need_reserve:
             if awaiting_independent_review:
                 if reviewed_count >= review_budget:
@@ -2424,7 +2435,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     reconsider_next()
                     continue
                 if exhausted and len(chosen) == 10:
-                    suggestion_reserve.extend(reserve)
+                    if suggestion_reserve is not None:
+                        suggestion_reserve.extend(reserve)
+                    if suggestion_results is not None:
+                        suggestion_results.extend(suggestions)
                     report(True)
                     return chosen
                 if exhausted and not awaiting_independent_review:
@@ -2448,6 +2462,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         if not pending:
             if suggestion_reserve is not None:
                 suggestion_reserve.extend(reserve)
+            if suggestion_results is not None:
+                suggestion_results.extend(suggestions)
             print(f"[Seleção] {len(queue)} triadas, {start} análises aprofundadas, 10 opções prontas.")
             report(True)
             return chosen
@@ -4012,6 +4028,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
         print(f"[{lang}] A regenerar {date_str} com {len(matching_news)} noticias.")
         all_selected_history = build_selected_history(pending_posts, lang=lang)
         archive_reserve = []
+        external_suggestions = []
         options_list = rank_all_stories_for_day(
             matching_news,
             lang,
@@ -4020,6 +4037,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
             current_date=post_date,
             discovery_batches=waves,
             suggestion_reserve=archive_reserve,
+            suggestion_results=external_suggestions,
         )
         if not options_list:
             print(f"[{lang}] Falha da IA em {date_str}.")
@@ -4055,7 +4073,9 @@ def regenerate_marked_posts(pending_posts, target_date=None):
             )
             continue
 
-        external_suggestions = generate_day_suggestions(post_date, lang, options_list, archive_reserve)
+        if len(external_suggestions) < 3:
+            print(f"[{lang}] Sugestões incompletas em {date_str}. A manter a fila atual.")
+            continue
 
         prepared_by_id = {}
         for sibling in replaceable_siblings:
@@ -5944,10 +5964,12 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
         matching_news = next(waves, [])
         all_selected_history = build_selected_history(pending_posts, lang=lang)
         archive_reserve = []
+        external_suggestions = []
         options_list = rank_all_stories_for_day(
             matching_news, lang, selected_history=all_selected_history, current_date=current_date,
             discovery_batches=waves,
             suggestion_reserve=archive_reserve,
+            suggestion_results=external_suggestions,
             existing_options=[o for entry in pending_posts if entry.get("date") == date_str and entry.get("lang") == lang
                               and is_calendar_edition(entry)
                               and entry.get("id") not in stale_pending_ids
@@ -5965,7 +5987,10 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             current_date += timedelta(days=1)
             continue
 
-        external_suggestions = generate_day_suggestions(current_date, lang, options_list, archive_reserve)
+        if len(external_suggestions) < 3:
+            print(f"[{lang}] Sugestões incompletas em {date_str}. A manter a fila atual.")
+            current_date += timedelta(days=1)
+            continue
 
         slot_options_map = select_diverse_slot_options(
             options_list,
