@@ -159,7 +159,13 @@ desnecessárias. A implantação não ocorre apenas por existir este código.
 2. Descobre candidatos no arquivo e ordena-os localmente com sinais de baixo custo. A pesquisa pode alargar-se a outros candidatos quando os primeiros não chegam. O arquivo não tem um limite permanente de notícias elegíveis.
 3. Executa a triagem, análise factual, auditoria, redação e revisão. As respostas válidas ficam em cache por data e por identidade da configuração.
 4. Prepara dois slots de cinco opções e três sugestões externas. Até duas opções de interesse moderado podem aparecer assinaladas para revisão manual quando existem pelo menos oito opções de interesse elevado e a evidência factual foi validada. A aprovação automática exclui essas opções.
-5. A auditoria determinística verifica a edição antes de atualizar a fila. Uma edição incompleta deixa a fila anterior intacta. A preparação dos textos aprovados em PT e EN continua no workflow de preparação após aprovação.
+5. A auditoria determinística verifica a edição antes de atualizar a fila. Uma edição incompleta deixa a fila anterior intacta. O mesmo workflow revê as aprovações elegíveis e prepara os textos aprovados em PT e EN e as imagens.
+
+Na branch `teste`, uma alteração humana à fila inicia a preparação através do
+workflow diário. As antigas ações manuais de aprovação e de imagens encaminham
+o pedido para esse mesmo ciclo. As falhas de preparação guardam o progresso e
+voltam a ser tentadas nas execuções seguintes. Na `main`, o ciclo acompanha
+as execuções agendadas depois da integração das alterações.
 
 As paráfrases com pouca sobreposição lexical passam por uma verificação separada
 da fonte e do texto. Quando a redação falha, um excerto da fonte pode ser

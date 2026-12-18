@@ -6,6 +6,9 @@ on:
     # Retry free-quota failures after Google's Pacific reset.
     - cron: '10 8 * * *'
     - cron: '10 5,11 * * *'
+  push:
+    branches: [teste]
+    paths: [pending_posts.json]
   workflow_call:
     inputs:
       recovery_only:
@@ -49,6 +52,11 @@ on:
         type: boolean
       scheduler_probe:
         description: Verificar o acesso do agendador sem gerar uma edição
+        required: false
+        default: false
+        type: boolean
+      approval_review:
+        description: Rever aprovações e preparar PT/EN na branch teste
         required: false
         default: false
         type: boolean
@@ -132,8 +140,10 @@ jobs:
 
   pregenerate:
     # Scheduled events run on the default branch; test branch runs are manual.
-    if: (github.event_name != 'workflow_dispatch' || (inputs.cpu_smoke != true && inputs.model_smoke != true && inputs.scheduler_setup != true && inputs.scheduler_probe != true)) && ((github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main'))
+    if: github.event_name != 'push' && (github.event_name != 'workflow_dispatch' || (inputs.cpu_smoke != true && inputs.model_smoke != true && inputs.scheduler_setup != true && inputs.scheduler_probe != true && inputs.approval_review != true)) && ((github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main'))
     runs-on: ubuntu-latest
+    outputs:
+      day: ${{ steps.date.outputs.value }}
     permissions:
       contents: write
     steps:
@@ -426,4 +436,143 @@ jobs:
         with:
           name: daily-review-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/editorial.patch
+          if-no-files-found: ignore
+
+  editorial-review-cycle:
+    # Review the generated edition after generation, or process a human approval.
+    needs: pregenerate
+    if: >-
+      always() && (needs.pregenerate.result == 'success' || needs.pregenerate.result == 'skipped') &&
+      ((github.event_name == 'push' && github.ref_name == 'teste') ||
+      (github.event_name == 'workflow_dispatch' &&
+       (github.ref_name == 'teste' || (github.ref_name == 'main' && (inputs.approval_review || inputs.recovery_only))) &&
+       !inputs.scheduler_setup && !inputs.scheduler_probe && !inputs.model_smoke && !inputs.cpu_smoke) ||
+      (github.event_name == 'schedule' && github.ref_name == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: write
+      actions: write
+    env:
+      EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'auto' }}
+      EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
+      EDITORIAL_PRODUCTION: '1'
+      EDITORIAL_RUNTIME_ENABLED: '1'
+      EDITORIAL_CPU_FALLBACK: '1'
+      EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+      EDITORIAL_SHARED_BUDGET_PATH: editorial_runs/provider_budget.json
+      IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Instalar dependências da revisão
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-archive-storage.txt
+      - name: Verificar o estado da aprovação
+        id: gate
+        env:
+          TARGET_DAY: ${{ needs.pregenerate.outputs.day }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          from datetime import date, datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+          from editorial_approval import approval_mode, certify_automatic_approval
+          from editorial_calendar import is_calendar_edition
+          today = datetime.now(ZoneInfo('Europe/Lisbon')).date()
+          posts = json.loads(Path('pending_posts.json').read_text(encoding='utf-8'))
+          certify_automatic_approval(posts, today)
+          target = date.fromisoformat(os.environ['TARGET_DAY']) if os.environ.get('TARGET_DAY') else today
+          pending_days = {p.get('date') for p in posts if p.get('lang', 'pt') == 'pt'
+                          and p.get('status') == 'pending' and is_calendar_edition(p)}
+          if today.isoformat() in pending_days or target < today:
+              target = today
+          print('day=' + target.isoformat())
+          print('mode=' + approval_mode(posts, today))
+          print('pending=' + str(target.isoformat() in pending_days).lower())
+          PY
+      - name: Recuperar decisões editoriais anteriores
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/archive_remote_context.duckdb*
+            temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
+          key: editorial-review-evidence-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            editorial-review-evidence-${{ runner.os }}-${{ github.ref_name }}-
+            archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
+      - name: Recuperar o arquivo para candidatos de reserva
+        id: approval-index
+        if: (steps.gate.outputs.mode == 'autonomous' || steps.gate.outputs.mode == 'partial') && steps.gate.outputs.pending == 'true' && github.event_name != 'push'
+        continue-on-error: true
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          DAY: ${{ steps.gate.outputs.day }}
+        run: |
+          python archive_semantic_index.py --root arquivo_cdxj --dataset MaNmAxImO/arquivo-pt-news-index \
+            --restore-dataset --restore-day "${DAY:5:5}" --skip-embeddings
+          python scripts/verify_editorial_index.py "$DAY"
+      - name: Rever aprovações do dia
+        id: approve
+        if: steps.approval-index.outcome == 'success'
+        env:
+          DAY: ${{ steps.gate.outputs.day }}
+        run: python -u scripts/approve_editorial_day.py --apply --date "$DAY"
+      - name: Preparar os textos portugueses e ingleses aprovados
+        id: finalize
+        if: always() && steps.gate.outcome == 'success'
+        continue-on-error: true
+        run: python -u pregenerator.py --finalize-approved
+      - name: Preparar imagens aprovadas
+        id: mirror
+        if: steps.finalize.outcome == 'success'
+        continue-on-error: true
+        run: python -u scripts/mirror_approved_images.py
+      - name: Guardar decisões e dados recuperados
+        if: always() && steps.approval-index.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            arquivo_cdxj/archive_news_metadata.sqlite*
+            arquivo_cdxj/archive_remote_context.duckdb*
+            temp_pregen/editorial_batches/
+            temp_pregen/editorial_runtime/
+          key: editorial-review-evidence-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Guardar aprovações e progresso de tradução
+        id: save
+        if: always() && steps.gate.outcome == 'success'
+        env:
+          FOCUS_DAY: ${{ steps.gate.outputs.day }}
+        run: bash scripts/save_editorial_review_cycle.sh
+      - name: Atualizar o site após guardar imagens
+        if: steps.save.outcome == 'success' && steps.save.outputs.site_images_changed == 'true' && github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref "$GITHUB_REF_NAME"
+      - name: Sinalizar revisão ou preparação incompleta
+        if: always() && (steps.approval-index.outcome == 'failure' || steps.finalize.outcome == 'failure' || steps.mirror.outcome == 'failure')
+        run: |
+          echo 'A revisão ou a preparação ficou pendente para nova tentativa.' >&2
+          exit 1
+      - name: Preservar alterações se não foi possível guardar a revisão
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: editorial-review-cycle-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/editorial-review.patch
           if-no-files-found: ignore

@@ -23,9 +23,9 @@ no mesmo servidor que ja serve as previews; e o publisher.py recusa um
 render cujo fundo nao seja o manual, por isso, se o fundo alguma vez
 falhar, o slot aborta em vez de sair com uma foto diferente.
 
-Quando corre: workflow `mirror_approved_images.yml` — a cada push que toque
-em `pending_posts.json` (ou seja, logo a seguir a uma aprovacao), de 6 em 6
-horas como rede de seguranca, ou manualmente. So mexe em posts com
+Quando corre: ciclo editorial em `pregenerate_daily.yml`, apos a geracao ou
+uma alteracao humana da fila. A acao manual antiga encaminha para esse ciclo.
+So mexe em posts com
 `status == "approved"` e com `image_url` externo (http/https); posts
 pendentes, rejeitados ou ja publicados nao sao tocados, e um `image_url` que
 ja aponte para o site e deixado como esta. O fundo segue a mesma regra:

@@ -1,9 +1,10 @@
 """Review today's pending editions for optional automatic approval."""
 
 import argparse
+import copy
 import json
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -126,22 +127,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--posts", default="pending_posts.json")
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--date", type=date.fromisoformat, help="Data da edição a rever")
     args = parser.parse_args()
     path = Path(args.posts)
     posts = json.loads(path.read_text(encoding="utf-8"))
+    original = copy.deepcopy(posts) if args.apply else None
     today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
+    edition = args.date or today
+    if edition < today:
+        parser.error("A aprovação automática não revê edições passadas.")
     if args.apply:
         certify_automatic_approval(posts, today)
     mode = approval_mode(posts, today)
-    choices = approval_plan(posts, today, mode, lambda options, day: refresh(options, day, detailed=True),
+    choices = approval_plan(posts, edition, mode, lambda options, day: refresh(options, day, detailed=True),
                             recover=build_reserve_recovery(posts))
     if args.apply:
         for post, index in choices:
             post.update(selected_option=index, status="approved", approval_source="automatic",
                         human_choice_confirmed=False, shadow_review_completed=False,
                         automatic_approved_at=datetime.now(ZoneInfo("Europe/Lisbon")).isoformat())
-        if choices:
-            path.write_text(json.dumps(posts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if posts != original:
+            temporary = path.with_suffix(path.suffix + ".tmp")
+            temporary.write_text(json.dumps(posts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            temporary.replace(path)
     print(f"Mode {mode}; {'approved' if args.apply else 'proposed'} slots: {len(choices)}")
 
 
