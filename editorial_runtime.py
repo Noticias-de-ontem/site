@@ -291,7 +291,9 @@ class EditorialRuntime:
         if only_provider:
             entries = [entry for entry in entries if entry.split(":", 1)[0] == only_provider]
         from editorial_cpu import MODEL as CPU_MODEL, enabled as cpu_enabled
-        if cpu_enabled() and only_provider in (None, "cpu"):
+        # Original anniversary proposals are optional and have a verified
+        # Wikipedia fallback. Avoid a long CPU generation for that stage.
+        if cpu_enabled() and only_provider in (None, "cpu") and stage != "suggestions":
             entries.append("cpu:" + CPU_MODEL)
         if role == "proofread":
             # A second provider can complete copy checks when Gemini is busy.
@@ -312,6 +314,7 @@ class EditorialRuntime:
         priority = {"no_available_provider": 0, "budget_exhausted": 1, "model_unavailable": 2,
                     "daily_quota": 3, "credentials": 4, "invalid_request": 4,
                     "temporary": 5, "rate_limit": 5, "invalid_json": 5}
+        max_wait = 150 if cpu_enabled() and stage in {"anniversary_audit", "anniversary_reconsider"} else 60
         for attempt in range(CONFIG["attempts"]):
             retry_times = []
             failures = []
@@ -381,7 +384,7 @@ class EditorialRuntime:
                     last = ProviderFailure(state.get("last_kind", "rate_limit"),
                                            state["retry_at"] - self.clock())
                     failures.append(last)
-                    if last.kind in {"temporary", "rate_limit", "invalid_json"} and last.retry_at <= 60:
+                    if last.kind in {"temporary", "rate_limit", "invalid_json"} and last.retry_at <= max_wait:
                         retry_times.append(state["retry_at"])
                     continue
                 provider_state = self.state["providers"].setdefault("provider:" + provider, {})
@@ -475,7 +478,7 @@ class EditorialRuntime:
             wait = max(0, min(retry_times) - self.clock())
             # Brief transient failures can recover during this run. Longer
             # limits are left for the next scheduled recovery.
-            if wait > 60 or time.monotonic() + wait >= self.deadline:
+            if wait > max_wait or time.monotonic() + wait >= self.deadline:
                 break
             time.sleep(wait)
         raise last
