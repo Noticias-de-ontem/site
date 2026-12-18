@@ -1,0 +1,41 @@
+import gemini_vision
+import pregenerator
+from editorial_copy_rules import changes_future_to_completed, meets_relevance_floor, reviewed_interest_tier
+
+
+def test_scheduled_action_cannot_be_reported_as_completed():
+    assert changes_future_to_completed("Biblioteca fecha portas no dia 31", "2016-12-19",
+                                       "Biblioteca encerrou portas")
+    assert changes_future_to_completed("Projeto será aprovado", "2020-05-10",
+                                       "Projeto foi aprovado")
+    assert not changes_future_to_completed("Projeto será aprovado", "2020-05-10",
+                                           "Projeto será aprovado")
+    assert not changes_future_to_completed("Biblioteca fechou no dia 12", "2016-12-19",
+                                           "Biblioteca encerrou portas")
+
+
+def test_high_interest_does_not_override_low_relevance():
+    option = {"audience_scope": "portugal", "audience_interest_score": 85, "editorial_tier": "high",
+              "relevance": {"weighted_score": 19, "level": 5},
+              "independent_editorial_review": {"interest": 85, "source_match": True, "current_relevance": True}}
+    assert not meets_relevance_floor(option, "high")
+    assert not pregenerator._is_high_quality_candidate(option)
+    assert not pregenerator._eligible_for_independent_review(option)
+    assert reviewed_interest_tier(option) is None
+    option["relevance"]["weighted_score"] = 35
+    assert pregenerator._is_high_quality_candidate(option)
+    assert reviewed_interest_tier(option) == "high"
+
+
+def test_automatic_background_requires_explicit_vision_verdict(tmp_path, monkeypatch):
+    path = tmp_path / "background.jpg"
+    path.write_bytes(b"photo")
+    verdict = {"relevant": False, "banner_suitable": True, "cover_suitable": True}
+    monkeypatch.setattr(gemini_vision, "analyze_photo", lambda *a, **k: verdict)
+    assert not pregenerator._verified_review_background(path, "Título")
+    verdict["relevant"] = True
+    assert pregenerator._verified_review_background(path, "Título")
+    verdict["embedded_text"] = True
+    assert not pregenerator._verified_review_background(path, "Título")
+    normalized = gemini_vision.normalize_analysis({"banner_focus": [0.5, 0.5], "cover_focus": [0.5, 0.5]})
+    assert normalized["relevant"] is False

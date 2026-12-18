@@ -181,9 +181,8 @@ def normalize_analysis(raw):
         "cover_focus": cover_focus,
         "banner_suitable": bool(raw.get("banner_suitable")),
         "cover_suitable": bool(raw.get("cover_suitable")),
-        # Análises em cache anteriores ao campo não têm veredicto de
-        # relevância: assume-se relevante para não invalidar a cache.
-        "relevant": bool(raw.get("relevant", True)),
+        # A missing or malformed verdict cannot verify an automatic background.
+        "relevant": raw.get("relevant") is True,
         "reason": str(raw.get("reason") or "")[:200],
     }
 

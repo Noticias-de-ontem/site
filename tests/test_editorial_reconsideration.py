@@ -103,7 +103,8 @@ class ReconsiderationTests(unittest.TestCase):
                     _source_context="Fonte verificada.", summary="Medida aprovada.",
                     source_news_date="2020-12-17", source_date_evidence="Data verificada.",
                     _risk="", source_profile="test", editorial_tier="high",
-                    audience_scope="portugal", audience_interest_score=65)
+                    audience_scope="portugal", audience_interest_score=65,
+                    relevance=dict(weighted_score=40, level=4))
         verdict = dict(idx=0, edition=day.isoformat(), verdict="accept", source_match=True,
                        current_relevance=True, independent_interest=85, reason="Interesse concreto.")
         with patch.object(p, "decisions", return_value=[verdict]):

@@ -175,6 +175,8 @@ class EditorialFlowTests(unittest.TestCase):
     def test_domestic_editorial_interest_is_separate_from_historical_badge(self):
         story = dict(editorial_tier="high", audience_scope="portugal", audience_interest_score=85,
                      relevance=dict(weighted_score=24, level=5))
+        self.assertFalse(p._is_high_quality_candidate(story))
+        story["relevance"]["weighted_score"] = 35
         self.assertTrue(p._is_high_quality_candidate(story))
         self.assertTrue(p._is_high_quality_candidate(dict(story, audience_interest_score=75)))
         self.assertFalse(p._is_high_quality_candidate(dict(story, audience_interest_score=74)))
@@ -283,7 +285,7 @@ class EditorialFlowTests(unittest.TestCase):
         item = dict(_source_headline="Título", _source_context="Fonte", summary="Facto",
                     source_news_date="2025-12-11", source_date_evidence="meta:pubdate",
                     _risk="", source_profile="example.org", editorial_tier="high", audience_scope="portugal",
-                    audience_interest_score=80)
+                    audience_interest_score=80, relevance=dict(weighted_score=45, level=4))
         def verify(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
             self.assertEqual(records[0]["years_before_edition"], 1)
             row = dict(verdict="reject", edition="2026-12-11", current_relevance=False,

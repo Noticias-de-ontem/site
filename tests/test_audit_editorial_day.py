@@ -2,6 +2,7 @@ import unittest
 from datetime import date
 
 from scripts.audit_editorial_day import audit_day
+from editorial_calendar import EDITORIAL_PIPELINE_VERSION
 
 
 def _option(index, *, article_day="2021-12-15", title=None, **extra):
@@ -45,7 +46,7 @@ def _posts(*, status="pending", bad=None, with_translation=False):
         slots.append({
             "id": f"pt_{target}_{slot}", "date": target, "slot": slot,
             "lang": "pt", "status": status,
-            "editorial_pipeline_version": "2026-12-15.3",
+            "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
             "selected_option": 0, "options": options,
             "external_suggestions": [{"title": f"Contexto {slot}-{i}"} for i in range(3)],
         })
@@ -87,13 +88,15 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertIn("slot_1_has_title_over_70_characters", report["issues"])
         self.assertIn("slot_1_has_editorial_metadata_artifact", report["issues"])
 
-    def test_duplicate_external_suggestions_across_slots_are_critical(self):
+    def test_suggestions_can_be_shared_by_slots_but_must_be_distinct_within_a_day(self):
         posts = _posts()
         shared = {"source_url": "https://example.test/context", "title": "Contexto repetido"}
         posts[0]["external_suggestions"][0] = shared
         posts[1]["external_suggestions"][0] = dict(shared)
+        self.assertTrue(audit_day(posts, self.target)["complete"])
+        posts[1]["external_suggestions"][1] = dict(shared)
         report = audit_day(posts, self.target)
-        self.assertIn("day_has_duplicate_external_suggestions_across_slots", report["issues"])
+        self.assertIn("slot_2_has_duplicate_external_suggestions", report["issues"])
 
     def test_different_headline_focus_requires_semantic_verification(self):
         posts = _posts(bad={1: {"summary": "Os transportes ferroviários terão horários diferentes."}})

@@ -23,9 +23,17 @@ incompletas em execuções agendadas separadas.
 5. A data-alvo é incluída em cada etapa editorial, independentemente do dia em que a execução ocorre. O código verifica a data de publicação original antes da triagem; a data do acontecimento descrito é tratada como informação separada.
 6. Cada ficha pendente tem uma versão do processo editorial. O agendador regenera primeiro as datas pendentes da versão anterior e só substitui os dados antigos depois de gerar uma ficha completa. O review esconde opções pendentes desatualizadas e datas passadas, mas mantém todos os registos no JSON para evitar apagar acidentalmente decisões ou histórico.
 
+7. As capturas guardadas ficam disponíveis independentemente do domínio. Um filtro de fontes só é aplicado quando é configurado explicitamente. A lista de jornais conhecidos serve como apoio à pesquisa complementar.
+8. A seleção exige pontuações mínimas de relevância e de interesse do público. Os mínimos de relevância para validação são 35 para notícias nacionais de interesse forte e 65 para internacionais. As opções de interesse moderado exigem 25 e 55, respetivamente. A geração internacional mantém critérios adicionais de impacto histórico.
+9. Os títulos têm um máximo de 70 caracteres, com preferência por 60. A revisão verifica a integridade dos metadados e procura mudanças indevidas de acontecimentos previstos para resultados concluídos.
+10. Uma fotografia escolhida automaticamente precisa de uma avaliação visual favorável para os dois formatos. Se a avaliação falhar ou estiver indisponível, é utilizada uma ilustração identificada na legenda.
+11. Uma execução interrompida pode ser retomada após um intervalo de segurança de 15 minutos. As edições concluídas e as aprovações existentes são preservadas.
+
 ## Sugestões
 
 As sugestões de efemérides usam a Wikipédia como uma fonte de candidatos e pedem à IA que proponha acontecimentos próprios. Uma proposta própria só entra com URL direta, data histórica exata e evidência consultável. As sugestões ligadas a acontecimentos atuais pesquisam um catálogo lexical das partições verificadas de todo o calendário. O catálogo é atualizado por partição a partir do Hugging Face e guardado na cache do GitHub Actions. Se a atualização falhar, mantém os dados anteriores e tenta novamente numa execução posterior. As propostas ficam dentro da ficha de sugestões do dia.
+
+As três sugestões do dia são partilhadas pelos dois slots para poderem ser usadas em qualquer um deles. Cada conjunto é verificado para evitar sugestões repetidas.
 
 ## Preferências e aprovação
 

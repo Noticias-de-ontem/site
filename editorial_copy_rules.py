@@ -9,6 +9,8 @@ import unicodedata
 # warning is used for headlines between 61 and 70 characters.
 EDITORIAL_HEADLINE_MAX_CHARS = 70
 EDITORIAL_HEADLINE_PREFERRED_CHARS = 60
+RELEVANCE_FLOORS = {"portugal": {"high": 35, "lower_relevance": 25},
+                    "international": {"high": 65, "lower_relevance": 55}}
 _EDITORIAL_METADATA_ARTIFACT = re.compile(
     r"(?:\ufffd|Ã[\u0080-\u00ff]|Â[\u0080-\u00bf]|"
     r"â(?:€|€™|€œ|€\x9d)|ð[\u0080-\u00ff]|"
@@ -36,6 +38,44 @@ def headline_needs_concision(title):
     """Return whether a headline exceeds the profile's preferred length."""
     length = len(str(title or "").strip())
     return EDITORIAL_HEADLINE_PREFERRED_CHARS < length <= EDITORIAL_HEADLINE_MAX_CHARS
+
+
+def meets_relevance_floor(option, tier):
+    scope = option.get("audience_scope")
+    floor = RELEVANCE_FLOORS.get(scope, {}).get(tier)
+    relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else {}
+    try:
+        score = float(relevance.get("weighted_score"))
+    except (TypeError, ValueError):
+        return False
+    return floor is not None and floor <= score <= 100
+
+
+def changes_future_to_completed(source_headline, source_date, *generated_fields):
+    """Detect an explicitly scheduled action rewritten as a completed result."""
+    source = str(source_headline or "").casefold()
+    generated = " ".join(str(field or "") for field in generated_fields).casefold()
+    # A future passive contains the same participle as a completed action.
+    generated = re.sub(r"\b(?:será|serão|vai ser|vão ser|deverá ser|deverão ser)\s+\w+", "", generated)
+    scheduled = bool(re.search(r"\b(?:vai|vão|irá|irão|será|serão|previst[oa]s?|agendad[oa]s?|"
+                               r"marcad[oa]s?|deverá|deverão)\b", source))
+    try:
+        from datetime import date
+        published = date.fromisoformat(str(source_date)[:10])
+        day = re.search(r"\b(?:no |a partir do |para o )?dia\s+(\d{1,2})\b(?!\s+de\b)", source)
+        scheduled = scheduled or bool(day and published.day < int(day.group(1)) <= 31)
+    except (TypeError, ValueError):
+        pass
+    if not scheduled:
+        return False
+    actions = (
+        (r"\b(?:fech|encerr)\w*\b", r"\b(?:fechou|fecharam|fechad[oa]s?|encerrou|encerraram|encerrad[oa]s?)\b"),
+        (r"\baprov\w*\b", r"\b(?:aprovou|aprovaram|aprovad[oa]s?)\b"),
+        (r"\b(?:vot|eleger|eleiç)\w*\b", r"\b(?:votou|votaram|votad[oa]s?|elegeu|elegeram|eleit[oa]s?)\b"),
+        (r"\b(?:inaugur|conclu)\w*\b", r"\b(?:inaugurou|inauguraram|inaugurad[oa]s?|concluiu|concluíram|concluíd[oa]s?)\b"),
+        (r"\b(?:pass|entr)\w*\b", r"\b(?:passou|passaram|entrou|entraram)\b"),
+    )
+    return any(re.search(action, source) and re.search(completed, generated) for action, completed in actions)
 
 
 def has_editorial_metadata_artifact(value):
@@ -138,8 +178,8 @@ def reviewed_interest_tier(option):
     # lower floor still permits smaller national stories when the review marks
     # them explicitly as lower relevance.
     if weighted is not None:
-        relevance_floor = (35 if scope == "portugal" else 65) if score >= high_floor else (25 if scope == "portugal" else 55)
-        if weighted < relevance_floor:
+        tier = "high" if score >= high_floor else "lower_relevance"
+        if not meets_relevance_floor(option, tier):
             return None
     expected = "high" if score >= high_floor else "lower_relevance" if score >= lower_floor else None
     return expected if option.get("editorial_tier") == expected else None
@@ -152,9 +192,13 @@ def needs_quality_refresh(post):
     if str(post.get("status", "pending")).lower() != "pending":
         return False
     options = post.get("options") or []
-    return (len(options) != 5 or len(post.get("external_suggestions") or []) != 3
+    suggestions = post.get("external_suggestions") or []
+    suggestion_keys = {external_suggestion_key(item) for item in suggestions} - {""}
+    return (len(options) != 5 or len(suggestions) != 3 or len(suggestion_keys) != 3
             or any(not isinstance(option, dict) or not specific_headline(option.get("title"))
                    or headline_exceeds_limit(option.get("title"))
+                   or changes_future_to_completed(option.get("source_headline"), option.get("source_news_date"),
+                                                  *(option.get(key) for key in ("title", "summary", "caption")))
                    or has_editorial_metadata_artifact((option.get("relevance") or {}).get("justification"))
                    or has_editorial_metadata_artifact((option.get("independent_editorial_review") or {}).get("reason"))
                    or any(has_relative_time(option.get(key)) for key in ("title", "summary", "caption", "overlay_description"))
@@ -169,12 +213,6 @@ def needs_day_quality_refresh(posts):
     pending = [post for post in posts if str(post.get("status", "pending")).lower() == "pending"]
     if any(needs_quality_refresh(post) for post in pending):
         return True
-    suggestion_keys = [
-        {key for key in (external_suggestion_key(item) for item in post.get("external_suggestions") or []) if key}
-        for post in pending
-    ]
-    if len(suggestion_keys) == 2 and suggestion_keys[0] & suggestion_keys[1]:
-        return True
     if len(pending) == 2:
         return sum(reviewed_interest_tier(option) == "high" for post in pending
                    for option in post.get("options", [])) < 8
@@ -184,13 +222,16 @@ def needs_day_quality_refresh(posts):
 def hidden_pending_review_ids(posts):
     """Hide incomplete or outdated Portuguese drafts until they are regenerated."""
     from collections import defaultdict
-    from editorial_calendar import is_calendar_edition
+    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
 
     days = defaultdict(list)
     for post in posts:
         if (post.get("lang", "pt") == "pt" and post.get("date")
                 and is_calendar_edition(post)):
             days[post["date"]].append(post)
-    return {post.get("id") for day in days.values() if needs_day_quality_refresh(day)
+    return {post.get("id") for day in days.values()
+            if (needs_day_quality_refresh(day) or any(
+                post.get("status", "pending") == "pending"
+                and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION for post in day))
             for post in day if post.get("id")
             and str(post.get("status", "pending")).lower() == "pending"}

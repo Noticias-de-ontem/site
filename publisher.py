@@ -611,7 +611,9 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
     if not url.startswith(("http://", "https://")):
         return None
     try:
-        domain = urlparse(url).hostname if sources is None and indexed else _article_domain(url, sources)
+        # A missing source filter keeps every archived domain eligible. The
+        # original page still has to pass article and publication-date checks.
+        domain = urlparse(url).hostname if sources is None else _article_domain(url, sources)
         if not domain or urlparse(url).username is not None:
             return None
         uncertain_path = not indexed and not is_probable_article_url(url)
@@ -1140,7 +1142,11 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     # Filtro opcional por fontes (popular_site.py --jornal / ARQUIVO_SOURCE_DOMAINS).
     _domain_filter = [item.strip().lower() for item in os.environ.get("ARQUIVO_SOURCE_DOMAINS", "").split(",") if item.strip()]
     if _domain_filter:
-        sources = [source for source in sources if str(source.get("domain", "")).lower() in _domain_filter]
+        sources = [{"domain": domain, "url": f"https://{domain}/"} for domain in _domain_filter]
+    # The known publishers are useful for supplemental live searches. Stored
+    # captures must remain searchable across all domains unless explicitly
+    # restricted by the operator.
+    capture_sources = None if lang == "pt" and not _domain_filter else sources
 
     # Intervalo inclusivo de anos configurável. O ano final inclui o ano atual.
     year_start = int(os.environ.get("ARQUIVO_SEARCH_YEAR_START", "1996"))
@@ -1197,20 +1203,19 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     # Prioritise previously verified snapshots on a fresh runner. Remote
     # hints never supply a publication date: fetch and parse the page again.
     for record in indexed_captures(ARQUIVO_CDXJ_DIR, month, day):
-        domains = None if lang == "pt" and not _domain_filter else sources
-        item = _capture_candidate(record, domains, seen_urls, month, day, indexed=True)
+        item = _capture_candidate(record, capture_sources, seen_urls, month, day, indexed=True)
         if item:
             candidate_articles.append(item)
     # 1. Passagem rápida pelo índice CDXJ local (D:\arquivo_cdxj)
     for year in years:
-        cdxj_candidates = load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls)
+        cdxj_candidates = load_arquivo_cdxj_candidates_for_day(year, month, day, capture_sources, seen_urls)
         if cdxj_candidates:
             candidate_articles.extend(cdxj_candidates)
             seen_urls.update((str(item["year"]), item["url"]) for item in cdxj_candidates)
             print(f"[{lang}][Arquivo.pt][CDXJ] Ano {year}: {len(cdxj_candidates)} candidatos lidos do indice local.")
 
     for record in other_captures(ARQUIVO_CDXJ_DIR, month, day):
-        item = _capture_candidate(record, sources, seen_urls, month, day)
+        item = _capture_candidate(record, capture_sources, seen_urls, month, day)
         if item and item["year"] in years:
             candidate_articles.append(item)
 
@@ -1235,7 +1240,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                 record = dict(record)
                 record["timestamp"] = record.get("captured_at")
                 item = _capture_candidate(
-                    record, sources, seen_urls, month, day, capture_year, indexed=False
+                    record, capture_sources, seen_urls, month, day, capture_year, indexed=False
                 )
                 if item and item["year"] in years:
                     yield item

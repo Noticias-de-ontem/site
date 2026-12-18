@@ -16,6 +16,20 @@ class _EmptyMetadataIndex:
 
 
 class ArchiveSearchRecoveryTests(unittest.TestCase):
+    def test_unrestricted_archive_candidates_include_other_publishers(self):
+        record = {"url": "https://jornal-regional.example/noticia/2016/12/16/acontecimento",
+                  "timestamp": "20161217120000", "route_day": "12-16", "mime": "text/html"}
+        candidate = p._capture_candidate(record, None, set(), 12, 16)
+        self.assertEqual(candidate["domain"], "jornal-regional.example")
+        self.assertEqual(candidate["publication_hint"], "2016-12-16")
+        self.assertIsNone(p._capture_candidate(record, [{"domain": "publico.pt"}], set(), 12, 16))
+        self.assertIsNone(p._capture_candidate(record, [{"domain": "publico.pt"}], set(), 12, 16, indexed=True))
+
+    def test_unrestricted_archive_still_rejects_url_credentials(self):
+        record = {"url": "https://user@jornal-regional.example/noticia/2016/12/16/acontecimento",
+                  "timestamp": "20161217120000", "route_day": "12-16"}
+        self.assertIsNone(p._capture_candidate(record, None, set(), 12, 16))
+
     def test_cross_day_hints_remain_unverified_replay_candidates(self):
         try:
             import duckdb

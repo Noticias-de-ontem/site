@@ -703,6 +703,7 @@ def test_provider_policy_change_preserves_validated_cache(tmp_path, monkeypatch)
 def test_moderate_options_are_never_automatically_recommended_or_approved():
     option = {"audience_scope": "portugal", "audience_interest_score": 65,
               "editorial_tier": "lower_relevance",
+              "relevance": {"weighted_score": 30},
               "independent_editorial_review": {"interest": 65, "source_match": True,
                                                 "current_relevance": True}}
     assert _safe_lower_interest(option)

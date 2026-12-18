@@ -8,10 +8,10 @@ import post_templates as t
 
 
 class HeadlineRenderingTests(unittest.TestCase):
-    def test_long_complete_title_is_valid_and_not_clipped(self):
+    def test_long_title_is_rejected_for_selection_but_rendered_without_clipping(self):
         title = "Parlamento aprova medidas de apoio às famílias e recomenda a revisão das regras de acesso aos benefícios sociais"
         self.assertGreater(len(title), 70)
-        self.assertTrue(p._is_valid_option_title(title))
+        self.assertFalse(p._is_valid_option_title(title))
         draw = ImageDraw.Draw(Image.new("RGB", (1080, 1080)))
         _, lines, _, _ = t._fit_title(draw, title, "", 750, 300, max_lines=3)
         self.assertEqual(" ".join(" ".join(x["text"] for x in line) for line in lines).casefold(), title.casefold())

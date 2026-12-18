@@ -256,7 +256,7 @@ jobs:
           EDITORIAL_PRODUCTION: "1"
           EDITORIAL_CPU_FALLBACK: "1"
           EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
-          ARQUIVO_CAPTURE_HINTS_REVISION: ${{ github.ref_name == 'teste' && 'editorial-test' || 'main' }}
+          ARQUIVO_CAPTURE_HINTS_REVISION: main
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

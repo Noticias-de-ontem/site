@@ -20,6 +20,7 @@ from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
 from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
+                                  changes_future_to_completed, EDITORIAL_HEADLINE_MAX_CHARS, meets_relevance_floor,
                                   reviewed_interest_tier, specific_headline)
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
@@ -608,6 +609,9 @@ def _source_supports_generated_headline(option, *, allow_semantic_match=False):
     title = normalize_text(option.get("title", ""))
     if not headline or not source or not title:
         return False, "source evidence missing"
+    if changes_future_to_completed(headline, option.get("source_news_date"),
+                                   *(option.get(key) for key in ("title", "summary", "caption", "overlay_description"))):
+        return False, "copy changes a scheduled action into a completed result"
 
     folded_title = _fold_search_token(title)
     source_folded = _fold_search_token(headline + " " + source[:600])
@@ -1240,7 +1244,7 @@ def _load_used_external_titles(lang, exclude_date=None):
             if isinstance(s, dict) and normalize_text(s.get("title"))]
 
 
-MAX_EDITORIAL_TITLE_LENGTH = 120
+MAX_EDITORIAL_TITLE_LENGTH = EDITORIAL_HEADLINE_MAX_CHARS
 
 
 def _is_valid_option_title(title):
@@ -1333,7 +1337,7 @@ def _is_high_quality_candidate(option):
         return score >= 80 and level <= 2 and audience_interest >= 86
     # A domestic story can merit scrutiny even when the historical badge
     # is low. The independent audit must still confirm its specific interest.
-    return audience_interest >= 75
+    return audience_interest >= 75 and meets_relevance_floor(option, "high")
 
 
 def _safe_lower_interest(option):
@@ -1341,7 +1345,7 @@ def _safe_lower_interest(option):
         score = float(option.get("audience_interest_score", 0))
         rel = option.get("relevance") or {}
         if option.get("audience_scope") == "portugal":
-            return 60 <= score < 75
+            return 60 <= score < 75 and meets_relevance_floor(option, "lower_relevance")
         return (option.get("audience_scope") == "international" and 75 <= score < 86
                 and float(rel.get("weighted_score", 0)) >= 80 and int(rel.get("level", 5)) <= 2)
     except (ValueError, TypeError):
@@ -1389,7 +1393,7 @@ def _eligible_for_independent_review(option):
     if not (0 <= interest <= 100 and 0 <= score <= 100 and 1 <= level <= 5):
         return False
     scope = option.get("audience_scope")
-    return ((scope == "portugal" and interest >= 55)
+    return ((scope == "portugal" and interest >= 55 and meets_relevance_floor(option, "lower_relevance"))
             or (scope == "international" and (
                 (interest >= 70 and score >= 65 and level <= 3)
                 or (interest >= 60 and score >= 80 and level <= 2)
@@ -3715,6 +3719,20 @@ def append_review_hashtags(caption, lang, year="", category="", platform="instag
     return format_standard_caption(caption, year, category, platform=platform, lang=lang)
 
 
+def _verified_review_background(path, title):
+    """Require an explicit visual verdict for automatically selected photos."""
+    if not path or not Path(path).is_file():
+        return False
+    try:
+        from gemini_vision import analyze_photo
+        analysis = analyze_photo(path, news_title=title, verbose=False)
+    except Exception:
+        return False
+    return bool(isinstance(analysis, dict) and analysis.get("relevant") is True
+                and not analysis.get("embedded_text", False)
+                and analysis.get("banner_suitable") is True and analysis.get("cover_suitable") is True)
+
+
 def prepare_options_for_review(
     options_list,
     lang,
@@ -3770,10 +3788,7 @@ def prepare_options_for_review(
             photo, photo_url = None, ""
             if not effective_manual_background_url and not force_new_background:
                 photo, photo_url = _archived_lead_photo(option)
-            render_details = create_image_with_text(
-                option.get("category"),
-                option.get("title"),
-                lang,
+            render_args = dict(
                 output_path=stable_img_path,
                 description_to_draw=option.get("overlay_description", ""),
                 highlight_text=option.get("highlight_text", ""),
@@ -3787,6 +3802,22 @@ def prepare_options_for_review(
                 year=option.get("year"),
                 relevance_level=(option.get("relevance") or {}).get("level"),
             )
+            render_details = create_image_with_text(option.get("category"), option.get("title"), lang, **render_args)
+            if (os.getenv("EDITORIAL_PRODUCTION") == "1" and not manual_background_url
+                    and isinstance(render_details, dict)
+                    and not str(render_details.get("background_source_url") or "").startswith("generated:")
+                    and (photo_url or render_details.get("background_source_url"))
+                    and not _verified_review_background(render_details.get("background_local_path"), option.get("title"))):
+                # Do not present an unrelated or unverified automatic photo.
+                # The illustration is explicitly credited in the caption below.
+                from post_templates import _editorial_illustration
+                illustration = _editorial_illustration(option.get("category"), option.get("title"),
+                                                        option.get("image_theme", ""))
+                render_args["background_image"] = illustration
+                render_args["manual_background_url"] = ""
+                render_details = create_image_with_text(option.get("category"), option.get("title"), lang, **render_args)
+                render_details["background_source_url"] = "generated:editorial-illustration-v2"
+                photo_url = ""
             imgbb_upload = upload_to_imgbb(
                 stable_img_path,
                 lang,
