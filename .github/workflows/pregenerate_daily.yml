@@ -37,14 +37,69 @@ on:
         required: false
         default: false
         type: boolean
+      model_smoke:
+        description: Verificar os modelos gratuitos sem alterar a revisão
+        required: false
+        default: false
+        type: boolean
+      scheduler_setup:
+        description: Ativar o agendador Cloudflare da branch teste
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-daily-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
+  scheduler-setup:
+    if: github.event_name == 'workflow_dispatch' && inputs.scheduler_setup && github.ref_name == 'teste'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Validar credenciais e configurar os horários
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SCHEDULER_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
+          EDITORIAL_DISPATCH_TOKEN: ${{ secrets.EDITORIAL_DISPATCH_TOKEN }}
+        run: node tools/editorial-test-scheduler/deploy.mjs
+
+  model-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.model_smoke && !inputs.scheduler_setup && github.ref_name == 'teste'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install requests Pillow
+      - name: Testar modelos editoriais gratuitos
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
+        run: python scripts/smoke_editorial_models.py
+      - name: Verificar acesso aos metadados do Worker
+        if: always()
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node tools/editorial-test-scheduler/deploy.mjs --probe
+
   cpu-smoke:
-    if: github.event_name == 'workflow_dispatch' && inputs.cpu_smoke && github.ref_name == 'teste'
+    if: github.event_name == 'workflow_dispatch' && inputs.cpu_smoke && !inputs.scheduler_setup && !inputs.model_smoke && github.ref_name == 'teste'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -61,7 +116,7 @@ jobs:
 
   pregenerate:
     # Scheduled events run on the default branch; test branch runs are manual.
-    if: (github.event_name != 'workflow_dispatch' || inputs.cpu_smoke != true) && ((github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main'))
+    if: (github.event_name != 'workflow_dispatch' || (inputs.cpu_smoke != true && inputs.model_smoke != true && inputs.scheduler_setup != true)) && ((github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

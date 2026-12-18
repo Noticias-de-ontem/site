@@ -50,6 +50,8 @@ o limite e a reserva são ajustados ao número de registos e à etapa. Os pedido
 sem uma contagem reconhecida mantêm o limite completo. A triagem prefere
 GPT-OSS 20B. A análise e a redação preferem os modelos Gemma do Google. A auditoria
 prefere uma origem diferente da análise quando disponível.
+No Gemma da Cloudflare, o raciocínio está desativado para preservar a saída JSON.
+No Qwen 3.8, o pedido usa o nível de raciocínio baixo e a saída JSON.
 O GPT-OSS 20B é a primeira alternativa Cloudflare para texto. Os ensaios com
 respostas estruturadas mostraram maior consistência do que as alternativas testadas.
 O GPT-OSS 120B é usado na auditoria quando os modelos Google estão indisponíveis.
@@ -110,21 +112,28 @@ opcional em `tools/editorial-test-scheduler`. O Worker apenas solicita a execuç
 de `pregenerate_daily.yml` na `teste`. Usa horários UTC e não expõe um endpoint
 público. A seleção da data, recuperação e validação continuam no GitHub.
 
-Para o ativar numa conta Workers Free, criar um token de acesso de granularidade
-fina no GitHub, limitado a `Noticias-de-ontem/site`, com permissão **Actions** de
-leitura e escrita. Guardar o token como segredo do Worker, sem o incluir no Git.
-Na pasta `tools/editorial-test-scheduler`, autenticar o Wrangler na conta Cloudflare
-pretendida e executar os comandos seguintes.
+O workflow `pregenerate_daily.yml` aceita `scheduler_setup=true` na branch `teste`.
+O modo de configuração valida primeiro o envio de uma execução de teste sem alterar
+a revisão. Depois publica o Worker com o segredo e verifica os três horários.
+O Worker não expõe uma página pública.
 
-```sh
-npx wrangler deploy
-npx wrangler secret put GITHUB_ACTIONS_TOKEN
-```
+Para o ativar no plano gratuito, configurar estes segredos no repositório.
 
-Os testes locais correm com `node --test worker.test.mjs`. Após a integração na
-`main`, remover o Worker com `npx wrangler delete` para evitar execuções de teste
-desnecessárias. A implantação requer autorização na conta Cloudflare e o token
-limitado do GitHub. Não está ativa apenas por existir este código.
+- `EDITORIAL_DISPATCH_TOKEN` deve ser um token de granularidade fina do GitHub,
+  limitado a `Noticias-de-ontem/site`, com permissão **Actions** de leitura e escrita.
+- `CLOUDFLARE_SCHEDULER_API_TOKEN` deve ter permissão de administração de Workers
+  na conta pretendida para criar o Worker. Pode ser omitido se o segredo
+  `CLOUDFLARE_API_TOKEN` já tiver essa permissão.
+
+Manter `CLOUDFLARE_FREE_ONLY=1` apenas quando a conta estiver no plano Free.
+Executar o workflow na branch `teste` com `scheduler_setup=true`. A execução
+`model_smoke=true` verifica os modelos sem alterar a fila de revisão e consulta o
+acesso aos metadados do Worker. O acesso aos metadados não garante permissão de criação.
+O token de inferência pode permanecer separado do token de implantação.
+
+Os testes locais correm com `node --test tools/editorial-test-scheduler/*.test.mjs`.
+Após a integração na `main`, remover o Worker para evitar execuções de teste
+desnecessárias. A implantação não ocorre apenas por existir este código.
 
 ## Processo
 

@@ -116,9 +116,9 @@ def cloudflare_enabled():
 def gemini_generation_config(model, max_tokens):
     config = {"responseMimeType": "application/json", "maxOutputTokens": max_tokens}
     if model == "gemini-4-hydrogen":
-        config["thinkingConfig"] = {"thinkingLevel": "LOW"}
+        config["thinkingConfig"] = {"thinkingLevel": "low"}
     elif model in GEMMA_MODELS:
-        config["thinkingConfig"] = {"thinkingLevel": "MINIMAL"}
+        config["thinkingConfig"] = {"thinkingLevel": "minimal"}
     return config
 
 
@@ -517,6 +517,13 @@ class EditorialRuntime:
             headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
             payload = {"messages": messages, "max_tokens": cloudflare_output_limit(CONFIG, stage, prompt)}
             if model in {"@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b"}:
+                payload["reasoning_effort"] = "low"
+                payload["response_format"] = {"type": "json_object"}
+            elif model == "@cf/google/gemma-4-26b-a4b-it":
+                # Reasoning can consume the entire output allowance in small batches.
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
+                payload["response_format"] = {"type": "json_object"}
+            elif model == "@cf/qwen/qwen3.8-27b":
                 payload["reasoning_effort"] = "low"
                 payload["response_format"] = {"type": "json_object"}
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)

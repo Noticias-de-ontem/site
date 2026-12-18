@@ -442,6 +442,23 @@ def test_cloudflare_transport_extracts_neuron_meter(model):
         assert payload["reasoning_effort"] == "low"
 
 
+@pytest.mark.parametrize(("model", "settings"), [
+    ("@cf/google/gemma-4-26b-a4b-it", {"chat_template_kwargs": {"enable_thinking": False}}),
+    ("@cf/qwen/qwen3.8-27b", {"reasoning_effort": "low"}),
+])
+def test_cloudflare_structured_output_limits_reasoning(model, settings):
+    with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "test", "CLOUDFLARE_API_TOKEN": "test"}), \
+            patch.object(runtime.requests, "post") as post:
+        post.return_value.ok = True
+        post.return_value.json.return_value = {"success": True, "result": {
+            "choices": [{"message": {"content": "{}"}}]}}
+        assert runtime.EditorialRuntime._send("cloudflare", model, "Teste", Pool()) == "{}"
+        payload = post.call_args.kwargs["json"]
+        assert payload["response_format"] == {"type": "json_object"}
+        for key, value in settings.items():
+            assert payload[key] == value
+
+
 def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "test")
@@ -464,7 +481,7 @@ def test_gemma_free_model_has_bounded_separate_budget(tmp_path, monkeypatch):
     runner.shared["requests"] = runtime.CONFIG["max_requests_per_day"]
     assert runner.request("analysis", "prompt", Pool(), lambda *args: "{}") == "{}"
     assert runner.shared["gemma_requests"] == 1
-    assert runtime.gemini_generation_config(runtime.GEMMA_MODEL, 100)["thinkingConfig"] == {"thinkingLevel": "MINIMAL"}
+    assert runtime.gemini_generation_config(runtime.GEMMA_MODEL, 100)["thinkingConfig"] == {"thinkingLevel": "minimal"}
     with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
         runner.request("analysis", "prompt", Pool(), lambda *args: "{}")
 
@@ -512,7 +529,7 @@ def test_independent_review_prefers_a_different_free_model(tmp_path, monkeypatch
     runner.request("audit", "prompt", Pool(), send, avoid_providers={"gemini"}, avoid_models={first})
     assert calls == ["gemma-4-31b-it"]
     assert runner.shared["gemma_requests"] == 1
-    assert runtime.gemini_generation_config("gemma-4-31b-it", 100)["thinkingConfig"] == {"thinkingLevel": "MINIMAL"}
+    assert runtime.gemini_generation_config("gemma-4-31b-it", 100)["thinkingConfig"] == {"thinkingLevel": "minimal"}
 
 
 def test_gemma_model_limit_falls_back_to_other_free_model(tmp_path, monkeypatch):
@@ -642,7 +659,7 @@ def test_gemini_hydrogen_configuration_and_thought_filtering(monkeypatch):
             ]}}]}
     with patch.object(runtime.requests, "post", return_value=Response()) as post:
         assert runtime.EditorialRuntime._send("gemini", "gemini-4-hydrogen", "prompt", Pool()) == '{"items":[]}'
-    assert post.call_args.kwargs["json"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
+    assert post.call_args.kwargs["json"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}
     assert "thinkingConfig" not in runtime.gemini_generation_config("gemini-3.8-flash", 100)
 
 

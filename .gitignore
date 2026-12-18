@@ -18,6 +18,7 @@ ENV/
 .env
 .env.local
 .env.*
+.wrangler/
 current_api_status.json
 
 # Large local/archive search data lives in private S3/R2 storage.

@@ -275,10 +275,11 @@ def _throttle():
     _last_call_monotonic = time.monotonic()
 
 
-def _photo_cache_key(source, news_title=""):
+def _photo_cache_key(source, news_title="", *, legacy=False):
     digest = hashlib.sha256(Path(source).read_bytes())
-    # Provider routing changes do not invalidate an already validated crop.
-    cache_models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    # Keep the old key available when reading existing, validated crops.
+    cache_models = (["gemini-3.8-flash", "gemini-3.5-flash-lite"] if legacy
+                    else sorted(set(DEFAULT_MODELS) & GEMMA_MODELS))
     digest.update(json.dumps(["vision-v2", news_title, cache_models], ensure_ascii=False).encode("utf-8"))
     return "sha256:" + digest.hexdigest()
 
@@ -299,6 +300,8 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
     cache = _load_cache() if use_cache else {}
     cache_key = _photo_cache_key(source, news_title)
     cached = cache.get(cache_key)
+    if not cached and use_cache:
+        cached = cache.get(_photo_cache_key(source, news_title, legacy=True))
     if use_cache and isinstance(cached, dict) and cached.get("_final"):
         return cached.get("_final")
 
