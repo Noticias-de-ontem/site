@@ -4,12 +4,11 @@
   "status": "recovery_pending",
   "stage": "triage",
   "started_on": "2026-12-18",
-  "started_at": "2026-12-18T15:29:16+00:00",
+  "started_at": "2026-12-18T16:03:03+00:00",
   "regenerate_pending": true,
   "attempt": 1,
-  "error": "temporary",
-  "retry_seconds": 55.533371448516846,
-  "retry_after": "2026-12-18T15:40:39.111241+00:00",
-  "requests": 301,
-  "cpu_requests": 88
+  "error": "budget_exhausted",
+  "retry_after": "2026-12-19T00:05:00+00:00",
+  "requests": 307,
+  "cpu_requests": 94
 }
