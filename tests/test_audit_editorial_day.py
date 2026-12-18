@@ -24,6 +24,8 @@ def _option(index, *, article_day="2021-12-15", title=None, **extra):
         "editorial_tier": "high",
         "audience_scope": "portugal",
         "audience_interest_score": 80,
+        "relevance": {"weighted_score": 80, "level": 2,
+                      "justification": "Decisão com impacto público documentado."},
         "independent_editorial_review": {"interest": 80, "source_match": True, "current_relevance": True},
     }
     option.update(extra)
@@ -75,6 +77,23 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertFalse(report["complete"])
         self.assertIn("slot_1_has_truncated_title", report["issues"])
         self.assertIn("slot_1_has_text_encoding_or_truncation_artifact", report["issues"])
+
+    def test_metadata_artifact_and_title_limit_are_critical(self):
+        posts = _posts(bad={1: {
+            "title": "Uma decisão pública com consequências muito amplas para todas as comunidades portuguesas",
+            "relevance": {"weighted_score": 80, "level": 2, "justification": "Análise concluída áreas邻"},
+        }})
+        report = audit_day(posts, self.target)
+        self.assertIn("slot_1_has_title_over_70_characters", report["issues"])
+        self.assertIn("slot_1_has_editorial_metadata_artifact", report["issues"])
+
+    def test_duplicate_external_suggestions_across_slots_are_critical(self):
+        posts = _posts()
+        shared = {"source_url": "https://example.test/context", "title": "Contexto repetido"}
+        posts[0]["external_suggestions"][0] = shared
+        posts[1]["external_suggestions"][0] = dict(shared)
+        report = audit_day(posts, self.target)
+        self.assertIn("day_has_duplicate_external_suggestions_across_slots", report["issues"])
 
     def test_different_headline_focus_requires_semantic_verification(self):
         posts = _posts(bad={1: {"summary": "Os transportes ferroviários terão horários diferentes."}})

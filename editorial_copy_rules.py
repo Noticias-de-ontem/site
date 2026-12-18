@@ -4,6 +4,18 @@ import re
 import unicodedata
 
 
+# The profile prefers shorter headlines and leaves a small amount of room for
+# rendering.  This is a gate for the technical maximum.  A separate audit
+# warning is used for headlines between 61 and 70 characters.
+EDITORIAL_HEADLINE_MAX_CHARS = 70
+EDITORIAL_HEADLINE_PREFERRED_CHARS = 60
+_EDITORIAL_METADATA_ARTIFACT = re.compile(
+    r"(?:\ufffd|Ã[\u0080-\u00ff]|Â[\u0080-\u00bf]|"
+    r"â(?:€|€™|€œ|€\x9d)|ð[\u0080-\u00ff]|"
+    r"[\u0400-\u052f\u2e80-\u9fff\uac00-\ud7af])"
+)
+
+
 _RELATIVE_TIME = re.compile(
     r"\b(?:hoje|ontem|amanh[ãa]|anteontem|agora|nesta semana|esta semana|"
     r"(?:pr[oó]xim[oa]s?|passad[oa]s?|[uú]ltim[oa]s?)\s+(?:ano|m[eê]s|semana|dia)s?|"
@@ -13,6 +25,33 @@ _RELATIVE_TIME = re.compile(
 def has_relative_time(text):
     """Detect time references that depend on the source's publication date."""
     return bool(_RELATIVE_TIME.search(str(text or "")))
+
+
+def headline_exceeds_limit(title):
+    """Return whether a headline cannot fit the social-card layout safely."""
+    return len(str(title or "").strip()) > EDITORIAL_HEADLINE_MAX_CHARS
+
+
+def headline_needs_concision(title):
+    """Return whether a headline exceeds the profile's preferred length."""
+    length = len(str(title or "").strip())
+    return EDITORIAL_HEADLINE_PREFERRED_CHARS < length <= EDITORIAL_HEADLINE_MAX_CHARS
+
+
+def has_editorial_metadata_artifact(value):
+    """Detect encoding or non-Latin model leakage in Portuguese metadata."""
+    return bool(_EDITORIAL_METADATA_ARTIFACT.search(str(value or "")))
+
+
+def external_suggestion_key(suggestion):
+    """Build a stable identity for cross-slot suggestion diversity checks."""
+    if not isinstance(suggestion, dict):
+        return ""
+    source = str(suggestion.get("source_url") or "").strip()
+    if source:
+        return "url:" + source.rstrip("/").casefold()
+    title = " ".join(str(suggestion.get("title") or "").split()).casefold()
+    return "title:" + title if title else ""
 
 
 def headline_summary_share_subject(title, summary):
@@ -80,8 +119,28 @@ def reviewed_interest_tier(option):
     scope = option.get("audience_scope")
     if scope not in {"portugal", "international"} or not 0 <= score <= 100:
         return None
+    relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else None
+    if relevance is not None:
+        try:
+            weighted = float(relevance.get("weighted_score"))
+        except (TypeError, ValueError):
+            return None
+        if not 0 <= weighted <= 100:
+            return None
+    else:
+        # Legacy records may not carry the classification. They remain
+        # auditable, while newly generated records are checked by the
+        # generation gate in ``pregenerator``.
+        weighted = None
     high_floor = 75 if scope == "portugal" else 86
     lower_floor = 60 if scope == "portugal" else 75
+    # Audience interest cannot promote a routine item into the high tier. A
+    # lower floor still permits smaller national stories when the review marks
+    # them explicitly as lower relevance.
+    if weighted is not None:
+        relevance_floor = (35 if scope == "portugal" else 65) if score >= high_floor else (25 if scope == "portugal" else 55)
+        if weighted < relevance_floor:
+            return None
     expected = "high" if score >= high_floor else "lower_relevance" if score >= lower_floor else None
     return expected if option.get("editorial_tier") == expected else None
 
@@ -95,6 +154,9 @@ def needs_quality_refresh(post):
     options = post.get("options") or []
     return (len(options) != 5 or len(post.get("external_suggestions") or []) != 3
             or any(not isinstance(option, dict) or not specific_headline(option.get("title"))
+                   or headline_exceeds_limit(option.get("title"))
+                   or has_editorial_metadata_artifact((option.get("relevance") or {}).get("justification"))
+                   or has_editorial_metadata_artifact((option.get("independent_editorial_review") or {}).get("reason"))
                    or any(has_relative_time(option.get(key)) for key in ("title", "summary", "caption", "overlay_description"))
                    or any(has_incomplete_copy(option.get(key)) for key in ("summary", "caption", "overlay_description"))
                    or not is_valid_article_url(option.get("article_url"))
@@ -106,6 +168,12 @@ def needs_quality_refresh(post):
 def needs_day_quality_refresh(posts):
     pending = [post for post in posts if str(post.get("status", "pending")).lower() == "pending"]
     if any(needs_quality_refresh(post) for post in pending):
+        return True
+    suggestion_keys = [
+        {key for key in (external_suggestion_key(item) for item in post.get("external_suggestions") or []) if key}
+        for post in pending
+    ]
+    if len(suggestion_keys) == 2 and suggestion_keys[0] & suggestion_keys[1]:
         return True
     if len(pending) == 2:
         return sum(reviewed_interest_tier(option) == "high" for post in pending

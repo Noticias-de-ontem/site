@@ -24,6 +24,8 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
 from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject,
+                                 external_suggestion_key, has_editorial_metadata_artifact,
+                                 headline_exceeds_limit, headline_needs_concision,
                                  reviewed_interest_tier, specific_headline)
 from en_sync import is_valid_article_url
 
@@ -153,6 +155,10 @@ def audit_day(posts, target, *, project_root=None):
             else:
                 if _TRUNCATED_TITLE_RE.search(title):
                     issues.append(f"slot_{slot}_has_truncated_title")
+                if headline_exceeds_limit(title):
+                    issues.append(f"slot_{slot}_has_title_over_70_characters")
+                elif headline_needs_concision(title):
+                    warnings.append(f"slot_{slot}_has_title_over_60_characters")
                 if str(post.get("status", "pending")).lower() == "pending":
                     if not specific_headline(title):
                         issues.append(f"slot_{slot}_option_has_nonspecific_headline")
@@ -166,6 +172,12 @@ def audit_day(posts, target, *, project_root=None):
                 generated_text = [option.get(field) for field in _TEXT_FIELDS]
                 generated_text.extend(option.get(field) for field in _EN_TEXT_FIELDS
                                       if option.get(field))
+                relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else {}
+                review = option.get("independent_editorial_review") if isinstance(
+                    option.get("independent_editorial_review"), dict) else {}
+                if (has_editorial_metadata_artifact(relevance.get("justification"))
+                        or has_editorial_metadata_artifact(review.get("reason"))):
+                    issues.append(f"slot_{slot}_has_editorial_metadata_artifact")
                 if any(_has_text_artifact(value) for value in generated_text):
                     issues.append(f"slot_{slot}_has_text_encoding_or_truncation_artifact")
                 elif str(post.get("status", "pending")).lower() == "pending" and any(
@@ -263,8 +275,10 @@ def audit_day(posts, target, *, project_root=None):
     if len(interest_tiers) == 10 and (interest_tiers.count("high") < 8
                                       or interest_tiers.count("lower_relevance") > 2):
         issues.append("day_has_insufficient_high_interest_options")
+    suggestion_key_sets = []
     for post in entries:
         suggestions = post.get("external_suggestions") or []
+        suggestion_key_sets.append({key for key in (external_suggestion_key(item) for item in suggestions) if key})
         count = len(suggestions)
         if count != 3:
             issues.append(f"slot_{post.get('slot')}_has_{count}_external_suggestions")
@@ -283,6 +297,8 @@ def audit_day(posts, target, *, project_root=None):
         if any(isinstance(item, dict) and item.get("suggestion_type") == "contextual"
                and not item.get("context_evidence") for item in suggestions):
             warnings.append(f"slot_{post.get('slot')}_legacy_context_needs_verification")
+    if len(suggestion_key_sets) == 2 and suggestion_key_sets[0] & suggestion_key_sets[1]:
+        issues.append("day_has_duplicate_external_suggestions_across_slots")
 
     return {
         "target_date": target.isoformat(),
