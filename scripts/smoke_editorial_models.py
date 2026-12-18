@@ -19,7 +19,7 @@ def valid_triage(text):
     """Check the same required fields and score range as editorial triage."""
     try:
         value = json.loads(_repair_model_json(text))
-        items = value["items"]
+        items = value.get("items") if isinstance(value, dict) else value
         return (isinstance(items, list) and len(items) == 1 and items[0].get("idx") == 0
                 and type(items[0].get("score")) is int and 1 <= items[0]["score"] <= 5
                 and isinstance(items[0].get("reason"), str) and bool(items[0]["reason"].strip()))

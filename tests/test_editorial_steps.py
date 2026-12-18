@@ -29,6 +29,11 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_bare_arrays_still_require_valid_unique_rows(self):
+        rows = [{"idx": 0, "score": 4}, {"idx": 1, "score": 4},
+                {"idx": 1, "score": 2}, {"idx": 2, "score": 0}, "invalid"]
+        self.assertEqual(unique_rows(rows, range(3), lambda row: row["score"] == 4), {0: rows[0]})
+
     def test_chained_transport_error_is_deferred_as_provider_failure(self):
         from editorial_runtime import ProviderFailure
 

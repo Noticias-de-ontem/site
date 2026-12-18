@@ -260,7 +260,9 @@ def _digest(obj):
 
 
 def unique_rows(payload, expected, valid):
-    rows = payload.get("items") if isinstance(payload, dict) else None
+    # Some models return the requested rows as a bare JSON array. The same
+    # index, uniqueness and editorial validators still apply to every row.
+    rows = payload.get("items") if isinstance(payload, dict) else payload
     if not isinstance(rows, list):
         return {}
     rows = [r for r in rows if isinstance(r, dict) and type(r.get("idx")) is int and r["idx"] in expected]
