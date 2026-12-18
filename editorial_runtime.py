@@ -531,9 +531,6 @@ class EditorialRuntime:
                 # Reasoning can consume the entire output allowance in small batches.
                 payload["chat_template_kwargs"] = {"enable_thinking": False}
                 payload["response_format"] = {"type": "json_object"}
-            elif model == "@cf/qwen/qwen3.8-27b":
-                payload["reasoning_effort"] = "low"
-                payload["response_format"] = {"type": "json_object"}
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)
         if not response.ok:
             kind = (cloudflare_failure_kind(response.status_code, response.text) if provider == "cloudflare"

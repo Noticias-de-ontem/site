@@ -31,8 +31,8 @@ Os termos da NVIDIA distinguem testes de utilização em produção. Ver o
 MiniMax e Super-VL ficam disponíveis apenas por seleção experimental explícita.
 
 A Cloudflare está configurada para Workers Free, confirmado pelo titular em
-16 de dezembro de 2026. A alternativa usa Gemma 4 26B, GPT-OSS 20B,
-GPT-OSS 120B e Qwen 3.8 27B. As tarifas por token usadas na reserva constam de
+16 de dezembro de 2026. A alternativa usa Gemma 4 26B, GPT-OSS 20B e
+GPT-OSS 120B. As tarifas por token usadas na reserva constam de
 `editorial_models.json`.
 Os segredos `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` podem existir sem
 ativar a integração. Depois de confirmar o plano no painel da Cloudflare, definir
@@ -51,7 +51,8 @@ sem uma contagem reconhecida mantêm o limite completo. A triagem prefere
 GPT-OSS 20B. A análise e a redação preferem os modelos Gemma do Google. A auditoria
 prefere uma origem diferente da análise quando disponível.
 No Gemma da Cloudflare, o raciocínio está desativado para preservar a saída JSON.
-No Qwen 3.8, o pedido usa o nível de raciocínio baixo e a saída JSON.
+O Qwen 3.8 saiu da rotação porque devolveu resultados estruturados inconsistentes
+nos ensaios e tem um custo de saída superior.
 Na análise de fotografias, o Gemma da Cloudflare é a alternativa aos modelos
 Gemma do Google. A reserva inclui uma margem para os tokens da imagem e partilha
 o orçamento diário da Cloudflare.

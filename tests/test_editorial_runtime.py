@@ -444,7 +444,6 @@ def test_cloudflare_transport_extracts_neuron_meter(model):
 
 @pytest.mark.parametrize(("model", "settings"), [
     ("@cf/google/gemma-4-26b-a4b-it", {"chat_template_kwargs": {"enable_thinking": False}}),
-    ("@cf/qwen/qwen3.8-27b", {"reasoning_effort": "low"}),
 ])
 def test_cloudflare_structured_output_limits_reasoning(model, settings):
     with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "test", "CLOUDFLARE_API_TOKEN": "test"}), \
