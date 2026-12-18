@@ -57,6 +57,9 @@ nos ensaios e tem um custo de saída superior.
 Na análise de fotografias, o Gemma da Cloudflare é a alternativa aos modelos
 Gemma do Google. A reserva inclui uma margem para os tokens da imagem e partilha
 o orçamento diário da Cloudflare.
+As verificações dos modelos e a análise visual fazem uma nova tentativa breve
+perante falhas temporárias do serviço. Erros de credenciais e quotas diárias
+mantêm o tratamento próprio.
 O GPT-OSS 20B é a primeira alternativa Cloudflare para texto. Os ensaios com
 respostas estruturadas mostraram maior consistência do que as alternativas testadas.
 O GPT-OSS 120B é usado na auditoria quando os modelos Google estão indisponíveis.
