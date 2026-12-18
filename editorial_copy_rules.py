@@ -6,7 +6,7 @@ import unicodedata
 
 _RELATIVE_TIME = re.compile(
     r"\b(?:hoje|ontem|amanh[ãa]|anteontem|agora|nesta semana|esta semana|"
-    r"(?:pr[oó]xim[oa]s?|passad[oa]s?)\s+(?:ano|m[eê]s|semana|dia)s?|"
+    r"(?:pr[oó]xim[oa]s?|passad[oa]s?|[uú]ltim[oa]s?)\s+(?:ano|m[eê]s|semana|dia)s?|"
     r"(?:ano|m[eê]s|semana|dia)\s+(?:seguinte|passad[oa]|pr[oó]xim[oa]))\b", re.I)
 
 

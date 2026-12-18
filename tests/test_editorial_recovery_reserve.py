@@ -15,6 +15,9 @@ from editorial_steps import decisions
 def test_historical_copy_rejects_relative_dates_and_unspecified_reactions():
     assert has_relative_time("A medida começa no próximo ano")
     assert has_relative_time("A decisão foi anunciada no mês seguinte")
+    assert has_relative_time("O balanço refere-se à última semana")
+    assert has_relative_time("A medida entrou em vigor nos últimos dias")
+    assert not has_relative_time("A decisão foi tomada pelo último presidente")
     assert not has_relative_time("A medida foi anunciada em 2022")
     assert not specific_headline("A primeira reação da instituição às buscas")
     assert specific_headline("A instituição suspendeu três contratos")
