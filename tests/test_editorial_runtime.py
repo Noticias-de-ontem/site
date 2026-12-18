@@ -459,6 +459,25 @@ def test_cloudflare_structured_output_limits_reasoning(model, settings):
             assert payload[key] == value
 
 
+def test_cloudflare_vision_sends_image_and_reserves_input_tokens(tmp_path, monkeypatch):
+    model = "@cf/google/gemma-4-26b-a4b-it"
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    runner = runtime.EditorialRuntime("2026-12-18", root=tmp_path)
+    runner.request("vision", "prompt", None, lambda *args: '{}', only_provider="cloudflare",
+                   extra_input_tokens=4096)
+    assert runner.shared["cloudflare_neurons_reserved"] == runtime.cloudflare_reservation(model, "prompt", "vision", 4096)
+    with patch.object(runtime.requests, "post") as post:
+        post.return_value.ok = True
+        post.return_value.json.return_value = {"success": True, "result": {"choices": [{"message": {"content": "{}"}}]}}
+        runtime.EditorialRuntime._send("cloudflare", model, "prompt", None, stage="vision", image_data="abcd")
+        payload = post.call_args.kwargs["json"]
+        assert payload["max_tokens"] == 1200
+        assert payload["messages"][0]["content"][1]["image_url"]["url"] == "data:image/jpeg;base64,abcd"
+
+
 def test_production_does_not_use_nvidia_developer_endpoint(tmp_path, monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "test")

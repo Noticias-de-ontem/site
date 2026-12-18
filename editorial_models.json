@@ -13,7 +13,7 @@
     "proofread": ["gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/openai/gpt-oss-20b", "cloudflare:@cf/google/gemma-4-26b-a4b-it"],
     "suggestions": ["gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b", "cloudflare:@cf/google/gemma-4-26b-a4b-it"],
     "translation": ["gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/openai/gpt-oss-20b", "cloudflare:@cf/google/gemma-4-26b-a4b-it"],
-    "vision": ["gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it"]
+    "vision": ["gemini:gemma-4-26b-a4b-it", "gemini:gemma-4-31b-it", "cloudflare:@cf/google/gemma-4-26b-a4b-it"]
   },
   "timeout_seconds": 60,
   "attempts": 3,

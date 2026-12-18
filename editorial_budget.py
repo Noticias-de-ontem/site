@@ -38,6 +38,8 @@ CLOUDFLARE_OUTPUT_LIMITS = {
 def cloudflare_output_limit(config, stage, prompt):
     """Size decision responses by record count, keeping the full limit for other prompts."""
     maximum = min(config["max_output_tokens"], config["max_cloudflare_output_tokens"])
+    if stage == "vision":
+        return min(maximum, 1200)
     if stage not in CLOUDFLARE_OUTPUT_LIMITS:
         return maximum
     try:

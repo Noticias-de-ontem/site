@@ -15,6 +15,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image
@@ -111,11 +112,11 @@ def _save_cache(cache):
         pass
 
 
-def _prepare_inline_data(source):
+def _prepare_inline_data(source, max_edge=ANALYSIS_MAX_EDGE):
     image = Image.open(source)
     image = ImageOps_exif_transpose(image)
-    if max(image.size) > ANALYSIS_MAX_EDGE:
-        scale = ANALYSIS_MAX_EDGE / max(image.size)
+    if max(image.size) > max_edge:
+        scale = max_edge / max(image.size)
         image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.LANCZOS)
     buffer = io.BytesIO()
     image.convert("RGB").save(buffer, format="JPEG", quality=ANALYSIS_JPEG_QUALITY)
@@ -279,9 +280,59 @@ def _photo_cache_key(source, news_title="", *, legacy=False):
     digest = hashlib.sha256(Path(source).read_bytes())
     # Keep the old key available when reading existing, validated crops.
     cache_models = (["gemini-3.8-flash", "gemini-3.5-flash-lite"] if legacy
-                    else sorted(set(DEFAULT_MODELS) & GEMMA_MODELS))
+                    else sorted(CONFIG["models"]["vision"]))
     digest.update(json.dumps(["vision-v2", news_title, cache_models], ensure_ascii=False).encode("utf-8"))
     return "sha256:" + digest.hexdigest()
+
+
+def _cloudflare_analysis(source, news_title):
+    """Use the free Cloudflare vision model within the shared editorial budget."""
+    from editorial_runtime import EditorialRuntime, ProviderFailure, cloudflare_enabled, get_runtime
+
+    if not cloudflare_enabled():
+        return None
+    try:
+        inline, _ = _prepare_inline_data(source, max_edge=512)
+        image_data = inline["inline_data"]["data"]
+        def send(provider, model, prompt, pool):
+            return EditorialRuntime._send(provider, model, prompt, pool, stage="vision", image_data=image_data)
+        day = datetime.now(timezone.utc).date().isoformat()
+        # A 512px image needs a separate conservative input allowance.
+        text = get_runtime(day).request("vision", _prompt(news_title), None, send, only_provider="cloudflare",
+                                        extra_input_tokens=4096, retry_transient=False)
+        return normalize_analysis(_extract_json(text))
+    except (ProviderFailure, OSError, ValueError):
+        return None
+
+
+def _budgeted_gemini_analysis(inline, news_title, key):
+    """Use the shared daily quotas when building the site in automation."""
+    from editorial_runtime import ProviderFailure, failure_kind, get_runtime
+
+    used = []
+
+    def send(provider, model, prompt, pool):
+        try:
+            result = _call_model(model, key, inline, prompt)
+            used.append(model)
+            return result
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                _, per_day, delay = _quota_failure_info(exc)
+                kind = "daily_quota" if per_day else "rate_limit"
+                raise ProviderFailure(kind, delay, exc.code) from exc
+            raise ProviderFailure(failure_kind(exc.code), status=exc.code) from exc
+        except (urllib.error.URLError, OSError) as exc:
+            raise ProviderFailure("temporary") from exc
+
+    try:
+        day = datetime.now(timezone.utc).date().isoformat()
+        text = get_runtime(day).request("vision", _prompt(news_title), None, send,
+                                        only_provider="gemini", retry_transient=False)
+        analysis = normalize_analysis(_extract_json(text))
+        return (analysis, used[-1]) if analysis and used else (None, None)
+    except ProviderFailure:
+        return None, None
 
 
 def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
@@ -293,10 +344,6 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
     """
     if not source or not Path(source).exists():
         return None
-    key = api_key()
-    if not key:
-        return None
-
     cache = _load_cache() if use_cache else {}
     cache_key = _photo_cache_key(source, news_title)
     cached = cache.get(cache_key)
@@ -305,6 +352,19 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
     if use_cache and isinstance(cached, dict) and cached.get("_final"):
         return cached.get("_final")
 
+    def fallback():
+        analysis = _cloudflare_analysis(source, news_title)
+        if analysis and use_cache:
+            cache[cache_key] = {"_final": analysis, "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"}
+            _save_cache(cache)
+        if analysis and verbose:
+            print(f"[cloudflare] {Path(source).name}: análise visual concluída.")
+        return analysis
+
+    key = api_key()
+    if not key:
+        return fallback()
+
     try:
         inline, _ = _prepare_inline_data(source)
     except Exception as exc:
@@ -312,14 +372,23 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
             print(f"[gemini] nao foi possivel ler {Path(source).name}: {exc}")
         return None
 
+    if os.getenv("EDITORIAL_SHARED_BUDGET_PATH") and os.getenv("GEMINI_API_KEY"):
+        analysis, model = _budgeted_gemini_analysis(inline, news_title, key)
+        if analysis:
+            if use_cache:
+                cache[cache_key] = {"_final": analysis, "_model": model}
+                _save_cache(cache)
+            return analysis
+        return fallback()
+
     global _ALL_MODELS_UNAVAILABLE
     if _ALL_MODELS_UNAVAILABLE:
-        return None
+        return fallback()
 
     available = [model for model in _active_models() if model not in _MODEL_DAILY_EXHAUSTED and model not in _MODEL_UNAVAILABLE]
     if not available:
         _ALL_MODELS_UNAVAILABLE = True
-        return None
+        return fallback()
 
     for attempt, model in enumerate(available):
         minute_waits = 0
@@ -373,4 +442,4 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
                 _MODEL_UNAVAILABLE.add(model)
                 break
     _ALL_MODELS_UNAVAILABLE = True
-    return None
+    return fallback()

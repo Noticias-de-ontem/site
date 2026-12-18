@@ -52,6 +52,9 @@ GPT-OSS 20B. A análise e a redação preferem os modelos Gemma do Google. A aud
 prefere uma origem diferente da análise quando disponível.
 No Gemma da Cloudflare, o raciocínio está desativado para preservar a saída JSON.
 No Qwen 3.8, o pedido usa o nível de raciocínio baixo e a saída JSON.
+Na análise de fotografias, o Gemma da Cloudflare é a alternativa aos modelos
+Gemma do Google. A reserva inclui uma margem para os tokens da imagem e partilha
+o orçamento diário da Cloudflare.
 O GPT-OSS 20B é a primeira alternativa Cloudflare para texto. Os ensaios com
 respostas estruturadas mostraram maior consistência do que as alternativas testadas.
 O GPT-OSS 120B é usado na auditoria quando os modelos Google estão indisponíveis.
@@ -121,8 +124,10 @@ Para o ativar no plano gratuito, configurar estes segredos no repositório.
 
 - `EDITORIAL_DISPATCH_TOKEN` deve ser um token de granularidade fina do GitHub,
   limitado a `Noticias-de-ontem/site`, com permissão **Actions** de leitura e escrita.
+  O token deve ser criado pela conta proprietária do repositório. O GitHub limita
+  a escrita de tokens de granularidade fina em repositórios de outros utilizadores.
 - `CLOUDFLARE_SCHEDULER_API_TOKEN` deve ter permissão de administração de Workers
-  na conta pretendida para criar o Worker. Pode ser omitido se o segredo
+  ao nível do produto na conta pretendida para criar o Worker. Pode ser omitido se o segredo
   `CLOUDFLARE_API_TOKEN` já tiver essa permissão.
 
 Manter `CLOUDFLARE_FREE_ONLY=1` apenas quando a conta estiver no plano Free.

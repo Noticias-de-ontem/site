@@ -97,11 +97,11 @@ def run_seconds():
         return 16800
 
 
-def cloudflare_reservation(model, prompt, stage=None):
+def cloudflare_reservation(model, prompt, stage=None, extra_input_tokens=0):
     """Conservative estimate in neurons, including the full output allowance."""
     input_rate, output_rate = CONFIG["cloudflare_neurons_per_token"][model]
     # UTF-8 bytes overestimate typical token counts. Include message overhead.
-    return math.ceil((len(prompt.encode("utf-8")) + 256) * input_rate
+    return math.ceil((len(prompt.encode("utf-8")) + 256 + max(0, extra_input_tokens)) * input_rate
                      + cloudflare_output_limit(CONFIG, stage, prompt) * output_rate)
 
 
@@ -270,8 +270,9 @@ class EditorialRuntime:
         state.update(retry_at=self.clock() + 180, last_kind="invalid_json")
         self.save()
 
-    def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True):
-        role = ("suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage else "proofread" if "proofread" in stage
+    def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True,
+                only_provider=None, extra_input_tokens=0):
+        role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
         limits = stage_limits(CONFIG, role, os.getenv("EDITORIAL_PRODUCTION") == "1")
@@ -287,8 +288,10 @@ class EditorialRuntime:
         # Use another available provider during long cooldowns. Independent
         # reviews still prefer a provider different from the analysis provider.
         entries = list(CONFIG["models"][role])
+        if only_provider:
+            entries = [entry for entry in entries if entry.split(":", 1)[0] == only_provider]
         from editorial_cpu import MODEL as CPU_MODEL, enabled as cpu_enabled
-        if cpu_enabled():
+        if cpu_enabled() and only_provider in (None, "cpu"):
             entries.append("cpu:" + CPU_MODEL)
         if role == "proofread":
             # A second provider can complete copy checks when Gemini is busy.
@@ -348,7 +351,7 @@ class EditorialRuntime:
                         continue
                 elif provider == "cloudflare":
                     try:
-                        reservation = cloudflare_reservation(model, prompt, stage)
+                        reservation = cloudflare_reservation(model, prompt, stage, extra_input_tokens)
                     except KeyError:
                         continue
                     if self.shared["cloudflare_neurons_reserved"] + reservation > limits["cloudflare"]:
@@ -478,7 +481,7 @@ class EditorialRuntime:
         raise last
 
     @staticmethod
-    def _send(provider, model, prompt, pool, *, stage=None):
+    def _send(provider, model, prompt, pool, *, stage=None, image_data=None):
         if provider == "cpu":
             from editorial_cpu import CPUUnavailable, ask
             try:
@@ -516,6 +519,11 @@ class EditorialRuntime:
             url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/run/{model}"
             headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
             payload = {"messages": messages, "max_tokens": cloudflare_output_limit(CONFIG, stage, prompt)}
+            if image_data:
+                payload["messages"] = [{"role": "user", "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image_data}},
+                ]}]
             if model in {"@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b"}:
                 payload["reasoning_effort"] = "low"
                 payload["response_format"] = {"type": "json_object"}

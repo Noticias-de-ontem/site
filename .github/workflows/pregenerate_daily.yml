@@ -49,7 +49,7 @@ on:
         type: boolean
 
 concurrency:
-  group: ${{ inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-daily-{0}', github.ref) }}
+  group: ${{ inputs.scheduler_setup && format('editorial-scheduler-setup-{0}', github.ref) || inputs.model_smoke && format('editorial-model-smoke-{0}', github.ref) || inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-daily-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:

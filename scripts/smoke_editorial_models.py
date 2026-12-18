@@ -55,18 +55,30 @@ def main():
         if provider == "gemini":
             time.sleep(12)
 
-    if os.getenv("GEMINI_API_KEY"):
+    if os.getenv("GEMINI_API_KEY") or cloudflare_enabled():
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "synthetic.png"
             image = Image.new("RGB", (256, 256), "blue")
             ImageDraw.Draw(image).ellipse((64, 64, 192, 192), fill="red")
             image.save(path)
-            inline, _ = _prepare_inline_data(path)
-            for model in sorted(GEMMA_MODELS):
+            inline, _ = _prepare_inline_data(path, max_edge=512)
+            required = {"subject", "embedded_text", "banner_focus", "cover_focus", "relevant"}
+            if cloudflare_enabled():
+                try:
+                    result = EditorialRuntime._send("cloudflare", "@cf/google/gemma-4-26b-a4b-it",
+                                                    _prompt("Círculo vermelho"), None, stage="vision",
+                                                    image_data=inline["inline_data"]["data"])
+                    raw = _extract_json(result.text if isinstance(result, MeteredResponse) else result)
+                    ok = isinstance(raw, dict) and required <= raw.keys() and normalize_analysis(raw) is not None
+                    print(f"cloudflare:gemma-4: vision_structure={'ok' if ok else 'invalid'}", flush=True)
+                    failures += not ok
+                except Exception as exc:
+                    print(f"cloudflare:gemma-4: vision {type(exc).__name__} {getattr(exc, 'status', '')}", flush=True)
+                    failures += 1
+            for model in sorted(GEMMA_MODELS) if os.getenv("GEMINI_API_KEY") else ():
                 try:
                     result = _call_model(model, os.environ["GEMINI_API_KEY"], inline, _prompt("Círculo vermelho"))
                     raw = _extract_json(result)
-                    required = {"subject", "embedded_text", "banner_focus", "cover_focus", "relevant"}
                     ok = isinstance(raw, dict) and required <= raw.keys() and normalize_analysis(raw) is not None
                     print(f"gemini:{model}: vision_structure={'ok' if ok else 'invalid'}", flush=True)
                     failures += not ok
