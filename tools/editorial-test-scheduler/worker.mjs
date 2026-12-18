@@ -6,7 +6,6 @@ const schedules = new Map([
   ["15 7 * * *", {}],
   ["10 8,13,19 * * *", { recovery_only: "true" }],
   ["10 5,11 * * *", { refresh_context: "true" }],
-  ["0 12 18 12 *", { scheduler_probe: "true" }],
 ]);
 
 export async function dispatch(cron, token, fetcher = fetch) {

@@ -14,7 +14,7 @@ test("dispatch validation only requests a no-op probe on teste", async () => {
 });
 
 test("schedule verification requires the complete Cloudflare schedule list", async () => {
-  const schedules = ["15 7 * * *", "10 8,13,19 * * *", "10 5,11 * * *", "0 12 18 12 *"].map((cron) => ({ cron }));
+  const schedules = ["15 7 * * *", "10 8,13,19 * * *", "10 5,11 * * *"].map((cron) => ({ cron }));
   await verifySchedules("account", "token", async () => ({ ok: true, json: async () => ({
     success: true, result: { schedules },
   }) }));

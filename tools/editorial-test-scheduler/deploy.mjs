@@ -8,7 +8,7 @@ import { githubToken } from "./github-auth.mjs";
 
 const workflow = "https://api.github.com/repos/Noticias-de-ontem/site/actions/workflows/pregenerate_daily.yml/dispatches";
 const workerName = "noticias-editorial-test-scheduler";
-const expectedCrons = ["15 7 * * *", "10 8,13,19 * * *", "10 5,11 * * *", "0 12 18 12 *"];
+const expectedCrons = ["15 7 * * *", "10 8,13,19 * * *", "10 5,11 * * *"];
 
 export async function verifyDispatch(token, fetcher = fetch) {
   if (!token) throw new Error("Missing EDITORIAL_DISPATCH_TOKEN");
