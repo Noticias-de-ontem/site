@@ -6,6 +6,7 @@ const schedules = new Map([
   ["15 7 * * *", {}],
   ["10 8,13,19 * * *", { recovery_only: "true" }],
   ["10 5,11 * * *", { refresh_context: "true" }],
+  ["0 12 18 12 *", { scheduler_probe: "true" }],
 ]);
 
 export async function dispatch(cron, token, fetcher = fetch) {
@@ -28,7 +29,9 @@ export async function dispatch(cron, token, fetcher = fetch) {
 
 export default {
   async scheduled(controller, env) {
+    console.log(JSON.stringify({ event: "scheduled", cron: controller.cron }));
     await dispatch(controller.cron, await githubToken(env));
+    console.log(JSON.stringify({ event: "dispatched", cron: controller.cron }));
   },
   async fetch() {
     return new Response("Not found", { status: 404 });

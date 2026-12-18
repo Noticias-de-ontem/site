@@ -7,6 +7,7 @@ test("dispatches only the configured workflow on teste", async () => {
     ["15 7 * * *", {}],
     ["10 8,13,19 * * *", { recovery_only: "true" }],
     ["10 5,11 * * *", { refresh_context: "true" }],
+    ["0 12 18 12 *", { scheduler_probe: "true" }],
   ]) {
     await dispatch(cron, "test-token", async (url, request) => {
       assert.match(url, /\/Noticias-de-ontem\/site\/actions\/workflows\/pregenerate_daily\.yml\/dispatches$/);
