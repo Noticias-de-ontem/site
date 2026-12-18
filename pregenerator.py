@@ -1245,6 +1245,14 @@ def _load_used_external_titles(lang, exclude_date=None):
 
 
 MAX_EDITORIAL_TITLE_LENGTH = EDITORIAL_HEADLINE_MAX_CHARS
+MAX_OVERLAY_DESCRIPTION_LENGTH = 110
+
+
+def _fit_overlay_description(title, description):
+    """Use the complete headline when a visual description cannot fit."""
+    if len(description) > MAX_OVERLAY_DESCRIPTION_LENGTH and len(title) <= MAX_EDITORIAL_TITLE_LENGTH:
+        return title
+    return description
 
 
 def _is_valid_option_title(title):
@@ -1920,6 +1928,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
         draft["networks"] = normalize_networks(row.get("networks"), draft["category"], draft["relevance"]["level"])
         draft = _use_documented_office_in_headline(draft)
         draft = _restore_supported_source_headline(draft, option, lang, date)
+        draft["overlay_description"] = _fit_overlay_description(draft["title"], draft["overlay_description"])
         failures = []
         if not _is_valid_option_title(draft["title"]) or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH:
             failures.append("título incompleto")
@@ -1932,7 +1941,7 @@ with the concrete development. Reject the item if the evidence cannot support a 
             failures.append("texto truncado ou referência temporal")
         if any(has_incomplete_copy(draft[k]) for k in ("summary", "overlay_description", "caption")):
             failures.append("frase incompleta")
-        if len(draft["overlay_description"]) > 110:
+        if len(draft["overlay_description"]) > MAX_OVERLAY_DESCRIPTION_LENGTH:
             failures.append("descrição visual demasiado longa")
         supported, reason = _source_supports_generated_headline(draft)
         if not supported:

@@ -27,6 +27,12 @@ def test_high_interest_does_not_override_low_relevance():
     assert reviewed_interest_tier(option) == "high"
 
 
+def test_long_visual_description_is_omitted_without_clipping():
+    title = "Decisão altera regras de acesso aos transportes"
+    assert pregenerator._fit_overlay_description(title, "Texto completo. " * 12) == title
+    assert pregenerator._fit_overlay_description(title, "Descrição curta.") == "Descrição curta."
+
+
 def test_automatic_background_requires_explicit_vision_verdict(tmp_path, monkeypatch):
     path = tmp_path / "background.jpg"
     path.write_bytes(b"photo")
