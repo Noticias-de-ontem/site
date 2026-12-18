@@ -23,7 +23,8 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
-from editorial_copy_rules import has_relative_time, headline_summary_share_subject, reviewed_interest_tier, specific_headline
+from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject,
+                                 reviewed_interest_tier, specific_headline)
 from en_sync import is_valid_article_url
 
 _TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
@@ -167,6 +168,9 @@ def audit_day(posts, target, *, project_root=None):
                                       if option.get(field))
                 if any(_has_text_artifact(value) for value in generated_text):
                     issues.append(f"slot_{slot}_has_text_encoding_or_truncation_artifact")
+                elif str(post.get("status", "pending")).lower() == "pending" and any(
+                        has_incomplete_copy(option.get(field)) for field in ("summary", "caption", "overlay_description")):
+                    issues.append(f"slot_{slot}_has_incomplete_copy")
                 elif str(post.get("status", "pending")).lower() == "pending" and any(
                         has_relative_time(option.get(field)) for field in _TEXT_FIELDS):
                     issues.append(f"slot_{slot}_has_relative_time_reference")

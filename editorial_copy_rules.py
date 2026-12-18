@@ -30,8 +30,19 @@ def headline_summary_share_subject(title, summary):
         return {word for word in re.findall(r"[a-z0-9]{4,}", folded) if word not in stop}
 
     left, right = words(title), words(summary)
-    return bool(left & right or any(len(a) >= 6 and len(b) >= 6 and a[:5] == b[:5]
-                                    for a in left for b in right))
+    # Match exact words or a simple plural. Shared prefixes can link unrelated
+    # subjects and conceal a headline that describes a different claim.
+    return bool(left & right or any(a == b + "s" or b == a + "s" for a in left for b in right))
+
+
+def has_incomplete_copy(value):
+    """Detect a cut-off sentence before captions receive their standard footer."""
+    text = str(value or "").split("\n\nEste post", 1)[0].strip()
+    if not text:
+        return True
+    return bool(re.search(r"[,;:]$|(?:^|\s)(?:e|ou|mas|a|o|as|os|ao|aos|à|às|de|da|do|dos|das|que|com|para|por|no|na|nos|nas)\s*[.!?]?$", text, re.I)
+                or text.count("(") != text.count(")") or text.count("“") != text.count("”")
+                or text.count('"') % 2 or text.count("«") != text.count("»"))
 
 
 def specific_headline(title):
@@ -40,7 +51,7 @@ def specific_headline(title):
                      if not unicodedata.combining(c))
     if re.match(r"^(?:(?:a|o|as|os)\s+)?(?:primeir[oa]s?\s+)?(?:reac(?:ao|oes)|respostas?)\b", folded):
         return False
-    action = re.search(r"\b(?:aprov|rejeit|decid|anunci|revel|determin|orden|"
+    action = re.search(r"\b(?:aprov|rejeit|decid|anunci|revel|determin|orden|admit|autoriz|"
                        r"conden|proib|criou|cria|fecha|fechou|reduz|aument|"
                        r"morre|faleceu|afirm|disse|diz|explic|alert|prev[eê]|"
                        r"lanc[cç]|apresent|vota|eleit|demit|renunci|assina|"
@@ -85,6 +96,7 @@ def needs_quality_refresh(post):
     return (len(options) != 5 or len(post.get("external_suggestions") or []) != 3
             or any(not isinstance(option, dict) or not specific_headline(option.get("title"))
                    or any(has_relative_time(option.get(key)) for key in ("title", "summary", "caption", "overlay_description"))
+                   or any(has_incomplete_copy(option.get(key)) for key in ("summary", "caption", "overlay_description"))
                    or not is_valid_article_url(option.get("article_url"))
                    or (not headline_summary_share_subject(option.get("title"), option.get("summary"))
                        and option.get("headline_fact_alignment_verified") is not True)

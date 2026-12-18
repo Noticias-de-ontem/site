@@ -11,7 +11,8 @@ class SourceDraftRecoveryTests(unittest.TestCase):
         item = dict(_source_headline=title, _source_context=title + ". A medida altera regras do ensino público.",
                     title=title, category="EDUCAÇÃO", relevance={"level": 2},
                     year="2020", article_url="https://example.org/article")
-        with patch.object(p, "_draft_selected_once", return_value=[]):
+        audit = [{"idx": 0, "verdict": "accept", "source_match": True, "copy_supported": True, "reason": "Supported."}]
+        with patch.object(p, "_draft_selected_once", return_value=[]), patch.object(p, "decisions", return_value=audit):
             recovered = p._draft_selected([item], "pt", date(2026, 12, 17))
         self.assertEqual(len(recovered), 1)
         self.assertEqual(recovered[0]["title"], title)
@@ -21,6 +22,30 @@ class SourceDraftRecoveryTests(unittest.TestCase):
     def test_incomplete_source_is_not_recovered(self):
         item = dict(_source_headline="Parlamento aprova...", _source_context="Sem evidência suficiente.")
         self.assertIsNone(p._source_excerpt_draft(item, "pt", date(2026, 12, 17)))
+
+    def test_rejected_fallback_does_not_bypass_audit(self):
+        title = "Parlamento aprova reforma do ensino público"
+        item = dict(_source_headline=title, _source_context=title + ". A medida altera regras do ensino público.",
+                    title=title, category="EDUCAÇÃO", relevance={"level": 2},
+                    year="2020", article_url="https://example.org/article")
+        audit = [{"idx": 0, "verdict": "reject", "source_match": False, "copy_supported": False, "reason": "Unsupported."}]
+        with patch.object(p, "_draft_selected_once", return_value=[]), patch.object(p, "decisions", return_value=audit):
+            self.assertEqual(p._draft_selected([item], "pt", date(2026, 12, 17)), [])
+
+    def test_unavailable_audit_discards_fallback(self):
+        title = "Parlamento aprova reforma do ensino público"
+        item = dict(_source_headline=title, _source_context=title + ". A medida altera regras do ensino público.",
+                    title=title, category="EDUCAÇÃO", relevance={"level": 2},
+                    year="2020", article_url="https://example.org/article")
+        with patch.object(p, "_draft_selected_once", return_value=[]), patch.object(
+                p, "decisions", side_effect=RuntimeError("headline_audit: serviço de IA indisponível")):
+            self.assertEqual(p._draft_selected([item], "pt", date(2026, 12, 17)), [])
+
+    def test_quoted_and_unsupported_number_sources_are_not_recovered(self):
+        for title in ('“Parlamento aprova reforma do ensino público”',
+                      "Parlamento aprova reforma do ensino público em 2021"):
+            item = dict(_source_headline=title, _source_context="Parlamento aprova reforma do ensino público.")
+            self.assertIsNone(p._source_excerpt_draft(item, "pt", date(2026, 12, 17)))
 
 
 if __name__ == "__main__":

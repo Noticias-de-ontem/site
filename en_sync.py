@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from nvidia_client import NvidiaKeyPool, load_nvidia_api_keys
+from editorial_backgrounds import add_image_credit
 from social_networks import (
     normalize_networks,
     social_link_cta,
@@ -410,6 +411,8 @@ def sync_approved_pt_to_en(
             platform="facebook",
             lang="pt",
         )
+        for field in ("caption_instagram", "caption_facebook"):
+            pt_opt[field] = add_image_credit(pt_opt[field], pt_opt.get("image_credit"), "pt")
         pt_opt["caption"] = pt_opt["caption_instagram"]
 
         # Garantir tradução EN completa
@@ -452,6 +455,8 @@ def sync_approved_pt_to_en(
         )
         caption_ig_en = format_platform_caption(narrative_en, pt_year, en_category, platform="instagram", lang="en")
         caption_fb_en = format_platform_caption(narrative_en, pt_year, en_category, platform="facebook", lang="en")
+        caption_ig_en = add_image_credit(caption_ig_en, pt_opt.get("image_credit"), "en")
+        caption_fb_en = add_image_credit(caption_fb_en, pt_opt.get("image_credit"), "en")
 
         highlight_en = _pick_en_highlight(
             title_en,
@@ -573,6 +578,7 @@ def sync_approved_pt_to_en(
             "source_profile": str(pt_opt.get("source_profile") or pt_entry.get("source_profile") or ""),
             "source_platform": str(pt_opt.get("source_platform") or ""),
             "image_url": en_image_url,
+            "image_credit": dict(pt_opt.get("image_credit") or {}),
             "image_delete_url": "",
             "local_image_path": en_local_image_path,
             "background_source_url": background_source,

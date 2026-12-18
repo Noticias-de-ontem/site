@@ -298,3 +298,17 @@ As opções novas conservam, quando disponível, um vetor E5 quantizado e identi
 pela versão do modelo. O treino semanal reutiliza esse vetor sem exigir acesso
 ao computador local. A ausência do vetor permite continuar com os sinais textuais.
 O modelo só influencia a seleção depois de existirem decisões humanas confirmadas.
+
+## Fotografias e texto das capas
+
+O gerador tenta primeiro a fotografia da notícia arquivada. Quando a pesquisa
+externa não encontra uma imagem, pode usar uma fotografia temática da biblioteca
+`assets/editorial_backgrounds`. A legenda identifica-a como ilustrativa e inclui
+o autor, a licença e a ligação à fonte. O catálogo guarda as condições de uso e
+os termos que permitem selecionar cada fotografia. Sem correspondência, é criada
+uma ilustração temática identificada na legenda.
+
+As descrições visuais das capas são limitadas a 110 caracteres. O renderizador
+preserva o texto completo ou omite a descrição visual quando esta não cabe.
+As verificações de publicação rejeitam texto incompleto ou referências temporais
+relativas.

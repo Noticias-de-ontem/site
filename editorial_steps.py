@@ -379,7 +379,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     print(f"[{stage}] {cause.kind}, a dividir o lote.")
                     continue
                 if (defer_provider_failure and isinstance(cause, ProviderFailure)
-                        and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota",
+                        and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota", "no_available_provider",
                                            "budget_exhausted", "model_unavailable"}):
                     print(f"[{stage}] Fornecedor indisponível, a preservar decisões já validadas.")
                     if runtime_enabled:

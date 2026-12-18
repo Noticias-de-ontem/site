@@ -9,6 +9,8 @@ from scripts.select_editorial_day import select_context_day
 
 def edition():
     option = {"title": "Decisão pública com impacto no país", "summary": "A decisão pública afeta o país.",
+              "overlay_description": "A decisão pública afeta o país.",
+              "caption": "A decisão pública afeta o país.",
               "article_url": "https://example.org/noticia",
               "audience_scope": "portugal",
               "audience_interest_score": 80, "editorial_tier": "high",

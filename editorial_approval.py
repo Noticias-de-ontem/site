@@ -9,7 +9,8 @@ from zoneinfo import ZoneInfo
 
 from scripts.summarize_shadow_approval import summarize
 from editorial_calendar import is_calendar_edition
-from editorial_copy_rules import reviewed_interest_tier
+from editorial_copy_rules import (has_incomplete_copy, has_relative_time,
+                                 reviewed_interest_tier, specific_headline)
 
 
 PUBLICATION_REVALIDATION_VERSION = "publication-revalidation-v1"
@@ -100,6 +101,11 @@ def publication_revalidation_status(option, edition, *, now=None, checked_at=Non
         return False, "headline is incomplete"
     if not option.get("summary") or not option.get("caption"):
         return False, "copy is incomplete"
+    if (not specific_headline(title) or has_incomplete_copy(title)
+            or any(has_incomplete_copy(option.get(key)) or has_relative_time(option.get(key))
+                   for key in ("summary", "caption"))
+            or has_relative_time(title)):
+        return False, "copy is incomplete or lacks a historical context"
     if not option.get("image_url") or not option.get("background_source_url"):
         return False, "image attribution is incomplete"
 

@@ -39,6 +39,16 @@ def make_option(day="2022-12-15", title="Parlamento aprova medida relevante"):
 
 
 class PublicationRevalidationTests(unittest.TestCase):
+    def test_incomplete_or_relative_copy_cannot_be_published(self):
+        edition = date(2026, 12, 15)
+        for field, value in (("summary", "A medida foi aprovada com"),
+                             ("caption", "A decisão foi \"aprovada."),
+                             ("title", "Parlamento aprova medida hoje")):
+            option = make_option()
+            option[field] = value
+            self.assertEqual(publication_revalidation_status(option, edition),
+                             (False, "copy is incomplete or lacks a historical context"))
+
     def test_publisher_runs_independent_reviewer_for_a_prepared_reserve(self):
         from publisher import get_approved_post
 

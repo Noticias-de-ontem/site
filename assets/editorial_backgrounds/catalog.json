@@ -1,0 +1,101 @@
+[
+  {
+    "author": "Markus Spiske from Forchheim, Bavaria Upper Franconia",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:EURO_Cash_Money_Banknote_(49643807026).jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "euros.jpg",
+    "match": "\\b(?:seguranca social|salarios?|pensoes|social security|wages|pensions)\\b",
+    "description": "notas de euro",
+    "description_en": "euro banknotes"
+  },
+  {
+    "author": "Stewart Butterfield",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bookshelf.jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "books.jpg",
+    "match": "\\b(?:livrarias?|livros?|bibliotecas?|bookshops?|books?|libraries)\\b",
+    "description": "uma estante de livros",
+    "description_en": "a bookshelf"
+  },
+  {
+    "author": "Sharon Hahn Darlin",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Universidade_de_Lisboa,_Lisbon,_Portugal_(51367351783).jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "lisbon-university.jpg",
+    "match": "\\buniversidade de lisboa\\b",
+    "description": "Universidade de Lisboa",
+    "description_en": "University of Lisbon"
+  },
+  {
+    "author": "Peretz Partensky from San Francisco, USA",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Gas_pipeline_crossing.jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "pipeline.jpg",
+    "match": "\\b(?:gasodutos?|gasoductos?|gas pipelines?)\\b",
+    "description": "um gasoduto",
+    "description_en": "a gas pipeline"
+  },
+  {
+    "author": "acediscovery",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:European_Central_Bank_building,_Frankfurt.jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "ecb.jpg",
+    "match": "\\b(?:bce|banco central europeu|ecb|european central bank)\\b",
+    "description": "a sede do Banco Central Europeu",
+    "description_en": "the European Central Bank building"
+  },
+  {
+    "author": "André  Marques from Madrid",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:UTE_2240_(3391429981).jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "train.jpg",
+    "match": "\\b(?:comboios?|carruagens?|trains?|railways?)\\b",
+    "description": "uma automotora da série UTE 2240",
+    "description_en": "a UTE 2240 train"
+  },
+  {
+    "author": "Jorge Andrade",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Mitsubishi_Carisma_-_PSP.jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "psp.jpg",
+    "match": "\\b(?:psp|policia de seguranca publica)\\b",
+    "description": "uma viatura da PSP",
+    "description_en": "a PSP police vehicle"
+  },
+  {
+    "author": "David Stanley from Nanaimo, Canada",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Oil_Storage_Tanks_(25522813684).jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "fuel-storage.jpg",
+    "match": "\\b(?:armazenagem de (?:gasoleo|combustiveis)|depositos de combustivel|oil storage)\\b",
+    "description": "depósitos de combustível em Sisimiut, na Gronelândia",
+    "description_en": "fuel storage tanks in Sisimiut, Greenland"
+  },
+  {
+    "author": "Ruipmartins",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Rua_do_Di%C3%A1rio_de_Not%C3%ADcias_(Lisboa).jpg",
+    "changes": "Recorte e composição gráfica",
+    "file": "lisbon-street.jpg",
+    "match": "\\brua do diario de noticias\\b",
+    "description": "a Rua do Diário de Notícias, em Lisboa",
+    "description_en": "Rua do Diário de Notícias in Lisbon"
+  }
+]

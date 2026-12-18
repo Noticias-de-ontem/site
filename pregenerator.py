@@ -19,7 +19,7 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
-from editorial_copy_rules import (has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
+from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
                                   reviewed_interest_tier, specific_headline)
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
@@ -1870,7 +1870,7 @@ a source headline that foregrounds a different detail from the selected fact.
 Use normal Portuguese sentence capitalization and the complete names or relevant offices supported
 by the source. Reject copy when the actor or action cannot be identified reliably.
 For each idx return title (complete independent headline, prefer concise wording, maximum {MAX_EDITORIAL_TITLE_LENGTH} characters),
-highlight_text (0–3 words from title), overlay_description (one short factual sentence), caption
+highlight_text (0–3 words from title), overlay_description (one complete factual sentence, at most 110 characters), caption
 (one complete paragraph without hashtags or CTA), summary (one factual sentence, no editorial commentary),
 image_theme (2–5 words), layout_preference (template_1, template_2, template_3 or template_4),
 breaking_candidate (boolean), conditional_trigger (always empty; contextual history is supplied separately),
@@ -1926,6 +1926,10 @@ with the concrete development. Reject the item if the evidence cannot support a 
         if any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
                or has_relative_time(draft[k]) for k in fields):
             failures.append("texto truncado ou referência temporal")
+        if any(has_incomplete_copy(draft[k]) for k in ("summary", "overlay_description", "caption")):
+            failures.append("frase incompleta")
+        if len(draft["overlay_description"]) > 110:
+            failures.append("descrição visual demasiado longa")
         supported, reason = _source_supports_generated_headline(draft)
         if not supported:
             failures.append(reason)
@@ -1971,6 +1975,8 @@ def _source_excerpt_draft(option, lang, edition):
     """Recover a faithful draft from the verified source after writing fails."""
     title = normalize_text(option.get("_source_headline", ""))
     excerpt = normalize_text(option.get("_source_context", ""))
+    if re.search(r'[“”"]', title):
+        return None
     if not _is_valid_option_title(title) or not excerpt or _WEEKDAY_RE.search(title):
         return None
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])", excerpt)
@@ -1980,7 +1986,14 @@ def _source_excerpt_draft(option, lang, edition):
                 or _WEEKDAY_RE.search(sentence) or has_relative_time(sentence)
                 or re.search(r'[“”"]', sentence) or not headline_summary_share_subject(title, sentence)):
             continue
-        draft = dict(option, title=title, summary=sentence, overlay_description=sentence,
+        if has_incomplete_copy(sentence):
+            continue
+        def numbers(value):
+            return set(re.findall(r"\d+(?:[.,]\d+)?%?", value))
+        if not numbers(title).issubset(numbers(excerpt)):
+            continue
+        overlay = sentence if len(sentence) <= 110 else title
+        draft = dict(option, title=title, summary=sentence, overlay_description=overlay,
                      caption=sentence, image_theme=title, highlight_text="", layout_preference="template_1",
                      conditional_trigger="", breaking_candidate=False)
         draft = _use_documented_office_in_headline(draft)
@@ -2014,12 +2027,39 @@ def _draft_selected(options, lang, date):
         repaired = [] if provider_unavailable else _draft_selected_once(failed, lang, date, repair=True)
         valid.extend(repaired)
         repaired_urls = {item["article_url"] for item in repaired}
+        fallback = []
         for option in failed:
             if option["article_url"] in repaired_urls:
                 continue
             grounded = _source_excerpt_draft(option, lang, date)
             if grounded:
-                valid.append(grounded)
+                fallback.append(grounded)
+        if fallback:
+            # Source excerpts may describe a different detail than their headline.
+            prompt = """Independently verify every proposed post against the supplied source.
+Check that headline, summary, overlay and caption describe the same specific fact.
+Verify actor, action, status, scope, dates, numbers and attribution. Reject claims
+that are unsupported by the excerpt or incomplete. Return idx, verdict (accept or
+reject), source_match (boolean), copy_supported (boolean) and reason."""
+            evidence = [dict(source=o["source_headline"], excerpt=o["editorial_source_excerpt"],
+                             copy={k: o[k] for k in ("title", "summary", "overlay_description", "caption")},
+                             _analysis_model=o.get("editorial_analysis_model", "")) for o in fallback]
+            def valid_audit(row):
+                return (row.get("verdict") in {"accept", "reject"} and _has_text(row, "reason")
+                        and type(row.get("source_match")) is bool and type(row.get("copy_supported")) is bool)
+            try:
+                checks = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 4,
+                                   independent=True, allow_unresolved=True, defer_provider_failure=True)
+            except RuntimeError as exc:
+                if "serviço de IA indisponível" not in str(exc):
+                    raise
+                print("[headline_audit] Fornecedor indisponível. Os rascunhos sem validação ficam por recuperar.")
+                checks = []
+            for check in checks:
+                if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
+                    draft = fallback[check["idx"]]
+                    draft["headline_fact_alignment_verified"] = True
+                    valid.append(draft)
     return valid
 
 def _edition_profile(current_date, lang):
@@ -3769,6 +3809,11 @@ def prepare_options_for_review(
             if isinstance(render_details, dict):
                 background_src = photo_url or render_details.get("background_source_url", "")
                 background_local = render_details.get("background_local_path", "")
+            credit = render_details.get("background_credit", {}) if isinstance(render_details, dict) else {}
+            if credit:
+                option["image_credit"] = credit
+            else:
+                option.pop("image_credit", None)
             if background_local and os.path.isabs(background_local):
                 try:
                     relative = os.path.relpath(background_local, os.getcwd())
@@ -3794,6 +3839,9 @@ def prepare_options_for_review(
         cat = option.get("category", "")
         option["caption_instagram"] = format_standard_caption(option.get("caption", ""), year, cat, platform="instagram", lang=lang)
         option["caption_facebook"] = format_standard_caption(option.get("caption", ""), year, cat, platform="facebook", lang=lang)
+        from editorial_backgrounds import add_image_credit
+        for field in ("caption_instagram", "caption_facebook"):
+            option[field] = add_image_credit(option[field], option.get("image_credit"), lang)
         if option.get("background_source_url", "").startswith("generated:"):
             label = "Imagem ilustrativa." if lang == "pt" else "Illustration."
             for field in ("caption_instagram", "caption_facebook"):
