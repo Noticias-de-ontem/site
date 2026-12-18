@@ -1,3 +1,5 @@
+import { githubToken } from "./github-auth.mjs";
+
 const workflowUrl = "https://api.github.com/repos/Noticias-de-ontem/site/actions/workflows/pregenerate_daily.yml/dispatches";
 
 const schedules = new Map([
@@ -26,7 +28,7 @@ export async function dispatch(cron, token, fetcher = fetch) {
 
 export default {
   async scheduled(controller, env) {
-    await dispatch(controller.cron, env.GITHUB_ACTIONS_TOKEN);
+    await dispatch(controller.cron, await githubToken(env));
   },
   async fetch() {
     return new Response("Not found", { status: 404 });

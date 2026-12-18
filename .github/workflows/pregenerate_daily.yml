@@ -47,12 +47,25 @@ on:
         required: false
         default: false
         type: boolean
+      scheduler_probe:
+        description: Verificar o acesso do agendador sem gerar uma edição
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
-  group: ${{ inputs.scheduler_setup && format('editorial-scheduler-setup-{0}', github.ref) || inputs.model_smoke && format('editorial-model-smoke-{0}', github.ref) || inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-daily-{0}', github.ref) }}
+  group: ${{ inputs.scheduler_setup && format('editorial-scheduler-setup-{0}', github.ref) || inputs.scheduler_probe && format('editorial-scheduler-probe-{0}', github.ref) || inputs.model_smoke && format('editorial-model-smoke-{0}', github.ref) || inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-daily-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
+  scheduler-probe:
+    if: github.event_name == 'workflow_dispatch' && inputs.scheduler_probe && github.ref_name == 'teste'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: echo 'Agendador autorizado para a branch teste.'
+
   scheduler-setup:
     if: github.event_name == 'workflow_dispatch' && inputs.scheduler_setup && github.ref_name == 'teste'
     runs-on: ubuntu-latest
@@ -70,6 +83,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SCHEDULER_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_DISPATCH_TOKEN: ${{ secrets.EDITORIAL_DISPATCH_TOKEN }}
+          GITHUB_APP_CLIENT_ID: ${{ secrets.EDITORIAL_GITHUB_APP_CLIENT_ID }}
+          GITHUB_APP_INSTALLATION_ID: ${{ secrets.EDITORIAL_GITHUB_APP_INSTALLATION_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.EDITORIAL_GITHUB_APP_PRIVATE_KEY }}
         run: node tools/editorial-test-scheduler/deploy.mjs
 
   model-smoke:
@@ -116,7 +132,7 @@ jobs:
 
   pregenerate:
     # Scheduled events run on the default branch; test branch runs are manual.
-    if: (github.event_name != 'workflow_dispatch' || (inputs.cpu_smoke != true && inputs.model_smoke != true && inputs.scheduler_setup != true)) && ((github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main'))
+    if: (github.event_name != 'workflow_dispatch' || (inputs.cpu_smoke != true && inputs.model_smoke != true && inputs.scheduler_setup != true && inputs.scheduler_probe != true)) && ((github.event_name == 'schedule' && github.ref_name == 'main') || (github.event_name != 'schedule' && github.ref_name == 'teste') || (inputs.recovery_only && github.ref_name == 'main'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

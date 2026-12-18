@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
+import { createPrivateKey } from "node:crypto";
 import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { githubToken } from "./github-auth.mjs";
 
 const workflow = "https://api.github.com/repos/Noticias-de-ontem/site/actions/workflows/pregenerate_daily.yml/dispatches";
 const workerName = "noticias-editorial-test-scheduler";
@@ -10,7 +12,7 @@ const expectedCrons = ["15 7 * * *", "10 8,13,19 * * *", "10 5,11 * * *"];
 
 export async function verifyDispatch(token, fetcher = fetch) {
   if (!token) throw new Error("Missing EDITORIAL_DISPATCH_TOKEN");
-  // This dispatch only tests models and never changes the review queue.
+  // This dispatch validates access without using model quotas or changing the queue.
   const response = await fetcher(workflow, {
     method: "POST",
     redirect: "error",
@@ -21,7 +23,7 @@ export async function verifyDispatch(token, fetcher = fetch) {
       "User-Agent": "noticias-editorial-test-scheduler",
       "X-GitHub-Api-Version": "2026-03-10",
     },
-    body: JSON.stringify({ ref: "teste", inputs: { model_smoke: true } }),
+    body: JSON.stringify({ ref: "teste", inputs: { scheduler_probe: true } }),
   });
   if (!response.ok) throw new Error(`GitHub dispatch validation failed (${response.status})`);
 }
@@ -50,17 +52,27 @@ async function probe() {
 
 async function main() {
   const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: cfToken,
-    CLOUDFLARE_FREE_ONLY: free, EDITORIAL_DISPATCH_TOKEN: dispatchToken } = process.env;
-  if (free !== "1" || !account || !cfToken || !dispatchToken) {
+    CLOUDFLARE_FREE_ONLY: free } = process.env;
+  if (free !== "1" || !account || !cfToken) {
     throw new Error("Free-plan confirmation and both deployment credentials are required");
   }
+  const app = [process.env.GITHUB_APP_CLIENT_ID, process.env.GITHUB_APP_INSTALLATION_ID,
+    process.env.GITHUB_APP_PRIVATE_KEY];
+  const secrets = app.some(Boolean) ? {
+    GITHUB_APP_CLIENT_ID: app[0], GITHUB_APP_INSTALLATION_ID: app[1],
+    GITHUB_APP_PRIVATE_KEY: app[2] && createPrivateKey(app[2]).export({ type: "pkcs8", format: "pem" }).toString(),
+  } : { GITHUB_ACTIONS_TOKEN: process.env.EDITORIAL_DISPATCH_TOKEN };
+  const dispatchToken = await githubToken(secrets);
   await verifyDispatch(dispatchToken);
   const directory = mkdtempSync(join(tmpdir(), "editorial-scheduler-"));
   const secretFile = join(directory, "secrets.json");
   try {
-    writeFileSync(secretFile, JSON.stringify({ GITHUB_ACTIONS_TOKEN: dispatchToken }), { mode: 0o600 });
+    writeFileSync(secretFile, JSON.stringify(secrets), { mode: 0o600 });
     const env = { ...process.env };
     delete env.EDITORIAL_DISPATCH_TOKEN;
+    delete env.GITHUB_APP_PRIVATE_KEY;
+    delete env.GITHUB_APP_CLIENT_ID;
+    delete env.GITHUB_APP_INSTALLATION_ID;
     const config = fileURLToPath(new URL("./wrangler.jsonc", import.meta.url));
     const command = spawnSync("npx", ["--yes", "wrangler@4.176.0", "deploy", "--config", config,
       "--secrets-file", secretFile], { env, stdio: "inherit", shell: false });

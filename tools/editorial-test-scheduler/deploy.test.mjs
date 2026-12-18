@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { verifyDispatch, verifySchedules } from "./deploy.mjs";
 
-test("dispatch validation only requests a read-only model smoke test on teste", async () => {
+test("dispatch validation only requests a no-op probe on teste", async () => {
   await verifyDispatch("test-token", async (url, request) => {
     assert.match(url, /\/Noticias-de-ontem\/site\/actions\/workflows\/pregenerate_daily\.yml\/dispatches$/);
     assert.equal(request.headers.Authorization, "Bearer test-token");
-    assert.deepEqual(JSON.parse(request.body), { ref: "teste", inputs: { model_smoke: true } });
+    assert.deepEqual(JSON.parse(request.body), { ref: "teste", inputs: { scheduler_probe: true } });
     return { ok: true };
   });
   await assert.rejects(verifyDispatch(""), /Missing/);

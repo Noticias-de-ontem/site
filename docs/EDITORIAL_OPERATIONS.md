@@ -123,10 +123,19 @@ O Worker não expõe uma página pública.
 
 Para o ativar no plano gratuito, configurar estes segredos no repositório.
 
-- `EDITORIAL_DISPATCH_TOKEN` deve ser um token de granularidade fina do GitHub,
-  limitado a `Noticias-de-ontem/site`, com permissão **Actions** de leitura e escrita.
-  O token deve ser criado pela conta proprietária do repositório. O GitHub limita
-  a escrita de tokens de granularidade fina em repositórios de outros utilizadores.
+- Recomenda-se uma GitHub App instalada apenas em `Noticias-de-ontem/site`, com
+  permissão **Actions** de leitura e escrita. Guardar o identificador de cliente,
+  o identificador da instalação e a chave privada nos segredos
+  `EDITORIAL_GITHUB_APP_CLIENT_ID`, `EDITORIAL_GITHUB_APP_INSTALLATION_ID` e
+  `EDITORIAL_GITHUB_APP_PRIVATE_KEY`. O Worker emite um token de instalação
+  temporário para cada execução, limitado ao repositório e à permissão Actions.
+  Criar a App em **Settings → Developer settings → GitHub Apps**, desativar o
+  webhook, gerar a chave privada e instalar a App apenas neste repositório.
+  A chave privada pode ser colada com as quebras de linha originais.
+- Em alternativa, `EDITORIAL_DISPATCH_TOKEN` aceita um token de granularidade
+  fina da conta proprietária, limitado a este repositório e com Actions de escrita.
+  O GitHub limita a escrita de tokens de granularidade fina em repositórios de
+  outros utilizadores.
 - `CLOUDFLARE_SCHEDULER_API_TOKEN` deve ter permissão de administração de Workers
   ao nível do produto na conta pretendida para criar o Worker. Pode ser omitido se o segredo
   `CLOUDFLARE_API_TOKEN` já tiver essa permissão.
