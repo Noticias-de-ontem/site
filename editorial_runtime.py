@@ -557,6 +557,11 @@ class EditorialRuntime:
 _runtime = None
 
 
+def active_runtime():
+    """Return the active edition runtime so nested calls share its budget."""
+    return _runtime
+
+
 def get_runtime(day):
     global _runtime
     expected = Path("temp_pregen/editorial_runtime").resolve() / (str(day) + ".json")

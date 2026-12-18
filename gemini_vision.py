@@ -286,7 +286,7 @@ def _photo_cache_key(source, news_title="", *, legacy=False):
 
 def _cloudflare_analysis(source, news_title):
     """Use the free Cloudflare vision model within the shared editorial budget."""
-    from editorial_runtime import EditorialRuntime, ProviderFailure, cloudflare_enabled, get_runtime
+    from editorial_runtime import EditorialRuntime, ProviderFailure, active_runtime, cloudflare_enabled, get_runtime
 
     if not cloudflare_enabled():
         return None
@@ -297,8 +297,9 @@ def _cloudflare_analysis(source, news_title):
             return EditorialRuntime._send(provider, model, prompt, pool, stage="vision", image_data=image_data)
         day = datetime.now(timezone.utc).date().isoformat()
         # A 512px image needs a separate conservative input allowance.
-        text = get_runtime(day).request("vision", _prompt(news_title), None, send, only_provider="cloudflare",
-                                        extra_input_tokens=4096, retry_transient=False)
+        runtime = active_runtime() or get_runtime(day)
+        text = runtime.request("vision", _prompt(news_title), None, send, only_provider="cloudflare",
+                               extra_input_tokens=4096, retry_transient=False)
         return normalize_analysis(_extract_json(text))
     except (ProviderFailure, OSError, ValueError):
         return None
@@ -306,7 +307,7 @@ def _cloudflare_analysis(source, news_title):
 
 def _budgeted_gemini_analysis(inline, news_title, key):
     """Use the shared daily quotas when building the site in automation."""
-    from editorial_runtime import ProviderFailure, failure_kind, get_runtime
+    from editorial_runtime import ProviderFailure, active_runtime, failure_kind, get_runtime
 
     used = []
 
@@ -326,8 +327,9 @@ def _budgeted_gemini_analysis(inline, news_title, key):
 
     try:
         day = datetime.now(timezone.utc).date().isoformat()
-        text = get_runtime(day).request("vision", _prompt(news_title), None, send,
-                                        only_provider="gemini", retry_transient=False)
+        runtime = active_runtime() or get_runtime(day)
+        text = runtime.request("vision", _prompt(news_title), None, send,
+                               only_provider="gemini", retry_transient=False)
         analysis = normalize_analysis(_extract_json(text))
         return (analysis, used[-1]) if analysis and used else (None, None)
     except ProviderFailure:

@@ -81,11 +81,26 @@ def test_budgeted_vision_uses_shared_runtime_and_records_model(monkeypatch):
             assert stage == "vision" and options["only_provider"] == "gemini"
             return send("gemini", "gemma-test", prompt, pool)
 
+    monkeypatch.setattr(editorial_runtime, "active_runtime", lambda: None)
     monkeypatch.setattr(editorial_runtime, "get_runtime", lambda day: Runner())
     monkeypatch.setattr(gemini_vision, "_call_model", lambda *args: json.dumps({
         "banner_focus": [0.5, 0.5], "cover_focus": [0.4, 0.4], "subject": "photo"}))
     analysis, model = gemini_vision._budgeted_gemini_analysis({}, "title", "key")
     assert analysis["subject"] == "photo" and model == "gemma-test"
+
+
+def test_nested_vision_reuses_active_edition_budget(monkeypatch):
+    class Runner:
+        def request(self, stage, prompt, pool, send, **options):
+            assert stage == "vision" and options["only_provider"] == "cloudflare"
+            return json.dumps({"banner_focus": [0.5, 0.5], "cover_focus": [0.4, 0.4],
+                               "relevant": True})
+
+    monkeypatch.setattr(editorial_runtime, "active_runtime", lambda: Runner())
+    monkeypatch.setattr(editorial_runtime, "get_runtime", lambda *_: (_ for _ in ()).throw(AssertionError()))
+    monkeypatch.setattr(gemini_vision, "_prepare_inline_data", lambda *a, **k: ({"inline_data": {"data": "x"}}, None))
+    monkeypatch.setattr(editorial_runtime, "cloudflare_enabled", lambda: True)
+    assert gemini_vision._cloudflare_analysis("photo", "title")["relevant"] is True
 
 
 def test_budgeted_vision_classifies_daily_quota(monkeypatch):
@@ -97,6 +112,7 @@ def test_budgeted_vision_classifies_daily_quota(monkeypatch):
         body = io.BytesIO(b'{"error":{"details":[{"violations":[{"quotaId":"RequestsPerDay"}]}]}}')
         raise urllib.error.HTTPError("https://example.org", 429, "quota", {}, body)
 
+    monkeypatch.setattr(editorial_runtime, "active_runtime", lambda: None)
     monkeypatch.setattr(editorial_runtime, "get_runtime", lambda day: Runner())
     monkeypatch.setattr(gemini_vision, "_call_model", fail)
     assert gemini_vision._budgeted_gemini_analysis({}, "title", "key") == (None, None)
