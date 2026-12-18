@@ -5,7 +5,7 @@ import worker, { dispatch } from "./worker.mjs";
 test("dispatches only the configured workflow on teste", async () => {
   for (const [cron, inputs] of [
     ["15 7 * * *", {}],
-    ["10 8,13,19 * * *", { recovery_only: "true" }],
+    ["10 0,8,13,19 * * *", { recovery_only: "true" }],
     ["10 5,11 * * *", { refresh_context: "true" }],
   ]) {
     await dispatch(cron, "test-token", async (url, request) => {

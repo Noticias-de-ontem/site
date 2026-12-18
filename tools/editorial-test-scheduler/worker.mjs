@@ -4,7 +4,7 @@ const workflowUrl = "https://api.github.com/repos/Noticias-de-ontem/site/actions
 
 const schedules = new Map([
   ["15 7 * * *", {}],
-  ["10 8,13,19 * * *", { recovery_only: "true" }],
+  ["10 0,8,13,19 * * *", { recovery_only: "true" }],
   ["10 5,11 * * *", { refresh_context: "true" }],
 ]);
 
