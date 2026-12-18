@@ -4,12 +4,12 @@
   "status": "recovery_pending",
   "stage": "proofread",
   "started_on": "2026-12-18",
-  "started_at": "2026-12-18T10:13:22+00:00",
+  "started_at": "2026-12-18T12:38:37+00:00",
   "regenerate_pending": true,
   "attempt": 1,
   "error": "temporary",
-  "retry_seconds": 23.238479614257812,
-  "retry_after": "2026-12-18T12:24:01.350421+00:00",
-  "requests": 175,
-  "cpu_requests": 40
+  "retry_seconds": 5.103922367095947,
+  "retry_after": "2026-12-18T12:59:32.548831+00:00",
+  "requests": 191,
+  "cpu_requests": 42
 }
