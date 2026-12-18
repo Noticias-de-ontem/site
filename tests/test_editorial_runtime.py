@@ -7,7 +7,8 @@ import pytest
 import editorial_runtime as runtime
 from editorial_approval import eligible_option
 from pregenerator import _safe_lower_interest, shadow_recommendation
-from scripts.select_editorial_day import select, select_scheduled, release_budget_retries, scheduled_start
+from scripts.select_editorial_day import (select, select_scheduled, release_budget_retries,
+                                          scheduled_start, recover_interrupted_runs)
 from scripts.generate_editorial_day import retry_after
 
 
@@ -736,6 +737,54 @@ def test_scheduled_generation_starts_tomorrow_and_skips_today_recovery():
     assert scheduled_start(today) == date(2026, 12, 19)
     assert select_scheduled([], {today: state}, scheduled_start(today)) == date(2026, 12, 19)
     assert select_scheduled([], {today: state}, scheduled_start(today), recovery_only=True) is None
+
+
+def test_interrupted_run_gets_a_stable_retry_time_and_preserves_regeneration():
+    now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+    day = date(2026, 12, 18)
+    state = {"status": "in_progress", "regenerate_pending": True,
+             "started_at": "2026-12-18T10:00:00+00:00"}
+    states = {day: state}
+    assert recover_interrupted_runs(states, now) == (day,)
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "interrupted"
+    assert state["regenerate_pending"] is True
+    assert state["retry_after"] == "2026-12-18T10:15:00+00:00"
+    retry_after = state["retry_after"]
+    recover_interrupted_runs(states, now + timedelta(hours=1))
+    assert state["retry_after"] == retry_after
+
+
+def test_interrupted_run_obeys_cooldown_and_recovery_only_mode():
+    today = date(2026, 12, 18)
+    state = {"status": "in_progress", "started_at": "2099-12-18T11:55:00+00:00"}
+    states = {today: state}
+    assert select_scheduled([], states, today, recovery_only=True,
+                            recovery_today=today) is None
+    assert state["status"] == "recovery_pending"
+    state["retry_after"] = "2020-01-01T00:00:00+00:00"
+    assert select_scheduled([], states, today, recovery_only=True,
+                            recovery_today=today) == today
+
+
+def test_interrupted_run_can_resume_today_but_past_runs_do_not_cross_date_boundary():
+    today = date(2026, 12, 18)
+    same_day = {"status": "in_progress", "started_on": "2026-12-18",
+                "started_at": "2020-01-01T00:00:00+00:00"}
+    assert select_scheduled([], {today: same_day}, today,
+                            recovery_only=True, recovery_today=today) == today
+    past = {"status": "in_progress", "started_on": "2026-12-17",
+            "started_at": "2020-01-01T00:00:00+00:00"}
+    assert select_scheduled([], {date(2026, 12, 17): past}, today,
+                            recovery_only=True, recovery_today=today) is None
+
+
+def test_ready_state_is_not_reclassified_as_interrupted():
+    day = date(2026, 12, 18)
+    state = {"status": "ready", "started_at": "2026-12-18T10:00:00+00:00"}
+    assert recover_interrupted_runs({day: state}, datetime(2026, 12, 18, 12,
+                                                           tzinfo=timezone.utc)) == ()
+    assert state == {"status": "ready", "started_at": "2026-12-18T10:00:00+00:00"}
 
 
 def test_scheduled_recovery_can_finish_an_edition_started_before_its_date():

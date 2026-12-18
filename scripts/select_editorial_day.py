@@ -15,12 +15,85 @@ from editorial_calendar import is_calendar_edition
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
 
+def _interrupted_cooldown():
+    """Return the minimum wait before retrying an abandoned run.
+
+    A workflow can be cancelled after it writes ``in_progress`` and before its
+    ``finally`` block records ``recovery_pending``.  Keeping a short cooldown
+    avoids starting a second recovery while a cancelled runner is still being
+    released, while allowing the next scheduled run to pick up legacy state.
+    """
+    try:
+        minutes = int(os.getenv("EDITORIAL_INTERRUPTED_RETRY_COOLDOWN_MINUTES", "15"))
+    except (TypeError, ValueError):
+        minutes = 15
+    return timedelta(minutes=max(1, min(120, minutes)))
+
+
+def _aware_datetime(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _interrupted_due(day, state, now):
+    """Calculate a stable retry time for a state left at ``in_progress``.
+
+    New states have ``started_at``.  Older state files only have ``started_on``
+    and use the start of that UTC day as a conservative fallback.  The result
+    is deterministic across selector invocations, so a retry is not postponed
+    forever merely because the selector itself does not write state files.
+    """
+    existing = _aware_datetime(state.get("retry_after"))
+    if existing is not None:
+        return existing
+    started = _aware_datetime(state.get("started_at") or state.get("updated_at"))
+    if started is None:
+        try:
+            started_day = date.fromisoformat(str(state.get("started_on") or day))
+        except (TypeError, ValueError):
+            return now + _interrupted_cooldown()
+        started = datetime.combine(started_day, datetime.min.time(), tzinfo=timezone.utc)
+    return started + _interrupted_cooldown()
+
+
+def recover_interrupted_runs(states, now=None):
+    """Make abandoned ``in_progress`` records visible to the retry selector.
+
+    The mutation is intentionally in memory.  The generation workflow rewrites
+    the selected state through its normal atomic save path, while callers that
+    only inspect the queue do not unexpectedly commit files.  Existing retry
+    states and completed states are left untouched.
+    """
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    now = now.astimezone(timezone.utc)
+    recovered = []
+    for day, state in states.items():
+        if not isinstance(state, dict) or state.get("status") != "in_progress":
+            continue
+        state["status"] = "recovery_pending"
+        state.setdefault("error", "interrupted")
+        state["retry_after"] = _interrupted_due(day, state, now).isoformat()
+        state.setdefault("interrupted_at", now.isoformat())
+        recovered.append(day)
+    return tuple(recovered)
+
+
 def scheduled_start(today):
     """Prepare future editions; an explicit request can still target today."""
     return today + timedelta(days=1)
 
 
 def select(posts, states, today, recovery=False):
+    recover_interrupted_runs(states)
     end = today + timedelta(days=RESERVE_DAYS)
     if recovery:
         for day in sorted(states):
@@ -76,6 +149,9 @@ def select(posts, states, today, recovery=False):
 def select_scheduled(posts, states, today, recovery_only=False, *, recovery_today=None):
     # Finish an edition on its own date only if work began before that date.
     # Fresh editions still start tomorrow and past editions never enter the queue.
+    interrupted_today = bool(recovery_today is not None
+                             and states.get(recovery_today, {}).get("status") == "in_progress")
+    recover_interrupted_runs(states)
     recovery_start = today
     if recovery_today is not None:
         state = states.get(recovery_today, {})
@@ -83,7 +159,7 @@ def select_scheduled(posts, states, today, recovery_only=False, *, recovery_toda
             started = date.fromisoformat(state.get("started_on", ""))
         except (ValueError, TypeError):
             started = recovery_today
-        if started < recovery_today:
+        if started < recovery_today or interrupted_today:
             recovery_start = recovery_today
     recovery = select(posts, states, recovery_start, recovery=True)
     return recovery if recovery_only else recovery or select(posts, states, today)

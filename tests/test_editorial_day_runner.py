@@ -32,6 +32,7 @@ def test_incomplete_generation_keeps_queue_untouched(tmp_path, monkeypatch):
     assert state["status"] == "recovery_pending"
     assert state["error"] == "insufficient_verified_candidates"
     assert state["retry_after"]
+    assert state["started_at"].endswith("+00:00")
 
 
 def test_transient_failure_retries_in_same_run(tmp_path, monkeypatch):

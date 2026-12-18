@@ -113,8 +113,11 @@ def main():
                 and audit_day(original, day, project_root=ROOT)["complete"]):
             print(f"{day}: edição já verificada.")
             return 0
+    started_at = datetime.now(timezone.utc).replace(microsecond=0)
     state = {"date": str(day), "version": 1, "status": "in_progress", "stage": "discovery",
-             "started_on": previous.get("started_on") or datetime.now(ZoneInfo("Europe/Lisbon")).date().isoformat()}
+             "started_on": previous.get("started_on") or started_at.astimezone(
+                 ZoneInfo("Europe/Lisbon")).date().isoformat(),
+             "started_at": started_at.isoformat()}
     if regenerate_pending:
         state["regenerate_pending"] = True
     write_json(state_path, state)
