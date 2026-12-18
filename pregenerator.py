@@ -21,7 +21,7 @@ from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
 from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
                                   changes_future_to_completed, EDITORIAL_HEADLINE_MAX_CHARS, meets_relevance_floor,
-                                  reviewed_interest_tier, specific_headline)
+                                  reviewed_interest_tier, specific_headline, source_title_matches)
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, edition_date, editorial_queue, is_calendar_edition
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
@@ -73,6 +73,7 @@ def rotate_nvidia_client():
     return nvidia_pool.rotate()
 
 IMGBB_API_KEY = os.environ.get("IMGBB_API_KEY")
+_IMGBB_RETRY_AFTER = 0
 PREGENERATOR_SOURCE_MODE = os.environ.get("PREGENERATOR_SOURCE_MODE", "arquivo-first")
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PREGENERATOR_NVIDIA_MAX_CONTEXT_CHARS", "320"))
 # The value controls pages retrieved per replay wave, not the total candidate
@@ -793,7 +794,8 @@ def create_image_with_text(
 
 
 def upload_to_imgbb(filepath, lang, metadata=None):
-    if not IMGBB_API_KEY:
+    global _IMGBB_RETRY_AFTER
+    if not IMGBB_API_KEY or time.monotonic() < _IMGBB_RETRY_AFTER:
         return {}
     try:
         with open(filepath, "rb") as img_file:
@@ -804,6 +806,8 @@ def upload_to_imgbb(filepath, lang, metadata=None):
                 timeout=30,
             )
         data = res.json()
+        if not isinstance(data, dict):
+            raise ValueError("Invalid image service response")
         if data.get("success"):
             upload_data = data.get("data", {})
             image_url = upload_data.get("url", "")
@@ -817,10 +821,15 @@ def upload_to_imgbb(filepath, lang, metadata=None):
                 }
             )
             return {"url": image_url, "delete_url": delete_url}
-        print(f"[{lang}] Upload IMGBB falhou: {data}")
+        error = data.get("error")
+        message = str(error.get("message", "")) if isinstance(error, dict) else ""
+        if res.status_code == 429 or res.status_code >= 500 or "maintenance" in message.lower():
+            _IMGBB_RETRY_AFTER = time.monotonic() + 1800
+        print(f"[{lang}] Upload IMGBB indisponível (HTTP {res.status_code}); a usar a imagem local.")
         return {}
-    except Exception as e:
-        print(f"[{lang}] Excecao IMGBB: {e}")
+    except (OSError, requests.RequestException, ValueError, TypeError) as exc:
+        _IMGBB_RETRY_AFTER = time.monotonic() + 300
+        print(f"[{lang}] Upload IMGBB indisponível ({type(exc).__name__}); a usar a imagem local.")
         return {}
 
 
@@ -1893,7 +1902,8 @@ and networks. If you cannot produce faithful copy, return idx and rejected=true.
 The previous draft failed the source or copy checks. Rewrite from the supplied source and fact.
 Keep the exact actor, action, scope and status supported by the excerpt. Use the source headline
 as the anchor when a paraphrase would change the claim. Write a complete standalone headline
-with the concrete development. Reject the item if the evidence cannot support a faithful post.
+with the concrete development and retain identifying words from the source. Reject the item if
+the evidence cannot support a faithful post.
 """
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400],
                     fact=a["summary"], category=a["category"], year=a["year"],
@@ -1912,6 +1922,12 @@ with the concrete development. Reject the item if the evidence cannot support a 
         draft["conditional_trigger"] = ""
         draft["source_headline"] = option["_source_headline"]
         draft["editorial_source_excerpt"] = option["_source_context"][:1600]
+        # Review rendering normalizes the headline once more. Check that exact
+        # form before accepting the draft, using the same rule as the audit.
+        review_copy = dict(draft, title=clean_headline_text(draft.get("title", "")))
+        if source_title_matches(review_copy) is False:
+            print(f"[Redação] Título sem correspondência verificável com a fonte: {draft['title'][:70]}")
+            return None
         return {k: v for k, v in draft.items() if not k.startswith("_")}
 
     for row in rows:
@@ -1957,7 +1973,9 @@ with the concrete development. Reject the item if the evidence cannot support a 
             print(f"[Redação] Texto inválido ({', '.join(failures)}): {draft['title'][:70]}")
             print(f"[Redação] Manchete da fonte: {normalize_text(option.get('_source_headline', ''))[:160]}")
             continue
-        results.append(finish(draft, option))
+        finished = finish(draft, option)
+        if finished:
+            results.append(finished)
     if semantic_candidates:
         prompt = """Independently verify each proposed Portuguese post against its supplied source.
 Check the headline and every factual claim in the summary, overlay and caption. Verify the actor,
@@ -1980,7 +1998,9 @@ reject. Return idx, verdict (accept or reject), source_match (boolean), copy_sup
             if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
                 draft, option, _ = semantic_candidates[check["idx"]]
                 draft["headline_fact_alignment_verified"] = True
-                results.append(finish(draft, option))
+                finished = finish(draft, option)
+                if finished:
+                    results.append(finished)
     return results
 
 
@@ -2019,6 +2039,9 @@ def _source_excerpt_draft(option, lang, edition):
         draft["editorial_source_fallback"] = True
         draft["source_headline"] = option["_source_headline"]
         draft["editorial_source_excerpt"] = excerpt[:1600]
+        review_copy = dict(draft, title=clean_headline_text(draft.get("title", "")))
+        if source_title_matches(review_copy) is False:
+            continue
         return {key: value for key, value in draft.items() if not key.startswith("_")}
     return None
 

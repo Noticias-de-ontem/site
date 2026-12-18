@@ -1,6 +1,9 @@
+from types import SimpleNamespace
+
 import gemini_vision
 import pregenerator
-from editorial_copy_rules import changes_future_to_completed, meets_relevance_floor, reviewed_interest_tier
+from editorial_copy_rules import (changes_future_to_completed, meets_relevance_floor,
+                                  reviewed_interest_tier, source_title_matches)
 
 
 def test_scheduled_action_cannot_be_reported_as_completed():
@@ -45,3 +48,28 @@ def test_automatic_background_requires_explicit_vision_verdict(tmp_path, monkeyp
     assert not pregenerator._verified_review_background(path, "Título")
     normalized = gemini_vision.normalize_analysis({"banner_focus": [0.5, 0.5], "cover_focus": [0.5, 0.5]})
     assert normalized["relevant"] is False
+
+
+def test_source_title_check_requires_identifying_words():
+    source = {"source_headline": "Parlamento aprova reforma do ensino público",
+              "editorial_source_excerpt": "A reforma do ensino público foi aprovada pelo Parlamento."}
+    assert source_title_matches(dict(source, title="Parlamento aprova reforma do ensino público")) is True
+    assert source_title_matches(dict(source, title="Banco central reduz taxas de juro")) is False
+    assert source_title_matches({"title": "Sem fonte"}) is None
+
+
+def test_imgbb_maintenance_skips_remaining_uploads(tmp_path, monkeypatch):
+    image = tmp_path / "preview.jpg"
+    image.write_bytes(b"image")
+    calls = []
+
+    def maintenance(*args, **kwargs):
+        calls.append(1)
+        return SimpleNamespace(status_code=400, json=lambda: {"success": False, "error": {"message": "Maintenance"}})
+
+    monkeypatch.setattr(pregenerator, "IMGBB_API_KEY", "test")
+    monkeypatch.setattr(pregenerator, "_IMGBB_RETRY_AFTER", 0)
+    monkeypatch.setattr(pregenerator.requests, "post", maintenance)
+    assert pregenerator.upload_to_imgbb(image, "pt") == {}
+    assert pregenerator.upload_to_imgbb(image, "pt") == {}
+    assert len(calls) == 1

@@ -11,7 +11,6 @@ import argparse
 import json
 import re
 import sys
-import unicodedata
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -27,7 +26,7 @@ from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headli
                                  changes_future_to_completed,
                                  external_suggestion_key, has_editorial_metadata_artifact,
                                  headline_exceeds_limit, headline_needs_concision,
-                                 reviewed_interest_tier, specific_headline)
+                                 reviewed_interest_tier, specific_headline, source_title_matches as _source_title_matches)
 from en_sync import is_valid_article_url
 
 _TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
@@ -37,56 +36,8 @@ _TEXT_ARTIFACT_RE = re.compile(
     r"â(?:€|€™|€œ|€\x9d)|ð[\u0080-\u00ff])"
 )
 _TRUNCATED_TITLE_RE = re.compile(r"(?:\.\.\.|…|\s(?:e|ou|de|do|da|dos|das|para|com|por)$)", re.IGNORECASE)
-_STOPWORDS = {
-    "a", "ao", "aos", "as", "com", "da", "das", "de", "do", "dos", "e",
-    "em", "na", "nas", "no", "nos", "o", "os", "para", "pela", "pelas",
-    "pelo", "pelos", "por", "que", "se", "um", "uma", "uns", "umas",
-}
-
-
-def _fold(value):
-    """Return a conservative token-normalized string for deterministic checks."""
-    text = unicodedata.normalize("NFKD", str(value or "").casefold())
-    return "".join(char for char in text if not unicodedata.combining(char))
-
-
-def _tokens(value):
-    return {
-        token for token in re.findall(r"[a-z0-9À-ÿ]{3,}", _fold(value))
-        if token not in _STOPWORDS and not token.isdigit()
-    }
-
-
 def _has_text_artifact(value):
     return bool(_TEXT_ARTIFACT_RE.search(str(value or "")))
-
-
-def _source_title_matches(option):
-    """Check identity words without claiming a semantic fact check.
-
-    The source excerpt may be a long article and can legitimately use a
-    different headline.  A source headline, when available, is the useful
-    deterministic identity signal.  Two meaningful shared tokens is the
-    minimum, with one token accepted for very short headlines.
-    """
-    source_headline = str(option.get("source_headline") or "").strip()
-    title = str(option.get("title") or "").strip()
-    if not source_headline or not title:
-        return None
-    source_tokens = _tokens(source_headline)
-    title_tokens = _tokens(title)
-    if not source_tokens or not title_tokens:
-        return None
-    shared = source_tokens & title_tokens
-    required = 1 if min(len(source_tokens), len(title_tokens)) <= 2 else 2
-    if len(shared) >= required:
-        return True
-    # A quoted source headline may identify the speaker only in its lead.
-    # Require strong coverage of the proposed title in the archived excerpt.
-    excerpt_tokens = _tokens(option.get("editorial_source_excerpt"))
-    overlap = len(title_tokens & excerpt_tokens)
-    return bool((shared and overlap >= 3 and overlap / len(title_tokens) >= 0.8)
-                or (overlap >= 4 and overlap / len(title_tokens) >= 0.65))
 
 
 def _is_local_reference(value):

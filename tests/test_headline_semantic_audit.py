@@ -22,7 +22,7 @@ def test_paraphrases_require_separate_source_and_copy_verification(supported, ex
                   _source_context="O tribunal impôs uma multa à fábrica por poluição.",
                   year="2020", category="JUSTIÇA", relevance={"level": 2}, summary="O tribunal aplicou uma multa.",
                   article_url="https://example.org/a")
-    draft = dict(idx=0, title="Instituto condena empresa por danos ambientais", highlight_text="",
+    draft = dict(idx=0, title="Tribunal condena fábrica por danos ambientais", highlight_text="",
                  overlay_description="Decisão judicial sobre danos ambientais.",
                  summary="Uma empresa foi condenada por danos ambientais.",
                  caption="A decisão envolve uma fábrica e danos ambientais.", image_theme="fábrica")

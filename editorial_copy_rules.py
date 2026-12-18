@@ -4,6 +4,32 @@ import re
 import unicodedata
 
 
+_SOURCE_STOPWORDS = {
+    "a", "ao", "aos", "as", "com", "da", "das", "de", "do", "dos", "e", "em",
+    "na", "nas", "no", "nos", "o", "os", "para", "pela", "pelas", "pelo", "pelos",
+    "por", "que", "se", "um", "uma", "uns", "umas",
+}
+
+
+def source_title_matches(option):
+    """Check whether a headline retains identifying words from its source."""
+    def tokens(value):
+        folded = unicodedata.normalize("NFKD", str(value or "").casefold())
+        folded = "".join(char for char in folded if not unicodedata.combining(char))
+        return {word for word in re.findall(r"[a-z0-9À-ÿ]{3,}", folded)
+                if word not in _SOURCE_STOPWORDS and not word.isdigit()}
+
+    source, title = tokens(option.get("source_headline")), tokens(option.get("title"))
+    if not source or not title:
+        return None
+    shared = source & title
+    if len(shared) >= (1 if min(len(source), len(title)) <= 2 else 2):
+        return True
+    overlap = len(title & tokens(option.get("editorial_source_excerpt")))
+    return bool((shared and overlap >= 3 and overlap / len(title) >= 0.8)
+                or (overlap >= 4 and overlap / len(title) >= 0.65))
+
+
 # The profile prefers shorter headlines and leaves a small amount of room for
 # rendering.  This is a gate for the technical maximum.  A separate audit
 # warning is used for headlines between 61 and 70 characters.

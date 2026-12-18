@@ -152,10 +152,11 @@ def main():
                     # Discovery has already exhausted its available sources
                     # or time budget. Preserve progress for the next run.
                     state["status"] = "recovery_pending"
-                    state["error"] = (deferred.get("kind") or
-                                      (last_result if last_result and last_result != "ok"
-                                       else "insufficient_verified_candidates"))
-                    if deferred.get("retry_seconds"):
+                    quality_failed = report.get("entries") == 2 and bool(report.get("issues"))
+                    state["error"] = ("quality_audit_failed" if quality_failed else
+                                      deferred.get("kind") or (last_result if last_result and last_result != "ok"
+                                                               else "insufficient_verified_candidates"))
+                    if not quality_failed and deferred.get("retry_seconds"):
                         state["retry_seconds"] = deferred["retry_seconds"]
                     break
                 write_json(queue, posts)
