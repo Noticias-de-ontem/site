@@ -28,7 +28,7 @@ export async function githubToken(env, fetcher = fetch) {
   if (!client || !/^\d+$/.test(installation || "") || !key) throw new Error("Incomplete GitHub App credentials");
   const jwt = await appJwt(client, key);
   const response = await fetcher(`${api}/app/installations/${installation}/access_tokens`, {
-    method: "POST", redirect: "error",
+    method: "POST", redirect: "manual",
     headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${jwt}`,
       "Content-Type": "application/json", "User-Agent": "noticias-editorial-test-scheduler",
       "X-GitHub-Api-Version": "2026-03-10" },

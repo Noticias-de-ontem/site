@@ -18,6 +18,7 @@ test("requests an installation token restricted to the repository and Actions", 
   const env = { GITHUB_APP_CLIENT_ID: "client-id", GITHUB_APP_INSTALLATION_ID: "123", GITHUB_APP_PRIVATE_KEY: pem };
   const token = await githubToken(env, async (url, request) => {
     assert.equal(url, "https://api.github.com/app/installations/123/access_tokens");
+    assert.equal(request.redirect, "manual");
     assert.match(request.headers.Authorization, /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
     assert.deepEqual(JSON.parse(request.body), { repositories: ["site"], permissions: { actions: "write" } });
     return { ok: true, json: async () => ({ token: "temporary" }) };

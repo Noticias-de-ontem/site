@@ -11,6 +11,7 @@ test("dispatches only the configured workflow on teste", async () => {
   ]) {
     await dispatch(cron, "test-token", async (url, request) => {
       assert.match(url, /\/Noticias-de-ontem\/site\/actions\/workflows\/pregenerate_daily\.yml\/dispatches$/);
+      assert.equal(request.redirect, "manual");
       assert.equal(request.headers.Authorization, "Bearer test-token");
       assert.deepEqual(JSON.parse(request.body), { ref: "teste", inputs });
       return { ok: true };

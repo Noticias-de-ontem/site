@@ -14,7 +14,7 @@ export async function dispatch(cron, token, fetcher = fetch) {
   if (!token) throw new Error("Missing GitHub Actions token");
   const response = await fetcher(workflowUrl, {
     method: "POST",
-    redirect: "error",
+    redirect: "manual",
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
