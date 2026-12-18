@@ -73,8 +73,19 @@ def select(posts, states, today, recovery=False):
     return next_review_date(candidates, today)
 
 
-def select_scheduled(posts, states, today, recovery_only=False):
-    recovery = select(posts, states, today, recovery=True)
+def select_scheduled(posts, states, today, recovery_only=False, *, recovery_today=None):
+    # Finish an edition on its own date only if work began before that date.
+    # Fresh editions still start tomorrow and past editions never enter the queue.
+    recovery_start = today
+    if recovery_today is not None:
+        state = states.get(recovery_today, {})
+        try:
+            started = date.fromisoformat(state.get("started_on", ""))
+        except (ValueError, TypeError):
+            started = recovery_today
+        if started < recovery_today:
+            recovery_start = recovery_today
+    recovery = select(posts, states, recovery_start, recovery=True)
     return recovery if recovery_only else recovery or select(posts, states, today)
 
 
@@ -177,7 +188,7 @@ def main():
     release_budget_retries(states, budget, datetime.now(timezone.utc), cpu_available=cpu_enabled(),
                            cpu_limit=models.get("max_cpu_requests_per_day", 300))
     recovery_only = os.getenv("RECOVERY_ONLY", "").lower() == "true"
-    day = select_scheduled(posts, states, first_target, recovery_only)
+    day = select_scheduled(posts, states, first_target, recovery_only, recovery_today=today)
     print(day or "")
 
 

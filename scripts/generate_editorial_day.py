@@ -7,6 +7,7 @@ import sys
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -112,7 +113,8 @@ def main():
                 and audit_day(original, day, project_root=ROOT)["complete"]):
             print(f"{day}: edição já verificada.")
             return 0
-    state = {"date": str(day), "version": 1, "status": "in_progress", "stage": "discovery"}
+    state = {"date": str(day), "version": 1, "status": "in_progress", "stage": "discovery",
+             "started_on": previous.get("started_on") or datetime.now(ZoneInfo("Europe/Lisbon")).date().isoformat()}
     if regenerate_pending:
         state["regenerate_pending"] = True
     write_json(state_path, state)

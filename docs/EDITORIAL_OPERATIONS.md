@@ -45,7 +45,9 @@ podem diferir do consumo real e não incluem outros projetos da conta. No plano
 Free, a Cloudflare disponibiliza 10 000 neurónios por dia e rejeita o excesso.
 O plano Paid pode cobrar excedentes. Consultar os
 [preços e limites da Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/).
-Os pedidos Cloudflare limitam a saída a 3 072 tokens. A triagem prefere
+Os pedidos Cloudflare limitam a saída a 3 072 tokens. Nas decisões estruturadas,
+o limite e a reserva são ajustados ao número de registos e à etapa. Os pedidos
+sem uma contagem reconhecida mantêm o limite completo. A triagem prefere
 GPT-OSS 20B. A análise e a redação preferem os modelos Gemma do Google. A auditoria
 prefere uma origem diferente da análise quando disponível.
 O GPT-OSS 20B é a primeira alternativa Cloudflare para texto. Os ensaios com
@@ -76,6 +78,10 @@ da cache anterior. Alterações aos prompts ou à evidência continuam a produzi
 novas avaliações.
 
 O workflow `pregenerate_daily.yml` escolhe uma edição de cada vez. A execução agendada corre na branch predefinida do repositório. Na branch `teste` pode ser executada manualmente com a data pretendida. A execução manual não publica nas redes sociais.
+
+A preparação agendada começa no dia seguinte. Uma edição iniciada antecipadamente
+pode ser retomada na própria data, se ainda estiver pendente e o prazo de nova
+tentativa tiver passado. As datas anteriores ficam fora da fila automática.
 
 A opção manual `regenerate_pending` exige uma data explícita na branch `teste`.
 Preserva publicações e aprovações existentes e só substitui os rascunhos depois

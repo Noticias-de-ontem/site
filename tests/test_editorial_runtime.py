@@ -703,6 +703,17 @@ def test_scheduled_generation_starts_tomorrow_and_skips_today_recovery():
     assert select_scheduled([], {today: state}, scheduled_start(today), recovery_only=True) is None
 
 
+def test_scheduled_recovery_can_finish_an_edition_started_before_its_date():
+    today = date(2026, 12, 19)
+    state = {"status": "recovery_pending", "started_on": "2026-12-18",
+             "retry_after": "2020-01-01T00:00:00+00:00"}
+    assert select_scheduled([], {today: state}, scheduled_start(today), recovery_today=today) == today
+    assert select_scheduled([], {today: state}, scheduled_start(today), True, recovery_today=today) == today
+    for started in ("", "2026-12-19", None):
+        state["started_on"] = started
+        assert select_scheduled([], {today: state}, scheduled_start(today), True, recovery_today=today) is None
+
+
 @pytest.mark.parametrize("count", [5, 10, 36, 120, 241])
 def test_stratified_selection_preserves_every_record(count):
     from editorial_steps import _select_triage_group
