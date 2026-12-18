@@ -1688,17 +1688,21 @@ Evaluate the event's documented historical importance for the anniversary audien
     if reconsider:
         prompt += """
 Reconsider this previously screened candidate independently.
-If factually safe and moderately interesting, accept with its honest independent score.
-Such alternatives are marked for manual review only. Never inflate scores. A documented measure of a
-structural social condition can retain value as a historical baseline for the Portuguese
-public. Do not claim that a past statistic still describes the present. Accept only if the
-specific evidence supports substantial collective interest on the edition date. Keep the
-same factual, relevance and international-interest thresholds. Reject routine updates."""
+Reassess the strength of the documented event, including its collective impact at the time.
+The edition is a historical retrospective. An important completed event can be compelling even
+when its effects have ended. Set current_relevance=true when the documented event has strong
+historical interest for Portuguese readers, or when an explicitly supported continuing impact
+makes it relevant. Avoid presenting historical conditions as current. Score strong and moderate
+interest separately and honestly. Never inflate scores or relax the factual and international
+thresholds. Reject routine updates and unsupported claims."""
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400], fact=a["summary"],
                     _analysis_model=a.get("editorial_analysis_model", ""),
                     publication_year=int(a["source_news_date"][:4]),
                     years_before_edition=current_date.year - int(a["source_news_date"][:4]),
                     risk=a["_risk"], domain=a["source_profile"]) for a in options]
+    if reconsider:
+        for record, option in zip(records, options):
+            record["previous_review"] = option.get("_independent_screen", {})
 
     def valid(row):
         # The edition is assigned by the caller. A model does not need to
@@ -1727,6 +1731,9 @@ same factual, relevance and international-interest thresholds. Reject routine up
             if not row:
                 continue
             row = row[0]
+        if not reconsider:
+            option["_independent_screen"] = {key: row.get(key) for key in
+                ("verdict", "source_match", "current_relevance", "independent_interest", "reason", "_model")}
         # A generous second opinion cannot promote a weak first assessment.
         # Use the lower score for both the high-interest floor and the reserve.
         try:
@@ -2252,11 +2259,16 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     initial_review_budget = batch_size("PREGENERATOR_INDEPENDENT_REVIEW_BUDGET", 16, 8, 1200)
     analysis_budget = initial_analysis_budget
     review_budget = initial_review_budget
+    next_reconsider_at = initial_review_budget
     awaiting_independent_review = []
     unresolved_analysis = []
     retried_analysis = False
     def reconsider_next():
-        reconsideration_queue.sort(key=lambda a: a.get("audience_interest_score", 0), reverse=True)
+        def priority(a):
+            review = a.get("_independent_screen") or {}
+            return (review.get("source_match") is True, review.get("current_relevance") is True,
+                    int(review.get("independent_interest") or 0), a.get("audience_interest_score", 0))
+        reconsideration_queue.sort(key=priority, reverse=True)
         reconsider = reconsideration_queue[:4]
         del reconsideration_queue[:4]
         reconsider = [a for a in reconsider if not any(
@@ -2266,6 +2278,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
     while True:
         report(False)
+        # Revisit disagreements while there is still capacity for writing and
+        # suggestions. Waiting for the entire archive can exhaust the free budget.
+        if (reconsideration_queue and reviewed_count >= next_reconsider_at
+                and sum(a.get("editorial_tier") != "lower_relevance" for a in audited) < 8):
+            next_reconsider_at += initial_review_budget
+            reconsider_next()
+            continue
         # Keep alternate sources available if the first version fails drafting.
         pool = [drafted.get(a["article_url"], a) for a in _distinct_reports(audited)]
         pool.sort(key=lambda a: a.get("editorial_tier") == "lower_relevance")

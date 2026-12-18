@@ -135,3 +135,25 @@ def test_selection_continues_until_three_reviewed_reserves_or_archive_exhaustion
     reserve = []
     chosen = p.rank_all_stories_for_day(articles, "pt", current_date=date(2026, 12, 17), suggestion_reserve=reserve)
     assert len(chosen) == 10 and len(reserve) == 3
+
+
+def test_disputed_stories_are_reconsidered_before_scanning_the_whole_archive(monkeypatch):
+    articles = [dict(title=f"Notícia {i}", url=f"https://example.org/{i}",
+                     article_url=f"https://example.org/{i}", audience_interest_score=85,
+                     _triage_score=4) for i in range(30)]
+    analysed, reconsidered_after = [], []
+    monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
+    monkeypatch.setattr(p, "batch_size", lambda *args: 10)
+    monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-19")
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    def analyse(batch, *args):
+        analysed.extend(batch)
+        return batch
+    def review(batch, *args, reconsider=False):
+        if reconsider:
+            reconsidered_after.append(len(analysed))
+        return []
+    monkeypatch.setattr(p, "_analyse_sources", analyse)
+    monkeypatch.setattr(p, "_red_team_editorial_review", review)
+    assert p.rank_all_stories_for_day(articles, "pt", current_date=date(2026, 12, 19)) == []
+    assert reconsidered_after and reconsidered_after[0] < len(articles)
