@@ -79,7 +79,9 @@ def test_cpu_prompt_batch_limits():
     assert cpu.prompt_item_count('instructions\n[{"idx":0},{"idx":1}]') == 2
     assert cpu.prompt_item_count("instructions") == 0
     assert cpu.max_items("triage") == 4
-    assert cpu.max_items("analysis") == cpu.max_items("audit") == 1
+    assert cpu.max_items("analysis") == 1
+    assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 2
+    assert cpu.max_items("audit_single") == 1
     assert cpu.output_tokens("triage") == 1024
     assert cpu.output_tokens("analysis") == 1536
     assert cpu.output_tokens("audit") == 768

@@ -81,6 +81,8 @@ servidor. O modelo não é usado na aprovação nem na publicação. Uma verific
 manual sem alterar a fila está disponível em `pregenerate_daily.yml` com
 `cpu_smoke=true` na branch `teste`. A qualidade da alternativa exige validação
 editorial nas edições de teste.
+As auditorias podem avaliar dois registos por pedido na CPU. Se um lote falhar
+ou devolver decisões incompletas, os registos restantes são tentados um a um.
 
 As respostas validadas são reutilizadas quando muda apenas a configuração dos
 fornecedores. O ficheiro `editorial_cache_compat_v1.json` conserva a identidade

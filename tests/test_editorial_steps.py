@@ -29,6 +29,39 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_cpu_audit_batches_and_falls_back_to_single_rows(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self, fail_pair):
+                self.fail_pair = fail_pair
+                self.sizes = []
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.sizes.append(len(rows))
+                if len(rows) > 2:
+                    raise ProviderFailure("split_required")
+                if self.fail_pair and len(rows) == 2:
+                    raise ProviderFailure("temporary")
+                self.state["events"].append({"model": "cpu:test"})
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
+
+        for fail_pair, expected in ((False, [4, 2, 2]), (True, [4, 2, 1, 1, 1, 1])):
+            runner = Runtime(fail_pair)
+            with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+                 patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+                 patch("editorial_runtime.get_runtime", return_value=runner):
+                rows = decisions(StubPool(), "audit", date(2026, 12, 16), "pt", "test",
+                                 [{"name": str(i)} for i in range(4)], lambda row: row.get("score") == 4, 4,
+                                 defer_provider_failure=True)
+            self.assertEqual(len(rows), 4)
+            self.assertEqual(runner.sizes, expected)
+
     def test_bare_arrays_still_require_valid_unique_rows(self):
         rows = [{"idx": 0, "score": 4}, {"idx": 1, "score": 4},
                 {"idx": 1, "score": 2}, {"idx": 2, "score": 0}, "invalid"]

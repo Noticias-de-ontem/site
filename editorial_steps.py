@@ -317,6 +317,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.")
     last_provider_failure = None
     cpu_split = False
+    cpu_single = False
     for attempt in range(3):
         if not missing:
             break
@@ -325,7 +326,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         # Invalid/omitted items are never scored as weak. Retry in compact
         # groups, then separately for unresolved audit or writing decisions.
         if cpu_split:
-            step = 4 if stage == "triage" else 1
+            from editorial_cpu import max_items
+            step = 1 if cpu_single else max_items(stage)
         elif not attempt:
             step = size
         elif stage == "triage":
@@ -374,6 +376,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     cpu_split = retry_split = True
                     print(f"[{stage}] A dividir o lote para a alternativa CPU.")
                     continue
+                if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {"temporary", "invalid_json"}:
+                    # A CPU batch can time out even when individual rows fit.
+                    # Preserve completed rows and retry the remainder singly.
+                    cpu_single = retry_split = True
+                    break
                 if isinstance(cause, ProviderFailure) and cause.kind == "invalid_json" and len(ids) > 1:
                     # Malformed output can be truncated. A service outage cannot
                     # be repaired by splitting the same request repeatedly.
@@ -408,6 +415,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 print(f"[{stage}] {len(ids)-len(accepted)} decisões ausentes, repetidas ou inválidas.")
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
+                if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
+                    cpu_split = cpu_single = retry_split = True
             for local, row in accepted.items():
                 idx = ids[local]
                 results[idx] = dict(row, idx=idx)

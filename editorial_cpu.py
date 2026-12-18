@@ -45,7 +45,11 @@ def prompt_item_count(prompt):
 
 def max_items(stage):
     # Long CPU generations can exceed the server's request timeout.
-    return 4 if stage == "triage" else 1
+    if stage == "triage":
+        return 4
+    if stage in {"audit", "audit_reconsider"}:
+        return 2
+    return 1
 
 
 def output_tokens(stage):
