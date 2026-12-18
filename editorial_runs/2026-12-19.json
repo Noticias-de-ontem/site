@@ -3,6 +3,7 @@
   "version": 1,
   "status": "ready",
   "stage": "ready",
+  "started_on": "2026-12-18",
   "attempt": 1,
   "audit": {
     "target_date": "2026-12-19",
@@ -31,6 +32,6 @@
     "issues": [],
     "warnings": []
   },
-  "requests": 218,
-  "cpu_requests": 147
+  "requests": 277,
+  "cpu_requests": 206
 }
