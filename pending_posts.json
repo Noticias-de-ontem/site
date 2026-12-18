@@ -41371,12 +41371,26 @@
         "source_type": "verified_archive",
         "source_news_date": "2025-12-19",
         "source_date_evidence": "jsonld:datePublished",
-        "relevance_reason": "Os anúncios trataram de férias e salários em duas cadeias de distribuição com presença em Portugal.",
-        "suggestion_type": "archive",
+        "relevance_reason": "O ECO noticiou em 17 de dezembro de 2026 a nova atualização salarial do Lidl Portugal para 2027. A notícia arquivada mostra a atualização anterior da mesma tabela salarial.",
+        "suggestion_type": "contextual",
         "year": "2025",
         "category": "ECONOMIA",
-        "title": "Mercadona anunciou mais férias e Lidl anunciou aumento salarial para 2026",
-        "summary": "A Mercadona anunciou uma semana adicional de férias para trabalhadores que cumprissem as condições previstas. O Lidl anunciou um aumento do salário de entrada em Portugal para 2026."
+        "title": "Lidl anunciou aumento do salário base de entrada para 2026",
+        "summary": "Em dezembro de 2025, o Lidl anunciou a subida do salário base de entrada para 1.000 euros em 2026. A atualização anunciada em dezembro de 2026 volta a alterar a tabela salarial para 2027.",
+        "historical_date": "2025-12-19",
+        "trigger": "O Lidl anunciou um salário base de entrada de 1.000 euros para 2026.",
+        "event_name": "Atualização da tabela salarial do Lidl Portugal",
+        "event_phase": "decisão",
+        "current_event_title": "Lidl aumenta em 100 euros salários de 60% dos operadores em 2027",
+        "current_event_url": "https://eco.sapo.pt/2026/12/17/lidl-aumenta-em-100-euros-salarios-de-60-dos-operadores-em-2027/",
+        "current_context_seen_date": "2026-12-17",
+        "current_context_date_kind": "source_publication_date",
+        "context_evidence": {
+          "event_anchor": "base de entrada",
+          "anchor_kind": "measure",
+          "historical_quote": "salário base de entrada de 1.000 euros",
+          "current_quote": "vencimento base de entrada passa para 1.060 euros brutos por mês"
+        }
       }
     ],
     "options": [
@@ -41919,12 +41933,26 @@
         "source_type": "verified_archive",
         "source_news_date": "2025-12-19",
         "source_date_evidence": "jsonld:datePublished",
-        "relevance_reason": "Os anúncios trataram de férias e salários em duas cadeias de distribuição com presença em Portugal.",
-        "suggestion_type": "archive",
+        "relevance_reason": "O ECO noticiou em 17 de dezembro de 2026 a nova atualização salarial do Lidl Portugal para 2027. A notícia arquivada mostra a atualização anterior da mesma tabela salarial.",
+        "suggestion_type": "contextual",
         "year": "2025",
         "category": "ECONOMIA",
-        "title": "Mercadona anunciou mais férias e Lidl anunciou aumento salarial para 2026",
-        "summary": "A Mercadona anunciou uma semana adicional de férias para trabalhadores que cumprissem as condições previstas. O Lidl anunciou um aumento do salário de entrada em Portugal para 2026."
+        "title": "Lidl anunciou aumento do salário base de entrada para 2026",
+        "summary": "Em dezembro de 2025, o Lidl anunciou a subida do salário base de entrada para 1.000 euros em 2026. A atualização anunciada em dezembro de 2026 volta a alterar a tabela salarial para 2027.",
+        "historical_date": "2025-12-19",
+        "trigger": "O Lidl anunciou um salário base de entrada de 1.000 euros para 2026.",
+        "event_name": "Atualização da tabela salarial do Lidl Portugal",
+        "event_phase": "decisão",
+        "current_event_title": "Lidl aumenta em 100 euros salários de 60% dos operadores em 2027",
+        "current_event_url": "https://eco.sapo.pt/2026/12/17/lidl-aumenta-em-100-euros-salarios-de-60-dos-operadores-em-2027/",
+        "current_context_seen_date": "2026-12-17",
+        "current_context_date_kind": "source_publication_date",
+        "context_evidence": {
+          "event_anchor": "base de entrada",
+          "anchor_kind": "measure",
+          "historical_quote": "salário base de entrada de 1.000 euros",
+          "current_quote": "vencimento base de entrada passa para 1.060 euros brutos por mês"
+        }
       }
     ],
     "options": [
