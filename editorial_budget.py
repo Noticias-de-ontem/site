@@ -1,4 +1,5 @@
 """Shared, conservative checks for the free editorial providers."""
+import json
 import math
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -26,8 +27,32 @@ def recorded_gemma_day(budget, now=None):
     return day
 
 
+CLOUDFLARE_OUTPUT_LIMITS = {
+    "triage": (256, 112), "analysis": (512, 850),
+    "audit": (384, 240), "audit_single": (384, 240),
+    "audit_reconsider": (384, 240), "audit_reconsider_single": (384, 240),
+    "proofread": (512, 650), "draft": (512, 650), "draft_repair": (512, 650),
+}
+
+
+def cloudflare_output_limit(config, stage, prompt):
+    """Size decision responses by record count, keeping the full limit for other prompts."""
+    maximum = min(config["max_output_tokens"], config["max_cloudflare_output_tokens"])
+    if stage not in CLOUDFLARE_OUTPUT_LIMITS:
+        return maximum
+    try:
+        rows = json.loads(prompt.rsplit("\n", 1)[-1])
+    except (ValueError, TypeError):
+        return maximum
+    if not isinstance(rows, list) or not rows:
+        return maximum
+    base, per_item = CLOUDFLARE_OUTPUT_LIMITS[stage]
+    return min(maximum, base + per_item * len(rows))
+
+
 def minimum_cloudflare_reservation(config):
-    output = min(config["max_output_tokens"], config["max_cloudflare_output_tokens"])
+    maximum = min(config["max_output_tokens"], config["max_cloudflare_output_tokens"])
+    output = min(maximum, min(base + per_item for base, per_item in CLOUDFLARE_OUTPUT_LIMITS.values()))
     rates = config["cloudflare_neurons_per_token"].values()
     return min((math.ceil(256 * input_rate + output * output_rate)
                 for input_rate, output_rate in rates), default=0)

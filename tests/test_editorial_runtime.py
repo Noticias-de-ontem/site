@@ -391,6 +391,31 @@ def test_cloudflare_output_limit_matches_reserved_tokens():
         + runtime.CONFIG["max_cloudflare_output_tokens"] * output_rate)
 
 
+@pytest.mark.parametrize("stage,count,expected", [
+    ("triage", 24, 2944), ("analysis", 1, 1362), ("audit", 4, 1344),
+    ("audit_reconsider_single", 1, 624), ("proofread", 5, 3072),
+])
+def test_cloudflare_reserves_the_same_stage_output_limit_it_sends(stage, count, expected):
+    import math
+    model = "@cf/openai/gpt-oss-20b"
+    prompt = "Editorial decision\n" + json.dumps([{"idx": i} for i in range(count)])
+    with patch.dict("os.environ", {"CLOUDFLARE_ACCOUNT_ID": "test", "CLOUDFLARE_API_TOKEN": "test"}), \
+            patch.object(runtime.requests, "post") as post:
+        post.return_value.ok = True
+        post.return_value.json.return_value = {"success": True, "result": {"response": "{}"}}
+        runtime.EditorialRuntime._send("cloudflare", model, prompt, Pool(), stage=stage)
+    assert post.call_args.kwargs["json"]["max_tokens"] == expected
+    input_rate, output_rate = runtime.CONFIG["cloudflare_neurons_per_token"][model]
+    assert runtime.cloudflare_reservation(model, prompt, stage) == math.ceil(
+        (len(prompt.encode("utf-8")) + 256) * input_rate + expected * output_rate)
+
+
+def test_cloudflare_unknown_or_malformed_prompt_keeps_full_output_limit():
+    maximum = runtime.CONFIG["max_cloudflare_output_tokens"]
+    assert runtime.cloudflare_output_limit(runtime.CONFIG, "audit", "invalid") == maximum
+    assert runtime.cloudflare_output_limit(runtime.CONFIG, "suggestions", "[]") == maximum
+
+
 def test_cloudflare_reconciles_reported_usage_and_keeps_failed_reservations(tmp_path, monkeypatch):
     model = "@cf/google/gemma-4-26b-a4b-it"
     monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")

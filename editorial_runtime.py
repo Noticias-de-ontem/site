@@ -11,7 +11,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
-from editorial_budget import stage_limits, gemma_budget_day, recorded_gemma_day
+from editorial_budget import (stage_limits, gemma_budget_day, recorded_gemma_day,
+                              cloudflare_output_limit)
 
 CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
 GEMMA_MODEL = "gemma-4-26b-a4b-it"
@@ -96,12 +97,12 @@ def run_seconds():
         return 16800
 
 
-def cloudflare_reservation(model, prompt):
+def cloudflare_reservation(model, prompt, stage=None):
     """Conservative estimate in neurons, including the full output allowance."""
     input_rate, output_rate = CONFIG["cloudflare_neurons_per_token"][model]
     # UTF-8 bytes overestimate typical token counts. Include message overhead.
     return math.ceil((len(prompt.encode("utf-8")) + 256) * input_rate
-                     + min(CONFIG["max_output_tokens"], CONFIG["max_cloudflare_output_tokens"]) * output_rate)
+                     + cloudflare_output_limit(CONFIG, stage, prompt) * output_rate)
 
 
 def cloudflare_enabled():
@@ -347,7 +348,7 @@ class EditorialRuntime:
                         continue
                 elif provider == "cloudflare":
                     try:
-                        reservation = cloudflare_reservation(model, prompt)
+                        reservation = cloudflare_reservation(model, prompt, stage)
                     except KeyError:
                         continue
                     if self.shared["cloudflare_neurons_reserved"] + reservation > limits["cloudflare"]:
@@ -514,8 +515,7 @@ class EditorialRuntime:
         else:
             url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/run/{model}"
             headers = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]}
-            payload = {"messages": messages, "max_tokens": min(CONFIG["max_output_tokens"],
-                                                               CONFIG["max_cloudflare_output_tokens"])}
+            payload = {"messages": messages, "max_tokens": cloudflare_output_limit(CONFIG, stage, prompt)}
             if model in {"@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b"}:
                 payload["reasoning_effort"] = "low"
                 payload["response_format"] = {"type": "json_object"}
