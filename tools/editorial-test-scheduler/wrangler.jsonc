@@ -1,0 +1,10 @@
+{
+  "name": "noticias-editorial-test-scheduler",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {
+    "crons": ["15 7 * * *", "10 8,13,19 * * *", "10 5,11 * * *"]
+  }
+}

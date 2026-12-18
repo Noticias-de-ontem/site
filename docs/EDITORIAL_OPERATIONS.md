@@ -102,6 +102,30 @@ documentadas. Uma edição só é gravada quando contém três sugestões distin
 As efemérides internacionais com pontuações intermédias podem receber uma
 segunda avaliação explícita de relevância excecional antes de serem incluídas.
 
+## Agendamento opcional da branch teste
+
+O GitHub só executa eventos `schedule` na branch predefinida. Para manter a
+`teste` autónoma antes de integrar a arquitetura na `main`, existe um Worker
+opcional em `tools/editorial-test-scheduler`. O Worker apenas solicita a execução
+de `pregenerate_daily.yml` na `teste`. Usa horários UTC e não expõe um endpoint
+público. A seleção da data, recuperação e validação continuam no GitHub.
+
+Para o ativar numa conta Workers Free, criar um token de acesso de granularidade
+fina no GitHub, limitado a `Noticias-de-ontem/site`, com permissão **Actions** de
+leitura e escrita. Guardar o token como segredo do Worker, sem o incluir no Git.
+Na pasta `tools/editorial-test-scheduler`, autenticar o Wrangler na conta Cloudflare
+pretendida e executar os comandos seguintes.
+
+```sh
+npx wrangler deploy
+npx wrangler secret put GITHUB_ACTIONS_TOKEN
+```
+
+Os testes locais correm com `node --test worker.test.mjs`. Após a integração na
+`main`, remover o Worker com `npx wrangler delete` para evitar execuções de teste
+desnecessárias. A implantação requer autorização na conta Cloudflare e o token
+limitado do GitHub. Não está ativa apenas por existir este código.
+
 ## Processo
 
 1. Restaura o índice verificado do Hugging Face. Uma falha interrompe a geração e regista a data em `editorial_runs/`.

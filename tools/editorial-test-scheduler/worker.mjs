@@ -1,0 +1,34 @@
+const workflowUrl = "https://api.github.com/repos/Noticias-de-ontem/site/actions/workflows/pregenerate_daily.yml/dispatches";
+
+const schedules = new Map([
+  ["15 7 * * *", {}],
+  ["10 8,13,19 * * *", { recovery_only: "true" }],
+  ["10 5,11 * * *", { refresh_context: "true" }],
+]);
+
+export async function dispatch(cron, token, fetcher = fetch) {
+  if (!schedules.has(cron)) throw new Error("Unrecognised schedule");
+  if (!token) throw new Error("Missing GitHub Actions token");
+  const response = await fetcher(workflowUrl, {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "User-Agent": "noticias-editorial-test-scheduler",
+      "X-GitHub-Api-Version": "2026-03-10",
+    },
+    body: JSON.stringify({ ref: "teste", inputs: schedules.get(cron) }),
+  });
+  if (!response.ok) throw new Error(`GitHub workflow dispatch failed (${response.status})`);
+}
+
+export default {
+  async scheduled(controller, env) {
+    await dispatch(controller.cron, env.GITHUB_ACTIONS_TOKEN);
+  },
+  async fetch() {
+    return new Response("Not found", { status: 404 });
+  },
+};

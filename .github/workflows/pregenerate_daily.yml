@@ -27,6 +27,11 @@ on:
         required: false
         default: false
         type: boolean
+      recovery_only:
+        description: Retomar apenas edições suspensas cujo prazo já passou
+        required: false
+        default: false
+        type: boolean
       cpu_smoke:
         description: Testar o modelo gratuito temporário no runner de teste
         required: false
