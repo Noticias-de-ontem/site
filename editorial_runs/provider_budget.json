@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-18",
-  "requests": 491,
+  "requests": 499,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,7 +8,7 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1797600536.5560946
+      "next_at": 1797601237.0224216
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
@@ -29,21 +29,22 @@
       "last_kind": "daily_quota"
     },
     "gemini:gemma-4-26b-a4b-it": {
-      "next_at": 1797600496.1920292,
-      "retry_at": 1797600604.4090588,
-      "last_kind": "temporary"
+      "next_at": 1797601237.0224216,
+      "retry_at": 1797601255.252184,
+      "last_kind": "temporary",
+      "failure_streak": 2
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1797600536.5560946,
-      "failure_streak": 2,
-      "retry_at": 1797600658.581014,
+      "next_at": 1797601225.0223253,
+      "failure_streak": 1,
+      "retry_at": 1797601243.5539365,
       "last_kind": "temporary"
     },
     "cpu:qwen3.5-4b-q4_k_m@8d43d974efc48399cb58957ad49c8b26bf5a109c/llama-b13373": {
       "next_at": 1797435827.543998
     },
     "provider:cpu": {
-      "next_at": 1797600538.5821025
+      "next_at": 1797600837.7239754
     },
     "cloudflare:@cf/google/gemma-4-26b-a4b-it": {
       "next_at": 1797566773.9116585,
@@ -51,10 +52,10 @@
       "last_kind": "invalid_json"
     },
     "provider:cloudflare": {
-      "next_at": 1797600532.4104528
+      "next_at": 1797600844.179692
     },
     "cloudflare:@cf/openai/gpt-oss-20b": {
-      "next_at": 1797600532.4104528
+      "next_at": 1797600844.179692
     },
     "cloudflare:@cf/qwen/qwen3.8-27b": {},
     "cloudflare:@cf/openai/gpt-oss-120b": {
@@ -66,22 +67,22 @@
       "last_kind": "model_unavailable"
     },
     "cpu:qwen3-4b-instruct-2507-q4_k_m@0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef/llama-b13411": {
-      "next_at": 1797600538.5821025,
-      "failure_streak": 4,
-      "retry_at": 1797600198.4419081,
+      "next_at": 1797600837.7239754,
+      "failure_streak": 5,
+      "retry_at": 1797601282.8514667,
       "last_kind": "temporary"
     }
   },
-  "cloudflare_requests": 78,
+  "cloudflare_requests": 80,
   "gemini_hydrogen_requests": 0,
-  "cloudflare_neurons_reserved": 9421,
-  "gemma_requests": 161,
+  "cloudflare_neurons_reserved": 9521,
+  "gemma_requests": 166,
   "gemma_model_requests": {
-    "gemma-4-31b-it": 70,
-    "gemma-4-26b-a4b-it": 91
+    "gemma-4-31b-it": 73,
+    "gemma-4-26b-a4b-it": 93
   },
-  "cpu_requests": 252,
-  "gemma_pacific_requests": 161,
+  "cpu_requests": 253,
+  "gemma_pacific_requests": 166,
   "gemma_budget_day": "2026-12-18",
   "provider_requests": {
     "gemini": 0,

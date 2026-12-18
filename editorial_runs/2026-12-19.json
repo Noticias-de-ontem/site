@@ -1,9 +1,15 @@
 {
   "date": "2026-12-19",
   "version": 1,
-  "status": "in_progress",
-  "stage": "discovery",
+  "status": "recovery_pending",
+  "stage": "triage",
   "started_on": "2026-12-18",
-  "started_at": "2026-12-18T13:22:36+00:00",
-  "regenerate_pending": true
+  "started_at": "2026-12-18T13:31:02+00:00",
+  "regenerate_pending": true,
+  "attempt": 1,
+  "error": "temporary",
+  "retry_seconds": 57.52164077758789,
+  "retry_after": "2026-12-18T13:45:25.329853+00:00",
+  "requests": 220,
+  "cpu_requests": 47
 }
