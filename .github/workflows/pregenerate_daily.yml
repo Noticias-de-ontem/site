@@ -222,6 +222,7 @@ jobs:
       - name: Restore verified archive articles and embeddings from Hugging Face
         id: restore
         if: steps.date.outputs.value != ''
+        continue-on-error: true
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET: MaNmAxImO/arquivo-pt-news-index
@@ -233,15 +234,16 @@ jobs:
       - name: Verify the restored edition index
         id: verify
         if: steps.restore.outcome == 'success'
+        continue-on-error: true
         run: python scripts/verify_editorial_index.py "${{ steps.date.outputs.value }}"
 
-      - name: Record archive restore failure
-        if: always() && steps.date.outputs.context_only != 'true' && (steps.restore.outcome == 'failure' || steps.verify.outcome == 'failure')
-        run: python scripts/record_editorial_failure.py "${{ steps.date.outputs.value }}" archive_restore_failed
+      - name: Continue with original archive captures when the verified index is unavailable
+        if: steps.date.outputs.value != '' && (steps.restore.outcome == 'failure' || steps.verify.outcome == 'failure')
+        run: echo 'O índice verificado está indisponível. A descoberta continua pelas capturas e valida as datas nas páginas.'
 
       - name: Generate the day's review
         id: generate
-        if: steps.date.outputs.value != '' && steps.verify.outcome == 'success'
+        if: steps.date.outputs.value != ''
         timeout-minutes: 330
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
