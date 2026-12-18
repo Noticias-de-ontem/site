@@ -2,14 +2,14 @@
   "date": "2026-12-19",
   "version": 1,
   "status": "recovery_pending",
-  "stage": "proofread",
+  "stage": "triage",
   "started_on": "2026-12-18",
-  "started_at": "2026-12-18T12:38:37+00:00",
+  "started_at": "2026-12-18T13:06:41+00:00",
   "regenerate_pending": true,
   "attempt": 1,
   "error": "temporary",
-  "retry_seconds": 5.103922367095947,
-  "retry_after": "2026-12-18T12:59:32.548831+00:00",
-  "requests": 191,
-  "cpu_requests": 42
+  "retry_seconds": 30,
+  "retry_after": "2026-12-18T13:26:18.443074+00:00",
+  "requests": 201,
+  "cpu_requests": 44
 }
