@@ -4,7 +4,8 @@
 
 O ficheiro `editorial_models.json` define os modelos por etapa. Os Gemma 4 26B e 31B
 têm entrada e saída gratuitas na tabela da API, sem modalidade paga indicada.
-Ambos foram verificados com pedidos JSON e o 26B também com uma imagem sintética. A qualidade editorial
+Nos ensaios de 18 de dezembro, a API Google devolveu erros 503 em vários pedidos.
+A rotação inclui a alternativa Cloudflare para texto e imagens. A qualidade editorial
 continua a ser validada pelas auditorias de cada edição. As execuções com
 `EDITORIAL_PRODUCTION=1` usam Gemma e a Cloudflare quando esta estiver ativa.
 As auditorias dão preferência a um modelo diferente do usado na análise, quando disponível.
@@ -131,14 +132,16 @@ Para o ativar no plano gratuito, configurar estes segredos no repositório.
   temporário para cada execução, limitado ao repositório e à permissão Actions.
   Criar a App em **Settings → Developer settings → GitHub Apps**, desativar o
   webhook, gerar a chave privada e instalar a App apenas neste repositório.
-  A chave privada pode ser colada com as quebras de linha originais.
+  O identificador de cliente aparece nas definições da App e o identificador
+  da instalação na página da instalação. A chave privada pode ser colada com as
+  quebras de linha originais. Consultar a [documentação de autenticação](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation).
 - Em alternativa, `EDITORIAL_DISPATCH_TOKEN` aceita um token de granularidade
   fina da conta proprietária, limitado a este repositório e com Actions de escrita.
   O GitHub limita a escrita de tokens de granularidade fina em repositórios de
   outros utilizadores.
 - `CLOUDFLARE_SCHEDULER_API_TOKEN` deve ter permissão de administração de Workers
   ao nível do produto na conta pretendida para criar o Worker. Pode ser omitido se o segredo
-  `CLOUDFLARE_API_TOKEN` já tiver essa permissão.
+  `CLOUDFLARE_API_TOKEN` já tiver essa permissão. Consultar as [permissões de Workers](https://developers.cloudflare.com/workers/authorization/workers/).
 
 Manter `CLOUDFLARE_FREE_ONLY=1` apenas quando a conta estiver no plano Free.
 Executar o workflow na branch `teste` com `scheduler_setup=true`. A execução
