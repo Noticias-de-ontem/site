@@ -149,17 +149,18 @@ def select(posts, states, today, recovery=False):
 def select_scheduled(posts, states, today, recovery_only=False, *, recovery_today=None):
     # Finish an edition on its own date only if work began before that date.
     # Fresh editions still start tomorrow and past editions never enter the queue.
-    interrupted_today = bool(recovery_today is not None
-                             and states.get(recovery_today, {}).get("status") == "in_progress")
     recover_interrupted_runs(states)
     recovery_start = today
     if recovery_today is not None:
         state = states.get(recovery_today, {})
         try:
-            started = date.fromisoformat(state.get("started_on", ""))
+            started = date.fromisoformat(str(state.get("started_on") or state.get("started_at") or "")[:10])
         except (ValueError, TypeError):
             started = recovery_today
-        if started < recovery_today or interrupted_today:
+        # A legacy record without a start date cannot establish that work
+        # began on this edition. Leave it outside same-day recovery.
+        if started < recovery_today or (started == recovery_today and state.get("error") == "interrupted"
+                                         and (state.get("started_on") or state.get("started_at"))):
             recovery_start = recovery_today
     recovery = select(posts, states, recovery_start, recovery=True)
     return recovery if recovery_only else recovery or select(posts, states, today)

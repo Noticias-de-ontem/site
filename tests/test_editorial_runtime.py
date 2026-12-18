@@ -758,7 +758,8 @@ def test_interrupted_run_gets_a_stable_retry_time_and_preserves_regeneration():
 
 def test_interrupted_run_obeys_cooldown_and_recovery_only_mode():
     today = date(2026, 12, 18)
-    state = {"status": "in_progress", "started_at": "2099-12-18T11:55:00+00:00"}
+    state = {"status": "in_progress", "started_at": "2026-12-18T11:55:00+00:00",
+             "retry_after": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
     states = {today: state}
     assert select_scheduled([], states, today, recovery_only=True,
                             recovery_today=today) is None
@@ -778,6 +779,14 @@ def test_interrupted_run_can_resume_today_but_past_runs_do_not_cross_date_bounda
             "started_at": "2020-01-01T00:00:00+00:00"}
     assert select_scheduled([], {date(2026, 12, 17): past}, today,
                             recovery_only=True, recovery_today=today) is None
+
+
+def test_legacy_interrupted_record_without_start_does_not_regenerate_today():
+    today = date(2026, 12, 18)
+    states = {today: {"status": "in_progress", "regenerate_pending": True}}
+    assert select_scheduled([], states, scheduled_start(today), recovery_only=True,
+                            recovery_today=today) is None
+    assert select_scheduled([], states, scheduled_start(today), recovery_today=today) == date(2026, 12, 19)
 
 
 def test_ready_state_is_not_reclassified_as_interrupted():
