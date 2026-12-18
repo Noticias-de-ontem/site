@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import worker, { dispatch } from "./worker.mjs";
+import worker, { dispatch, shouldDispatch } from "./worker.mjs";
 
 test("dispatches only the configured workflow on teste", async () => {
   for (const [cron, inputs] of [
     ["15 7 * * *", {}],
     ["10 0,8,13,19 * * *", { recovery_only: "true" }],
     ["10 5,11 * * *", { refresh_context: "true" }],
+    ["0 10 * * *", { recovery_only: "true" }],
   ]) {
     await dispatch(cron, "test-token", async (url, request) => {
       assert.match(url, /\/Noticias-de-ontem\/site\/actions\/workflows\/pregenerate_daily\.yml\/dispatches$/);
@@ -16,6 +17,12 @@ test("dispatches only the configured workflow on teste", async () => {
       return { ok: true };
     });
   }
+});
+
+test("the extra recovery runs only on the requested date and time", () => {
+  assert.equal(shouldDispatch("0 10 * * *", Date.parse("2026-12-19T10:00:00Z")), true);
+  assert.equal(shouldDispatch("0 10 * * *", Date.parse("2026-12-19T09:59:59Z")), false);
+  assert.equal(shouldDispatch("0 10 * * *", Date.parse("2026-12-20T10:00:00Z")), false);
 });
 
 test("rejects unknown schedules, missing secrets and failed dispatches", async () => {

@@ -127,6 +127,10 @@ O modo de configuração valida primeiro o envio de uma execução de teste sem 
 a revisão. Depois publica o Worker com o segredo e verifica os três horários UTC.
 O Worker solicita a edição diária às 07:15, a recuperação às 00:10, 08:10,
 13:10 e 19:10 e a atualização de contexto às 05:10 e 11:10.
+Para a retoma pedida em 19 de dezembro de 2026 às 10:00 de Lisboa,
+`tools/editorial-test-scheduler/resume.json` suspende a geração automática até essa hora.
+O Worker solicita a recuperação às 10:00 desse dia. A hora de início efetiva
+depende da fila do GitHub Actions. A pausa termina automaticamente à hora indicada.
 O Worker não expõe uma página pública.
 
 Para o ativar no plano gratuito, configurar estes segredos no repositório.

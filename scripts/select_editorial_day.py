@@ -15,6 +15,17 @@ from editorial_calendar import is_calendar_edition
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
 
+def generation_paused(now, pause_path=None):
+    """Honor a temporary automatic-generation pause on the test branch."""
+    path = pause_path or ROOT / "tools" / "editorial-test-scheduler" / "resume.json"
+    if not path.exists():
+        return False
+    resume_at = datetime.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["resume_at"].replace("Z", "+00:00"))
+    if resume_at.tzinfo is None:
+        raise ValueError("A retoma exige um fuso horário explícito.")
+    return now < resume_at
+
+
 def _interrupted_cooldown():
     """Return the minimum wait before retrying an abandoned run.
 
@@ -228,6 +239,9 @@ def main():
         if day < FIRST_EDITION:
             raise SystemExit("Data anterior ao lançamento.")
         print(day)
+        return
+    if generation_paused(datetime.now(timezone.utc)):
+        print("")
         return
     budget_path = ROOT / "editorial_runs" / "provider_budget.json"
     budget = {}

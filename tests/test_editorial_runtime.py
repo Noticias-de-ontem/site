@@ -24,6 +24,16 @@ def test_provider_failure_preserves_classification_through_transport_chain():
     assert runtime.provider_failure_in_chain(wrapper).kind == "temporary"
     assert runtime.provider_failure_in_chain(ValueError("unrelated")) is None
 from scripts.select_editorial_day import daily_budget_exhausted
+
+
+def test_scheduled_generation_honors_temporary_pause(tmp_path):
+    from datetime import datetime, timezone
+    from scripts.select_editorial_day import generation_paused
+
+    path = tmp_path / "resume.json"
+    path.write_text('{"resume_at":"2026-12-19T10:00:00Z"}', encoding="utf-8")
+    assert generation_paused(datetime(2026, 12, 19, 9, 59, tzinfo=timezone.utc), path)
+    assert not generation_paused(datetime(2026, 12, 19, 10, 0, tzinfo=timezone.utc), path)
 from editorial_budget import minimum_cloudflare_reservation
 from editorial_steps import decisions, production_cache_allowed
 from types import SimpleNamespace
