@@ -7,7 +7,7 @@ import pytest
 import editorial_runtime as runtime
 from editorial_approval import eligible_option
 from pregenerator import _safe_lower_interest, shadow_recommendation
-from scripts.select_editorial_day import select, select_scheduled, release_budget_retries
+from scripts.select_editorial_day import select, select_scheduled, release_budget_retries, scheduled_start
 from scripts.generate_editorial_day import retry_after
 
 
@@ -668,6 +668,14 @@ def test_scheduled_recovery_does_not_block_next_edition():
              "retry_after": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
     assert select_scheduled([], {today: state}, today) == today + timedelta(days=1)
     assert select_scheduled([], {today: state}, today, recovery_only=True) is None
+
+
+def test_scheduled_generation_starts_tomorrow_and_skips_today_recovery():
+    today = date(2026, 12, 18)
+    state = {"status": "recovery_pending", "retry_after": "2020-01-01T00:00:00+00:00"}
+    assert scheduled_start(today) == date(2026, 12, 19)
+    assert select_scheduled([], {today: state}, scheduled_start(today)) == date(2026, 12, 19)
+    assert select_scheduled([], {today: state}, scheduled_start(today), recovery_only=True) is None
 
 
 @pytest.mark.parametrize("count", [5, 10, 36, 120, 241])

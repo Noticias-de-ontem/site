@@ -15,6 +15,11 @@ from editorial_calendar import is_calendar_edition
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
 
+def scheduled_start(today):
+    """Prepare future editions; an explicit request can still target today."""
+    return today + timedelta(days=1)
+
+
 def select(posts, states, today, recovery=False):
     end = today + timedelta(days=RESERVE_DAYS)
     if recovery:
@@ -159,8 +164,9 @@ def main():
     except (OSError, ValueError, TypeError, KeyError):
         pass
     posts = json.loads((ROOT / "pending_posts.json").read_text(encoding="utf-8"))
+    first_target = scheduled_start(today)
     if os.getenv("CONTEXT_ONLY", "").lower() == "true":
-        print(select_context_day(posts, today) or "")
+        print(select_context_day(posts, first_target) or "")
         return
     states = {}
     for path in (ROOT / "editorial_runs").glob("*.json"):
@@ -171,7 +177,7 @@ def main():
     release_budget_retries(states, budget, datetime.now(timezone.utc), cpu_available=cpu_enabled(),
                            cpu_limit=models.get("max_cpu_requests_per_day", 300))
     recovery_only = os.getenv("RECOVERY_ONLY", "").lower() == "true"
-    day = select_scheduled(posts, states, today, recovery_only)
+    day = select_scheduled(posts, states, first_target, recovery_only)
     print(day or "")
 
 
