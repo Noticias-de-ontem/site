@@ -280,7 +280,8 @@ def _photo_cache_key(source, news_title="", *, legacy=False):
     # Keep the old key available when reading existing, validated crops.
     cache_models = (["gemini-3.8-flash", "gemini-3.5-flash-lite"] if legacy
                     else sorted(CONFIG["models"]["vision"]))
-    digest.update(json.dumps(["vision-v2", news_title, cache_models], ensure_ascii=False).encode("utf-8"))
+    version = "vision-v2" if legacy else "vision-v3"
+    digest.update(json.dumps([version, news_title, cache_models], ensure_ascii=False).encode("utf-8"))
     return "sha256:" + digest.hexdigest()
 
 
@@ -336,7 +337,7 @@ def _budgeted_gemini_analysis(inline, news_title, key):
         return None, None
 
 
-def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
+def analyze_photo(source, use_cache=True, verbose=True, news_title="", allow_legacy_cache=True):
     """Analisa uma foto e devolve o dicionário de enquadramentos (ou None).
 
     Lança GeminiUnavailableError quando nenhum modelo tem quota disponível;
@@ -348,7 +349,7 @@ def analyze_photo(source, use_cache=True, verbose=True, news_title=""):
     cache = _load_cache() if use_cache else {}
     cache_key = _photo_cache_key(source, news_title)
     cached = cache.get(cache_key)
-    if not cached and use_cache:
+    if not cached and use_cache and allow_legacy_cache:
         cached = cache.get(_photo_cache_key(source, news_title, legacy=True))
     if use_cache and isinstance(cached, dict) and cached.get("_final"):
         return cached.get("_final")

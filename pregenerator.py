@@ -3725,7 +3725,7 @@ def _verified_review_background(path, title):
         return False
     try:
         from gemini_vision import analyze_photo
-        analysis = analyze_photo(path, news_title=title, verbose=False)
+        analysis = analyze_photo(path, news_title=title, verbose=False, allow_legacy_cache=False)
     except Exception:
         return False
     return bool(isinstance(analysis, dict) and analysis.get("relevant") is True

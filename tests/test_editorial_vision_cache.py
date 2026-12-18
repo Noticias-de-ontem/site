@@ -31,6 +31,17 @@ def test_legacy_validated_crop_remains_available(tmp_path, monkeypatch):
     assert gemini_vision.analyze_photo(image, news_title="title") == {"subject": "cached"}
 
 
+def test_automatic_verification_does_not_trust_legacy_cache(tmp_path, monkeypatch):
+    image = tmp_path / "photo.jpg"
+    image.write_bytes(b"existing image")
+    legacy = _photo_cache_key(image, "title", legacy=True)
+    monkeypatch.setattr(gemini_vision, "_load_cache", lambda: {legacy: {"_final": {"relevant": True}}})
+    monkeypatch.setattr(gemini_vision, "cloudflare_enabled", lambda: False)
+    monkeypatch.setattr(gemini_vision, "api_key", lambda: "")
+    monkeypatch.setattr(gemini_vision, "_cloudflare_analysis", lambda *_: None)
+    assert gemini_vision.analyze_photo(image, news_title="title", allow_legacy_cache=False) is None
+
+
 def test_photo_uses_cloudflare_when_google_is_unavailable(tmp_path, monkeypatch):
     image = tmp_path / "photo.jpg"
     image.write_bytes(b"image")
