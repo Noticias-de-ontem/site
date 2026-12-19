@@ -24,6 +24,10 @@ contam para ambos os limites até ao dia seguinte.
 O fluxo diário prepara a edição completa. O fluxo `editorial_recovery.yml`
 retoma apenas edições suspensas cujo prazo de nova tentativa já passou e reutiliza
 as decisões guardadas. As verificações de contexto mantêm o seu horário próprio.
+Uma suspensão por indisponibilidade temporária ou quota fica registada em
+`editorial_runs/`. O workflow guarda o progresso e deixa a auditoria final para
+uma execução completa. Falhas de credenciais, erros técnicos e problemas na
+auditoria de qualidade continuam a assinalar uma falha no workflow.
 
 O endpoint de desenvolvimento da NVIDIA permanece disponível para testes explícitos.
 As execuções editoriais marcadas com `EDITORIAL_PRODUCTION=1` excluem a NVIDIA,

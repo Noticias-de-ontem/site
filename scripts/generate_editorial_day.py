@@ -13,6 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+RETRY_EXIT_CODE = 75
+RECOVERABLE_ERRORS = {"temporary", "rate_limit", "daily_quota", "budget_exhausted", "invalid_json",
+                      "model_unavailable", "deadline", "insufficient_verified_candidates"}
+
 
 class Deadline(BaseException):
     pass
@@ -198,7 +202,11 @@ def main():
         runtime.save()
         write_json(state_path, state)
         print(json.dumps({k: v for k, v in state.items() if k != "audit"}, ensure_ascii=False))
-    return 0 if state["status"] == "ready" else 1
+    if state["status"] == "ready":
+        return 0
+    if state["status"] == "recovery_pending" and state.get("error") in RECOVERABLE_ERRORS:
+        return RETRY_EXIT_CODE
+    return 1
 
 
 if __name__ == "__main__":

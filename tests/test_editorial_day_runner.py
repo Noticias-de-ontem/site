@@ -25,7 +25,7 @@ def test_incomplete_generation_keeps_queue_untouched(tmp_path, monkeypatch):
     monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval",
                         lambda posts, *a, **k: posts.append({"id": "partial"}))
     monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
-    assert generate_editorial_day.main() == 1
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
     queue = json.loads((tmp_path / "pending_posts.json").read_text(encoding="utf-8"))
     assert queue == [{"id": "existing", "status": "approved"}]
     state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
@@ -66,7 +66,7 @@ def test_exhausted_provider_does_not_repeat_the_archive_scan(tmp_path, monkeypat
             raise RuntimeError("provider unavailable") from exc
 
     monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", generate)
-    assert generate_editorial_day.main() == 1
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
     assert len(calls) == 1
     state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
     assert state["status"] == "recovery_pending"
@@ -81,8 +81,30 @@ def test_incomplete_discovery_with_successful_api_calls_runs_only_once(tmp_path,
     calls = []
     monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", lambda *a, **k: calls.append(1))
     monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
-    assert generate_editorial_day.main() == 1
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
     assert len(calls) == 1
+
+
+def test_quality_failure_remains_a_hard_failure(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", lambda *a, **k: None)
+    monkeypatch.setattr(audit_editorial_day, "audit_day",
+                        lambda *a, **k: {"complete": False, "entries": 2, "issues": ["invalid_source"]})
+    assert generate_editorial_day.main() == 1
+    state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
+    assert state["error"] == "quality_audit_failed"
+
+
+def test_credentials_failure_requires_attention(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+
+    def generate(*args, **kwargs):
+        raise editorial_runtime.ProviderFailure("credentials")
+
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", generate)
+    assert generate_editorial_day.main() == 1
+    state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
+    assert state["status"] == "attention_required"
 
 
 def test_force_regeneration_preserves_approved_and_published():
@@ -110,7 +132,7 @@ def test_forced_regeneration_recovers_without_overwriting_existing_queue(tmp_pat
 
     monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", generate)
     monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
-    assert generate_editorial_day.main() == 1
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
     assert json.loads((tmp_path / "pending_posts.json").read_text(encoding="utf-8")) == queue
     assert json.loads(state_path.read_text(encoding="utf-8"))["regenerate_pending"] is True
     monkeypatch.setattr(sys, "argv", ["generate", "--date", "2026-12-15"])

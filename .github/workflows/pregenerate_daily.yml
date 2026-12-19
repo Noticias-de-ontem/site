@@ -145,6 +145,7 @@ jobs:
     outputs:
       day: ${{ steps.date.outputs.value }}
       paused: ${{ steps.date.outputs.paused }}
+      ready: ${{ steps.generate.outputs.ready }}
     permissions:
       contents: write
     steps:
@@ -279,14 +280,25 @@ jobs:
         run: |
           if [[ "$CONTEXT_ONLY" == "true" ]]; then
             python -u scripts/refresh_editorial_context.py --date "${{ steps.date.outputs.value }}" --apply
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
           else
             args=()
             if [[ "$REGENERATE_PENDING" == 'true' ]]; then args+=(--regenerate-pending); fi
-            python -u scripts/generate_editorial_day.py --date "${{ steps.date.outputs.value }}" "${args[@]}"
+            if python -u scripts/generate_editorial_day.py --date "${{ steps.date.outputs.value }}" "${args[@]}"; then
+              echo 'ready=true' >> "$GITHUB_OUTPUT"
+            else
+              code=$?
+              if [[ "$code" == '75' ]]; then
+                echo 'ready=false' >> "$GITHUB_OUTPUT"
+                echo 'Edição suspensa. O progresso será guardado para a próxima retoma.'
+              else
+                exit "$code"
+              fi
+            fi
           fi
 
       - name: Audit the day's review without changing the queue
-        if: always() && steps.date.outputs.value != ''
+        if: always() && steps.generate.outputs.ready == 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.value }}
         run: >-
@@ -297,7 +309,7 @@ jobs:
           > "$RUNNER_TEMP/review-quality.json"
 
       - name: Add quality summary to the workflow run
-        if: always() && steps.date.outputs.value != ''
+        if: always() && steps.generate.outputs.ready == 'true'
         run: cat "$RUNNER_TEMP/review-quality.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve quality report
@@ -319,7 +331,7 @@ jobs:
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
       - name: Sync verified facts for this calendar day to Hugging Face
-        if: ${{ steps.generate.outcome == 'success' && github.ref_name == 'main' && steps.date.outputs.context_only != 'true' }}
+        if: ${{ steps.generate.outputs.ready == 'true' && github.ref_name == 'main' && steps.date.outputs.context_only != 'true' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET: MaNmAxImO/arquivo-pt-news-index
@@ -349,7 +361,7 @@ jobs:
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build review page
-        if: always() && steps.generate.outcome == 'success'
+        if: always() && steps.generate.outputs.ready == 'true'
         run: python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"
 
       - name: Save review queue
@@ -360,7 +372,7 @@ jobs:
           for path in pending_posts.json pregeneration_state.json imgbb_uploads.json editorial_runs; do
             if [ -e "$path" ]; then git add -- "$path"; fi
           done
-          if [ "${{ steps.generate.outcome }}" = "success" ]; then
+          if [ "${{ steps.generate.outputs.ready }}" = "true" ]; then
             for dir in images/review images/backgrounds; do
               if [ -d "$dir" ]; then git add -f -- "$dir"; fi
             done
@@ -448,7 +460,9 @@ jobs:
     # Review the generated edition after generation, or process a human approval.
     needs: pregenerate
     if: >-
-      always() && (needs.pregenerate.result == 'success' || needs.pregenerate.result == 'skipped') &&
+      always() && (needs.pregenerate.result == 'skipped' ||
+      (needs.pregenerate.result == 'success' &&
+       (needs.pregenerate.outputs.ready == 'true' || needs.pregenerate.outputs.day == ''))) &&
       (needs.pregenerate.outputs.paused != 'true' || github.event_name == 'push' || inputs.approval_review || needs.pregenerate.outputs.day != '') &&
       ((github.event_name == 'push' && github.ref_name == 'teste') ||
       (github.event_name == 'workflow_dispatch' &&
