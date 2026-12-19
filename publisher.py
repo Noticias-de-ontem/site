@@ -294,6 +294,103 @@ def _save_arquivo_live_cursor(index, cursor_key, cursor):
         print(f"[Arquivo.pt] Cursor de descoberta não guardado ({type(exc).__name__}); a repetir este ponto.")
 
 
+def _arquivo_live_candidate_key(candidate):
+    """Return a stable key for a raw live-discovery candidate."""
+    try:
+        return ArchiveNewsIndex.key_for(candidate["url"], candidate["timestamp"])
+    except (KeyError, TypeError, ValueError):
+        return hashlib.sha256(json.dumps(
+            [candidate.get("url", ""), candidate.get("timestamp", "")],
+            ensure_ascii=False,
+        ).encode("utf-8")).hexdigest()
+
+
+def _arquivo_live_candidate_table(db):
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS live_discovery_candidates (
+            cursor_key TEXT NOT NULL,
+            candidate_key TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            PRIMARY KEY (cursor_key, candidate_key)
+        )
+    """)
+
+
+def _read_arquivo_live_candidates(index, cursor_key):
+    """Load raw live candidates staged before their cursor was advanced."""
+    connection = getattr(index, "_connection", None)
+    if not callable(connection):
+        return []
+    try:
+        with connection() as db:
+            _arquivo_live_candidate_table(db)
+            rows = db.execute(
+                "SELECT payload FROM live_discovery_candidates WHERE cursor_key=?",
+                (str(cursor_key),),
+            ).fetchall()
+        candidates = []
+        for (raw,) in rows:
+            try:
+                candidate = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(candidate, dict) and candidate.get("url") and candidate.get("timestamp"):
+                candidates.append(candidate)
+        return candidates
+    except Exception as exc:
+        print(f"[Arquivo.pt] Candidatos ao vivo não carregados ({type(exc).__name__}); a repetir a descoberta.")
+        return []
+
+
+def _save_arquivo_live_candidates(index, cursor_key, candidates):
+    """Durably stage raw candidates before their live-search cursor advances."""
+    if not candidates:
+        return True
+    connection = getattr(index, "_connection", None)
+    if not callable(connection):
+        # If a cursor writer exists, refusing to advance is safer than
+        # checkpointing an in-memory candidate with no durable staging store.
+        return not callable(getattr(index, "set_live_discovery_cursor", None))
+    try:
+        with connection() as db:
+            _arquivo_live_candidate_table(db)
+            db.executemany(
+                """INSERT OR REPLACE INTO live_discovery_candidates
+                   (cursor_key, candidate_key, payload) VALUES (?, ?, ?)""",
+                [
+                    (
+                        str(cursor_key),
+                        _arquivo_live_candidate_key(candidate),
+                        json.dumps(candidate, ensure_ascii=False, separators=(",", ":")),
+                    )
+                    for candidate in candidates
+                ],
+            )
+        return True
+    except Exception as exc:
+        print(f"[Arquivo.pt] Candidatos ao vivo não guardados ({type(exc).__name__}); o cursor fica neste ponto.")
+        return False
+
+
+def _drop_arquivo_live_candidates(index, cursor_key, candidate_keys):
+    """Remove staged candidates only after replay state was committed."""
+    keys = [str(key) for key in candidate_keys if key]
+    if not keys:
+        return
+    connection = getattr(index, "_connection", None)
+    if not callable(connection):
+        return
+    try:
+        with connection() as db:
+            _arquivo_live_candidate_table(db)
+            db.executemany(
+                "DELETE FROM live_discovery_candidates WHERE cursor_key=? AND candidate_key=?",
+                [(str(cursor_key), key) for key in keys],
+            )
+    except Exception as exc:
+        print(f"[Arquivo.pt] Candidatos ao vivo não removidos ({type(exc).__name__}); serão ignorados no próximo replay.")
+
+
 def normalize_text(value, uppercase=False):
     if value is None:
         value = ""
@@ -1228,6 +1325,10 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     years = list(range(year_start, year_end + 1))
     candidate_articles = []
     seen_urls = set()
+    live_staged_candidates = []
+    live_staged_pending = []
+    staged_keys = set()
+    cursor_key = None
 
     known = []
     if metadata_index:
@@ -1320,19 +1421,26 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                     yield item
     # 2. Quando a sincronização do índice remoto não estiver disponível,
     # complementar o cache local com a pesquisa pública do Arquivo.pt.
+    search_terms = [
+        term.strip()
+        for term in os.environ.get(
+            "ARQUIVO_SEARCH_TERMS",
+            "Portugal,noticia,futebol,cultura,politica,economia,famosos,celebridades,musica,cinema,televisao,moda,tecnologia,desporto",
+        ).split(",")
+        if term.strip()
+    ]
+    rotation_seed = _arquivo_live_rotation_seed(target_date)
+    live_years = _rotate_arquivo_live_values(years, rotation_seed)
+    live_terms = _rotate_arquivo_live_values(search_terms, rotation_seed + 1)
+    cursor_key = _arquivo_live_cursor_key(lang, month, day, years, search_terms, sources)
+    live_staged_candidates = _read_arquivo_live_candidates(metadata_index, cursor_key)
+    staged_keys = {_arquivo_live_candidate_key(candidate) for candidate in live_staged_candidates}
+    for candidate in live_staged_candidates:
+        capture_key = (str(candidate.get("year", "")), candidate.get("url", ""))
+        if capture_key not in seen_urls:
+            candidate_articles.append(candidate)
+            seen_urls.add(capture_key)
     if (force_online or (not capture_paths and len(candidate_articles) < 100)) and len(known) < 100:
-        search_terms = [
-            term.strip()
-            for term in os.environ.get(
-                "ARQUIVO_SEARCH_TERMS",
-                "Portugal,noticia,futebol,cultura,politica,economia,famosos,celebridades,musica,cinema,televisao,moda,tecnologia,desporto",
-            ).split(",")
-            if term.strip()
-        ]
-        rotation_seed = _arquivo_live_rotation_seed(target_date)
-        live_years = _rotate_arquivo_live_values(years, rotation_seed)
-        live_terms = _rotate_arquivo_live_values(search_terms, rotation_seed + 1)
-        cursor_key = _arquivo_live_cursor_key(lang, month, day, years, search_terms, sources)
         saved_cursor = _read_arquivo_live_cursor(metadata_index, cursor_key)
         first_year_terms = live_terms
         resume_homepage_only = False
@@ -1360,12 +1468,46 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         else:
             saved_cursor = None
         cursor_to_save = None
+        live_staged_dirty = False
+        live_staged_pending = []
+
+        def stage_live_candidate(candidate):
+            nonlocal live_staged_dirty
+            candidate_key = _arquivo_live_candidate_key(candidate)
+            if candidate_key not in staged_keys:
+                live_staged_candidates.append(candidate)
+                live_staged_pending.append(candidate)
+                staged_keys.add(candidate_key)
+                live_staged_dirty = True
+
+        def checkpoint_live_cursor(cursor):
+            """Persist the next unit only after the current unit is complete.
+
+            Live discovery can be interrupted while the lazy replay consumer is
+            suspended.  Saving each completed term/source avoids restarting a
+            whole rotation, while keeping the checkpoint before an unprocessed
+            unit ensures an interruption never skips its records.
+            """
+            nonlocal cursor_to_save, live_staged_dirty
+            if not cursor:
+                return False
+            if live_staged_dirty:
+                if not _save_arquivo_live_candidates(
+                    metadata_index, cursor_key, live_staged_pending
+                ):
+                    return False
+                live_staged_pending.clear()
+                live_staged_dirty = False
+            cursor_to_save = (str(cursor[0]), str(cursor[1]))
+            _save_arquivo_live_cursor(metadata_index, cursor_key, cursor_to_save)
+            return True
+
         if live_years and (first_year_terms or resume_homepage_only):
-            cursor_to_save = (
+            checkpoint_live_cursor((
                 live_years[0],
                 f"{_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX}{homepage_start_source}"
                 if resume_homepage_only else first_year_terms[0],
-            )
+            ))
         if live_years and (live_terms or resume_homepage_only):
             rotation_detail = (
                 f"homepage a partir da fonte {homepage_start_source}."
@@ -1464,9 +1606,9 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         year_textsearch_failures += 1
                         textsearch_global_failures += 1
                         year_textsearch_complete = False
-                        cursor_to_save = next_textsearch_cursor(
+                        checkpoint_live_cursor(next_textsearch_cursor(
                             year_index, year, term_index, year_terms
-                        )
+                        ))
                         print(f"[{lang}][Arquivo.pt] Falha no termo '{term}' no ano {year}: {exc}")
                         if textsearch_global_failures >= ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT:
                             textsearch_disabled = True
@@ -1481,9 +1623,9 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                             year_textsearch_failures += 1
                             textsearch_global_failures += 1
                             year_textsearch_complete = False
-                            cursor_to_save = next_textsearch_cursor(
+                            checkpoint_live_cursor(next_textsearch_cursor(
                                 year_index, year, term_index, year_terms
-                            )
+                            ))
                             if textsearch_global_failures >= ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT:
                                 textsearch_disabled = True
                                 print(f"[{lang}][Arquivo.pt] Textsearch pausado após {textsearch_global_failures} falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
@@ -1492,6 +1634,10 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                                 break
                         else:
                             textsearch_global_failures = 0
+                        if not (res.status_code >= 500 or res.status_code == 429):
+                            checkpoint_live_cursor(next_textsearch_cursor(
+                                year_index, year, term_index, year_terms
+                            ))
                         continue
 
                     # Reset the circuit breaker after any successful response.
@@ -1555,22 +1701,25 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                                     "year": year
                                 })
                                 seen_urls.add(capture_key)
+                                stage_live_candidate(all_extracted[-1])
 
                     if term_index + 1 < len(year_terms):
-                        cursor_to_save = (year, year_terms[term_index + 1])
+                        checkpoint_live_cursor((year, year_terms[term_index + 1]))
                     else:
                         # Keep the final term as the checkpoint until the
                         # optional homepage pass for this year completes.
-                        cursor_to_save = (year, term)
+                        checkpoint_live_cursor((year, term))
 
             if not all_extracted:
                 homepage_complete = False
             homepage_resume_index = homepage_start_source if resume_this_homepage else 0
-            if not all_extracted and year_textsearch_complete:
-                cursor_to_save = (
+            if not all_extracted and not homepage_disabled:
+                # Mark the source being fetched before parsing it.  This is
+                # also the first checkpoint when no textsearch terms exist.
+                checkpoint_live_cursor((
                     year,
                     f"{_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX}{homepage_resume_index}",
-                )
+                ))
             if not all_extracted and not homepage_disabled and not live_discovery_expired():
                 homepage_complete = True
                 year_homepage_failures = 0
@@ -1599,7 +1748,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         year_homepage_failures += 1
                         homepage_global_failures += 1
                         homepage_complete = False
-                        cursor_to_save = next_homepage_cursor(year_index, year, src_index)
+                        checkpoint_live_cursor(next_homepage_cursor(year_index, year, src_index))
                         if homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT:
                             homepage_disabled = True
                             homepage_complete = False
@@ -1611,17 +1760,18 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                             year_homepage_failures += 1
                             homepage_global_failures += 1
                             homepage_complete = False
-                            cursor_to_save = next_homepage_cursor(year_index, year, src_index)
+                            checkpoint_live_cursor(next_homepage_cursor(year_index, year, src_index))
                             if homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT:
                                 homepage_disabled = True
                                 print(f"[{lang}][Arquivo.pt] Replay de homepage pausado após falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
                                 break
                         else:
                             homepage_global_failures = 0
+                        if home_res.status_code != 200:
+                            checkpoint_live_cursor(next_homepage_cursor(year_index, year, src_index))
                         continue
 
                     homepage_global_failures = 0
-                    cursor_to_save = next_homepage_cursor(year_index, year, src_index)
 
                     soup = BeautifulSoup(home_res.content, "html.parser")
                     for anchor in soup.find_all("a"):
@@ -1680,6 +1830,8 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                             "year": year
                         })
                         seen_urls.add(capture_key)
+                        stage_live_candidate(all_extracted[-1])
+                    checkpoint_live_cursor(next_homepage_cursor(year_index, year, src_index))
 
             if all_extracted:
                 candidate_articles.extend(all_extracted)
@@ -1687,7 +1839,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
 
             if year_textsearch_complete and homepage_complete and live_terms:
                 next_year = live_years[(year_index + 1) % len(live_years)]
-                cursor_to_save = (next_year, live_terms[0])
+                checkpoint_live_cursor((next_year, live_terms[0]))
             if live_discovery_timed_out or live_discovery_expired():
                 live_discovery_timed_out = True
                 break
@@ -1742,13 +1894,31 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
           f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
     from itertools import chain
+
+    def mark_live_candidates_persisted(keys):
+        persisted = {str(key) for key in keys if key}
+        if not persisted or not cursor_key:
+            return
+        _drop_arquivo_live_candidates(metadata_index, cursor_key, persisted)
+        live_staged_candidates[:] = [
+            candidate for candidate in live_staged_candidates
+            if _arquivo_live_candidate_key(candidate) not in persisted
+        ]
+        live_staged_pending[:] = [
+            candidate for candidate in live_staged_pending
+            if _arquivo_live_candidate_key(candidate) not in persisted
+        ]
+        staged_keys.difference_update(persisted)
+
     yield from _replay_waves(
         chain(ordered, remote_candidates()), known, metadata_index,
-        archive_replay_fetcher(), month, day, max_items, known_already_yielded=True
+        archive_replay_fetcher(), month, day, max_items, known_already_yielded=True,
+        on_replay_persisted=mark_live_candidates_persisted,
     )
 
 
-def _replay_waves(ordered, known, index, fetch, month, day, max_items, *, known_already_yielded=False):
+def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
+                  known_already_yielded=False, on_replay_persisted=None):
     """Explore new material on every edition, even if the cache alone could fill both slots."""
     from concurrent.futures import ThreadPoolExecutor
     import time
@@ -1809,6 +1979,11 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *, known_
                 done, later = index.replay_state(list(block))
             processed += len(done)
             deferred += len(later)
+            if on_replay_persisted and done:
+                # `later` is a temporary/deferred replay attempt and must
+                # remain staged for a future retry. `done` is already durable
+                # in either articles or a terminal no_article record.
+                on_replay_persisted(done)
             for key, candidate in block.items():
                 if time.monotonic() - replay_started >= time_limit:
                     stop_reason = f"limite de {time_limit} segundos"
@@ -1870,6 +2045,18 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *, known_
                         attempts.append((key, outcome, retry_time(outcome)))
             if index:
                 pages = index.put_many(pages, attempts=attempts, return_pages=True)
+            if on_replay_persisted:
+                persisted = {
+                    ArchiveNewsIndex.key_for(page["url"], page["archive_capture_at"])
+                    for page in pages
+                }
+                persisted.update(
+                    key for key, outcome, _ in attempts if outcome == "no_article"
+                )
+                # HTTP 404 is deliberately retained: retry_time() defers it
+                # until the HTTP cache expires, so the archived snapshot may
+                # still become available later.
+                on_replay_persisted(persisted)
             pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
             print(f"[Arquivo.pt] {pos + len(part)}/{len(batch)} capturas, {len(pending)} páginas do dia, "
                   f"{empty} sem artigo, {missing} indisponíveis (404), {failures} falhas temporárias.", flush=True)
