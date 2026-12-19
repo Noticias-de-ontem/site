@@ -12,6 +12,13 @@ from scripts.next_review_date import next_review_date
 
 
 class ReconsiderationTests(unittest.TestCase):
+    def test_review_rejects_wrong_edition_without_rejecting_historical_years(self):
+        day = date(2026, 12, 19)
+        self.assertTrue(p._wrong_edition_reference("Relevante para o leitor português em 2024.", day))
+        self.assertTrue(p._wrong_edition_reference("Interesse para a edição de 2025.", day))
+        self.assertFalse(p._wrong_edition_reference("A decisão de 2020 teve impacto em Portugal.", day))
+        self.assertFalse(p._wrong_edition_reference("Interesse para a edição de 2026.", day))
+
     def test_budget_resets_at_utc_day_boundary(self):
         budget = {"budget_day": "2026-12-16", "requests": 250}
         self.assertTrue(daily_budget_exhausted(budget, 250, datetime(2026, 12, 16, 23, 59, tzinfo=timezone.utc)))

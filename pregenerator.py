@@ -1682,6 +1682,15 @@ def _has_text(row, *fields):
     return all(isinstance(row.get(k), str) and row[k].strip() for k in fields)
 
 
+def _wrong_edition_reference(reason, edition):
+    """Reject reviews that explicitly address readers of a different edition year."""
+    references = re.findall(
+        r"\b(?:ediç(?:ão|ao)\s+(?:de|em)|"
+        r"(?:leitor(?:es)?|p[úu]blico)(?:\s+portugu[eê]s(?:es)?)?\s+em)\s+(\d{4})\b",
+        str(reason or ""), re.IGNORECASE)
+    return any(int(year) != edition.year for year in references)
+
+
 def _red_team_editorial_review(options, lang, current_date, *, reconsider=False):
     """Separate evidence for each story. Reconsider uncertainty one source at a time."""
     if not options:
@@ -1699,6 +1708,9 @@ that premise. Keep the event explicitly in its historical context.
 Use only that item's evidence. Return idx,
 verdict (accept, reject or uncertain), source_match (boolean), current_relevance (boolean),
 independent_interest (integer 0 to 100 for the Portuguese audience) and reason in Portuguese.
+Use the target edition date for any reference to the current audience. Keep the reason concise.
+Do not invent connections to Portugal, consequences, motivations or public reactions. State the
+specific documented impact and distinguish it from any possible inference.
 Score concrete public interest independently of previous rankings. Scores below 60 indicate limited
 interest, 60–74 moderate interest, 75–85 strong interest, and 86–100 exceptional interest.
 International stories need exceptional interest for Portugal. Never reward a story merely to fill the list.
@@ -1731,6 +1743,7 @@ thresholds. Reject routine updates and unsupported claims."""
         row.setdefault("edition", current_date.isoformat())
         return (row.get("edition") == current_date.isoformat()
                 and row.get("verdict") in ("accept", "reject", "uncertain") and _has_text(row, "reason")
+                and not _wrong_edition_reference(row["reason"], current_date)
                 and not re.search(r"(?:data de publicaç[ãa]o|ano da (?:notícia|fonte)).{0,85}(?:futur[ao]|posterior|excede)|"
                                   r"ano posterior [àa] data editorial", row["reason"], re.I)
                 and type(row.get("independent_interest")) is int and 0 <= row["independent_interest"] <= 100
@@ -2104,8 +2117,8 @@ def _edition_profile(current_date, lang):
 
 def _historical_assessment_profile(day, lang):
     """Keep verified publication years separate from the edition's calendar day."""
-    return (get_editorial_profile(lang) + f"\nHistorical anniversary edition, day {day.day} "
-            f"of month {day.month}. The application has verified the original publication day and "
+    return (get_editorial_profile(lang) + f"\nTarget edition date: {day.isoformat()}. "
+            "The application has verified the original publication day and "
             "month for every record. Publication years are intentionally earlier. Assess editorial "
             "interest and source support only. Never reject a record because its year differs "
             "from the edition year. years_before_edition is already calculated.")
