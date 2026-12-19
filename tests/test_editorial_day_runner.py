@@ -173,3 +173,33 @@ def test_historical_assessment_does_not_confuse_publication_and_edition_year(mon
 
     monkeypatch.setattr(pregenerator, "decisions", audit)
     assert pregenerator._red_team_editorial_review([option], "pt", day) == []
+
+
+def test_previous_provider_failure_does_not_classify_a_new_wave(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    runtime = SimpleNamespace(state={"requests": 5, "events": [{"result": "temporary"}],
+                                     "deferred_provider_failure": {"kind": "temporary", "retry_seconds": 7200},
+                                     "current_stage": "analysis"}, shared={}, save=lambda: None)
+    monkeypatch.setattr(editorial_runtime, "get_runtime", lambda day: runtime)
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", lambda *a, **k: None)
+    monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": False})
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
+    state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
+    assert state["error"] == "insufficient_verified_candidates"
+    assert state["stage"] == "discovery"
+    assert "retry_seconds" not in state
+    assert runtime.state["events"] == [{"result": "temporary"}]
+
+
+def test_daily_quota_retry_respects_provider_reset(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "0")
+    now = datetime(2026, 12, 19, 15, 0, tzinfo=timezone.utc)
+    runtime = SimpleNamespace(shared={})
+    assert generate_editorial_day.retry_after(
+        {"error": "daily_quota", "retry_seconds": 1200}, runtime, now
+    ) == now + timedelta(seconds=1500)
+    assert generate_editorial_day.retry_after(
+        {"error": "daily_quota"}, runtime, now
+    ) == datetime(2026, 12, 20, 8, 5, tzinfo=timezone.utc)

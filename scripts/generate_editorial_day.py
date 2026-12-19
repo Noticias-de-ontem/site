@@ -81,6 +81,11 @@ def retry_after(state, runtime, now):
             (os.getenv("EDITORIAL_PRODUCTION") != "1" and legacy_requests >= CONFIG["max_requests_per_day"])
             or runtime.shared.get("gemma_requests", 0) >= CONFIG["max_gemma_requests_per_day"] or models_exhausted)):
         return (now + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+    if state.get("error") == "daily_quota":
+        # Google resets at Pacific midnight. Respect a provider-supplied delay
+        # and allow a small margin before scheduling another attempt.
+        delay = float(state.get("retry_seconds", 0) or 0) or gemini_daily_reset_seconds(now.timestamp())
+        return now + timedelta(seconds=max(300, min(26 * 3600, delay + 300)))
     provider_delay = float(state.get("retry_seconds", 0) or 0)
     minimum = 300 if state.get("error") in {"rate_limit", "temporary", "invalid_json"} else 3600
     delay = max(minimum, min(26 * 3600, provider_delay))
@@ -130,6 +135,10 @@ def main():
         signal.alarm(run_seconds())
     try:
         for attempt in range(1, 4):
+            # Keep historical metrics, but classify only failures from this wave.
+            runtime.state.pop("deferred_provider_failure", None)
+            runtime.state.pop("current_stage", None)
+            event_start = len(runtime.state.get("events", []))
             posts = json.loads(json.dumps(original))
             state["attempt"] = attempt
             try:
@@ -150,8 +159,8 @@ def main():
                 report = audit_day(posts, day, project_root=ROOT)
                 state["audit"] = report
                 if not report["complete"]:
-                    events = runtime.state.get("events", [])
-                    last_result = events[-1]["result"] if events else ""
+                    events = runtime.state.get("events", [])[event_start:]
+                    last_result = events[-1].get("result", "") if events else ""
                     deferred = runtime.state.get("deferred_provider_failure", {})
                     # Discovery has already exhausted its available sources
                     # or time budget. Preserve progress for the next run.

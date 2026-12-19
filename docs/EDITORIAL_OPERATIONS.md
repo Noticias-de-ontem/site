@@ -21,9 +21,10 @@ efetivas são definidas pelo fornecedor, modelo e projeto.
 Durante a migração de contagens antigas, pedidos sem fornecedor identificado
 contam para ambos os limites até ao dia seguinte.
 
-O fluxo diário prepara a edição completa. O fluxo `editorial_recovery.yml`
-retoma apenas edições suspensas cujo prazo de nova tentativa já passou e reutiliza
-as decisões guardadas. As verificações de contexto mantêm o seu horário próprio.
+O fluxo diário tenta preparar a edição completa numa única tentativa com várias
+rondas internas. Cada ronda reutiliza as decisões guardadas e procura candidatos
+adicionais quando necessário. O fluxo `editorial_recovery.yml` retoma apenas
+edições suspensas cujo prazo de nova tentativa já passou. As verificações de contexto mantêm o seu horário próprio.
 Uma suspensão por indisponibilidade temporária ou quota fica registada em
 `editorial_runs/`. O workflow guarda o progresso e deixa a auditoria final para
 uma execução completa. Falhas de credenciais, erros técnicos e problemas na
@@ -86,8 +87,11 @@ servidor. O modelo não é usado na aprovação nem na publicação. Uma verific
 manual sem alterar a fila está disponível em `pregenerate_daily.yml` com
 `cpu_smoke=true` na branch `teste`. A qualidade da alternativa exige validação
 editorial nas edições de teste.
-Cada execução limita também a alternativa CPU a 40 pedidos, dos quais até 8 de
-triagem e 16 de análise. As decisões por concluir ficam disponíveis para retoma.
+Cada ronda limita a alternativa CPU a 40 pedidos, dos quais até 8 de triagem e
+16 de análise. As decisões por concluir ficam disponíveis para a ronda seguinte.
+O orçamento diário da CPU e dos fornecedores remotos é partilhado entre rondas.
+A tentativa tem um prazo total de cinco horas e um máximo operacional de 12
+rondas. Estes limites não excluem permanentemente candidatos do arquivo.
 As auditorias podem avaliar dois registos por pedido na CPU. Se um lote falhar
 ou devolver decisões incompletas, os registos restantes são tentados um a um.
 

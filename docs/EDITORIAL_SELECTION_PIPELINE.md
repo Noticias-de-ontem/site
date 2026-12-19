@@ -27,7 +27,7 @@ incompletas em execuções agendadas separadas.
 8. A seleção exige pontuações mínimas de relevância e de interesse do público. Os mínimos de relevância para validação são 35 para notícias nacionais de interesse forte e 65 para internacionais. As opções de interesse moderado exigem 25 e 55, respetivamente. A geração internacional mantém critérios adicionais de impacto histórico.
 9. Os títulos têm um máximo de 70 caracteres, com preferência por 60. A revisão verifica a integridade dos metadados e procura mudanças indevidas de acontecimentos previstos para resultados concluídos.
 10. Uma fotografia escolhida automaticamente precisa de uma avaliação visual favorável para os dois formatos. Se a avaliação falhar ou estiver indisponível, é utilizada uma ilustração identificada na legenda.
-11. Uma execução interrompida pode ser retomada após um intervalo de segurança de 15 minutos. As edições concluídas e as aprovações existentes são preservadas. A geração tem um prazo de duas horas por execução. Se o prazo terminar, guarda o estado e a cache para uma tentativa posterior, mantendo a fila anterior até à validação completa.
+11. Uma tentativa diária pode executar várias rondas de recolha, triagem e revisão no mesmo workflow. Cada ronda reutiliza as decisões válidas e continua a pesquisa quando há progresso. A edição só substitui a fila após validar os dois slots e as três sugestões. O prazo total e as quotas gratuitas continuam a ser respeitados. Se uma indisponibilidade, uma quota esgotada ou a falta de progresso impedir a conclusão, o estado e a cache ficam guardados para retoma automática ou diagnóstico.
 
 ## Sugestões
 
@@ -54,7 +54,7 @@ A pesquisa complementar ao vivo no Arquivo.pt tem um prazo de cinco minutos por 
 ## Limites que continuam visíveis
 
 - O índice factual cobre artigos que já foram recuperados e verificados; ainda não representa o texto de cada captura CDXJ. A varredura progressiva continua a aumentar essa cobertura.
-- Uma edição pode precisar de mais de uma execução quando a recuperação encontra poucos artigos com data original comprovada ou quando a auditoria editorial rejeita candidatos. A fila não deve forçar dez notícias fracas para esconder essa falta.
+- Uma edição procura completar as opções em várias rondas da mesma tentativa. Uma quota esgotada ou uma falha temporária pode exigir retoma automática posterior. A fila conserva a versão anterior enquanto a nova edição não passar a auditoria.
 - URLs sem uma data no caminho só chegam ao dia editorial correto depois de a recuperação progressiva confirmar a data na página. A cobertura depende desse processo e da disponibilidade das páginas.
 - O relatório de qualidade regista a completude de cada data sem alterar a fila.
 - A unidade local e `D:\arquivo_cdxj` servem para inspeção e testes iniciais. A operação normal futura não depende de um computador local ligado.
