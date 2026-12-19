@@ -9,6 +9,8 @@ import unicodedata
 import gzip
 import hashlib
 import html
+import math
+import time
 from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -195,6 +197,22 @@ ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_TEXTSEARCH
 ARQUIVO_HOMEPAGE_TIMEOUT = int(os.environ.get("ARQUIVO_HOMEPAGE_TIMEOUT", "12"))
 ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR = int(os.environ.get("ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR", "3"))
 ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT = int(os.environ.get("ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT", "3"))
+# Live discovery is deliberately independent from replay.  The latter may
+# spend several minutes fetching already known capture pointers, while this
+# fallback can otherwise make hundreds of serial textsearch/homepage calls
+# before it ever reaches the stored captures.
+try:
+    ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS = float(
+        os.environ.get("ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS", "300")
+    )
+except (TypeError, ValueError, OverflowError):
+    ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS = 300.0
+if not math.isfinite(ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS):
+    ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS = 300.0
+ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS = max(
+    0.0, ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS
+)
+_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX = "@homepage:"
 ARQUIVO_CDXJ_DIR = os.environ.get("ARQUIVO_CDXJ_DIR", "arquivo_cdxj")
 ARQUIVO_CAPTURE_HF_REPO = os.environ.get(
     "ARQUIVO_CAPTURE_HF_REPO", "MaNmAxImO/arquivo-pt-capture-index"
@@ -218,6 +236,62 @@ ARQUIVO_NEWS_HF_BATCH_ROWS = max(
 ARQUIVO_NEWS_HF_CACHE = os.environ.get("ARQUIVO_NEWS_HF_CACHE", ARQUIVO_CAPTURE_HF_CACHE)
 MAX_NVIDIA_CONTEXT_CHARS = int(os.environ.get("PUBLISHER_NVIDIA_MAX_CONTEXT_CHARS", "320"))
 NVIDIA_DISABLED = False
+
+
+def _arquivo_live_rotation_seed(target_date=None):
+    """Use the edition date as a stable seed for supplemental search order."""
+    if isinstance(target_date, datetime):
+        target_date = target_date.date()
+    elif not isinstance(target_date, date):
+        try:
+            target_date = date.fromisoformat(str(target_date)[:10])
+        except (TypeError, ValueError):
+            target_date = datetime.now().date()
+    return target_date.toordinal()
+
+
+def _rotate_arquivo_live_values(values, seed):
+    values = list(values)
+    if not values:
+        return []
+    offset = int(seed) % len(values)
+    return values[offset:] + values[:offset]
+
+
+def _arquivo_live_cursor_key(lang, month, day, years, terms, sources):
+    payload = {
+        "lang": str(lang),
+        "month": int(month),
+        "day": int(day),
+        "years": [int(year) for year in years],
+        "terms": [str(term) for term in terms],
+        "sources": sorted(str(source) for source in sources),
+    }
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _read_arquivo_live_cursor(index, cursor_key):
+    reader = getattr(index, "get_live_discovery_cursor", None)
+    if not callable(reader):
+        return None
+    try:
+        cursor = reader(cursor_key)
+    except Exception as exc:
+        print(f"[Arquivo.pt] Cursor de descoberta indisponível ({type(exc).__name__}); a iniciar rotação nova.")
+        return None
+    if not isinstance(cursor, (tuple, list)) or len(cursor) != 2:
+        return None
+    return str(cursor[0]), str(cursor[1])
+
+
+def _save_arquivo_live_cursor(index, cursor_key, cursor):
+    writer = getattr(index, "set_live_discovery_cursor", None)
+    if not callable(writer) or not cursor:
+        return
+    try:
+        writer(cursor_key, cursor[0], cursor[1])
+    except Exception as exc:
+        print(f"[Arquivo.pt] Cursor de descoberta não guardado ({type(exc).__name__}); a repetir este ponto.")
 
 
 def normalize_text(value, uppercase=False):
@@ -1255,33 +1329,144 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             ).split(",")
             if term.strip()
         ]
+        rotation_seed = _arquivo_live_rotation_seed(target_date)
+        live_years = _rotate_arquivo_live_values(years, rotation_seed)
+        live_terms = _rotate_arquivo_live_values(search_terms, rotation_seed + 1)
+        cursor_key = _arquivo_live_cursor_key(lang, month, day, years, search_terms, sources)
+        saved_cursor = _read_arquivo_live_cursor(metadata_index, cursor_key)
+        first_year_terms = live_terms
+        resume_homepage_only = False
+        homepage_start_source = 0
+        if saved_cursor and saved_cursor[0] in {str(year) for year in live_years}:
+            cursor_year = int(saved_cursor[0])
+            year_pos = live_years.index(cursor_year)
+            live_years = live_years[year_pos:] + live_years[:year_pos]
+            if saved_cursor[1].startswith(_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX):
+                try:
+                    homepage_start_source = int(saved_cursor[1][len(_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX):])
+                except (TypeError, ValueError):
+                    saved_cursor = None
+                else:
+                    resume_homepage_only = homepage_start_source >= 0
+                    first_year_terms = []
+            elif saved_cursor[1] in live_terms:
+                term_pos = live_terms.index(saved_cursor[1])
+                # Terms before the cursor were completed on an earlier run;
+                # leave them for the next full cycle instead of wrapping and
+                # making a one-request budget revisit the same year forever.
+                first_year_terms = live_terms[term_pos:]
+            else:
+                saved_cursor = None
+        else:
+            saved_cursor = None
+        cursor_to_save = None
+        if live_years and (first_year_terms or resume_homepage_only):
+            cursor_to_save = (
+                live_years[0],
+                f"{_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX}{homepage_start_source}"
+                if resume_homepage_only else first_year_terms[0],
+            )
+        if live_years and (live_terms or resume_homepage_only):
+            rotation_detail = (
+                f"homepage a partir da fonte {homepage_start_source}."
+                if resume_homepage_only else f"termo inicial '{first_year_terms[0]}'."
+            )
+            print(
+                f"[{lang}][Arquivo.pt] Rotação de descoberta: ano inicial {live_years[0]}, {rotation_detail}",
+                flush=True,
+            )
         textsearch_global_failures = 0
         textsearch_disabled = False
         homepage_global_failures = 0
         homepage_disabled = False
+        try:
+            live_discovery_budget = float(os.environ.get(
+                "ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS",
+                str(ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS),
+            ))
+        except (TypeError, ValueError, OverflowError):
+            live_discovery_budget = ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS
+        if not math.isfinite(live_discovery_budget):
+            live_discovery_budget = ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS
+        live_discovery_budget = max(0.0, live_discovery_budget)
+        live_discovery_deadline = time.monotonic() + live_discovery_budget
+        live_discovery_timed_out = False
+        live_discovery_deadline_reported = False
 
-        for year in years:
+        def live_discovery_expired():
+            nonlocal live_discovery_deadline_reported
+            if time.monotonic() < live_discovery_deadline:
+                return False
+            if not live_discovery_deadline_reported:
+                live_discovery_deadline_reported = True
+                print(
+                    f"[{lang}][Arquivo.pt] Limite de {live_discovery_budget:g} segundos "
+                    "atingido na descoberta ao vivo; a continuar com índices e capturas guardadas.",
+                    flush=True,
+                )
+            return True
+
+        def live_request_timeout(configured_timeout):
+            """Keep each request's existing timeout, capped by the run deadline."""
+            remaining = live_discovery_deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            return min(configured_timeout, remaining)
+
+        def next_textsearch_cursor(year_index, year, term_index, year_terms):
+            """Advance failed queries; they reappear after the normal cycle."""
+            if term_index + 1 < len(year_terms):
+                return year, year_terms[term_index + 1]
+            next_year = live_years[(year_index + 1) % len(live_years)]
+            return next_year, live_terms[0]
+
+        def next_homepage_cursor(year_index, year, source_index):
+            if source_index + 1 < len(sources):
+                return year, f"{_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX}{source_index + 1}"
+            next_year = live_years[(year_index + 1) % len(live_years)]
+            return next_year, (live_terms[0] if live_terms else f"{_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX}0")
+
+        for year_index, year in enumerate(live_years):
+            if live_discovery_expired():
+                live_discovery_timed_out = True
+                break
             print(f"[{lang}][Arquivo.pt] A pesquisar no ano {year} para o dia {month:02d}-{day:02d}...")
             all_extracted = []
             date_str = f"{year}{month:02d}{day:02d}"
             textsearch_url = "https://arquivo.pt/textsearch"
             year_textsearch_failures = 0
+            resume_this_homepage = resume_homepage_only and year_index == 0
+            year_terms = [] if resume_this_homepage else (
+                first_year_terms if year_index == 0 else live_terms
+            )
+            year_textsearch_complete = bool(year_terms) or resume_this_homepage
+            homepage_complete = True
 
             if textsearch_disabled:
                 print(f"[{lang}][Arquivo.pt] Textsearch desativado neste run apos demasiados timeouts. A usar homepage/capas no ano {year}.")
+                year_textsearch_complete = False
             else:
-                for term in search_terms:
+                for term_index, term in enumerate(year_terms):
                     params = {
                         "q": term,
                         "from": f"{date_str}000000",
                         "to": f"{date_str}235959",
                         "itemsPerPage": 50
                     }
+                    request_timeout = live_request_timeout(ARQUIVO_TEXTSEARCH_TIMEOUT)
+                    if request_timeout is None:
+                        live_discovery_timed_out = True
+                        year_textsearch_complete = False
+                        break
                     try:
-                        res = cached_get(textsearch_url, params=params, timeout=ARQUIVO_TEXTSEARCH_TIMEOUT)
+                        res = cached_get(textsearch_url, params=params, timeout=request_timeout)
                     except Exception as exc:
                         year_textsearch_failures += 1
                         textsearch_global_failures += 1
+                        year_textsearch_complete = False
+                        cursor_to_save = next_textsearch_cursor(
+                            year_index, year, term_index, year_terms
+                        )
                         print(f"[{lang}][Arquivo.pt] Falha no termo '{term}' no ano {year}: {exc}")
                         if textsearch_global_failures >= ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT:
                             textsearch_disabled = True
@@ -1295,6 +1480,10 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         if res.status_code >= 500 or res.status_code == 429:
                             year_textsearch_failures += 1
                             textsearch_global_failures += 1
+                            year_textsearch_complete = False
+                            cursor_to_save = next_textsearch_cursor(
+                                year_index, year, term_index, year_terms
+                            )
                             if textsearch_global_failures >= ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT:
                                 textsearch_disabled = True
                                 print(f"[{lang}][Arquivo.pt] Textsearch pausado após {textsearch_global_failures} falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
@@ -1367,25 +1556,53 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                                 })
                                 seen_urls.add(capture_key)
 
-            if not all_extracted and not homepage_disabled:
+                    if term_index + 1 < len(year_terms):
+                        cursor_to_save = (year, year_terms[term_index + 1])
+                    else:
+                        # Keep the final term as the checkpoint until the
+                        # optional homepage pass for this year completes.
+                        cursor_to_save = (year, term)
+
+            if not all_extracted:
+                homepage_complete = False
+            homepage_resume_index = homepage_start_source if resume_this_homepage else 0
+            if not all_extracted and year_textsearch_complete:
+                cursor_to_save = (
+                    year,
+                    f"{_ARQUIVO_LIVE_HOMEPAGE_CURSOR_PREFIX}{homepage_resume_index}",
+                )
+            if not all_extracted and not homepage_disabled and not live_discovery_expired():
+                homepage_complete = True
                 year_homepage_failures = 0
-                for src in sources:
+                for src_index, src in enumerate(sources):
+                    if src_index < homepage_resume_index:
+                        continue
                     if year_homepage_failures >= ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR:
+                        homepage_complete = False
                         break
                     if (
                         homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT
                     ):
                         homepage_disabled = True
+                        homepage_complete = False
                         print(f"[{lang}][Arquivo.pt] Replay de homepage pausado após falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
                         break
                     homepage_replay_url = f"https://arquivo.pt/noFrame/replay/{date_str}120000/{src['url']}"
+                    request_timeout = live_request_timeout(ARQUIVO_HOMEPAGE_TIMEOUT)
+                    if request_timeout is None:
+                        live_discovery_timed_out = True
+                        homepage_complete = False
+                        break
                     try:
-                        home_res = cached_get(homepage_replay_url, timeout=ARQUIVO_HOMEPAGE_TIMEOUT)
+                        home_res = cached_get(homepage_replay_url, timeout=request_timeout)
                     except Exception:
                         year_homepage_failures += 1
                         homepage_global_failures += 1
+                        homepage_complete = False
+                        cursor_to_save = next_homepage_cursor(year_index, year, src_index)
                         if homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT:
                             homepage_disabled = True
+                            homepage_complete = False
                             print(f"[{lang}][Arquivo.pt] Replay de homepage pausado após falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
                             break
                         continue
@@ -1393,6 +1610,8 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         if home_res.status_code >= 500 or home_res.status_code == 429:
                             year_homepage_failures += 1
                             homepage_global_failures += 1
+                            homepage_complete = False
+                            cursor_to_save = next_homepage_cursor(year_index, year, src_index)
                             if homepage_global_failures >= ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT:
                                 homepage_disabled = True
                                 print(f"[{lang}][Arquivo.pt] Replay de homepage pausado após falhas consecutivas; a seleção prossegue com índices e capturas disponíveis.")
@@ -1402,6 +1621,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         continue
 
                     homepage_global_failures = 0
+                    cursor_to_save = next_homepage_cursor(year_index, year, src_index)
 
                     soup = BeautifulSoup(home_res.content, "html.parser")
                     for anchor in soup.find_all("a"):
@@ -1465,15 +1685,26 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                 candidate_articles.extend(all_extracted)
                 print(f"[{lang}][Arquivo.pt] Ano {year}: Obtidos {len(all_extracted)} links candidatos. Seguindo para o proximo ano...")
 
+            if year_textsearch_complete and homepage_complete and live_terms:
+                next_year = live_years[(year_index + 1) % len(live_years)]
+                cursor_to_save = (next_year, live_terms[0])
+            if live_discovery_timed_out or live_discovery_expired():
+                live_discovery_timed_out = True
+                break
             if (
                 textsearch_disabled
                 and homepage_disabled
             ):
                 break
 
+        _save_arquivo_live_cursor(metadata_index, cursor_key, cursor_to_save)
+
     # Group alternative local captures, without permanently discarding changes
-    # to a URL. Remote capture-index rows stay lazy so a large day does not
-    # become one in-memory candidate list.
+    # to a URL. A live-discovery deadline only stops the optional fallback;
+    # local/remote capture iterators still flow into replay, so records from
+    # years not reached in this run remain eligible on a later run. Remote
+    # capture-index rows stay lazy so a large day does not become one
+    # in-memory candidate list.
     primary, ordered, alternatives = set(), [], []
     ranked = select_arquivo_candidate_pool(candidate_articles, max_total=0)
     ranked.sort(key=lambda pair: (not pair[1].get("verified_pointer"), bool(pair[1].get("uncertain_path"))))

@@ -146,6 +146,10 @@ class ArchiveNewsIndex:
                     key TEXT PRIMARY KEY, outcome TEXT NOT NULL, retry_after INTEGER NOT NULL,
                     extractor INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS live_discovery_cursors (
+                    cursor_key TEXT PRIMARY KEY, next_year TEXT NOT NULL, next_term TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                );
             """)
             if "extractor" not in {row[1] for row in db.execute("PRAGMA table_info(articles)")}:
                 db.execute(f"ALTER TABLE articles ADD COLUMN extractor INTEGER NOT NULL DEFAULT {previous_version}")
@@ -244,6 +248,27 @@ class ArchiveNewsIndex:
                     elif retry_after > now:
                         deferred.add(key)
         return processed, deferred - processed
+
+    def get_live_discovery_cursor(self, cursor_key):
+        """Return the next live-search year/term pair for an edition, if any."""
+        with self._connection() as db:
+            row = db.execute(
+                "SELECT next_year, next_term FROM live_discovery_cursors WHERE cursor_key=?",
+                (str(cursor_key),),
+            ).fetchone()
+        return (row[0], row[1]) if row else None
+
+    def set_live_discovery_cursor(self, cursor_key, next_year, next_term):
+        """Persist a completed live-search checkpoint for a future run."""
+        with self._connection() as db:
+            db.execute(
+                """INSERT INTO live_discovery_cursors
+                   (cursor_key, next_year, next_term, updated_at) VALUES (?, ?, ?, ?)
+                   ON CONFLICT(cursor_key) DO UPDATE SET
+                   next_year=excluded.next_year, next_term=excluded.next_term,
+                   updated_at=excluded.updated_at""",
+                (str(cursor_key), str(next_year), str(next_term), int(time.time())),
+            )
 
     def put_many(self, items, outcomes=(), *, revalidate=False, attempts=(), return_pages=False):
         records = []

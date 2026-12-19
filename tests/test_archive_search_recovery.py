@@ -16,6 +16,190 @@ class _EmptyMetadataIndex:
 
 
 class ArchiveSearchRecoveryTests(unittest.TestCase):
+    def test_live_discovery_rotation_changes_year_and_term_order(self):
+        years = [2010, 2011, 2012]
+        terms = ["a", "b", "c"]
+        first_years = p._rotate_arquivo_live_values(years, 10)
+        second_years = p._rotate_arquivo_live_values(years, 11)
+        first_terms = p._rotate_arquivo_live_values(terms, 11)
+        second_terms = p._rotate_arquivo_live_values(terms, 12)
+
+        self.assertNotEqual(first_years[0], second_years[0])
+        self.assertNotEqual(first_terms[0], second_terms[0])
+        self.assertEqual(set(first_years), set(second_years))
+        self.assertEqual(set(first_terms), set(second_terms))
+
+    def test_live_discovery_cursor_advances_same_target_retry(self):
+        clock = [0.0]
+        requests = []
+
+        class _EmptyResponse:
+            status_code = 200
+            text = '{"responseItems": []}'
+            content = b""
+
+        def live_request(url, params=None, timeout=None):
+            requests.append((url, params, timeout))
+            clock[0] += 1.0
+            return _EmptyResponse()
+
+        def continue_with_stored(*_args, **_kwargs):
+            yield []
+
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {
+                "ARQUIVO_CDXJ_DIR": work,
+                "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+                "ARQUIVO_SEARCH_YEAR_START": "2010",
+                "ARQUIVO_SEARCH_YEAR_END": "2012",
+                "ARQUIVO_SEARCH_TERMS": "a,b,c",
+                "ARQUIVO_SOURCE_DOMAINS": "publico.pt",
+                "ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS": "1",
+            },
+        ), patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
+             patch.object(p, "select_arquivo_candidate_pool", return_value=[]), \
+             patch.object(p, "_replay_waves", side_effect=continue_with_stored), \
+             patch.object(p, "cached_get", side_effect=live_request), \
+             patch.object(p.time, "monotonic", side_effect=lambda: clock[0]):
+            for _ in range(5):
+                list(p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16"))
+                clock[0] = 0.0
+
+        text_requests = [request for request in requests if request[1] is not None]
+        self.assertEqual(len(text_requests), 4)
+        self.assertEqual(text_requests[0][1]["from"][:4], text_requests[1][1]["from"][:4])
+        self.assertEqual(text_requests[1][1]["from"][:4], text_requests[2][1]["from"][:4])
+        self.assertNotEqual(text_requests[0][1]["q"], text_requests[1][1]["q"])
+        self.assertNotEqual(text_requests[0][1]["from"][:4], text_requests[3][1]["from"][:4])
+
+    def test_failed_live_query_does_not_pin_cursor_to_one_year(self):
+        requests = []
+
+        def failed_request(url, params=None, timeout=None):
+            requests.append((url, params, timeout))
+            raise ConnectionError("offline")
+
+        def continue_with_stored(*_args, **_kwargs):
+            yield []
+
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {
+                "ARQUIVO_CDXJ_DIR": work,
+                "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+                "ARQUIVO_SEARCH_YEAR_START": "2010",
+                "ARQUIVO_SEARCH_YEAR_END": "2012",
+                "ARQUIVO_SEARCH_TERMS": "Portugal",
+                "ARQUIVO_SOURCE_DOMAINS": "publico.pt",
+                "ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR": "1",
+                "ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT": "1",
+                "ARQUIVO_HOMEPAGE_MAX_FAILURES_PER_YEAR": "1",
+                "ARQUIVO_HOMEPAGE_GLOBAL_FAILURE_LIMIT": "1",
+                "ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS": "100",
+            },
+        ), patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
+             patch.object(p, "select_arquivo_candidate_pool", return_value=[]), \
+             patch.object(p, "_replay_waves", side_effect=continue_with_stored), \
+             patch.object(p, "cached_get", side_effect=failed_request):
+            list(p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16"))
+            list(p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16"))
+
+        text_requests = [request for request in requests if request[1] is not None]
+        self.assertGreaterEqual(len(text_requests), 2)
+        self.assertNotEqual(text_requests[0][1]["from"][:4], text_requests[1][1]["from"][:4])
+
+    def test_homepage_rotation_works_without_search_terms(self):
+        class _MissingPage:
+            status_code = 404
+
+        def continue_with_stored(*_args, **_kwargs):
+            yield []
+
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2012",
+             "ARQUIVO_SEARCH_TERMS": "", "ARQUIVO_SOURCE_DOMAINS": "publico.pt"},
+        ), patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
+             patch.object(p, "select_arquivo_candidate_pool", return_value=[]), \
+             patch.object(p, "_replay_waves", side_effect=continue_with_stored), \
+             patch.object(p, "cached_get", return_value=_MissingPage()):
+            self.assertEqual(list(p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16")), [[]])
+
+    def test_live_discovery_deadline_falls_through_to_stored_captures(self):
+        candidate = {
+            "url": "https://publico.pt/noticia/stored",
+            "title": "Stored capture",
+            "timestamp": "20101216120000",
+            "domain": "publico.pt",
+            "year": 2010,
+        }
+        clock = [0.0]
+        requests = []
+        replay = {}
+
+        class _EmptyResponse:
+            status_code = 200
+            text = '{"responseItems": []}'
+            content = b""
+
+        def live_request(url, params=None, timeout=None):
+            requests.append((url, params, timeout))
+            clock[0] += 1.0
+            return _EmptyResponse()
+
+        def continue_with_stored(ordered, *_args, **_kwargs):
+            replay["ordered"] = list(ordered)
+            yield [candidate]
+
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {
+                "ARQUIVO_CDXJ_DIR": work,
+                "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+                "ARQUIVO_SEARCH_YEAR_START": "2010",
+                "ARQUIVO_SEARCH_YEAR_END": "2012",
+                "ARQUIVO_SEARCH_TERMS": "Portugal,noticia",
+                "ARQUIVO_LIVE_DISCOVERY_TIME_BUDGET_SECONDS": "1",
+            },
+        ), patch.object(p, "ArchiveNewsIndex", _EmptyMetadataIndex), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[candidate]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
+             patch.object(p, "select_arquivo_candidate_pool", return_value=[(0, candidate)]), \
+             patch.object(p, "_replay_waves", side_effect=continue_with_stored), \
+             patch.object(p, "cached_get", side_effect=live_request), \
+             patch.object(p.time, "monotonic", side_effect=lambda: clock[0]):
+            result = list(p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16"))
+
+        self.assertEqual(result, [[candidate]])
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(requests[0][2], 1.0)
+        self.assertEqual(replay["ordered"], [candidate])
+
     def test_unrestricted_archive_candidates_include_other_publishers(self):
         record = {"url": "https://jornal-regional.example/noticia/2016/12/16/acontecimento",
                   "timestamp": "20161217120000", "route_day": "12-16", "mime": "text/html"}
