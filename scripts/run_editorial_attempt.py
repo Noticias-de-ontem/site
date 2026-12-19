@@ -432,6 +432,32 @@ def _has_provider_quota_block(root: Path, day: date, now: Callable[[], datetime]
     return False
 
 
+
+def _archive_retry_at(root: Path, now: Callable[[], datetime]) -> Optional[datetime]:
+    """Find a pending transient archive replay before declaring no progress."""
+    transient = (
+        "http_408", "http_429", "http_500", "http_502", "http_503", "http_504",
+        "ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "SSLError",
+        "ProxyError", "ChunkedEncodingError", "publisher_unavailable",
+    )
+    earliest = None
+    timestamp = now().timestamp()
+    for path in _sqlite_paths(root):
+        try:
+            with sqlite3.connect(str(path), timeout=2) as db:
+                placeholders = ",".join("?" for _ in transient)
+                row = db.execute(
+                    f"SELECT MIN(retry_after) FROM replay_attempts "
+                    f"WHERE retry_after > ? AND outcome IN ({placeholders})",
+                    (timestamp, *transient),
+                ).fetchone()
+            if row and row[0] is not None:
+                earliest = min(earliest, row[0]) if earliest is not None else row[0]
+        except sqlite3.Error:
+            continue
+    return datetime.fromtimestamp(earliest, timezone.utc) if earliest is not None else None
+
+
 def _default_retry_after(error: str, now: Callable[[], datetime]) -> str:
     if error in {"daily_quota", "budget_exhausted", "model_unavailable"}:
         # The child normally supplies the provider-specific reset.  This is a
@@ -817,15 +843,22 @@ def run_attempt(
         # the previous one actually added durable replay/cache work.  This is
         # the key guard against a scheduled infinite retry loop.
         if error == "insufficient_verified_candidates" and not progress:
-            _write_attention(
-                after_state,
-                state_path,
-                error="no_progress",
-                wave=local_wave,
-                fingerprint=after,
-                reason="no new verified candidates or cached replay progress",
-            )
-            return 1
+            archive_retry = _archive_retry_at(root, now)
+            if archive_retry is not None:
+                # A deferred archive response can become available later.
+                error = "temporary"
+                after_state["error"] = error
+                after_state["retry_after"] = archive_retry.isoformat()
+            else:
+                _write_attention(
+                    after_state,
+                    state_path,
+                    error="no_progress",
+                    wave=local_wave,
+                    fingerprint=after,
+                    reason="no new verified candidates or cached replay progress",
+                )
+                return 1
 
         cpu_limit = _cpu_wave_limited(root, day, after_state, since=cpu_event_count)
         immediate = (

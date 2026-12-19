@@ -229,3 +229,27 @@ def test_cpu_wave_cap_can_continue_when_remote_failure_was_reported(tmp_path, mo
         now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=100, wave_limit=2,
     ) == 0
     assert len(calls) == 2
+
+
+def test_archive_outage_is_retried_after_its_replay_cooldown(tmp_path):
+    import sqlite3
+
+    archive = tmp_path / "arquivo_cdxj/archive_news_metadata.sqlite"
+    archive.parent.mkdir()
+    retry = _fixed_now() + timedelta(hours=1)
+    with sqlite3.connect(archive) as db:
+        db.execute("CREATE TABLE replay_attempts (key TEXT, outcome TEXT, retry_after INTEGER)")
+        db.execute("INSERT INTO replay_attempts VALUES (?, ?, ?)", ("key", "http_503", int(retry.timestamp())))
+
+    def wave(_day, **_kwargs):
+        _write_state(tmp_path, status="recovery_pending", error="insufficient_verified_candidates")
+        return 75
+
+    assert run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: "same",
+        now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=100, cooldown_limit=30,
+    ) == 75
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "temporary"
+    assert state["retry_after"] == retry.isoformat()
