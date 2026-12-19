@@ -203,3 +203,15 @@ def test_daily_quota_retry_respects_provider_reset(monkeypatch):
     assert generate_editorial_day.retry_after(
         {"error": "daily_quota"}, runtime, now
     ) == datetime(2026, 12, 20, 8, 5, tzinfo=timezone.utc)
+
+
+def test_ready_legacy_state_gets_a_fresh_audit(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    path = tmp_path / "editorial_runs/2026-12-15.json"
+    path.parent.mkdir()
+    path.write_text('{"status":"ready"}', encoding="utf-8")
+    monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": True, "entries": 2})
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("unexpected regeneration")))
+    assert generate_editorial_day.main() == 0
+    assert json.loads(path.read_text(encoding="utf-8"))["audit"] == {"complete": True, "entries": 2}

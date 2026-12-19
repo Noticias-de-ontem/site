@@ -291,7 +291,7 @@ def _stable_cache_files(root: Path, day: date) -> Any:
         return []
     day_key = day.isoformat()
     for path in files:
-        if path.name in _VOLATILE_FILENAMES or path.name.endswith(".tmp"):
+        if path.name in _VOLATILE_FILENAMES or path.name in {"unresolved.json"} or path.name.endswith(".tmp"):
             continue
         if "editorial_runtime" in path.parts or "selection_metrics" in path.name:
             continue
@@ -376,7 +376,7 @@ def _cpu_wave_limited(
     *,
     since: Optional[int] = None,
 ) -> bool:
-    if state.get("error") not in {"budget_exhausted", "deadline"}:
+    if state.get("error") not in RECOVERABLE_ERRORS:
         return False
     runtime = _runtime_json(root, day)
     events = runtime.get("events", [])
@@ -683,6 +683,7 @@ def run_attempt(
         before = fingerprint_fn(root, day)
         cpu_event_count = _runtime_event_count(root, day)
         timeout = min(float(_generator_seconds()), max(0.1, remaining))
+        print(f"[Editorial] Edição {day}, ronda {local_wave}/{limit}.", flush=True)
         try:
             result = _normalise_result(runner(
                 day,
@@ -725,6 +726,8 @@ def run_attempt(
         after = fingerprint_fn(root, day)
         progress = before != after
         total_wave = prior_total + local_wave
+        print(f"[Editorial] Ronda {local_wave} terminou com código {result.returncode}; "
+              f"progresso guardado: {'sim' if progress else 'não'}.", flush=True)
 
         if _state_ready(after_state) and result.returncode == 0:
             metadata = dict(after_state.get("multi_wave") or {})
@@ -834,7 +837,9 @@ def run_attempt(
             # Short provider cooldowns are safe to absorb within this attempt;
             # daily quotas and long outages return 75 with the child's durable
             # retry_after so the scheduler can resume later.
-            quota_block = _has_provider_quota_block(root, day, now)
+            # A single exhausted provider does not prevent another provider
+            # recovering from a temporary outage during this attempt.
+            quota_block = error in {"daily_quota", "budget_exhausted"} and _has_provider_quota_block(root, day, now)
             short_waited = False if quota_block else _short_cooldown(
                 after_state,
                 now=now,

@@ -180,3 +180,52 @@ def test_cpu_per_wave_limit_can_continue_with_daily_headroom(tmp_path, monkeypat
 
     assert code == 0
     assert len(calls) == 2
+
+
+def test_temporary_outage_can_wait_even_if_another_provider_is_quota_limited(tmp_path, monkeypatch):
+    calls, waits = [], []
+    monkeypatch.setattr(run_editorial_attempt, "_has_provider_quota_block", lambda *a: True)
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            _write_state(tmp_path, status="recovery_pending", error="temporary",
+                         retry_after=(_fixed_now() + timedelta(seconds=60)).isoformat())
+            return 75
+        _write_state(tmp_path, status="ready", audit={"complete": True})
+        return 0
+
+    code = run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: "same",
+        now=_fixed_now, monotonic=lambda: 0.0, sleep=waits.append,
+        overall_seconds=1000, cooldown_limit=120, wave_limit=3,
+    )
+    assert code == 0
+    assert len(calls) == 2
+    assert waits == [60]
+
+
+def test_cpu_wave_cap_can_continue_when_remote_failure_was_reported(tmp_path, monkeypatch):
+    calls = []
+    runtime_path = tmp_path / "temp_pregen/editorial_runtime" / f"{DAY.isoformat()}.json"
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    (tmp_path / "shared.json").write_text(json.dumps({"cpu_requests": 20}), encoding="utf-8")
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            runtime_path.parent.mkdir(parents=True, exist_ok=True)
+            runtime_path.write_text(json.dumps({"events": [
+                {"result": "budget_exhausted", "reason": "cpu_run_limit_analysis"}
+            ]}), encoding="utf-8")
+            _write_state(tmp_path, status="recovery_pending", error="temporary",
+                         retry_after=(_fixed_now() + timedelta(hours=4)).isoformat())
+            return 75
+        _write_state(tmp_path, status="ready", audit={"complete": True})
+        return 0
+
+    assert run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: "same",
+        now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=100, wave_limit=2,
+    ) == 0
+    assert len(calls) == 2

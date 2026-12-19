@@ -118,10 +118,15 @@ def main():
     if previous:
         requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt" and is_calendar_edition(p)
                         and p.get("review_action") for p in original)
-        if (previous.get("status") == "ready" and not regenerate_pending and not requested
-                and audit_day(original, day, project_root=ROOT)["complete"]):
-            print(f"{day}: edição já verificada.")
-            return 0
+        if previous.get("status") == "ready" and not regenerate_pending and not requested:
+            report = audit_day(original, day, project_root=ROOT)
+            if report["complete"]:
+                # Older ready states may lack the audit expected by the attempt runner.
+                if previous.get("audit") != report:
+                    previous["audit"] = report
+                    write_json(state_path, previous)
+                print(f"{day}: edição já verificada.")
+                return 0
     started_at = datetime.now(timezone.utc).replace(microsecond=0)
     state = {"date": str(day), "version": 1, "status": "in_progress", "stage": "discovery",
              "started_on": previous.get("started_on") or started_at.astimezone(
