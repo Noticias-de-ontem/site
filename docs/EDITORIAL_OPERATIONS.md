@@ -23,7 +23,7 @@ contam para ambos os limites até ao dia seguinte.
 
 O fluxo diário tenta preparar a edição completa numa única tentativa com várias
 rondas internas. Cada ronda reutiliza as decisões guardadas e procura candidatos
-adicionais quando necessário. O fluxo `editorial_recovery.yml` retoma apenas
+adicionais quando necessário. O workflow `pregenerate_daily.yml`, em modo `recovery_only`, retoma apenas
 edições suspensas cujo prazo de nova tentativa já passou. As verificações de contexto mantêm o seu horário próprio.
 Uma suspensão por indisponibilidade temporária ou quota fica registada em
 `editorial_runs/`. O workflow guarda o progresso e deixa a auditoria final para
@@ -201,6 +201,22 @@ para aprovação manual. Se não houver oito opções fortes e uma reserva segur
 a edição fica pendente de recuperação.
 
 O estado da data guarda o resultado e o relatório de auditoria. As métricas de pedidos, modelos, duração e utilização da cache ficam em `temp_pregen/editorial_runtime/` e são incluídas no artefacto da execução. Os dados intermédios são reutilizados através da cache do GitHub Actions. A concorrência por branch impede duas execuções deste workflow em simultâneo.
+
+## Verificação dos modelos em 19 de dezembro de 2026
+
+Os catálogos autenticados da Google, Cloudflare e NVIDIA listaram os modelos
+configurados. A Google anunciou os Gemma 4 como gratuitos. A Cloudflare inclui
+10 000 neurónios diários no plano Free. A NVIDIA permanece fora da rotação
+automática de produção. Não foi necessário trocar os identificadores.
+
+Os testes visuais com uma imagem sintética devolveram HTTP 503 nos dois Gemma
+da Google. A disponibilidade no catálogo não garante uma resposta em cada
+pedido. A Cloudflare continua a ser a primeira rota visual e as falhas
+temporárias ficam sujeitas à recuperação e aos limites existentes. Os dois
+pedidos de teste foram contabilizados no orçamento partilhado.
+
+Consultar os preços da [Google](https://aistudio.google.com/docs/pricing#gemma-4)
+e da [Cloudflare](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
 ## Modelos e limites
 
