@@ -14,6 +14,7 @@ import sys
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlparse
 
 try:  # Running the file directly puts ``scripts`` on sys.path.
     from summarize_shadow_approval import summarize
@@ -53,6 +54,85 @@ def _path_exists(value, root):
         return path.is_file()
     except OSError:
         return False
+
+
+def _valid_url_reference(value):
+    """Accept a documented HTTP(S) page or feed reference for a suggestion."""
+    try:
+        parsed = urlparse(str(value or "").strip())
+        return (parsed.scheme.lower() in {"http", "https"} and bool(parsed.hostname)
+                and not parsed.username and not parsed.password)
+    except ValueError:
+        return False
+
+
+def _suggestion_evidence_issue(suggestion, target):
+    """Return a deterministic evidence failure for a new external suggestion.
+
+    The producer has three explicit suggestion schemas.  This check stays
+    structural and does not attempt to judge editorial interest.  Wikipedia
+    anniversaries use the feed plus the page URL as their date evidence, while
+    model-proposed anniversaries must carry the independently fetched excerpt.
+    """
+    if not isinstance(suggestion, dict):
+        return "external_suggestion_not_an_object"
+    suggestion_type = str(suggestion.get("suggestion_type") or "").strip().lower()
+    if suggestion_type not in {"anniversary", "contextual", "archive"}:
+        return "external_suggestion_unknown_type"
+    if not str(suggestion.get("title") or "").strip():
+        return "external_suggestion_missing_title"
+    if not _valid_url_reference(suggestion.get("source_url")):
+        return "external_suggestion_missing_valid_source_url"
+
+    if suggestion_type == "anniversary":
+        try:
+            historical = date.fromisoformat(str(suggestion.get("historical_date") or ""))
+            year = int(str(suggestion.get("year") or ""))
+        except (TypeError, ValueError):
+            return "anniversary_missing_historical_date"
+        if (historical.year != year or historical.year >= target.year
+                or (historical.month, historical.day) != (target.month, target.day)):
+            return "anniversary_historical_date_mismatch"
+        source_type = str(suggestion.get("source_type") or "").strip().lower()
+        if source_type == "ai_verified_source":
+            if not str(suggestion.get("date_evidence") or "").strip():
+                return "anniversary_ai_missing_date_evidence"
+        elif source_type == "wikipedia_onthisday":
+            if not _valid_url_reference(suggestion.get("date_source_url")):
+                return "anniversary_wikipedia_missing_date_source"
+        else:
+            return "anniversary_unknown_source_type"
+        return None
+
+    if suggestion_type == "archive":
+        try:
+            published = date.fromisoformat(str(suggestion.get("source_news_date") or "")[:10])
+        except (TypeError, ValueError):
+            return "archive_missing_source_news_date"
+        if (published.year >= target.year
+                or (published.month, published.day) != (target.month, target.day)):
+            return "archive_source_news_date_mismatch"
+        if not str(suggestion.get("source_date_evidence") or "").strip():
+            return "archive_missing_source_date_evidence"
+        if str(suggestion.get("source_type") or "").strip().lower() != "verified_archive":
+            return "archive_unknown_source_type"
+        return None
+
+    context_evidence = suggestion.get("context_evidence")
+    if not isinstance(context_evidence, dict):
+        return "contextual_missing_context_evidence"
+    required = ("event_anchor", "anchor_kind", "historical_quote", "current_quote")
+    if any(not str(context_evidence.get(key) or "").strip() for key in required):
+        return "contextual_incomplete_context_evidence"
+    if context_evidence.get("anchor_kind") not in {"event", "measure", "process"}:
+        return "contextual_invalid_anchor_kind"
+    if not _valid_url_reference(suggestion.get("current_event_url")):
+        return "contextual_missing_current_event_url"
+    try:
+        date.fromisoformat(str(suggestion.get("current_context_seen_date") or "")[:10])
+    except (TypeError, ValueError):
+        return "contextual_missing_current_context_date"
+    return None
 
 
 def _translation_pair(posts, post):
@@ -238,21 +318,19 @@ def audit_day(posts, target, *, project_root=None):
             issues.append(f"slot_{post.get('slot')}_has_{count}_external_suggestions")
         elif len(suggestion_keys) != 3:
             issues.append(f"slot_{post.get('slot')}_has_duplicate_external_suggestions")
+        post_status = str(post.get("status", "pending")).strip().lower()
+        current_pipeline = post.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION
+        enforce_suggestion_evidence = current_pipeline and post_status in {
+            "pending", "approved", "in_progress", "incomplete", "manual_attention"
+        }
         for suggestion in suggestions:
-            if isinstance(suggestion, dict) and suggestion.get("suggestion_type") == "archive":
-                try:
-                    published = date.fromisoformat(suggestion.get("source_news_date", ""))
-                    valid_archive = (published.year < target.year
-                                     and (published.month, published.day) == (target.month, target.day)
-                                     and bool(suggestion.get("source_url"))
-                                     and bool(suggestion.get("source_date_evidence")))
-                except (TypeError, ValueError):
-                    valid_archive = False
-                if not valid_archive:
-                    issues.append(f"slot_{post.get('slot')}_archive_suggestion_missing_evidence")
-        if any(isinstance(item, dict) and item.get("suggestion_type") == "contextual"
-               and not item.get("context_evidence") for item in suggestions):
-            warnings.append(f"slot_{post.get('slot')}_legacy_context_needs_verification")
+            evidence_issue = _suggestion_evidence_issue(suggestion, target)
+            if evidence_issue:
+                marker = f"slot_{post.get('slot')}_{evidence_issue}"
+                if enforce_suggestion_evidence:
+                    issues.append(marker)
+                else:
+                    warnings.append(marker)
     return {
         "target_date": target.isoformat(),
         "entries": len(entries),

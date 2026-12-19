@@ -43,12 +43,43 @@ def _posts(*, status="pending", bad=None, with_translation=False):
         for _ in range(5):
             counter += 1
             options.append(_option(counter, **bad.get(counter, {})))
+        suggestions = [
+            {
+                "suggestion_type": "anniversary", "source_type": "wikipedia_onthisday",
+                "year": "2001", "day": 15, "month": 12,
+                "historical_date": "2001-12-15", "title": f"Efeméride documentada {slot}",
+                "summary": "Acontecimento histórico documentado.",
+                "source_url": f"https://example.test/wiki-{slot}",
+                "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/15",
+            },
+            {
+                "suggestion_type": "contextual", "source_type": "verified_context",
+                "year": "2020", "historical_date": "2020-12-15",
+                "title": f"Ligação documentada {slot}", "summary": "Ligação factual documentada.",
+                "source_url": f"https://example.test/history-{slot}",
+                "current_event_url": f"https://example.test/current-{slot}",
+                "current_context_seen_date": "2026-12-14",
+                "context_evidence": {
+                    "event_anchor": "Acordo Aurora", "anchor_kind": "event",
+                    "historical_quote": "O Acordo Aurora foi assinado.",
+                    "current_quote": "O Acordo Aurora voltou a ser debatido.",
+                },
+            },
+            {
+                "suggestion_type": "archive", "source_type": "verified_archive",
+                "year": "2021", "title": f"Arquivo verificado {slot}",
+                "summary": "Notícia de arquivo com data confirmada.",
+                "source_url": f"https://example.test/archive-{slot}",
+                "source_news_date": "2021-12-15",
+                "source_date_evidence": "metadata: publicação na data indicada",
+            },
+        ]
         slots.append({
             "id": f"pt_{target}_{slot}", "date": target, "slot": slot,
             "lang": "pt", "status": status,
             "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
             "selected_option": 0, "options": options,
-            "external_suggestions": [{"title": f"Contexto {slot}-{i}"} for i in range(3)],
+            "external_suggestions": suggestions,
         })
     if with_translation:
         chosen = slots[0]["options"][0]
@@ -90,7 +121,8 @@ class AuditEditorialDayTests(unittest.TestCase):
 
     def test_suggestions_can_be_shared_by_slots_but_must_be_distinct_within_a_day(self):
         posts = _posts()
-        shared = {"source_url": "https://example.test/context", "title": "Contexto repetido"}
+        shared = dict(posts[0]["external_suggestions"][0],
+                      source_url="https://example.test/context", title="Contexto repetido")
         posts[0]["external_suggestions"][0] = shared
         posts[1]["external_suggestions"][0] = dict(shared)
         self.assertTrue(audit_day(posts, self.target)["complete"])
@@ -114,13 +146,36 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertIn("slot_1_published_image_provenance_unknown", report["warnings"])
 
-    def test_legacy_context_is_reported_for_review(self):
+    def test_context_without_evidence_is_reported_for_review(self):
         posts = _posts()
-        posts[0]["external_suggestions"][0]["suggestion_type"] = "contextual"
+        posts[0]["status"] = "published"
+        posts[0]["external_suggestions"][1].pop("context_evidence")
         report = audit_day(posts, self.target)
-        self.assertIn("slot_1_legacy_context_needs_verification", report["warnings"])
-        posts[0]["external_suggestions"][0]["context_evidence"] = {"event_anchor": "Acordo Aurora"}
-        self.assertNotIn("slot_1_legacy_context_needs_verification", audit_day(posts, self.target)["warnings"])
+        self.assertIn("slot_1_contextual_missing_context_evidence", report["warnings"])
+        posts[0]["status"] = "pending"
+        posts[0]["external_suggestions"][1]["context_evidence"] = {
+            "event_anchor": "Acordo Aurora", "anchor_kind": "event",
+            "historical_quote": "O Acordo Aurora foi assinado.",
+            "current_quote": "O Acordo Aurora voltou a ser debatido.",
+        }
+        self.assertNotIn("slot_1_contextual_missing_context_evidence", audit_day(posts, self.target)["issues"])
+
+    def test_current_pipeline_rejects_missing_anniversary_and_archive_evidence(self):
+        posts = _posts()
+        posts[0]["external_suggestions"][0].pop("date_source_url")
+        posts[0]["external_suggestions"][2].pop("source_date_evidence")
+        report = audit_day(posts, self.target)
+        self.assertIn("slot_1_anniversary_wikipedia_missing_date_source", report["issues"])
+        self.assertIn("slot_1_archive_missing_source_date_evidence", report["issues"])
+
+    def test_ai_anniversary_needs_date_evidence_and_urls_must_parse(self):
+        posts = _posts()
+        suggestion = posts[0]["external_suggestions"][0]
+        suggestion["source_type"] = "ai_verified_source"
+        self.assertIn("slot_1_anniversary_ai_missing_date_evidence", audit_day(posts, self.target)["issues"])
+        suggestion["date_evidence"] = "O acontecimento ocorreu em 15 de dezembro de 2001."
+        suggestion["source_url"] = "https://[invalid"
+        self.assertIn("slot_1_external_suggestion_missing_valid_source_url", audit_day(posts, self.target)["issues"])
 
     def test_translation_pair_must_point_to_same_source(self):
         posts = _posts(status="approved", with_translation=True)
