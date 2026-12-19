@@ -767,6 +767,14 @@ def _article_domain(url, sources):
                  or host in NEWS_DOMAIN_HOST_ALIASES.get(src["domain"], ())), "")
 
 
+def _capture_candidate_dedupe_key(candidate):
+    """Return the stable identity used to deduplicate one capture pointer."""
+    digest = candidate.get("digest") or ""
+    if digest:
+        return "digest", str(digest)
+    return "url", str(candidate.get("url") or ""), str(candidate.get("timestamp") or "")
+
+
 def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None, *, indexed=False):
     stamp = str(record.get("timestamp") or record.get("tstamp") or record.get("_cdxj_timestamp") or "")
     stamp = re.sub(r"\D", "", stamp)[:14]
@@ -805,10 +813,11 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
     # A CDXJ digest identifies identical archived bytes even when the same
     # page was captured under multiple canonical URLs. Deduplicate those
     # candidates within this run while retaining every capture in the index.
-    key = ("digest", digest) if digest else ("url", url, stamp)
-    if key in seen_urls:
-        return None
-    seen_urls.add(key)
+    key = _capture_candidate_dedupe_key({"digest": digest, "url": url, "timestamp": stamp})
+    if seen_urls is not None:
+        if key in seen_urls:
+            return None
+        seen_urls.add(key)
     return dict(url=url, title=title, snippet=normalize_text(record.get("snippet") or record.get("text") or title),
                 timestamp=stamp, domain=domain, year=year, digest=digest, uncertain_path=uncertain_path,
                 verified_pointer=indexed,
@@ -1371,10 +1380,6 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         remote_known += 1
     if remote_known:
         print(f"[{lang}][Arquivo.pt][HF] {remote_known} factos verificados recuperados do índice público.")
-    if known:
-        # All verified records for the edition are available together. Let the
-        # editor evaluate them before starting slow, fallible live discovery.
-        yield known
     # Prioritise previously verified snapshots on a fresh runner. Remote
     # hints never supply a publication date: fetch and parse the page again.
     for record in indexed_captures(ARQUIVO_CDXJ_DIR, month, day):
@@ -1398,8 +1403,8 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
     ) if ARQUIVO_CAPTURE_HF_REPO and years else []
 
-    def remote_candidates():
-        """Convert remote capture metadata to replay candidates lazily."""
+    def _iter_remote_records():
+        """Open both HF metadata streams and yield normalized raw records."""
         from itertools import zip_longest
         hints = iter_hf_publication_hints_for_day(month, day)
         captures = iter_hf_capture_records_for_day(month, day, years, paths=capture_paths)
@@ -1414,13 +1419,135 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                     continue
                 record = dict(record)
                 record["timestamp"] = record.get("captured_at")
-                item = _capture_candidate(
-                    record, capture_sources, seen_urls, month, day, capture_year, indexed=False
-                )
-                if item and item["year"] in years:
-                    yield item
-    # 2. Quando a sincronização do índice remoto não estiver disponível,
-    # complementar o cache local com a pesquisa pública do Arquivo.pt.
+                record["_capture_year"] = capture_year
+                yield record
+
+    def _remote_candidate(record, seen=None):
+        capture_year = record.get("_capture_year")
+        return _capture_candidate(
+            record, capture_sources, seen, month, day, capture_year, indexed=False
+        )
+
+    def _remote_rank(item):
+        return (
+            bool(item.get("publication_hint")),
+            score_arquivo_candidate(item),
+            not item.get("uncertain_path"),
+            str(item.get("url") or ""),
+        )
+
+    def _scan_remote_metadata():
+        """Rank all HF metadata with bounded per-year top lanes.
+
+        This pass reads metadata only; no archived page is fetched and the
+        shared ``seen_urls`` set is not populated for every row. The selected
+        pointers are bounded by the first replay wave size and all other rows
+        are reopened by ``_remote_remainder`` below.
+        """
+        try:
+            # _replay_waves sends at most 100 pointers in its first sub-wave;
+            # this bounds only the ranked probe, not the eligible remainder.
+            probe_size = min(100, max(1, int(max_items)))
+        except (TypeError, ValueError):
+            probe_size = 100
+        lanes = {}
+        scanned = 0
+        counter = 0
+        import heapq
+        try:
+            for record in _iter_remote_records():
+                item = _remote_candidate(record)
+                if not item or item["year"] not in years:
+                    continue
+                scanned += 1
+                # The local indexes have already populated this identity set;
+                # avoiding those rows here does not discard HF-only records.
+                key = _capture_candidate_dedupe_key(item)
+                if key in seen_urls:
+                    continue
+                lane = str(item.get("year") or "0000")
+                heap = lanes.setdefault(lane, [])
+                rank = _remote_rank(item)
+                counter += 1
+                entry = (rank, counter, item)
+                if len(heap) < probe_size:
+                    heapq.heappush(heap, entry)
+                elif rank > heap[0][0]:
+                    heapq.heapreplace(heap, entry)
+        except Exception as exc:
+            print(f"[{lang}][Arquivo.pt][HF] Varredura de metadados incompleta ({type(exc).__name__}); a usar o que foi lido.")
+        candidates_by_lane = {
+            lane: [item for _rank, _counter, item in sorted(heap, reverse=True)]
+            for lane, heap in lanes.items()
+        }
+        lane_order = sorted(
+            candidates_by_lane,
+            key=lambda lane: _remote_rank(candidates_by_lane[lane][0]),
+            reverse=True,
+        )
+        selected = []
+        selected_keys = set()
+        while lane_order and len(selected) < probe_size:
+            remaining = []
+            for lane in lane_order:
+                lane_items = candidates_by_lane[lane]
+                if lane_items:
+                    item = lane_items.pop(0)
+                    key = _capture_candidate_dedupe_key(item)
+                    if key not in selected_keys:
+                        selected.append(item)
+                        selected_keys.add(key)
+                if lane_items:
+                    remaining.append(lane)
+                if len(selected) >= probe_size:
+                    break
+            lane_order = remaining
+        if scanned:
+            print(f"[{lang}][Arquivo.pt][HF] {scanned} registos de metadados avaliados; "
+                  f"{len(selected)} ponteiros priorizados para a primeira vaga.")
+        return selected, selected_keys
+
+    def _remote_remainder(selected_keys):
+        """Reopen HF metadata lazily, yielding rows not in the first probe."""
+        try:
+            for record in _iter_remote_records():
+                item = _remote_candidate(record)
+                if not item or item["year"] not in years:
+                    continue
+                key = _capture_candidate_dedupe_key(item)
+                if key in selected_keys or key in seen_urls:
+                    continue
+                # Do not grow the shared set while replaying the complete HF
+                # index. _replay_waves has its own bounded per-run visited set and
+                # the durable metadata index handles cross-run idempotency.
+                yield item
+        except Exception as exc:
+            print(f"[{lang}][Arquivo.pt][HF] Segunda passagem de metadados indisponível ({type(exc).__name__}); a continuar com fontes locais.")
+
+    def remote_candidates():
+        """Yield ranked first-wave pointers, then the full lazy remainder."""
+        selected, selected_keys = _scan_remote_metadata()
+        yield from selected
+        yield from _remote_remainder(selected_keys)
+
+    def mark_live_candidates_persisted(keys):
+        persisted = {str(key) for key in keys if key}
+        if not persisted or not cursor_key:
+            return
+        _drop_arquivo_live_candidates(metadata_index, cursor_key, persisted)
+        live_staged_candidates[:] = [
+            candidate for candidate in live_staged_candidates
+            if _arquivo_live_candidate_key(candidate) not in persisted
+        ]
+        live_staged_pending[:] = [
+            candidate for candidate in live_staged_pending
+            if _arquivo_live_candidate_key(candidate) not in persisted
+        ]
+        staged_keys.difference_update(persisted)
+
+    # Restore raw live candidates staged by an interrupted discovery before
+    # priming coverage. They are already eligible replay pointers and should
+    # not disappear merely because the HF capture stream is empty this run.
     search_terms = [
         term.strip()
         for term in os.environ.get(
@@ -1440,6 +1567,36 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         if capture_key not in seen_urls:
             candidate_articles.append(candidate)
             seen_urls.add(capture_key)
+
+    # Prime one bounded replay wave before yielding the verified cache.  The
+    # editor normally consumes only the first archive batch, so yielding
+    # ``known`` on its own made the HF capture index effectively invisible
+    # whenever ten cached records were enough to complete an edition.  Keep
+    # this as the same replay generator used below: date verification,
+    # retries, time budget and the remaining lazy stream all share one state.
+    # Remote metadata is placed first so capture-index rows and cross-day
+    # publication hints get a chance to compete before local raw captures;
+    # both streams remain eligible after this first wave.
+    from itertools import chain
+    remote_stream = remote_candidates()
+    coverage_ranked = select_arquivo_candidate_pool(candidate_articles, max_total=0)
+    coverage_ranked.sort(
+        key=lambda pair: (not pair[1].get("verified_pointer"), bool(pair[1].get("uncertain_path")))
+    )
+    coverage_ordered = [item for _, item in coverage_ranked]
+    replay_stream = chain(remote_stream, coverage_ordered)
+    replay = _replay_waves(
+        replay_stream, known, metadata_index, archive_replay_fetcher(),
+        month, day, max_items, known_already_yielded=False,
+        on_replay_persisted=mark_live_candidates_persisted,
+    )
+    initial_wave = next(replay, None)
+    if initial_wave is not None:
+        # ``_replay_waves`` returns the verified records even when all raw
+        # retrievals fail, so callers retain the previous warm-cache behavior.
+        yield initial_wave
+    # 2. Quando a sincronização do índice remoto não estiver disponível,
+    # complementar o cache local com a pesquisa pública do Arquivo.pt.
     if (force_online or (not capture_paths and len(candidate_articles) < 100)) and len(known) < 100:
         saved_cursor = _read_arquivo_live_cursor(metadata_index, cursor_key)
         first_year_terms = live_terms
@@ -1891,30 +2048,14 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         ordered.append(prioritized[index])
         print(f"[{lang}][Arquivo.pt] Exploração rotativa: {rotation}/{len(ordered)} candidatos.",
               flush=True)
+    # ``replay`` was primed before live discovery. Keep its single lazy stream
+    # alive and replace the local portion in place so the suspended iterator
+    # sees newly discovered/staged captures without restarting remote metadata
+    # or yielding verified records a second time.
+    coverage_ordered[:] = ordered
     print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
           f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
-    from itertools import chain
-
-    def mark_live_candidates_persisted(keys):
-        persisted = {str(key) for key in keys if key}
-        if not persisted or not cursor_key:
-            return
-        _drop_arquivo_live_candidates(metadata_index, cursor_key, persisted)
-        live_staged_candidates[:] = [
-            candidate for candidate in live_staged_candidates
-            if _arquivo_live_candidate_key(candidate) not in persisted
-        ]
-        live_staged_pending[:] = [
-            candidate for candidate in live_staged_pending
-            if _arquivo_live_candidate_key(candidate) not in persisted
-        ]
-        staged_keys.difference_update(persisted)
-
-    yield from _replay_waves(
-        chain(ordered, remote_candidates()), known, metadata_index,
-        archive_replay_fetcher(), month, day, max_items, known_already_yielded=True,
-        on_replay_persisted=mark_live_candidates_persisted,
-    )
+    yield from replay
 
 
 def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,

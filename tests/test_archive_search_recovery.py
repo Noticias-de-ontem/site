@@ -15,6 +15,36 @@ class _EmptyMetadataIndex:
         return []
 
 
+def _coverage_metadata_index(known):
+    key_for = p.ArchiveNewsIndex.key_for
+
+    class _CoverageMetadataIndex:
+        persisted = set()
+
+        @staticmethod
+        def key_for(url, stamp):
+            return key_for(url, stamp)
+
+        def __init__(self, _path):
+            pass
+
+        def for_day(self, _month, _day):
+            return list(known)
+
+        def replay_state(self, candidates):
+            keys = set(candidates)
+            return self.persisted & keys, set()
+
+        def put_many(self, pages, attempts=None, return_pages=False):
+            self.persisted.update(
+                self.key_for(page["url"], page["archive_capture_at"])
+                for page in pages
+            )
+            return list(pages) if return_pages else None
+
+    return _CoverageMetadataIndex
+
+
 class ArchiveSearchRecoveryTests(unittest.TestCase):
     def test_live_discovery_rotation_changes_year_and_term_order(self):
         years = [2010, 2011, 2012]
@@ -132,7 +162,14 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             requests.append((url, params, timeout))
             return _ArticleResponse()
 
+        replay_calls = []
+
         def abort_replay(*_args, **_kwargs):
+            replay_calls.append(True)
+            # The first wave is the coverage probe. Let live discovery run so
+            # resuming that same generator exercises the durable staging
+            # boundary.
+            yield []
             raise KeyboardInterrupt()
 
         with tempfile.TemporaryDirectory() as work, patch.dict(
@@ -228,7 +265,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
                  patch.object(p, "cached_get", side_effect=AssertionError("live search should be skipped")):
                 result = list(p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16"))
 
-        self.assertEqual(result[0], known)
+        self.assertEqual(result, [[]])
         self.assertIn(candidate, selected["candidates"])
         self.assertIn(candidate, replay["ordered"])
 
@@ -543,6 +580,215 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
                 rows = list(p.iter_hf_capture_records_for_day(12, 16, [1999, 2015]))
             self.assertEqual([row["digest"] for row in rows], ["c", "b", "d", "a"])
 
+    def test_coverage_wave_enters_competition_before_known_records_can_early_return(self):
+        known = [
+            {"url": f"https://publico.pt/known/{i}",
+             "archive_capture_at": "20101216120000", "year": "2010"}
+            for i in range(10)
+        ]
+        records = [
+            {"url": "https://publico.pt/noticia/2010/12/16/raw-one",
+             "captured_at": "20101216120000", "source_year": "2010",
+             "digest": "raw-one", "mime": "text/html"},
+            {"url": "https://publico.pt/noticia/2010/12/16/raw-two",
+             "captured_at": "20101216120000", "source_year": "2010",
+             "digest": "raw-two", "mime": "text/html"},
+        ]
+        fetch = MagicMock(side_effect=lambda item: (
+            {"url": item["url"], "archive_capture_at": item["timestamp"],
+             "source_published_at": "2010-12-16", "source_url": item["url"]}, ""
+        ))
+        index_class = _coverage_metadata_index(known)
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010",
+             "ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_CAPTURE_HF_BATCH_ROWS": "2"},
+        ), patch.object(p, "ArchiveNewsIndex", index_class), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=records), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            batches = p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                  target_date="2026-12-16")
+            first = next(batches)
+            selected_url = fetch.call_args_list[0].args[0]["url"]
+            self.assertEqual({item["url"] for item in first},
+                             {item["url"] for item in known} | {selected_url})
+            # The second raw pointer remains in the same suspended lazy stream.
+            rest = list(batches)
+
+        self.assertEqual(fetch.call_count, 2)
+        self.assertNotEqual(rest[0][0]["url"], selected_url)
+
+    def test_coverage_window_is_diverse_across_metadata_years(self):
+        known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",
+                  "year": "2010"}]
+        records = [
+            {"url": f"https://publico.pt/old/{i}", "captured_at": "19991216120000",
+             "source_year": "1999", "digest": f"old-{i}", "mime": "text/html"}
+            for i in range(2)
+        ] + [
+            {"url": f"https://publico.pt/new/{i}", "captured_at": "20151216120000",
+             "source_year": "2015", "digest": f"new-{i}", "mime": "text/html"}
+            for i in range(2)
+        ]
+        fetch = MagicMock(side_effect=lambda item: (
+            {"url": item["url"], "archive_capture_at": item["timestamp"],
+             "source_published_at": "2016-12-16", "source_url": item["url"]}, ""
+        ))
+        index_class = _coverage_metadata_index(known)
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "1999", "ARQUIVO_SEARCH_YEAR_END": "2015",
+             "ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_CAPTURE_HF_BATCH_ROWS": "4"},
+        ), patch.object(p, "ArchiveNewsIndex", index_class), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=records), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=2,
+                                                     target_date="2026-12-16"))
+
+        raw = [item for item in first if item["url"] != known[0]["url"]]
+        self.assertEqual({item["archive_capture_at"][:4] for item in raw}, {"1999", "2015"})
+
+    def test_coverage_scan_can_promote_a_late_high_signal_metadata_row(self):
+        known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",
+                  "year": "2010"}]
+        records = [
+            {"url": f"https://publico.pt/archive/{i}", "captured_at": "20101216120000",
+             "source_year": "2010", "digest": f"low-{i}", "mime": "text/html"}
+            for i in range(8)
+        ]
+        records.append({
+            "url": "https://publico.pt/politica/2010/12/16/decisao-do-governo",
+            "captured_at": "20101216120000", "source_year": "2010",
+            "digest": "high", "mime": "text/html",
+        })
+        fetch = MagicMock(side_effect=lambda item: (
+            {"url": item["url"], "archive_capture_at": item["timestamp"],
+             "source_published_at": "2010-12-16", "source_url": item["url"]}, ""
+        ))
+        index_class = _coverage_metadata_index(known)
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010",
+             "ARQUIVO_REPLAY_WORKERS": "1"},
+        ), patch.object(p, "ArchiveNewsIndex", index_class), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=records), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                     target_date="2026-12-16"))
+
+        self.assertEqual(fetch.call_args.args[0]["url"], records[-1]["url"])
+        self.assertIn(records[-1]["url"], {item["url"] for item in first})
+
+    def test_warm_coverage_run_is_idempotent_after_replay_state_is_persisted(self):
+        known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",
+                  "year": "2010"}]
+        record = {"url": "https://publico.pt/noticia/2010/12/16/raw",
+                  "captured_at": "20101216120000", "source_year": "2010",
+                  "digest": "raw", "mime": "text/html"}
+        fetch = MagicMock(return_value=(
+            {"url": record["url"], "archive_capture_at": record["captured_at"],
+             "source_published_at": "2010-12-16", "source_url": record["url"]}, ""
+        ))
+        index_class = _coverage_metadata_index(known)
+        common = {"ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010",
+                  "ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_CAPTURE_HF_BATCH_ROWS": "1"}
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ, {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite", **common}
+        ), patch.object(p, "ArchiveNewsIndex", index_class), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[record]), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            cold = list(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                    target_date="2026-12-16"))
+            warm = list(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                    target_date="2026-12-16"))
+
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual([item["url"] for item in cold[0]],
+                         [known[0]["url"], record["url"]])
+        self.assertEqual([item["url"] for item in warm[0]], [known[0]["url"]])
+
+    def test_coverage_retrieval_failure_keeps_later_metadata_candidates_eligible(self):
+        known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",
+                  "year": "2010"}]
+        records = [
+            {"url": f"https://publico.pt/noticia/2010/12/16/raw-{i}",
+             "captured_at": "20101216120000", "source_year": "2010",
+             "digest": f"raw-{i}", "mime": "text/html"}
+            for i in range(2)
+        ]
+        fetch = MagicMock(return_value=(None, "ConnectionError"))
+        index_class = _coverage_metadata_index(known)
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010",
+             "ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_CAPTURE_HF_BATCH_ROWS": "2"},
+        ), patch.object(p, "ArchiveNewsIndex", index_class), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=records), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            batches = p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                  target_date="2026-12-16")
+            first = next(batches)
+            list(batches)
+
+        self.assertEqual([item["url"] for item in first], [known[0]["url"]])
+        self.assertEqual({call.args[0]["url"] for call in fetch.call_args_list},
+                         {item["url"] for item in records})
+
+    def test_metadata_scan_failure_falls_back_to_verified_cache(self):
+        known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",
+                  "year": "2010"}]
+        index_class = _coverage_metadata_index(known)
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010"},
+        ), patch.object(p, "ArchiveNewsIndex", index_class), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", side_effect=RuntimeError("metadata offline")), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[]):
+            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                     target_date="2026-12-16"))
+
+        self.assertEqual(first, known)
+
     def test_publisher_fallback_requires_a_verified_original_article(self):
         article = {"url": "http://www.publico.pt/noticia/arquivo", "timestamp": "20161216120000",
                    "domain": "publico.pt"}
@@ -590,20 +836,25 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             self.assertEqual(archive.call_count, 6)
             publisher.assert_called_once()
 
-    def test_verified_records_are_yielded_before_live_discovery(self):
+    def test_verified_records_are_yielded_with_coverage_replay_before_live_discovery(self):
         record = {"url": "https://example.org/article", "archive_capture_at": "20161216120000",
                   "year": "2015"}
         with patch.dict(p.os.environ, {"ARQUIVO_SEARCH_YEAR_START": "2015",
                                        "ARQUIVO_SEARCH_YEAR_END": "2015"}), \
              patch.object(p, "ArchiveNewsIndex") as index, \
              patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
-             patch.object(p, "indexed_captures", side_effect=AssertionError("premature discovery")), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
+             patch.object(p, "select_arquivo_candidate_pool", return_value=[]), \
+             patch.object(p, "_replay_waves", return_value=iter([[record]])), \
              patch.object(p, "cached_get", side_effect=AssertionError("premature network")):
             index.return_value.for_day.return_value = [record]
             batches = p.iter_arquivo_news_batches("pt", 12, 16, target_date="2026-12-16")
             self.assertEqual(next(batches), [record])
-        self.assertEqual(list(p._replay_waves([], [record], None, None, 12, 16, 5,
-                                             known_already_yielded=True)), [])
 
     def test_unreachable_archive_pt_opens_global_circuit_breakers(self):
         with tempfile.TemporaryDirectory() as work, patch.dict(
