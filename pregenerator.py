@@ -2583,6 +2583,114 @@ def _event_date_evidence_match(evidence, event_date):
 _WIKIPEDIA_SOURCE_CACHE = {}
 _WIKIPEDIA_SOURCE_MAX_BYTES = 1_500_000
 
+# Anniversary source checks are deliberately kept small and predictable.  A
+# single edition can contain many On this day records, but only a handful can
+# be displayed.  Keep a little parallelism to hide normal network latency
+# without opening a burst of connections to Wikipedia or arbitrary AI sources.
+_ANNIVERSARY_SOURCE_REQUEST_TIMEOUT = 12
+_ANNIVERSARY_VERIFY_LIMIT = 12
+_ANNIVERSARY_VERIFY_WORKERS = 3
+_ANNIVERSARY_VERIFY_BATCH_TIMEOUT = 15
+_ANNIVERSARY_AI_VERIFY_LIMIT = 3
+_ANNIVERSARY_LAZY_VERIFY_LIMIT = 3
+# The prompt exposes at most 24 Wikipedia records, and the normal generation
+# path can produce no more than the initial wave plus three lazy selections.
+# Keep that full path eligible while still bounding direct callers that hand
+# this function an entire feed.
+_ANNIVERSARY_AUDIT_LIMIT = 24
+
+
+def _anniversary_int_setting(name, default, minimum, maximum):
+    """Read one bounded anniversary setting without allowing runaway work."""
+    try:
+        value = int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(maximum, value))
+
+
+def _run_bounded_anniversary_verifications(records, verifier, *, limit,
+                                           max_workers=None, timeout=None):
+    """Run source checks concurrently, returning results in input order.
+
+    The worker function must be side-effect free from the caller's point of
+    view: results are applied by the caller after all completed futures have
+    been collected.  Requests made by the built-in verifiers have their own
+    per-request timeout; this batch timeout also protects callers using a
+    test/custom verifier that never returns.
+    """
+    records = list(records or [])[:max(0, int(limit))]
+    if not records:
+        return []
+    from concurrent.futures import ThreadPoolExecutor, wait
+
+    workers = max_workers if max_workers is not None else _anniversary_int_setting(
+        "PREGENERATOR_ANNIVERSARY_VERIFY_WORKERS",
+        _ANNIVERSARY_VERIFY_WORKERS, 1, 4)
+    workers = max(1, min(len(records), int(workers)))
+    batch_timeout = timeout if timeout is not None else _anniversary_int_setting(
+        "PREGENERATOR_ANNIVERSARY_VERIFY_TIMEOUT",
+        _ANNIVERSARY_VERIFY_BATCH_TIMEOUT, 1, 60)
+    executor = ThreadPoolExecutor(max_workers=workers)
+    futures = []
+    try:
+        futures = [executor.submit(verifier, record) for record in records]
+        done, _ = wait(futures, timeout=batch_timeout)
+        results = []
+        for future in futures:
+            if future not in done:
+                future.cancel()
+                results.append(None)
+                continue
+            try:
+                results.append(future.result())
+            except Exception as exc:
+                print(f"[pregen][Efeméride] Verificação paralela falhou: {exc}")
+                results.append(None)
+        return results
+    finally:
+        # Do not let one stuck custom verifier hold the edition open.  The
+        # built-in HTTP calls are bounded independently by requests' timeout.
+        try:
+            executor.shutdown(wait=False, cancel_futures=True)
+        except TypeError:  # Python versions without cancel_futures
+            executor.shutdown(wait=False)
+
+
+def _verify_wikipedia_anniversary_sources(candidates, date_obj, fetcher=None,
+                                          max_candidates=_ANNIVERSARY_VERIFY_LIMIT):
+    """Verify a bounded Wikipedia wave while retaining deterministic order."""
+    try:
+        requested = _ANNIVERSARY_VERIFY_LIMIT if max_candidates is None else int(max_candidates)
+    except (TypeError, ValueError):
+        requested = _ANNIVERSARY_VERIFY_LIMIT
+    requested = max(0, min(_ANNIVERSARY_VERIFY_LIMIT, requested))
+    if not requested:
+        return []
+    limit = _anniversary_int_setting(
+        "PREGENERATOR_WIKIPEDIA_VERIFY_LIMIT", requested,
+        3 if requested >= 3 else 0, _ANNIVERSARY_VERIFY_LIMIT)
+    limit = min(requested, limit)
+    return _run_bounded_anniversary_verifications(
+        candidates,
+        lambda candidate: _verify_wikipedia_anniversary_source(candidate, date_obj, fetcher),
+        limit=limit)
+
+
+def _verify_ai_anniversary_sources(candidates, date_obj,
+                                   max_candidates=_ANNIVERSARY_AI_VERIFY_LIMIT):
+    """Verify at most the model's three source proposals in parallel."""
+    try:
+        limit = int(max_candidates)
+    except (TypeError, ValueError):
+        limit = _ANNIVERSARY_AI_VERIFY_LIMIT
+    limit = max(0, min(_ANNIVERSARY_AI_VERIFY_LIMIT, limit))
+    results = _run_bounded_anniversary_verifications(
+        candidates,
+        lambda candidate: _verify_ai_anniversary_source(candidate, date_obj),
+        limit=limit)
+    return [result is True for result in results]
+
 
 def _wikipedia_page_url(page):
     """Get a safe article URL from one On this day page record."""
@@ -2664,7 +2772,8 @@ def _verify_wikipedia_anniversary_source(candidate, date_obj, fetcher=None):
     get = fetcher or requests.get
     try:
         response = get(source_url, headers={"User-Agent": "NoticiasDeOntem/1.0 (historical date verification)"},
-                       timeout=12, allow_redirects=False, stream=True)
+                       timeout=_ANNIVERSARY_SOURCE_REQUEST_TIMEOUT,
+                       allow_redirects=False, stream=True)
         content_type = str(getattr(response, "headers", {}).get("Content-Type", "")).lower()
         if getattr(response, "status_code", 0) != 200 or "html" not in content_type:
             try:
@@ -2765,7 +2874,7 @@ def _verify_ai_anniversary_source(candidate, date_obj):
         response = requests.get(
             source_url,
             headers={"User-Agent": "NoticiasDeOntem/1.0 (historical date verification)"},
-            timeout=12,
+            timeout=_ANNIVERSARY_SOURCE_REQUEST_TIMEOUT,
             allow_redirects=False,
             stream=True,
         )
@@ -2823,8 +2932,20 @@ def _distinct_external_suggestions(preferred, candidates):
 
 def _audit_anniversary_suggestions(candidates, date_obj, lang, max_candidates=None):
     """Keep only documented anniversaries with independent public interest."""
-    if max_candidates is not None:
-        candidates = candidates[:max_candidates]
+    # Keep the no-argument path bounded as well.  ``max_candidates`` remains
+    # useful for callers that have a smaller recovery budget, but a malformed
+    # or overly generous value cannot make one edition audit an entire feed.
+    if max_candidates is None:
+        max_candidates = _anniversary_int_setting(
+            "PREGENERATOR_ANNIVERSARY_AUDIT_LIMIT",
+            _ANNIVERSARY_AUDIT_LIMIT, 0, _ANNIVERSARY_AUDIT_LIMIT)
+    else:
+        try:
+            max_candidates = int(max_candidates)
+        except (TypeError, ValueError):
+            max_candidates = _ANNIVERSARY_AUDIT_LIMIT
+        max_candidates = max(0, min(_ANNIVERSARY_AUDIT_LIMIT, max_candidates))
+    candidates = list(candidates or [])[:max_candidates]
     prompt = f"""{get_editorial_profile(lang)}
 Review each historical event for the edition dated {date_obj.isoformat()}.
 Check that the supplied source and historical date support the event. Assess the
@@ -2985,9 +3106,11 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
         configured_verify_limit = int(os.environ.get("PREGENERATOR_WIKIPEDIA_VERIFY_LIMIT", "12"))
     except (TypeError, ValueError):
         configured_verify_limit = 12
-    initial_verify_limit = max(3, min(12, configured_verify_limit))
-    for candidate in candidates[:initial_verify_limit]:
-        verified = _verify_wikipedia_anniversary_source(candidate, date_obj)
+    initial_verify_limit = max(3, min(_ANNIVERSARY_VERIFY_LIMIT, configured_verify_limit))
+    initial_candidates = candidates[:initial_verify_limit]
+    initial_results = _verify_wikipedia_anniversary_sources(
+        initial_candidates, date_obj, max_candidates=initial_verify_limit)
+    for candidate, verified in zip(initial_candidates, initial_results):
         if verified:
             candidate.update(verified)
         else:
@@ -3065,10 +3188,11 @@ Titles already used or shown for this date:
         seen_titles = set()
         ai_suggestions = payload.get("ai_suggestions", [])
         if isinstance(ai_suggestions, list):
-            for suggestion in ai_suggestions[:3]:
-                if not isinstance(suggestion, dict):
-                    continue
-                if not _verify_ai_anniversary_source(suggestion, date_obj):
+            ai_candidates = [suggestion for suggestion in ai_suggestions[:_ANNIVERSARY_AI_VERIFY_LIMIT]
+                             if isinstance(suggestion, dict)]
+            ai_verified = _verify_ai_anniversary_sources(ai_candidates, date_obj)
+            for suggestion, source_verified in zip(ai_candidates, ai_verified):
+                if not source_verified:
                     continue
                 title = normalize_text(suggestion.get("title", ""))
                 summary = normalize_text(suggestion.get("summary", ""))
@@ -3105,16 +3229,34 @@ Titles already used or shown for this date:
 
         selected_indices = payload.get("wikipedia_indices", payload.get("indices", []))
         if isinstance(selected_indices, list):
+            selected_candidates = []
+            pending_indices = []
+            seen_indices = set()
             for idx in selected_indices:
-                if len(chosen) >= 3 or type(idx) is not int or not 0 <= idx < min(len(candidates), 24):
+                if type(idx) is not int or not 0 <= idx < min(len(candidates), 24) or idx in seen_indices:
                     continue
+                seen_indices.add(idx)
+                selected_candidates.append(idx)
                 item = candidates[idx]
                 if item.get("source_verified") is not True:
-                    verified = _verify_wikipedia_anniversary_source(item, date_obj)
-                    if verified:
-                        candidates[idx] = item = verified
-                    else:
+                    if len(pending_indices) >= _ANNIVERSARY_LAZY_VERIFY_LIMIT:
                         continue
+                    pending_indices.append(idx)
+
+            if pending_indices:
+                pending_results = _verify_wikipedia_anniversary_sources(
+                    [candidates[idx] for idx in pending_indices], date_obj,
+                    max_candidates=_ANNIVERSARY_LAZY_VERIFY_LIMIT)
+                for idx, verified in zip(pending_indices, pending_results):
+                    if verified:
+                        candidates[idx] = verified
+
+            for idx in selected_candidates:
+                if len(chosen) >= 3:
+                    break
+                item = candidates[idx]
+                if item.get("source_verified") is not True:
+                    continue
                 key = normalize_text(item.get("title", "")).casefold()
                 if key and key not in seen_titles:
                     chosen.append(item)
