@@ -4620,6 +4620,13 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             if (!post || !["approved", "published"].includes(String(post.status || "").toLowerCase())) return;
             post.human_choice_confirmed = true;
             if (!post.approval_source) post.approval_source = "human";
+            const shadow = post.shadow_recommendation;
+            const decisionTime = Date.parse(post.approved_at || post.published_at || "");
+            const recommendationTime = Date.parse(shadow?.created_at || "");
+            post.shadow_review_completed = Boolean(shadow?.title
+                && shadow.algorithm_version === "independent-interest-v2" && shadow.edition === post.date
+                && Number.isFinite(decisionTime) && Number.isFinite(recommendationTime)
+                && recommendationTime <= decisionTime);
             recordEditorialEvent(post, "human_choice_confirmed");
         }
 

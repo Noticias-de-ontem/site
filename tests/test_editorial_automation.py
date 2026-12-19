@@ -109,3 +109,31 @@ class EditorialAutomationTests(unittest.TestCase):
                                          lambda r: r["success"]))
         self.assertIsNone(ledger.publish("2026-12-15/1/pt/instagram/feed", "b", send, lambda: None,
                                          lambda r: r["success"]))
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node is required to test the review UI")
+def test_confirming_human_choice_only_counts_a_prior_shadow_recommendation():
+    source = (Path(__file__).resolve().parents[1] / "pregenerator.py").read_text(encoding="utf-8")
+    function = source.split("function confirmHumanChoice(post) {", 1)[1].split("function selectedOption(post)", 1)[0]
+    script = """const assert = require('node:assert/strict');
+        function recordEditorialEvent() {}
+        function confirmHumanChoice(post) {""" + function + """
+        const base = {status:'published', date:'2026-12-19', published_at:'2026-12-19T12:00:00Z',
+          shadow_recommendation:{title:'Notícia', edition:'2026-12-19', algorithm_version:'independent-interest-v2',
+            created_at:'2026-12-19T10:00:00Z'}};
+        confirmHumanChoice(base);
+        assert.equal(base.human_choice_confirmed, true);
+        assert.equal(base.shadow_review_completed, true);
+        base.shadow_recommendation.created_at = '2026-12-19T13:00:00Z';
+        confirmHumanChoice(base);
+        assert.equal(base.shadow_review_completed, false);
+        delete base.shadow_recommendation;
+        confirmHumanChoice(base);
+        assert.equal(base.shadow_review_completed, false);
+    """
+    subprocess.run(["node", "-"], input=script, text=True, check=True, capture_output=True)
