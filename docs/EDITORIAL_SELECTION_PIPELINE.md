@@ -27,7 +27,7 @@ incompletas em execuções agendadas separadas.
 8. A seleção exige pontuações mínimas de relevância e de interesse do público. Os mínimos de relevância para validação são 35 para notícias nacionais de interesse forte e 65 para internacionais. As opções de interesse moderado exigem 25 e 55, respetivamente. A geração internacional mantém critérios adicionais de impacto histórico.
 9. Os títulos têm um máximo de 70 caracteres, com preferência por 60. A revisão verifica a integridade dos metadados e procura mudanças indevidas de acontecimentos previstos para resultados concluídos.
 10. Uma fotografia escolhida automaticamente precisa de uma avaliação visual favorável para os dois formatos. Se a avaliação falhar ou estiver indisponível, é utilizada uma ilustração identificada na legenda.
-11. Uma execução interrompida pode ser retomada após um intervalo de segurança de 15 minutos. As edições concluídas e as aprovações existentes são preservadas.
+11. Uma execução interrompida pode ser retomada após um intervalo de segurança de 15 minutos. As edições concluídas e as aprovações existentes são preservadas. A geração tem um prazo de duas horas por execução. Se o prazo terminar, guarda o estado e a cache para uma tentativa posterior, mantendo a fila anterior até à validação completa.
 
 ## Sugestões
 

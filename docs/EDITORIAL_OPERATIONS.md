@@ -167,7 +167,7 @@ desnecessárias. A implantação não ocorre apenas por existir este código.
 
 ## Processo
 
-1. Restaura o índice verificado do Hugging Face. Uma falha interrompe a geração e regista a data em `editorial_runs/`.
+1. Restaura o índice verificado do Hugging Face. Se estiver indisponível, a descoberta pode recuperar capturas e validar a data na página original. O estado da edição fica em `editorial_runs/`.
 2. Descobre candidatos no arquivo e ordena-os localmente com sinais de baixo custo. A pesquisa pode alargar-se a outros candidatos quando os primeiros não chegam. O arquivo não tem um limite permanente de notícias elegíveis.
 3. Executa a triagem, análise factual, auditoria, redação e revisão. As respostas válidas ficam em cache por data e por identidade da configuração.
 4. Prepara dois slots de cinco opções e três sugestões externas. Até duas opções de interesse moderado podem aparecer assinaladas para revisão manual quando existem pelo menos oito opções de interesse elevado e a evidência factual foi validada. A aprovação automática exclui essas opções.
