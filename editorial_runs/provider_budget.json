@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-19",
-  "requests": 333,
+  "requests": 511,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,11 +8,7 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1797691574.188781,
-      "failure_streak": 8,
-      "retry_at": 1797693362.3996,
-      "last_kind": "temporary",
-      "status": 503
+      "next_at": 1797706848.157484
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
@@ -33,28 +29,28 @@
       "last_kind": "daily_quota"
     },
     "gemini:gemma-4-26b-a4b-it": {
-      "next_at": 1797684239.6945198
+      "next_at": 1797706848.157484
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1797691574.188781,
-      "failure_streak": 8,
-      "retry_at": 1797693362.3996046,
+      "next_at": 1797706824.1572545,
+      "failure_streak": 3,
+      "retry_at": 1797706932.505374,
       "last_kind": "temporary"
     },
     "cpu:qwen3.5-4b-q4_k_m@8d43d974efc48399cb58957ad49c8b26bf5a109c/llama-b13373": {
       "next_at": 1797435827.543998
     },
     "provider:cpu": {
-      "next_at": 1797692842.415892
+      "next_at": 1797706383.7496774
     },
     "cloudflare:@cf/google/gemma-4-26b-a4b-it": {
-      "next_at": 1797692741.5127618
+      "next_at": 1797698493.9948719
     },
     "provider:cloudflare": {
-      "next_at": 1797692741.5127618
+      "next_at": 1797698493.9948719
     },
     "cloudflare:@cf/openai/gpt-oss-20b": {
-      "next_at": 1797690879.5645132
+      "next_at": 1797698411.2959783
     },
     "cloudflare:@cf/qwen/qwen3.8-27b": {},
     "cloudflare:@cf/openai/gpt-oss-120b": {
@@ -66,19 +62,19 @@
       "last_kind": "model_unavailable"
     },
     "cpu:qwen3-4b-instruct-2507-q4_k_m@0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef/llama-b13411": {
-      "next_at": 1797692842.415892
+      "next_at": 1797706383.7496774
     }
   },
-  "cloudflare_requests": 77,
+  "cloudflare_requests": 83,
   "gemini_hydrogen_requests": 0,
-  "cloudflare_neurons_reserved": 9462,
-  "gemma_requests": 152,
+  "cloudflare_neurons_reserved": 9636,
+  "gemma_requests": 187,
   "gemma_model_requests": {
-    "gemma-4-31b-it": 71,
-    "gemma-4-26b-a4b-it": 81
+    "gemma-4-31b-it": 88,
+    "gemma-4-26b-a4b-it": 99
   },
-  "cpu_requests": 104,
-  "gemma_pacific_requests": 152,
+  "cpu_requests": 241,
+  "gemma_pacific_requests": 187,
   "gemma_budget_day": "2026-12-19",
   "provider_requests": {
     "gemini": 0,

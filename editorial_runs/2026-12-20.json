@@ -1,15 +1,48 @@
 {
   "date": "2026-12-20",
   "version": 1,
-  "status": "recovery_pending",
-  "stage": "triage",
+  "status": "ready",
+  "stage": "ready",
   "started_on": "2026-12-19",
-  "started_at": "2026-12-19T14:13:17+00:00",
-  "regenerate_pending": true,
+  "started_at": "2026-12-19T18:19:13+00:00",
   "attempt": 1,
-  "error": "temporary",
-  "retry_seconds": 453.64506101608276,
-  "retry_after": "2026-12-19T15:16:02.400743+00:00",
-  "requests": 288,
-  "cpu_requests": 104
+  "audit": {
+    "target_date": "2026-12-20",
+    "entries": 2,
+    "slots": {
+      "1": {
+        "entries": 1,
+        "options": 5,
+        "external_suggestions": 3
+      },
+      "2": {
+        "entries": 1,
+        "options": 5,
+        "external_suggestions": 3
+      }
+    },
+    "distinct_stories_across_slots": 10,
+    "options_with_verified_target_date": 10,
+    "options_with_image_reference": 10,
+    "options_with_image_provenance": 10,
+    "options_with_source_title_match": 10,
+    "options_with_clean_text": 10,
+    "translation_pairs_checked": 0,
+    "translation_pairs_matching": 0,
+    "complete": true,
+    "issues": [],
+    "warnings": [
+      "slot_1_has_title_over_60_characters",
+      "slot_2_has_title_over_60_characters"
+    ]
+  },
+  "requests": 466,
+  "cpu_requests": 241,
+  "multi_wave": {
+    "wave": 4,
+    "waves_total": 4,
+    "progress_fingerprint": "6247e201c97c19021dd13a9916c1df64fdda2c12ccc64239543c04330442d24a",
+    "progress": true,
+    "cpu_event_count": 479
+  }
 }
