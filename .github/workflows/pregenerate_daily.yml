@@ -144,6 +144,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       day: ${{ steps.date.outputs.value }}
+      paused: ${{ steps.date.outputs.paused }}
     permissions:
       contents: write
     steps:
@@ -169,7 +170,9 @@ jobs:
             exit 1
           fi
           value=$(python scripts/select_editorial_day.py)
+          paused=$(python -c 'from datetime import datetime, timezone; from scripts.select_editorial_day import generation_paused; print(str(generation_paused(datetime.now(timezone.utc))).lower())')
           echo "value=$value" >> "$GITHUB_OUTPUT"
+          echo "paused=$paused" >> "$GITHUB_OUTPUT"
           echo "context_only=$CONTEXT_ONLY" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
@@ -445,6 +448,7 @@ jobs:
     needs: pregenerate
     if: >-
       always() && (needs.pregenerate.result == 'success' || needs.pregenerate.result == 'skipped') &&
+      (needs.pregenerate.outputs.paused != 'true' || github.event_name == 'push' || inputs.approval_review || needs.pregenerate.outputs.day != '') &&
       ((github.event_name == 'push' && github.ref_name == 'teste') ||
       (github.event_name == 'workflow_dispatch' &&
        (github.ref_name == 'teste' || (github.ref_name == 'main' && (inputs.approval_review || inputs.recovery_only))) &&
