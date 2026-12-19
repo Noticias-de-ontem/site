@@ -102,6 +102,10 @@ def _suggestion_evidence_issue(suggestion, target):
                 return "anniversary_wikipedia_missing_date_source"
         else:
             return "anniversary_unknown_source_type"
+        if (suggestion.get("source_verified") is not True
+                or not str(suggestion.get("date_evidence") or "").strip()
+                or not str(suggestion.get("source_excerpt") or "").strip()):
+            return "anniversary_missing_verified_source_evidence"
         return None
 
     if suggestion_type == "archive":

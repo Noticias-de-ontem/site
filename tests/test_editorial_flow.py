@@ -49,6 +49,8 @@ class EditorialFlowTests(unittest.TestCase):
         with patch.object(p.requests, "get") as get, patch.object(p, "_load_used_external_titles", return_value=[]), \
              patch.object(p, "NVIDIA_DISABLED", False), \
              patch.object(p, "score_nvidia_candidate", return_value=0), \
+             patch.object(p, "_select_wikipedia_event_page", return_value=("Acontecimento", "https://pt.wikipedia.org/wiki/Acontecimento", {})), \
+             patch.object(p, "_verify_wikipedia_anniversary_source", side_effect=lambda item, *_: dict(item, source_verified=True, source_excerpt="Data verificada")), \
              patch.object(p, "_audit_anniversary_suggestions", side_effect=lambda rows, *_: rows[:3]), \
              patch.object(p.nvidia_pool, "has_keys", return_value=True), \
              patch.object(p.nvidia_pool, "chat_json", return_value='{"wikipedia_indices":[3,1]}'):

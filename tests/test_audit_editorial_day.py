@@ -51,6 +51,8 @@ def _posts(*, status="pending", bad=None, with_translation=False):
                 "summary": "Acontecimento histórico documentado.",
                 "source_url": f"https://example.test/wiki-{slot}",
                 "date_source_url": "https://pt.wikipedia.org/api/rest_v1/feed/onthisday/events/12/15",
+                "source_verified": True, "date_evidence": "15 de dezembro de 2001",
+                "source_excerpt": "Acontecimento documentado em 15 de dezembro de 2001.",
             },
             {
                 "suggestion_type": "contextual", "source_type": "verified_context",
@@ -172,10 +174,16 @@ class AuditEditorialDayTests(unittest.TestCase):
         posts = _posts()
         suggestion = posts[0]["external_suggestions"][0]
         suggestion["source_type"] = "ai_verified_source"
+        suggestion.pop("date_evidence")
         self.assertIn("slot_1_anniversary_ai_missing_date_evidence", audit_day(posts, self.target)["issues"])
         suggestion["date_evidence"] = "O acontecimento ocorreu em 15 de dezembro de 2001."
         suggestion["source_url"] = "https://[invalid"
         self.assertIn("slot_1_external_suggestion_missing_valid_source_url", audit_day(posts, self.target)["issues"])
+
+    def test_anniversary_requires_verified_source_excerpt(self):
+        posts = _posts()
+        posts[0]["external_suggestions"][0].pop("source_verified")
+        self.assertIn("slot_1_anniversary_missing_verified_source_evidence", audit_day(posts, self.target)["issues"])
 
     def test_translation_pair_must_point_to_same_source(self):
         posts = _posts(status="approved", with_translation=True)

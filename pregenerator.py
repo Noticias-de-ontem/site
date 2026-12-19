@@ -2539,9 +2539,11 @@ def _edition_batches(current_date, lang, mode):
 
 def _event_date_is_in_evidence(evidence, event_date):
     """Only accept a model-proposed anniversary when the cited page states its exact date."""
-    evidence = normalize_text(evidence).casefold()
-    if len(evidence) < 15:
-        return False
+    return _event_date_evidence_match(evidence, event_date) is not None
+
+
+def _event_date_patterns(event_date):
+    """Return the unambiguous date forms accepted in a source excerpt."""
     year, month, day = event_date.year, event_date.month, event_date.day
     date_tokens = [rf"\b{year}[-/.]{month:02d}[-/.]{day:02d}\b"]
     # A numeric D/M/Y string may equally mean M/D/Y on an international site.
@@ -2563,7 +2565,168 @@ def _event_date_is_in_evidence(evidence, event_date):
             rf"\b{day}(?:st|nd|rd|th)?\s+(?:de\s+)?{re.escape(name)}\s+(?:de\s+)?{year}\b",
             rf"\b{re.escape(name)}\s+{day}(?:st|nd|rd|th)?[,]?\s+{year}\b",
         ])
-    return any(re.search(pattern, evidence, flags=re.IGNORECASE) for pattern in date_tokens)
+    return date_tokens
+
+
+def _event_date_evidence_match(evidence, event_date):
+    """Return the first exact historical-date match in a source excerpt."""
+    evidence = normalize_text(evidence).casefold()
+    if len(evidence) < 15:
+        return None
+    for pattern in _event_date_patterns(event_date):
+        match = re.search(pattern, evidence, flags=re.IGNORECASE)
+        if match:
+            return match
+    return None
+
+
+_WIKIPEDIA_SOURCE_CACHE = {}
+_WIKIPEDIA_SOURCE_MAX_BYTES = 1_500_000
+
+
+def _wikipedia_page_url(page):
+    """Get a safe article URL from one On this day page record."""
+    if not isinstance(page, dict):
+        return ""
+    return normalize_text((page.get("content_urls") or {}).get("desktop", {}).get("page", ""))
+
+
+def _select_wikipedia_event_page(event):
+    """Select the page that best identifies an event among feed page aliases."""
+    title = normalize_text(event.get("text", ""))
+    title_tokens = _story_tokens(title)
+    pages = event.get("pages") or []
+    ranked = []
+    for page in pages:
+        url = _wikipedia_page_url(page)
+        try:
+            parsed = urlparse(url)
+            host = (parsed.hostname or "").lower()
+        except ValueError:
+            continue
+        if (parsed.scheme.lower() != "https" or not host
+                or not (host == "wikipedia.org" or host.endswith(".wikipedia.org"))):
+            continue
+        page_title = normalize_text(page.get("titles", {}).get("display", page.get("title", "")))
+        page_title = html_lib.unescape(re.sub(r"<[^>]+>", " ", page_title))
+        page_title = normalize_text(page_title)
+        page_text = " ".join((page_title, normalize_text(page.get("description", "")),
+                              normalize_text(page.get("extract", ""))))
+        overlap = title_tokens & _story_tokens(page_text)
+        page_title_overlap = title_tokens & _story_tokens(page_title)
+        phrase_overlap = 1 if page_title.casefold() in title.casefold() else 0
+        position = title.casefold().find(page_title.casefold()) if phrase_overlap else len(title)
+        numeric_title = 1 if re.search(r"\b\d{1,4}\b", page_title) else 0
+        score = len(overlap) + 2 * len(page_title_overlap) + 4 * phrase_overlap + 5 * numeric_title
+        ranked.append((score, phrase_overlap, -position, len(page_title_overlap), page_title, url, page))
+    if not ranked:
+        return None
+    ranked.sort(key=lambda item: (item[0], item[1], item[2], item[3], len(item[4])), reverse=True)
+    score, _, _, _, page_title, url, page = ranked[0]
+    # A page with no event-specific terms is usually a generic biography or
+    # programme page and cannot prove which event the feed describes.
+    if score < 2:
+        return None
+    return page_title, url, page
+
+
+def _verify_wikipedia_anniversary_source(candidate, date_obj, fetcher=None):
+    """Verify an On this day event against its linked Wikipedia article.
+
+    The feed establishes a candidate date.  The linked article must also carry
+    that exact date near terms identifying the event.  Return a copy enriched
+    with short evidence fields, or ``None`` when the page is generic,
+    unavailable, or contradicts the feed date.
+    """
+    if not isinstance(candidate, dict) or candidate.get("source_type") != "wikipedia_onthisday":
+        return None
+    source_url = normalize_text(candidate.get("source_url", ""))
+    try:
+        parsed_url = urlparse(source_url)
+        host = (parsed_url.hostname or "").lower()
+    except ValueError:
+        return None
+    if (parsed_url.scheme.lower() != "https" or not host
+            or not (host == "wikipedia.org" or host.endswith(".wikipedia.org"))):
+        return None
+    try:
+        event_date = datetime.strptime(normalize_text(candidate.get("historical_date", "")),
+                                       "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    if event_date.month != date_obj.month or event_date.day != date_obj.day or event_date.year >= date_obj.year:
+        return None
+    event_text = normalize_text(candidate.get("source_event_text") or candidate.get("title", ""))
+    key = (source_url, event_date.isoformat(), event_text.casefold())
+    if key in _WIKIPEDIA_SOURCE_CACHE:
+        cached = _WIKIPEDIA_SOURCE_CACHE[key]
+        return dict(cached) if isinstance(cached, dict) else None
+    get = fetcher or requests.get
+    try:
+        response = get(source_url, headers={"User-Agent": "NoticiasDeOntem/1.0 (historical date verification)"},
+                       timeout=12, allow_redirects=False, stream=True)
+        content_type = str(getattr(response, "headers", {}).get("Content-Type", "")).lower()
+        if getattr(response, "status_code", 0) != 200 or "html" not in content_type:
+            try:
+                response.close()
+            except Exception:
+                pass
+            _WIKIPEDIA_SOURCE_CACHE[key] = None
+            return None
+        chunks, total = [], 0
+        for chunk in response.iter_content(chunk_size=65536):
+            if not chunk:
+                continue
+            chunks.append(chunk)
+            total += len(chunk)
+            if total >= _WIKIPEDIA_SOURCE_MAX_BYTES:
+                break
+        encoding = getattr(response, "encoding", None) or "utf-8"
+        try:
+            response.close()
+        except Exception:
+            pass
+        html_text = b"".join(chunks)[:_WIKIPEDIA_SOURCE_MAX_BYTES].decode(encoding, errors="replace")
+        from bs4 import BeautifulSoup
+        page = BeautifulSoup(html_text, "lxml")
+        for node in page.select("script,style,noscript,nav,aside,footer,template,[hidden]"):
+            node.decompose()
+        visible_text = normalize_text(re.sub(r"\s+", " ", page.get_text(" ", strip=True)))
+    except (requests.RequestException, UnicodeError, ValueError, LookupError, AttributeError) as exc:
+        print(f"[pregen][Efeméride Wikipédia] Não foi possível validar {source_url}: {exc}")
+        _WIKIPEDIA_SOURCE_CACHE[key] = None
+        return None
+
+    date_match = _event_date_evidence_match(visible_text, event_date)
+    if not date_match:
+        _WIKIPEDIA_SOURCE_CACHE[key] = None
+        return None
+    event_terms = _story_tokens(event_text)
+    # Drop generic function words and require an event-specific overlap both
+    # somewhere in the article and in the evidence window around the date.
+    generic = {"programa", "projeto", "nacional", "indiano", "indiana", "presidente",
+               "secretario", "secretária", "partido", "comunista", "sovietica", "soviética",
+               "retorna", "terra", "declaracao", "declaração", "independencia", "independência"}
+    meaningful = {term for term in event_terms if term not in generic and len(term) >= 4}
+    if not meaningful:
+        meaningful = event_terms
+    global_overlap = meaningful & _story_tokens(visible_text)
+    window_start = max(0, date_match.start() - 420)
+    window_end = min(len(visible_text), date_match.end() + 420)
+    evidence_window = visible_text[window_start:window_end]
+    local_overlap = meaningful & _story_tokens(evidence_window)
+    if len(global_overlap) < 2 or not local_overlap:
+        _WIKIPEDIA_SOURCE_CACHE[key] = None
+        return None
+    evidence = evidence_window.strip()
+    verified = dict(candidate,
+                    source_verified=True,
+                    source_date_evidence=evidence,
+                    date_evidence=evidence,
+                    source_excerpt=evidence,
+                    source_event_text=event_text)
+    _WIKIPEDIA_SOURCE_CACHE[key] = verified
+    return dict(verified)
 
 
 def _verify_ai_anniversary_source(candidate, date_obj):
@@ -2667,7 +2830,13 @@ Review each historical event for the edition dated {date_obj.isoformat()}.
 Check that the supplied source and historical date support the event. Assess the
 specific public interest for readers in Portugal. International events require
 exceptional significance. Reject routine events, lists, opinions and vague claims.
-Do not infer importance from a person's name or from the calendar date alone.
+Do not infer importance from a person's name or from the calendar date alone. For
+Wikipedia candidates, require source_verified=true and use the supplied source
+excerpt and date evidence to check that the linked article supports the specific
+event, including the exact action, people, roles and historical year. Reject
+generic biography or programme pages that do not support the event. Do not turn
+historical roles into present-day roles or repeat claims that the evidence does
+not establish. Write the reason in European Portuguese.
 Return idx, source_match (boolean), audience_scope (portugal or international),
 interest (integer 0–100), and reason in {lang.upper()}. Use only the supplied evidence."""
     def valid(row):
@@ -2698,7 +2867,11 @@ exceptional international significance. Use only the supplied evidence."""
             shortlist = reconsider[start:start + 3]
             records = [dict(title=item.get("title", ""), summary=item.get("summary", ""),
                             historical_date=item.get("historical_date", ""),
-                            source_url=item.get("source_url", ""), prior_reason=row["reason"],
+                            source_url=item.get("source_url", ""),
+                            source_page_title=item.get("source_page_title", ""),
+                            source_excerpt=item.get("source_excerpt", item.get("date_evidence", "")),
+                            date_evidence=item.get("date_evidence", item.get("source_date_evidence", "")),
+                            prior_reason=row["reason"],
                             _analysis_model=row.get("_model", "")) for item, row in shortlist]
             unresolved = []
             rows = decisions(nvidia_pool, "anniversary_reconsider", date_obj, lang, prompt, records,
@@ -2719,7 +2892,8 @@ exceptional international significance. Use only the supplied evidence."""
     for start in range(0, len(candidates), 3):
         batch = candidates[start:start + 3]
         records = [{key: item.get(key, "") for key in
-                    ("title", "summary", "historical_date", "source_url", "date_source_url")}
+                    ("title", "summary", "historical_date", "source_url", "date_source_url",
+                     "source_page_title", "source_excerpt", "date_evidence", "source_verified")}
                    for item in batch]
         unresolved = []
         try:
@@ -2774,8 +2948,10 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
         if title.casefold() in excluded or any(len(_story_tokens(title) & _story_tokens(s)) >= 3 for s in existing):
             continue
         pages = event.get("pages") or []
-        source = next((p["content_urls"]["desktop"]["page"] for p in pages
-                       if p.get("content_urls", {}).get("desktop", {}).get("page")), feed_url)
+        selected_page = _select_wikipedia_event_page(event)
+        if not selected_page:
+            continue
+        page_title, source, _ = selected_page
         candidates.append({
             "suggestion_type": "anniversary",
             "source_type": "wikipedia_onthisday",
@@ -2788,6 +2964,8 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
             "summary": title,
             "source_url": source,
             "date_source_url": feed_url,
+            "source_event_text": title,
+            "source_page_title": page_title,
         })
         excluded.add(title.casefold())
     # The offline fallback uses the same Portuguese audience criteria as
@@ -2801,20 +2979,37 @@ def generate_external_day_suggestions(date_obj, lang, existing_options=None, exc
                                            "date": candidate["year"]})
         return local["score"] + max(-5, min(5, secondary / 3))
     candidates.sort(key=anniversary_rank, reverse=True)
-
-    fallback = _distinct_external_suggestions([], candidates)
+    # Verify a bounded first wave before asking the model to rank candidates.
+    # Additional indices chosen by the model are verified lazily below.
+    try:
+        configured_verify_limit = int(os.environ.get("PREGENERATOR_WIKIPEDIA_VERIFY_LIMIT", "12"))
+    except (TypeError, ValueError):
+        configured_verify_limit = 12
+    initial_verify_limit = max(3, min(12, configured_verify_limit))
+    for candidate in candidates[:initial_verify_limit]:
+        verified = _verify_wikipedia_anniversary_source(candidate, date_obj)
+        if verified:
+            candidate.update(verified)
+        else:
+            candidate["source_verified"] = False
+    fallback = _distinct_external_suggestions(
+        [], [item for item in candidates if item.get("source_verified") is True]
+    )
     if os.getenv("EDITORIAL_RUNTIME_ENABLED") != "1" and (not nvidia_pool.has_keys() or NVIDIA_DISABLED):
         return []
 
     candidate_payload = [
-        {"index": idx, "year": item["year"], "title": item["title"], "source_url": item["source_url"]}
+        {"index": idx, "year": item["year"], "title": item["title"], "source_url": item["source_url"],
+         "source_page_title": item.get("source_page_title", ""),
+         "source_verified": item.get("source_verified") is True,
+         "source_excerpt": compact_text(item.get("source_excerpt", ""), 500)}
         for idx, item in enumerate(candidates[:24])
     ]
     prompt = f"""You are an editorial curator for a Portuguese historical news review.
 TARGET EDITION DATE (requested, regardless of execution date): {date_obj.isoformat()} ({date_obj.day} de {['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][date_obj.month - 1]}). Find historical events from any earlier year that occurred on this exact target day and month.
 {get_editorial_profile(lang)}
 
-The candidate list below comes from Wikipedia's On this day feed. Use it as a useful complementary source, not as the only possible source.
+The candidate list below comes from Wikipedia's On this day feed. Use it as a useful complementary source, not as the only possible source. Select a Wikipedia candidate only when `source_verified` is true. That flag means the linked article itself contains the exact date and event evidence.
 Select up to three suggestions in total. Choose useful candidates from the provided list, and also propose original historical events not present in the list when you can identify an exact date and verify it against a reliable source article page. Aim to include at least one original proposal when you can support it reliably; if not, use only suitable provided candidates.
 
 Every event must have happened on month {date_obj.month}, day {date_obj.day}, in a year before {date_obj.year}. Do not confuse an anniversary, a publication date, or a page's capture date with the event date. Do not invent dates, sources, or quotations. For an original proposal, provide the full historical date, a direct HTTPS article URL from a reliable source, and a short exact `date_evidence` excerpt from that page which explicitly contains the event's full date. If you cannot provide all of these reliably, omit the proposal.
@@ -2902,6 +3097,8 @@ Titles already used or shown for this date:
                     "source_url": source_url,
                     "date_source_url": source_url,
                     "date_evidence": normalize_text(suggestion.get("date_evidence", "")),
+                    "source_excerpt": normalize_text(suggestion.get("date_evidence", "")),
+                    "source_verified": True,
                 })
                 seen_titles.add(key)
                 excluded.add(key)
@@ -2912,6 +3109,12 @@ Titles already used or shown for this date:
                 if len(chosen) >= 3 or type(idx) is not int or not 0 <= idx < min(len(candidates), 24):
                     continue
                 item = candidates[idx]
+                if item.get("source_verified") is not True:
+                    verified = _verify_wikipedia_anniversary_source(item, date_obj)
+                    if verified:
+                        candidates[idx] = item = verified
+                    else:
+                        continue
                 key = normalize_text(item.get("title", "")).casefold()
                 if key and key not in seen_titles:
                     chosen.append(item)
@@ -2922,7 +3125,8 @@ Titles already used or shown for this date:
 
     # A calendar match alone cannot establish editorial relevance. Review the
     # preferred items and then the remaining feed candidates before display.
-    ordered = chosen + [item for item in candidates if item not in chosen]
+    ordered = chosen + [item for item in candidates
+                        if item.get("source_verified") is True and item not in chosen]
     chosen = (_audit_anniversary_suggestions(ordered, date_obj, lang, max_audits)
               if max_audits is not None else _audit_anniversary_suggestions(ordered, date_obj, lang))
     return chosen
@@ -3508,6 +3712,7 @@ def normalize_pending_post(post):
                     for k in (
                         "day", "month", "source_url", "date_source_url", "historical_date",
                         "source_type", "date_evidence", "source_news_date", "source_date_evidence",
+                        "source_verified", "source_event_text", "source_page_title", "source_excerpt",
                         "current_event_title", "current_event_url", "current_context_seen_date",
                         "current_context_date_kind",
                         "event_name", "event_phase",
