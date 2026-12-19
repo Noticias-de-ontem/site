@@ -432,7 +432,7 @@ jobs:
               --generated "$RUNNER_TEMP/queue-generated-original.json" \
               --output pending_posts.json
             git add -- pending_posts.json
-            if [ "${{ steps.generate.outcome }}" = "success" ]; then
+            if [ "${{ steps.generate.outputs.ready }}" = "true" ]; then
               if [[ "${{ steps.date.outputs.context_only }}" != 'true' ]]; then
                 python scripts/reconcile_editorial_state.py "${{ steps.date.outputs.value }}"
                 git add -- "editorial_runs/${{ steps.date.outputs.value }}.json"
