@@ -72,3 +72,22 @@ def test_failed_retry_cannot_overwrite_ready_edition():
     ready = {"status": "ready"}
     assert merge_state({}, ready, {"status": "recovery_pending"}) == ready
     assert merge_state({}, {"status": "recovery_pending"}, ready) == ready
+
+def test_newer_requested_regeneration_survives_an_older_ready_save():
+    ready = {"status": "ready", "started_at": "2026-12-19T18:19:00+00:00"}
+    pending = {"status": "recovery_pending", "regenerate_pending": True,
+               "regeneration_requested_at": "2026-12-19T19:06:00+00:00"}
+    assert merge_state({"status": "recovery_pending"}, ready, pending) == pending
+
+
+def test_stale_or_undated_regeneration_cannot_replace_a_ready_edition():
+    ready = {"status": "ready", "started_at": "2026-12-19T20:00:00+00:00"}
+    for requested in (None, "2026-12-19T19:06:00+00:00", "not-a-date"):
+        pending = {"status": "recovery_pending", "regenerate_pending": True,
+                   "regeneration_requested_at": requested}
+        assert merge_state({}, ready, pending) == ready
+
+def test_explicit_regeneration_survives_legacy_ready_state_without_timestamp():
+    pending = {"status": "recovery_pending", "regenerate_pending": True,
+               "regeneration_requested_at": "2026-12-19T19:06:00+00:00"}
+    assert merge_state({}, {"status": "ready"}, pending) == pending

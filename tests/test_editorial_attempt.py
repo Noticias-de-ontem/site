@@ -286,3 +286,55 @@ def test_timed_out_wave_without_progress_suspends(tmp_path):
     state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
     assert state["status"] == "recovery_pending"
     assert state["error"] == "deadline"
+
+
+def test_repeated_provider_outage_without_decisions_suspends(tmp_path):
+    calls, waits = [], []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        runtime = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        runtime.write_text(json.dumps({"deferred_provider_failure": {"kind": "temporary"}}), encoding="utf-8")
+        _write_state(tmp_path, status="recovery_pending", error="temporary",
+                     retry_after=(_fixed_now() + timedelta(seconds=60)).isoformat())
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: str(len(calls)),
+        now=_fixed_now, monotonic=lambda: 0.0, sleep=waits.append,
+        overall_seconds=1000, cooldown_limit=120, wave_limit=8,
+    )
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 75
+    assert len(calls) == 2
+    assert waits == [60]
+    assert "without new validated editorial decisions" in state["reason"]
+    assert datetime.fromisoformat(state["retry_after"]) >= _fixed_now() + timedelta(minutes=15)
+
+
+def test_new_validated_decision_resets_provider_stall_counter(tmp_path):
+    calls = []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        runtime = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        runtime.write_text(json.dumps({"deferred_provider_failure": {"kind": "temporary"}}), encoding="utf-8")
+        if len(calls) == 2:
+            decision = tmp_path / "temp_pregen" / "editorial_batches" / DAY.isoformat() / "analysis" / "cache" / ("a" * 64 + ".json")
+            decision.parent.mkdir(parents=True, exist_ok=True)
+            decision.write_text('{"score": 5}', encoding="utf-8")
+        if len(calls) == 4:
+            _write_state(tmp_path, status="ready", audit={"complete": True})
+            return 0
+        _write_state(tmp_path, status="recovery_pending", error="temporary",
+                     retry_after=(_fixed_now() + timedelta(seconds=60)).isoformat())
+        return 75
+
+    assert run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: str(len(calls)),
+        now=_fixed_now, monotonic=lambda: 0.0, sleep=lambda _: None,
+        overall_seconds=1000, cooldown_limit=120, wave_limit=6,
+    ) == 0
+    assert len(calls) == 4

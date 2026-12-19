@@ -1,12 +1,24 @@
 {
   "date": "2026-12-20",
   "version": 1,
-  "status": "ready",
-  "stage": "ready",
+  "status": "recovery_pending",
+  "stage": "triage",
   "started_on": "2026-12-19",
-  "started_at": "2026-12-19T18:19:13+00:00",
+  "started_at": "2026-12-19T21:41:41+00:00",
   "attempt": 1,
-  "audit": {
+  "requests": 500,
+  "cpu_requests": 267,
+  "multi_wave": {
+    "wave": 12,
+    "waves_total": 12,
+    "last_error": "temporary",
+    "stop_reason": "Provider outage during the requested regeneration"
+  },
+  "regenerate_pending": true,
+  "regeneration_requested_at": "2026-12-19T19:06:05+00:00",
+  "error": "temporary",
+  "retry_after": "2026-12-20T00:05:00+00:00",
+  "previous_ready_audit": {
     "target_date": "2026-12-20",
     "entries": 2,
     "slots": {
@@ -35,14 +47,5 @@
       "slot_1_has_title_over_60_characters",
       "slot_2_has_title_over_60_characters"
     ]
-  },
-  "requests": 466,
-  "cpu_requests": 241,
-  "multi_wave": {
-    "wave": 4,
-    "waves_total": 4,
-    "progress_fingerprint": "6247e201c97c19021dd13a9916c1df64fdda2c12ccc64239543c04330442d24a",
-    "progress": true,
-    "cpu_event_count": 479
   }
 }

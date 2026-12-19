@@ -365,6 +365,25 @@ def _shared_budget_json(root: Path) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _decision_cache_fingerprint(root: Path, day: date) -> str:
+    """Track validated editorial decisions, excluding replay and retry churn."""
+    base = root / "temp_pregen" / "editorial_batches" / day.isoformat()
+    digest = hashlib.sha256()
+    for path in sorted(base.glob("*/*/*.json")):
+        # Decision files use the SHA-256 of their source evidence as the name.
+        if len(path.stem) != 64 or any(c not in "0123456789abcdef" for c in path.stem):
+            continue
+        try:
+            content = path.read_bytes()
+        except OSError:
+            continue
+        digest.update(path.relative_to(base).as_posix().encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(content)
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
 def _runtime_event_count(root: Path, day: date) -> int:
     events = _runtime_json(root, day).get("events", [])
     return len(events) if isinstance(events, list) else 0
@@ -689,6 +708,7 @@ def run_attempt(
     deadline = monotonic() + total_seconds
     runner = wave_runner or invoke_generator
     prior_total = int((state.get("multi_wave") or {}).get("waves_total", 0) or 0)
+    stalled_provider_waves = 0
 
     for local_wave in range(1, limit + 1):
         remaining = deadline - monotonic()
@@ -708,6 +728,7 @@ def run_attempt(
         if not isinstance(state, dict):
             state = {}
         before = fingerprint_fn(root, day)
+        decisions_before = _decision_cache_fingerprint(root, day)
         cpu_event_count = _runtime_event_count(root, day)
         # The generator installs its own alarm after importing the pipeline.
         # Allow it time to save its state before enforcing the outer timeout.
@@ -870,6 +891,28 @@ def run_attempt(
                 return 1
 
         cpu_limit = _cpu_wave_limited(root, day, after_state, since=cpu_event_count)
+        # Replaying archive metadata or touching provider counters is not a new
+        # editorial decision. Repeated outages should leave the next scheduled
+        # recovery to retry rather than rescan the entire archive indefinitely.
+        deferred = _runtime_json(root, day).get("deferred_provider_failure") or {}
+        provider_block = (isinstance(deferred, dict) and deferred.get("kind") == error
+                          and error in {"temporary", "rate_limit", "invalid_json", "model_unavailable"})
+        if provider_block:
+            decisions_after = _decision_cache_fingerprint(root, day)
+            stalled_provider_waves = (stalled_provider_waves + 1
+                                      if decisions_before == decisions_after else 0)
+        else:
+            stalled_provider_waves = 0
+        if stalled_provider_waves >= 2:
+            minimum_retry = now() + timedelta(minutes=15)
+            child_retry = _aware(after_state.get("retry_after"))
+            retry_at = max(minimum_retry, child_retry) if child_retry else minimum_retry
+            _write_recovery(
+                after_state, state_path, error=error, retry_after=retry_at.isoformat(),
+                wave=local_wave, fingerprint=after,
+                reason="provider unavailable in two waves without new validated editorial decisions",
+            )
+            return RETRY_EXIT_CODE
         immediate = (
             (error == "insufficient_verified_candidates" and progress)
             or (cpu_limit and _cpu_daily_headroom(root))

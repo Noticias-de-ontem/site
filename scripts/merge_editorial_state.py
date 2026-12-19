@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from datetime import datetime
 from copy import deepcopy
 from pathlib import Path
 
@@ -70,10 +71,27 @@ def merge_budget(base, current, generated):
     return result
 
 
+def _state_timestamp(value):
+    """Read an aware timestamp without treating missing dates as newer."""
+    try:
+        stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return stamp if stamp.tzinfo is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def merge_state(base, current, generated):
-    """Protect a completed edition from a stale failed attempt."""
-    if generated == base or (current.get("status") == "ready" and generated.get("status") != "ready"):
+    """Protect ready editions while retaining a later explicit regeneration."""
+    if generated == base:
         return deepcopy(current)
+    if current.get("status") == "ready" and generated.get("status") != "ready":
+        requested = _state_timestamp(generated.get("regeneration_requested_at"))
+        ready_started = _state_timestamp(current.get("started_at"))
+        newer_request = (generated.get("regenerate_pending") is True
+                         and requested is not None
+                         and (ready_started is None or requested > ready_started))
+        if not newer_request:
+            return deepcopy(current)
     return deepcopy(generated or current)
 
 

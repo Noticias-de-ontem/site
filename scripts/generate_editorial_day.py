@@ -134,6 +134,10 @@ def main():
              "started_at": started_at.isoformat()}
     if regenerate_pending:
         state["regenerate_pending"] = True
+        # The request time stays stable across waves and scheduled recoveries.
+        prior_request = (previous.get("regeneration_requested_at") or previous.get("started_at")
+                         if previous.get("regenerate_pending") is True else None)
+        state["regeneration_requested_at"] = prior_request or started_at.isoformat()
     write_json(state_path, state)
     if hasattr(signal, "SIGALRM"):
         signal.signal(signal.SIGALRM, stop_at_deadline)
