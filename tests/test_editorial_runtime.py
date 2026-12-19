@@ -12,6 +12,17 @@ from scripts.select_editorial_day import (select, select_scheduled, release_budg
 from scripts.generate_editorial_day import retry_after
 
 
+def test_generation_deadline_defaults_to_two_hours_and_validates_override(monkeypatch):
+    monkeypatch.delenv("EDITORIAL_RUN_SECONDS", raising=False)
+    assert runtime.run_seconds() == 7200
+    monkeypatch.setenv("EDITORIAL_RUN_SECONDS", "invalid")
+    assert runtime.run_seconds() == 7200
+    monkeypatch.setenv("EDITORIAL_RUN_SECONDS", "600")
+    assert runtime.run_seconds() == 600
+    monkeypatch.setenv("EDITORIAL_RUN_SECONDS", "99999")
+    assert runtime.run_seconds() == 16800
+
+
 def test_provider_failure_preserves_classification_through_transport_chain():
     try:
         try:

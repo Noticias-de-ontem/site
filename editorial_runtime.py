@@ -92,9 +92,9 @@ def retry_seconds(response):
 
 def run_seconds():
     try:
-        return max(1, min(16800, int(os.getenv("EDITORIAL_RUN_SECONDS", "16800"))))
+        return max(1, min(16800, int(os.getenv("EDITORIAL_RUN_SECONDS", "7200"))))
     except ValueError:
-        return 16800
+        return 7200
 
 
 def cloudflare_reservation(model, prompt, stage=None, extra_input_tokens=0):

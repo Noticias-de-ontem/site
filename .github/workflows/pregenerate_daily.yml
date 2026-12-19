@@ -247,7 +247,8 @@ jobs:
       - name: Generate the day's review
         id: generate
         if: steps.date.outputs.value != ''
-        timeout-minutes: 330
+        # Leave time after the Python deadline to save the resumable state and cache.
+        timeout-minutes: 150
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PYTHONUNBUFFERED: "1"
@@ -259,6 +260,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_PRODUCTION: "1"
+          EDITORIAL_RUN_SECONDS: "7200"
           EDITORIAL_CPU_FALLBACK: "1"
           EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
           ARQUIVO_CAPTURE_HINTS_REVISION: main
