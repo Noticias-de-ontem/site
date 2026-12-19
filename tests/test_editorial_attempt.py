@@ -1,0 +1,182 @@
+import json
+from datetime import date, datetime, timedelta, timezone
+
+from scripts import run_editorial_attempt
+
+
+DAY = date(2026, 12, 19)
+
+
+def _state_path(tmp_path):
+    return tmp_path / "editorial_runs" / f"{DAY.isoformat()}.json"
+
+
+def _write_state(tmp_path, **values):
+    path = _state_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {"date": DAY.isoformat(), "version": 1, **values}
+    path.write_text(json.dumps(state), encoding="utf-8")
+    return state
+
+
+def _fixed_now():
+    return datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+
+
+def test_collects_multiple_waves_until_ready(tmp_path):
+    calls = []
+    progress = [0]
+
+    def fingerprint(_root, _day):
+        return str(progress[0])
+
+    def wave(day, **kwargs):
+        calls.append((day, kwargs["regenerate_pending"]))
+        progress[0] += 1
+        if len(calls) == 1:
+            _write_state(tmp_path, status="recovery_pending", error="insufficient_verified_candidates",
+                         retry_after=(_fixed_now() + timedelta(hours=1)).isoformat())
+            return 75
+        _write_state(tmp_path, status="ready", stage="ready", audit={"complete": True})
+        return 0
+
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=wave,
+        fingerprint_fn=fingerprint,
+        now=_fixed_now,
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+        wave_limit=3,
+    )
+
+    assert code == 0
+    assert len(calls) == 2
+    assert calls == [(DAY, False), (DAY, False)]
+    assert json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))["status"] == "ready"
+
+
+def test_stops_unchanged_insufficient_candidate_wave(tmp_path):
+    calls = []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        _write_state(
+            tmp_path,
+            status="recovery_pending",
+            error="insufficient_verified_candidates",
+            retry_after=(_fixed_now() + timedelta(hours=1)).isoformat(),
+        )
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=wave,
+        fingerprint_fn=lambda _root, _day: "unchanged",
+        now=_fixed_now,
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+        wave_limit=5,
+    )
+
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 1
+    assert calls == [1]
+    assert state["status"] == "attention_required"
+    assert state["error"] == "no_progress"
+    assert "no new verified candidates" in state["reason"]
+
+
+def test_hard_failure_does_not_get_retried(tmp_path):
+    calls = []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        _write_state(tmp_path, status="recovery_pending", error="quality_audit_failed")
+        return 1
+
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=wave,
+        fingerprint_fn=lambda _root, _day: "same",
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+    )
+
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 1
+    assert calls == [1]
+    assert state["status"] == "attention_required"
+    assert state["error"] == "quality_audit_failed"
+
+
+def test_daily_quota_and_long_cooldown_suspend_without_spinning(tmp_path):
+    calls = []
+    retry = _fixed_now() + timedelta(hours=20)
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        _write_state(tmp_path, status="recovery_pending", error="daily_quota",
+                     retry_after=retry.isoformat())
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=wave,
+        fingerprint_fn=lambda _root, _day: "same",
+        now=_fixed_now,
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+        wave_limit=5,
+        cooldown_limit=30,
+    )
+
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 75
+    assert calls == [1]
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "daily_quota"
+    assert state["retry_after"] == retry.isoformat()
+
+
+def test_cpu_per_wave_limit_can_continue_with_daily_headroom(tmp_path, monkeypatch):
+    calls = []
+    progress = [0]
+    runtime_path = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+
+    def fingerprint(_root, _day):
+        return str(progress[0])
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        progress[0] += 1
+        if len(calls) == 1:
+            runtime_path.parent.mkdir(parents=True, exist_ok=True)
+            runtime_path.write_text(json.dumps({
+                "events": [{"result": "budget_exhausted", "reason": "cpu_run_limit_bulk"}],
+            }), encoding="utf-8")
+            _write_state(tmp_path, status="recovery_pending", error="budget_exhausted",
+                         retry_after=(_fixed_now() + timedelta(days=1)).isoformat())
+            return 75
+        _write_state(tmp_path, status="ready", audit={"complete": True})
+        return 0
+
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    (tmp_path / "shared.json").write_text(json.dumps({"cpu_requests": 1}), encoding="utf-8")
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=wave,
+        fingerprint_fn=fingerprint,
+        now=_fixed_now,
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+        wave_limit=2,
+    )
+
+    assert code == 0
+    assert len(calls) == 2

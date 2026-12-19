@@ -1,0 +1,897 @@
+"""Run one bounded, resumable editorial generation attempt.
+
+``generate_editorial_day.py`` deliberately stops after one generation wave so
+that a provider outage cannot turn a workflow job into an unbounded retry
+loop.  This entry point is the workflow-facing companion: it starts that
+generator in fresh processes, allowing the existing runtime and archive
+caches to survive between waves, and stops as soon as the edition is ready or
+the reason for suspension is no longer transient.
+
+The module keeps the orchestration policy separate from process management.
+``run_attempt`` accepts injectable clock, sleep, fingerprint, and wave-runner
+functions, which makes the retry decisions testable without an API call.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, Optional
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+RETRY_EXIT_CODE = 75
+
+# Keep this in sync with the generator's public recoverable result set.  The
+# generator remains the authority for deciding whether a provider failure is
+# recoverable; this list only tells the wrapper whether another wave is safe.
+RECOVERABLE_ERRORS = {
+    "temporary",
+    "rate_limit",
+    "daily_quota",
+    "budget_exhausted",
+    "invalid_json",
+    "model_unavailable",
+    "deadline",
+    "insufficient_verified_candidates",
+}
+
+# Fields which describe the attempt itself rather than durable editorial work.
+# In particular, retry timestamps and runtime counters must not make an
+# unchanged candidate search look like progress.
+_VOLATILE_FIELDS = {
+    "attempt",
+    "attempted_at",
+    "captured_at",
+    "created_at",
+    "current_stage",
+    "elapsed_seconds",
+    "last_checked_at",
+    "last_image_refresh_at",
+    "last_regenerated_at",
+    "multi_wave",
+    "next_at",
+    "retry_after",
+    "retry_at",
+    "started_at",
+    "started_on",
+    "stage",
+    "updated_at",
+    "error",
+    "requests",
+    "cpu_requests",
+    "started",
+}
+_VOLATILE_FILENAMES = {
+    "selection_metrics.json",
+    "provider_budget.json",
+    "_providers.json",
+}
+
+
+@dataclass(frozen=True)
+class WaveResult:
+    """The small part of a child process result needed by the policy."""
+
+    returncode: int
+    timed_out: bool = False
+    terminated: bool = False
+    output: str = ""
+
+
+def _env_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    try:
+        value = int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(maximum, value))
+
+
+def attempt_seconds() -> int:
+    """Overall wall-clock budget for one workflow invocation."""
+
+    # 18,000 seconds leaves roughly 30 minutes in the 330-minute workflow
+    # timeout for the caller's save/audit steps.
+    return _env_int("EDITORIAL_ATTEMPT_SECONDS", 18_000, 1, 86_400)
+
+
+def max_waves() -> int:
+    return _env_int("EDITORIAL_ATTEMPT_MAX_WAVES", 12, 1, 100)
+
+
+def max_wait_seconds() -> int:
+    """Maximum provider cooldown the wrapper may wait in-process."""
+
+    return _env_int("EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS", 300, 0, 3_600)
+
+
+def _generator_seconds() -> int:
+    # editorial_runtime.run_seconds() clamps this to 16,800.  Mirror the
+    # useful bound here without importing the runtime in test-only callers.
+    return _env_int("EDITORIAL_RUN_SECONDS", 7_200, 1, 16_800)
+
+
+def _state_path(root: Path, day: date) -> Path:
+    return root / "editorial_runs" / f"{day.isoformat()}.json"
+
+
+def _load_json(path: Path, default: Any = None) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return default
+
+
+def _write_json(path: Path, value: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def _aware(value: Any) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _iso_after(seconds: float, now: Callable[[], datetime]) -> str:
+    return (now() + timedelta(seconds=max(1, int(seconds)))).isoformat()
+
+
+def _stable(value: Any, *, drop_fields: Iterable[str] = _VOLATILE_FIELDS) -> Any:
+    """Return JSON-like data with volatile bookkeeping removed."""
+
+    fields = set(drop_fields)
+    if isinstance(value, dict):
+        return {
+            str(key): _stable(item, drop_fields=fields)
+            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
+            if str(key) not in fields
+        }
+    if isinstance(value, list):
+        return [_stable(item, drop_fields=fields) for item in value]
+    if isinstance(value, tuple):
+        return [_stable(item, drop_fields=fields) for item in value]
+    return value
+
+
+def _queue_progress(root: Path, day: date) -> Any:
+    queue = _load_json(root / "pending_posts.json", [])
+    if not isinstance(queue, list):
+        return []
+    wanted = day.isoformat()
+    # The queue is the authoritative durable result.  Keep only the target
+    # Portuguese calendar edition so unrelated scheduled dates cannot reset
+    # the wave decision.
+    selected = [
+        item for item in queue
+        if isinstance(item, dict)
+        and item.get("date") == wanted
+        and item.get("lang", "pt") == "pt"
+    ]
+    return _stable(selected)
+
+
+def _runtime_progress(root: Path, day: date) -> Any:
+    runtime = _load_json(root / "temp_pregen" / "editorial_runtime" / f"{day.isoformat()}.json", {})
+    if not isinstance(runtime, dict):
+        return {}
+    # Runtime request events and counters are intentionally excluded: a retry
+    # can append an event without validating a new candidate.  Newer runtime
+    # versions may expose durable per-record cache sections; include those if
+    # present without coupling this wrapper to a particular schema.
+    durable_keys = (
+        "decision_cache",
+        "record_results",
+        "resolved_records",
+        "replay_progress",
+        "verified_candidates",
+    )
+    return _stable({key: runtime[key] for key in durable_keys if key in runtime})
+
+
+def _sqlite_paths(root: Path) -> list[Path]:
+    paths: list[Path] = []
+
+    def add(raw: Any) -> None:
+        if not raw:
+            return
+        path = Path(str(raw))
+        if not path.is_absolute():
+            path = root / path
+        path = path.resolve()
+        if path not in paths and path.is_file() and path.suffix.lower() in {".sqlite", ".db"}:
+            paths.append(path)
+
+    add(os.environ.get("ARQUIVO_NEWS_METADATA_DB"))
+    cdxj = os.environ.get("ARQUIVO_CDXJ_DIR")
+    if cdxj:
+        add(Path(cdxj) / "archive_news_metadata.sqlite")
+    add(root / "arquivo_cdxj" / "archive_news_metadata.sqlite")
+    add(root / "archive_news_metadata.sqlite")
+    return paths
+
+
+def _sqlite_progress(path: Path, day: date) -> Any:
+    """Summarize durable archive rows while ignoring retry timestamps.
+
+    ``replay_attempts.retry_after`` is deliberately omitted because touching a
+    temporary failure should not count as a new candidate.  Counts, payload
+    sizes, and a deterministic digest of row identities detect new verified
+    records and changed extracted facts without hashing SQLite's volatile WAL
+    bytes.
+    """
+
+    tables = {
+        # Only rows for this calendar day can affect this edition.  The other
+        # tables are shared replay/discovery checkpoints and are summarized
+        # without retaining their payloads.
+        "articles": "key,source_published_at,date_evidence,duplicate_key,payload",
+        "imported_pages": "key,fingerprint,outcome",
+        "replay_attempts": "key,outcome,extractor",
+        "live_discovery_cursors": "cursor_key,next_year,next_term",
+    }
+    result: dict[str, Any] = {"path": str(path), "tables": {}}
+    try:
+        connection = sqlite3.connect(str(path), timeout=2)
+    except (OSError, sqlite3.Error):
+        return result
+    try:
+        for table, columns in tables.items():
+            try:
+                if table == "articles":
+                    query = (f"SELECT {columns} FROM {table} "
+                             "WHERE substr(source_published_at,6,5)=? OR source_published_at='' "
+                             "ORDER BY 1")
+                    cursor = connection.execute(query, (day.strftime("%m-%d"),))
+                else:
+                    cursor = connection.execute(f"SELECT {columns} FROM {table} ORDER BY 1")
+            except sqlite3.Error:
+                continue
+            digest = hashlib.sha256()
+            count = 0
+            for row in cursor:
+                # Exclude retry_after by selecting only stable columns above.
+                encoded = json.dumps(row, ensure_ascii=False, separators=(",", ":"), default=str)
+                digest.update(encoded.encode("utf-8"))
+                digest.update(b"\n")
+                count += 1
+            result["tables"][table] = {"count": count, "digest": digest.hexdigest()}
+    finally:
+        connection.close()
+    return result
+
+
+def _stable_cache_files(root: Path, day: date) -> Any:
+    cache_root = root / "temp_pregen"
+    if not cache_root.is_dir():
+        return []
+    result = []
+    try:
+        files = sorted(cache_root.rglob("*.json"))
+    except OSError:
+        return []
+    day_key = day.isoformat()
+    for path in files:
+        if path.name in _VOLATILE_FILENAMES or path.name.endswith(".tmp"):
+            continue
+        if "editorial_runtime" in path.parts or "selection_metrics" in path.name:
+            continue
+        # Candidate and suggestion caches are date-keyed.  Shared discovery
+        # checkpoints live in SQLite and are handled separately.
+        if day_key not in str(path):
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, UnicodeError):
+            continue
+        result.append({
+            "path": str(path.relative_to(root)).replace(os.sep, "/"),
+            "value": _stable(payload),
+        })
+    return result
+
+
+def progress_fingerprint(root: Path = ROOT, day: Optional[date] = None) -> str:
+    """Hash durable candidate/replay progress, excluding volatile bookkeeping."""
+
+    if day is None:
+        raise ValueError("progress_fingerprint requires a target date")
+    state = _load_json(_state_path(root, day), {})
+    audit = state.get("audit") if isinstance(state, dict) else None
+    audit_progress = None
+    if isinstance(audit, dict):
+        # Audit counts are a compact representation of validated work; issues
+        # and warnings are not progress and can change as diagnostics evolve.
+        candidate_counts = {
+            key: audit.get(key)
+            for key in (
+                "entries",
+                "slots",
+                "distinct_stories_across_slots",
+                "options_with_verified_target_date",
+                "options_with_source_title_match",
+                "options_with_clean_text",
+                "complete",
+            )
+            if key in audit
+        }
+        if (bool(audit.get("complete"))
+                or any(isinstance(audit.get(key), (int, float)) and audit.get(key) > 0
+                       for key in ("entries", "distinct_stories_across_slots",
+                                   "options_with_verified_target_date"))):
+            audit_progress = candidate_counts
+    payload = {
+        "queue": _queue_progress(root, day),
+        "audit": audit_progress,
+        "runtime": _runtime_progress(root, day),
+        "archive": [_sqlite_progress(path, day) for path in _sqlite_paths(root)],
+        "caches": _stable_cache_files(root, day),
+    }
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _runtime_json(root: Path, day: date) -> dict[str, Any]:
+    value = _load_json(root / "temp_pregen" / "editorial_runtime" / f"{day.isoformat()}.json", {})
+    return value if isinstance(value, dict) else {}
+
+
+def _shared_budget_json(root: Path) -> dict[str, Any]:
+    raw = os.environ.get("EDITORIAL_SHARED_BUDGET_PATH")
+    path = Path(raw) if raw else root / "temp_pregen" / "editorial_runtime" / "_providers.json"
+    if not path.is_absolute():
+        path = root / path
+    value = _load_json(path, {})
+    return value if isinstance(value, dict) else {}
+
+
+def _runtime_event_count(root: Path, day: date) -> int:
+    events = _runtime_json(root, day).get("events", [])
+    return len(events) if isinstance(events, list) else 0
+
+
+def _cpu_wave_limited(
+    root: Path,
+    day: date,
+    state: Mapping[str, Any],
+    *,
+    since: Optional[int] = None,
+) -> bool:
+    if state.get("error") not in {"budget_exhausted", "deadline"}:
+        return False
+    runtime = _runtime_json(root, day)
+    events = runtime.get("events", [])
+    if not isinstance(events, list):
+        return False
+    if since is None:
+        marker = (state.get("multi_wave") or {}).get("cpu_event_count")
+        try:
+            since = int(marker) if marker is not None else max(0, len(events) - 1)
+        except (TypeError, ValueError):
+            since = max(0, len(events) - 1)
+    events = events[max(0, since):]
+    return any(
+        isinstance(event, dict)
+        and event.get("result") == "budget_exhausted"
+        and str(event.get("reason", "")).startswith("cpu_run_limit_")
+        for event in reversed(events)
+    )
+
+
+def _cpu_daily_headroom(root: Path) -> bool:
+    budget = _shared_budget_json(root)
+    try:
+        from editorial_runtime import CONFIG
+
+        limit = int(CONFIG.get("max_cpu_requests_per_day", 300))
+    except (ImportError, TypeError, ValueError):
+        limit = 300
+    try:
+        return int(budget.get("cpu_requests", 0) or 0) < limit
+    except (TypeError, ValueError):
+        return True
+
+
+def _has_provider_quota_block(root: Path, day: date, now: Callable[[], datetime]) -> bool:
+    """Detect a durable daily-quota block even when the child labels it temporary."""
+
+    runtime = _runtime_json(root, day)
+    providers = runtime.get("providers", {})
+    if not isinstance(providers, dict):
+        return False
+    current = now().timestamp()
+    for entry in providers.values():
+        if not isinstance(entry, dict):
+            continue
+        kind = str(entry.get("last_kind") or "")
+        try:
+            retry_at = float(entry.get("retry_at", 0) or 0)
+        except (TypeError, ValueError):
+            retry_at = 0
+        if kind in {"daily_quota", "budget_exhausted"} and retry_at > current:
+            return True
+    return False
+
+
+def _default_retry_after(error: str, now: Callable[[], datetime]) -> str:
+    if error in {"daily_quota", "budget_exhausted", "model_unavailable"}:
+        # The child normally supplies the provider-specific reset.  This is a
+        # defensive fallback for an interrupted child with no state at all.
+        return _iso_after(3600, now)
+    return _iso_after(300, now)
+
+
+def _state_ready(state: Mapping[str, Any]) -> bool:
+    audit = state.get("audit")
+    return state.get("status") == "ready" and isinstance(audit, dict) and audit.get("complete") is True
+
+
+def _state_error(state: Mapping[str, Any]) -> str:
+    return str(state.get("error") or "insufficient_verified_candidates")
+
+
+def _write_recovery(
+    state: Mapping[str, Any],
+    path: Path,
+    *,
+    error: str,
+    retry_after: str,
+    wave: int,
+    fingerprint: str,
+    reason: str = "",
+) -> dict[str, Any]:
+    updated = dict(state)
+    updated["status"] = "recovery_pending"
+    updated["error"] = error
+    updated["retry_after"] = retry_after
+    metadata = dict(updated.get("multi_wave") or {})
+    metadata.update({
+        "wave": wave,
+        "progress_fingerprint": fingerprint,
+        "last_error": error,
+    })
+    if reason:
+        metadata["stop_reason"] = reason
+        updated["reason"] = reason
+    updated["multi_wave"] = metadata
+    _write_json(path, updated)
+    return updated
+
+
+def _write_attention(
+    state: Mapping[str, Any],
+    path: Path,
+    *,
+    error: str,
+    wave: int,
+    fingerprint: str,
+    reason: str,
+) -> dict[str, Any]:
+    updated = dict(state)
+    updated["status"] = "attention_required"
+    updated["error"] = error
+    updated.pop("retry_after", None)
+    updated["reason"] = reason
+    metadata = dict(updated.get("multi_wave") or {})
+    metadata.update({
+        "wave": wave,
+        "progress_fingerprint": fingerprint,
+        "last_error": error,
+        "stop_reason": reason,
+    })
+    updated["multi_wave"] = metadata
+    _write_json(path, updated)
+    return updated
+
+
+def _terminate_process(process: Any) -> None:
+    """Stop a timed-out child without leaving it orphaned."""
+
+    try:
+        process.terminate()
+    except (OSError, ProcessLookupError, AttributeError):
+        return
+    try:
+        process.wait(timeout=5)
+        return
+    except (subprocess.TimeoutExpired, OSError, ProcessLookupError, AttributeError):
+        pass
+    try:
+        process.kill()
+    except (OSError, ProcessLookupError, AttributeError):
+        return
+    try:
+        process.wait(timeout=5)
+    except (subprocess.TimeoutExpired, OSError, ProcessLookupError, AttributeError):
+        pass
+
+
+def invoke_generator(
+    day: date,
+    *,
+    regenerate_pending: bool = False,
+    timeout_seconds: Optional[float] = None,
+    root: Path = ROOT,
+    popen_factory: Callable[..., Any] = subprocess.Popen,
+) -> WaveResult:
+    """Invoke the existing one-wave generator in a clean child process."""
+
+    command = [
+        sys.executable,
+        "-u",
+        str(root / "scripts" / "generate_editorial_day.py"),
+        "--date",
+        day.isoformat(),
+    ]
+    if regenerate_pending:
+        command.append("--regenerate-pending")
+    process = popen_factory(command, cwd=str(root))
+    try:
+        output = process.communicate(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        _terminate_process(process)
+        return WaveResult(RETRY_EXIT_CODE, timed_out=True, terminated=True)
+    returncode = getattr(process, "returncode", 0)
+    if returncode is None:
+        returncode = 0
+    if isinstance(output, tuple):
+        text_output = "".join(str(item or "") for item in output)
+    else:
+        text_output = str(output or "")
+    return WaveResult(int(returncode), output=text_output)
+
+
+def _normalise_result(value: Any) -> WaveResult:
+    if isinstance(value, WaveResult):
+        return value
+    if isinstance(value, int):
+        return WaveResult(value)
+    if isinstance(value, Mapping):
+        return WaveResult(
+            int(value.get("returncode", value.get("code", RETRY_EXIT_CODE))),
+            bool(value.get("timed_out", False)),
+            bool(value.get("terminated", False)),
+            str(value.get("output", "")),
+        )
+    return WaveResult(int(getattr(value, "returncode", RETRY_EXIT_CODE)))
+
+
+def _short_cooldown(
+    state: Mapping[str, Any],
+    *,
+    now: Callable[[], datetime],
+    sleep: Callable[[float], None],
+    max_wait: int,
+    remaining: float,
+) -> bool:
+    retry_at = _aware(state.get("retry_after"))
+    if retry_at is None:
+        return False
+    delay = max(0.0, (retry_at - now()).total_seconds())
+    if delay <= 0:
+        return True
+    if delay > max_wait or delay >= max(0.0, remaining):
+        return False
+    if delay:
+        sleep(delay)
+    return True
+
+
+def _can_bypass_recorded_retry(
+    state: Mapping[str, Any],
+    before: str,
+    current: str,
+    *,
+    root: Path,
+    day: date,
+) -> bool:
+    error = _state_error(state)
+    if error == "insufficient_verified_candidates" and before != current:
+        return True
+    # A CPU run limit is per-process, not a daily quota.  Starting a fresh
+    # wave is safe as long as the shared CPU allowance still has headroom.
+    return _cpu_wave_limited(root, day, state) and _cpu_daily_headroom(root)
+
+
+def run_attempt(
+    day: date | str,
+    *,
+    regenerate_pending: bool = False,
+    root: Path = ROOT,
+    wave_runner: Optional[Callable[..., Any]] = None,
+    fingerprint_fn: Callable[[Path, date], str] = progress_fingerprint,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    monotonic: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    overall_seconds: Optional[int] = None,
+    wave_limit: Optional[int] = None,
+    cooldown_limit: Optional[int] = None,
+) -> int:
+    """Run waves until ready, suspended, or hard failure.
+
+    ``wave_runner`` receives ``day``, ``regenerate_pending``,
+    ``timeout_seconds``, and ``root`` as keyword arguments.  It may return an
+    integer or a :class:`WaveResult`; this is the seam used by unit tests and
+    by callers embedding the policy.
+    """
+
+    if isinstance(day, str):
+        day = date.fromisoformat(day)
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    state_path = _state_path(root, day)
+    state = _load_json(state_path, {})
+    if not isinstance(state, dict):
+        state = {}
+    if state.get("status") == "attention_required" and not regenerate_pending:
+        return 1
+
+    fingerprint = fingerprint_fn(root, day)
+    previous_fingerprint = str((state.get("multi_wave") or {}).get("progress_fingerprint") or "")
+    retry_at = _aware(state.get("retry_after"))
+    current_time = now()
+    if state.get("status") == "recovery_pending" and retry_at and retry_at > current_time:
+        if not _can_bypass_recorded_retry(state, previous_fingerprint, fingerprint, root=root, day=day):
+            return RETRY_EXIT_CODE
+
+    total_seconds = int(overall_seconds if overall_seconds is not None else attempt_seconds())
+    total_seconds = max(1, total_seconds)
+    limit = int(wave_limit if wave_limit is not None else max_waves())
+    limit = max(1, limit)
+    wait_limit = int(cooldown_limit if cooldown_limit is not None else max_wait_seconds())
+    wait_limit = max(0, wait_limit)
+    deadline = monotonic() + total_seconds
+    runner = wave_runner or invoke_generator
+    prior_total = int((state.get("multi_wave") or {}).get("waves_total", 0) or 0)
+
+    for local_wave in range(1, limit + 1):
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            _write_recovery(
+                state,
+                state_path,
+                error="deadline",
+                retry_after=_default_retry_after("deadline", now),
+                wave=local_wave - 1,
+                fingerprint=fingerprint,
+                reason="overall editorial attempt wall budget exhausted",
+            )
+            return RETRY_EXIT_CODE
+
+        state = _load_json(state_path, state)
+        if not isinstance(state, dict):
+            state = {}
+        before = fingerprint_fn(root, day)
+        cpu_event_count = _runtime_event_count(root, day)
+        timeout = min(float(_generator_seconds()), max(0.1, remaining))
+        try:
+            result = _normalise_result(runner(
+                day,
+                regenerate_pending=regenerate_pending,
+                timeout_seconds=timeout,
+                root=root,
+            ))
+        except KeyboardInterrupt:
+            interrupted = _load_json(state_path, state)
+            if not isinstance(interrupted, dict):
+                interrupted = state
+            interrupted_fingerprint = fingerprint_fn(root, day)
+            _write_recovery(
+                interrupted,
+                state_path,
+                error="deadline",
+                retry_after=_default_retry_after("deadline", now),
+                wave=local_wave,
+                fingerprint=interrupted_fingerprint,
+                reason="editorial attempt interrupted while a wave was running",
+            )
+            return RETRY_EXIT_CODE
+        except Exception as exc:
+            failed = _load_json(state_path, state)
+            if not isinstance(failed, dict):
+                failed = state
+            failed_fingerprint = fingerprint_fn(root, day)
+            _write_attention(
+                failed,
+                state_path,
+                error=type(exc).__name__,
+                wave=local_wave,
+                fingerprint=failed_fingerprint,
+                reason="orchestrator could not start or complete the generator wave",
+            )
+            return 1
+        after_state = _load_json(state_path, {})
+        if not isinstance(after_state, dict):
+            after_state = {}
+        after = fingerprint_fn(root, day)
+        progress = before != after
+        total_wave = prior_total + local_wave
+
+        if _state_ready(after_state) and result.returncode == 0:
+            metadata = dict(after_state.get("multi_wave") or {})
+            metadata.update({
+                "wave": local_wave,
+                "waves_total": total_wave,
+                "progress_fingerprint": after,
+                "progress": progress,
+                "cpu_event_count": _runtime_event_count(root, day),
+            })
+            after_state["multi_wave"] = metadata
+            _write_json(state_path, after_state)
+            return 0
+
+        # Do not let a stale ready file mask a failed child process.  A
+        # requested regeneration may leave the old audit in place while the
+        # new wave is suspended, so the child result still controls success.
+        if _state_ready(after_state):
+            child_error = f"child_exit_{result.returncode}"
+            if result.returncode == RETRY_EXIT_CODE:
+                _write_recovery(
+                    after_state,
+                    state_path,
+                    error=child_error,
+                    retry_after=str(after_state.get("retry_after") or _default_retry_after(child_error, now)),
+                    wave=local_wave,
+                    fingerprint=after,
+                    reason="generator exited recoverably without replacing the prior ready state",
+                )
+                return RETRY_EXIT_CODE
+            _write_attention(
+                after_state,
+                state_path,
+                error=child_error,
+                wave=local_wave,
+                fingerprint=after,
+                reason=f"one-wave generator failed with exit code {result.returncode}",
+            )
+            return 1
+
+        if result.timed_out or result.terminated:
+            _write_recovery(
+                after_state,
+                state_path,
+                error="deadline",
+                retry_after=_default_retry_after("deadline", now),
+                wave=local_wave,
+                fingerprint=after,
+                reason="one-wave generator timed out and was terminated",
+            )
+            return RETRY_EXIT_CODE
+
+        # A recoverable child exit without a durable status usually means the
+        # process was interrupted between its work and its final state write.
+        # Preserve that as a retryable suspension instead of misclassifying it
+        # as no-progress.
+        if result.returncode == RETRY_EXIT_CODE and after_state.get("status") in {None, "in_progress"}:
+            missing_state_error = str(after_state.get("error") or "child_exit_75")
+            _write_recovery(
+                after_state,
+                state_path,
+                error=missing_state_error,
+                retry_after=str(after_state.get("retry_after") or _default_retry_after(missing_state_error, now)),
+                wave=local_wave,
+                fingerprint=after,
+                reason="generator returned recoverably without a final durable status",
+            )
+            return RETRY_EXIT_CODE
+
+        error = _state_error(after_state)
+        if result.returncode != RETRY_EXIT_CODE or error not in RECOVERABLE_ERRORS:
+            # A child exit of 1 is a hard editorial/technical failure.  Keep
+            # the generator's error for diagnosis, but make automatic
+            # schedulers stop retrying it.
+            hard_error = error if error not in RECOVERABLE_ERRORS else "hard_failure"
+            _write_attention(
+                after_state,
+                state_path,
+                error=hard_error,
+                wave=local_wave,
+                fingerprint=after,
+                reason=f"one-wave generator failed with exit code {result.returncode}",
+            )
+            return 1
+
+        # ``insufficient_verified_candidates`` is only worth another wave if
+        # the previous one actually added durable replay/cache work.  This is
+        # the key guard against a scheduled infinite retry loop.
+        if error == "insufficient_verified_candidates" and not progress:
+            _write_attention(
+                after_state,
+                state_path,
+                error="no_progress",
+                wave=local_wave,
+                fingerprint=after,
+                reason="no new verified candidates or cached replay progress",
+            )
+            return 1
+
+        cpu_limit = _cpu_wave_limited(root, day, after_state, since=cpu_event_count)
+        immediate = (
+            (error == "insufficient_verified_candidates" and progress)
+            or (cpu_limit and _cpu_daily_headroom(root))
+            or (error == "deadline" and progress)
+        )
+        if not immediate:
+            # Short provider cooldowns are safe to absorb within this attempt;
+            # daily quotas and long outages return 75 with the child's durable
+            # retry_after so the scheduler can resume later.
+            quota_block = _has_provider_quota_block(root, day, now)
+            short_waited = False if quota_block else _short_cooldown(
+                after_state,
+                now=now,
+                sleep=sleep,
+                max_wait=wait_limit,
+                remaining=deadline - monotonic(),
+            )
+            if not short_waited:
+                retry_after_value = str(after_state.get("retry_after") or _default_retry_after(error, now))
+                _write_recovery(
+                    after_state,
+                    state_path,
+                    error=error,
+                    retry_after=retry_after_value,
+                    wave=local_wave,
+                    fingerprint=after,
+                    reason="provider cooldown or daily quota remains active",
+                )
+                return RETRY_EXIT_CODE
+
+        metadata = dict(after_state.get("multi_wave") or {})
+        metadata.update({
+            "wave": local_wave,
+            "waves_total": total_wave,
+            "progress_fingerprint": after,
+            "progress": progress,
+            "cpu_event_count": _runtime_event_count(root, day),
+        })
+        after_state["multi_wave"] = metadata
+        _write_json(state_path, after_state)
+        state = after_state
+        fingerprint = after
+
+    state = _load_json(state_path, state)
+    if not isinstance(state, dict):
+        state = {}
+    retry_error = _state_error(state)
+    retry_value = str(state.get("retry_after") or _default_retry_after(retry_error, now))
+    _write_recovery(
+        state,
+        state_path,
+        error=retry_error,
+        retry_after=retry_value,
+        wave=limit,
+        fingerprint=fingerprint_fn(root, day),
+        reason="maximum waves reached before the edition became ready",
+    )
+    return RETRY_EXIT_CODE
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--date", required=True, type=date.fromisoformat)
+    parser.add_argument("--regenerate-pending", action="store_true")
+    args = parser.parse_args(argv)
+    return run_attempt(args.date, regenerate_pending=args.regenerate_pending)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
