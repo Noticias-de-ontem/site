@@ -861,21 +861,36 @@ def _hf_capture_files_for_day(repo_id, month, day, years, revision):
         return []
 
 
-def iter_hf_publication_hints_for_day(month, day):
+def _hf_metadata_download(repo_id, filename, revision, cache_dir, downloads=None):
+    """Reuse a downloaded shard across the metadata scan and its lazy replay."""
+    from huggingface_hub import hf_hub_download
+
+    key = (repo_id, filename, revision, cache_dir)
+    if downloads is not None and key in downloads:
+        return downloads[key]
+    path = str(hf_hub_download(
+        repo_id=repo_id, filename=filename, repo_type="dataset",
+        revision=revision, cache_dir=cache_dir,
+    ))
+    if downloads is not None:
+        downloads[key] = path
+    return path
+
+
+def iter_hf_publication_hints_for_day(month, day, *, downloads=None):
     """Read cross-day URL hints. The fetched page must still prove its date."""
     if not ARQUIVO_CAPTURE_HF_REPO:
         return
     try:
         import duckdb
-        from huggingface_hub import HfApi, hf_hub_download
+        from huggingface_hub import HfApi
     except ImportError:
         return
     route_day = f"{month:02d}-{day:02d}"
     prefix = f"publication_hints/route_day={route_day}/"
     try:
         revisions = []
-        # The immutable bootstrap covers all calendar days before the main
-        # capture exporter has produced its first publication-hint snapshot.
+        # The bootstrap may contain older hints absent from the current revision.
         if (ARQUIVO_CAPTURE_HINTS_REVISION == "main"
                 and ARQUIVO_CAPTURE_HF_REPO == "MaNmAxImO/arquivo-pt-capture-index"):
             revisions.append((ARQUIVO_CAPTURE_HINTS_SEED, [prefix + "data.parquet"]))
@@ -892,10 +907,9 @@ def iter_hf_publication_hints_for_day(month, day):
         for revision, paths in revisions:
             for path in paths:
                 try:
-                    local.append(str(hf_hub_download(
-                        repo_id=ARQUIVO_CAPTURE_HF_REPO, filename=path, repo_type="dataset",
-                        revision=revision, cache_dir=ARQUIVO_CAPTURE_HF_CACHE,
-                    )))
+                    local.append(_hf_metadata_download(
+                        ARQUIVO_CAPTURE_HF_REPO, path, revision, ARQUIVO_CAPTURE_HF_CACHE, downloads
+                    ))
                 except Exception as exc:
                     print(f"[Arquivo.pt][HF] Pista indisponível ({type(exc).__name__}).")
         if not local:
@@ -916,7 +930,7 @@ def iter_hf_publication_hints_for_day(month, day):
         print(f"[Arquivo.pt][HF] Pistas de outros dias indisponíveis ({type(exc).__name__}).")
 
 
-def iter_hf_capture_records_for_day(month, day, years, paths=None):
+def iter_hf_capture_records_for_day(month, day, years, paths=None, *, downloads=None):
     """Yield all capture rows for ``MM-DD`` in bounded Parquet batches.
 
     The dataset retains every capture. This reader only selects one replay
@@ -927,7 +941,7 @@ def iter_hf_capture_records_for_day(month, day, years, paths=None):
         return
     try:
         import duckdb
-        from huggingface_hub import hf_hub_download
+        import huggingface_hub
     except ImportError:
         return
     if paths is None:
@@ -939,13 +953,10 @@ def iter_hf_capture_records_for_day(month, day, years, paths=None):
     local_paths = []
     for path in paths:
         try:
-            local_paths.append(str(hf_hub_download(
-                repo_id=ARQUIVO_CAPTURE_HF_REPO,
-                filename=path,
-                repo_type="dataset",
-                revision=ARQUIVO_CAPTURE_HF_REVISION,
-                cache_dir=ARQUIVO_CAPTURE_HF_CACHE,
-            )))
+            local_paths.append(_hf_metadata_download(
+                ARQUIVO_CAPTURE_HF_REPO, path, ARQUIVO_CAPTURE_HF_REVISION,
+                ARQUIVO_CAPTURE_HF_CACHE, downloads,
+            ))
         except Exception as exc:
             print(f"[Arquivo.pt][HF] Falha ao obter {path}: {type(exc).__name__}; a continuar.")
     if not local_paths:
@@ -1403,11 +1414,15 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
     ) if ARQUIVO_CAPTURE_HF_REPO and years else []
 
+    hf_downloads = {}
+
     def _iter_remote_records():
         """Open both HF metadata streams and yield normalized raw records."""
         from itertools import zip_longest
-        hints = iter_hf_publication_hints_for_day(month, day)
-        captures = iter_hf_capture_records_for_day(month, day, years, paths=capture_paths)
+        hints = iter_hf_publication_hints_for_day(month, day, downloads=hf_downloads)
+        captures = iter_hf_capture_records_for_day(
+            month, day, years, paths=capture_paths, downloads=hf_downloads
+        )
         # Cross-day hints and same-day captures share the replay budget.
         for pair in zip_longest(hints, captures):
             for record in pair:
@@ -1432,6 +1447,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         return (
             bool(item.get("publication_hint")),
             score_arquivo_candidate(item),
+            bool(item.get("verified_pointer")),
             not item.get("uncertain_path"),
             str(item.get("url") or ""),
         )
@@ -1454,26 +1470,34 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         scanned = 0
         counter = 0
         import heapq
+        local_keys = set()
+
+        def consider(item):
+            nonlocal counter
+            lane = str(item.get("year") or "0000")
+            heap = lanes.setdefault(lane, [])
+            rank = _remote_rank(item)
+            counter += 1
+            entry = (rank, counter, item)
+            if len(heap) < probe_size:
+                heapq.heappush(heap, entry)
+            elif rank > heap[0][0]:
+                heapq.heapreplace(heap, entry)
+
+        # Local and staged live pointers must compete in the same first wave.
+        # An overlapping remote pointer must not hide a local candidate.
+        for item in candidate_articles:
+            local_keys.add(_capture_candidate_dedupe_key(item))
+            consider(item)
         try:
             for record in _iter_remote_records():
                 item = _remote_candidate(record)
                 if not item or item["year"] not in years:
                     continue
                 scanned += 1
-                # The local indexes have already populated this identity set;
-                # avoiding those rows here does not discard HF-only records.
-                key = _capture_candidate_dedupe_key(item)
-                if key in seen_urls:
+                if _capture_candidate_dedupe_key(item) in local_keys:
                     continue
-                lane = str(item.get("year") or "0000")
-                heap = lanes.setdefault(lane, [])
-                rank = _remote_rank(item)
-                counter += 1
-                entry = (rank, counter, item)
-                if len(heap) < probe_size:
-                    heapq.heappush(heap, entry)
-                elif rank > heap[0][0]:
-                    heapq.heapreplace(heap, entry)
+                consider(item)
         except Exception as exc:
             print(f"[{lang}][Arquivo.pt][HF] Varredura de metadados incompleta ({type(exc).__name__}); a usar o que foi lido.")
         candidates_by_lane = {
@@ -1509,13 +1533,14 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
 
     def _remote_remainder(selected_keys):
         """Reopen HF metadata lazily, yielding rows not in the first probe."""
+        local_keys = {_capture_candidate_dedupe_key(item) for item in candidate_articles}
         try:
             for record in _iter_remote_records():
                 item = _remote_candidate(record)
                 if not item or item["year"] not in years:
                     continue
                 key = _capture_candidate_dedupe_key(item)
-                if key in selected_keys or key in seen_urls:
+                if key in selected_keys or key in local_keys:
                     continue
                 # Do not grow the shared set while replaying the complete HF
                 # index. _replay_waves has its own bounded per-run visited set and
@@ -1528,6 +1553,11 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         """Yield ranked first-wave pointers, then the full lazy remainder."""
         selected, selected_keys = _scan_remote_metadata()
         yield from selected
+        # The local list includes newly discovered, durably staged pointers.
+        # Replaying it here also covers rows below the ranked first wave.
+        for item in ordered:
+            if _capture_candidate_dedupe_key(item) not in selected_keys:
+                yield item
         yield from _remote_remainder(selected_keys)
 
     def mark_live_candidates_persisted(keys):
@@ -1568,35 +1598,8 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             candidate_articles.append(candidate)
             seen_urls.add(capture_key)
 
-    # Prime one bounded replay wave before yielding the verified cache.  The
-    # editor normally consumes only the first archive batch, so yielding
-    # ``known`` on its own made the HF capture index effectively invisible
-    # whenever ten cached records were enough to complete an edition.  Keep
-    # this as the same replay generator used below: date verification,
-    # retries, time budget and the remaining lazy stream all share one state.
-    # Remote metadata is placed first so capture-index rows and cross-day
-    # publication hints get a chance to compete before local raw captures;
-    # both streams remain eligible after this first wave.
-    from itertools import chain
-    remote_stream = remote_candidates()
-    coverage_ranked = select_arquivo_candidate_pool(candidate_articles, max_total=0)
-    coverage_ranked.sort(
-        key=lambda pair: (not pair[1].get("verified_pointer"), bool(pair[1].get("uncertain_path")))
-    )
-    coverage_ordered = [item for _, item in coverage_ranked]
-    replay_stream = chain(remote_stream, coverage_ordered)
-    replay = _replay_waves(
-        replay_stream, known, metadata_index, archive_replay_fetcher(),
-        month, day, max_items, known_already_yielded=False,
-        on_replay_persisted=mark_live_candidates_persisted,
-    )
-    initial_wave = next(replay, None)
-    if initial_wave is not None:
-        # ``_replay_waves`` returns the verified records even when all raw
-        # retrievals fail, so callers retain the previous warm-cache behavior.
-        yield initial_wave
-    # 2. Quando a sincronização do índice remoto não estiver disponível,
-    # complementar o cache local com a pesquisa pública do Arquivo.pt.
+    # Complementar a descoberta através da pesquisa pública do Arquivo.pt
+    # quando o índice de capturas não estiver disponível.
     if (force_online or (not capture_paths and len(candidate_articles) < 100)) and len(known) < 100:
         saved_cursor = _read_arquivo_live_cursor(metadata_index, cursor_key)
         first_year_terms = live_terms
@@ -2048,14 +2051,16 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                         ordered.append(prioritized[index])
         print(f"[{lang}][Arquivo.pt] Exploração rotativa: {rotation}/{len(ordered)} candidatos.",
               flush=True)
-    # ``replay`` was primed before live discovery. Keep its single lazy stream
-    # alive and replace the local portion in place so the suspended iterator
-    # sees newly discovered/staged captures without restarting remote metadata
-    # or yielding verified records a second time.
-    coverage_ordered[:] = ordered
     print(f"[{lang}][Arquivo.pt] {len(candidate_articles)} capturas analisadas localmente, "
           f"{len(known)} artigos já datados, {len(primary)} endereços distintos.")
-    yield from replay
+    # Rank remote metadata before the first editorial batch. The verified
+    # cache alone must not end selection before raw archive candidates compete.
+    # Replay still verifies the original page and publication date.
+    yield from _replay_waves(
+        remote_candidates(), known, metadata_index, archive_replay_fetcher(),
+        month, day, max_items, known_already_yielded=False,
+        on_replay_persisted=mark_live_candidates_persisted,
+    )
 
 
 def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,

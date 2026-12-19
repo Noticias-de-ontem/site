@@ -576,8 +576,12 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
                 db.execute("COPY captures TO '" + str(path).replace("'", "''") + "' (FORMAT PARQUET)")
             with patch.object(p, "ARQUIVO_CAPTURE_HF_REPO", "test"), \
                  patch.object(p, "_hf_capture_files_for_day", return_value=["captures.parquet"]), \
-                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(path)):
-                rows = list(p.iter_hf_capture_records_for_day(12, 16, [1999, 2015]))
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(path)) as download:
+                downloads = {}
+                rows = list(p.iter_hf_capture_records_for_day(12, 16, [1999, 2015], downloads=downloads))
+                again = list(p.iter_hf_capture_records_for_day(12, 16, [1999, 2015], downloads=downloads))
+                download.assert_called_once()
+                self.assertEqual(rows, again)
             self.assertEqual([row["digest"] for row in rows], ["c", "b", "d", "a"])
 
     def test_coverage_wave_enters_competition_before_known_records_can_early_return(self):
@@ -699,6 +703,64 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
 
         self.assertEqual(fetch.call_args.args[0]["url"], records[-1]["url"])
         self.assertIn(records[-1]["url"], {item["url"] for item in first})
+
+    def test_local_and_remote_overlap_does_not_hide_the_local_candidate(self):
+        local = {
+            "url": "https://publico.pt/politica/2010/12/16/decisao-do-governo",
+            "timestamp": "20101216120000", "route_day": "12-16",
+            "title": "Governo aprova decisão nacional", "digest": "same",
+        }
+        remote = {
+            "url": local["url"], "captured_at": local["timestamp"],
+            "source_year": "2010", "digest": "same", "mime": "text/html",
+        }
+        known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",
+                  "year": "2010"}]
+        fetch = MagicMock(return_value=(
+            {"url": local["url"], "archive_capture_at": local["timestamp"],
+             "source_published_at": "2010-12-16", "source_url": local["url"]}, ""
+        ))
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010"},
+        ), patch.object(p, "ArchiveNewsIndex", _coverage_metadata_index(known)), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[local]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[remote]), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1))
+        self.assertIn(local["url"], {item["url"] for item in first})
+        fetch.assert_called_once()
+
+    def test_staged_candidate_is_replayed_when_remote_metadata_is_empty(self):
+        candidate = {"url": "https://publico.pt/noticia/staged", "title": "Notícia guardada",
+                     "timestamp": "20101216120000", "domain": "publico.pt", "year": 2010}
+        fetch = MagicMock(return_value=(
+            {"url": candidate["url"], "archive_capture_at": candidate["timestamp"],
+             "source_published_at": "2010-12-16", "source_url": candidate["url"]}, ""
+        ))
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010"},
+        ), patch.object(p, "ArchiveNewsIndex", _coverage_metadata_index([])), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_read_arquivo_live_candidates", return_value=[candidate]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=[]), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1))
+        self.assertEqual([item["url"] for item in first], [candidate["url"]])
+        fetch.assert_called_once()
 
     def test_warm_coverage_run_is_idempotent_after_replay_state_is_persisted(self):
         known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",

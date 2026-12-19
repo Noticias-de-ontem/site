@@ -358,6 +358,20 @@ A exportação bloqueia checkpoints com cobertura inferior à já publicada. O c
 do GitHub pode ser removido pelo serviço e a reconstrução pode demorar várias
 execuções. O manifesto declara sempre a cobertura disponível.
 
+A seleção diária consulta também os metadados do índice adicional de capturas
+no Hugging Face antes do primeiro lote editorial. A cache factual, por si só, já
+não encerra a seleção. A primeira vaga de recuperação compara os metadados
+disponíveis por ano e mantém os restantes apontadores elegíveis para novas
+rondas. O limite da vaga controla pedidos simultâneos e tempo de recuperação.
+A data da captura e as pistas do URL nunca substituem a data original,
+confirmada na página. A relevância de uma página ainda não recuperada é apenas
+uma estimativa baseada nos metadados disponíveis.
+
+As pistas de publicação de outros dias são consultadas quando existem no índice
+adicional. Sem uma pista ou uma página já verificada, uma captura feita noutro
+dia pode ainda não ser encontrada para a data original. O enriquecimento
+progressivo acrescenta factos verificados à medida que percorre o arquivo.
+
 As opções novas conservam, quando disponível, um vetor E5 quantizado e identificado
 pela versão do modelo. O treino semanal reutiliza esse vetor sem exigir acesso
 ao computador local. A ausência do vetor permite continuar com os sinais textuais.

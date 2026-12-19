@@ -6338,7 +6338,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
     if normalized_mode in {"arquivo-first", "arquivo-only"}:
         skip_remote_sync = os.environ.get("PREGENERATOR_SKIP_HF_SYNC", "").strip().lower() in {"1", "true", "yes"}
         if skip_remote_sync:
-            print("[Hugging Face] Sincronização remota desativada; a usar os ficheiros CDXJ locais configurados.")
+            print("[Hugging Face] Sincronização integral dispensada. A consultar os índices do Hugging Face e a cache configurada.")
             _REMOTE_CDXJ_SYNCED = True
         else:
             _REMOTE_CDXJ_SYNCED = sync_remote_huggingface_cdxj(start_date, end_date)

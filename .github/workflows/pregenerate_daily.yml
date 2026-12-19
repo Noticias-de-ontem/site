@@ -281,6 +281,8 @@ jobs:
           ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
           ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "600"
         run: |
+          # Reuse the public capture shards in the existing Hugging Face cache.
+          export ARQUIVO_CAPTURE_HF_CACHE="${HF_HOME:-$HOME/.cache/huggingface}/hub"
           if [[ "$CONTEXT_ONLY" == "true" ]]; then
             python -u scripts/refresh_editorial_context.py --date "${{ steps.date.outputs.value }}" --apply
             echo 'ready=true' >> "$GITHUB_OUTPUT"
