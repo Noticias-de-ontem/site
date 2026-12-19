@@ -35,6 +35,8 @@ As sugestões de efemérides usam a Wikipédia como uma fonte de candidatos e pe
 
 As três sugestões do dia são partilhadas pelos dois slots para poderem ser usadas em qualquer um deles. Cada conjunto é verificado para evitar sugestões repetidas.
 
+A verificação das fontes de efemérides decorre em pequenos grupos, com um prazo por grupo e uma ordem de resultados estável. A revisão editorial das efemérides também tem um limite por execução. As sugestões sem prova suficiente continuam excluídas.
+
 ## Preferências e aprovação
 
 Apenas escolhas que a pessoa confirma explicitamente alimentam preferências futuras. Opções não escolhidas não são rótulos negativos e o estado `published` por si só não prova quem escolheu a notícia. O ficheiro [Decisões editoriais a confirmar](EDITORIAL_DECISIONS_TO_CONFIRM.md) lista 75 escolhas desde o lançamento em 23 de outubro de 2026; todas estão por confirmar.
@@ -46,6 +48,8 @@ O modo predefinido acompanha as escolhas humanas. Após 30 dias cobertos, concor
 A geração diária, a recuperação de dias incompletos, a recuperação progressiva de capturas e a criação de vetores executam em GitHub Actions. Hugging Face conserva os índices factuais, vetores e estado de recuperação. O modelo semântico E5 é opcional para a triagem; quando não está disponível, a ordenação local e a procura lexical continuam funcionais.
 
 A geração processa um dia por edição. Cada execução pode tentar recuperar até 12 000 capturas, com um orçamento de dez minutos para essa pesquisa. Estes são limites operacionais para respeitar APIs e quotas gratuitas. O estado guardado permite retomar a pesquisa. A geração diária tem verificações adicionais para retentar apenas edições cujo prazo de recuperação já passou. Os prompts usam pausas, modelos de recurso e validação de respostas para lidar com limites da Google e da Cloudflare. A alternativa temporária em CPU corre no runner do GitHub quando necessária.
+
+A pesquisa complementar ao vivo no Arquivo.pt tem um prazo de cinco minutos por execução. O índice guarda o ponto de continuação por dia. As tentativas seguintes avançam pelos anos, termos e páginas, incluindo após falhas temporárias. As capturas guardadas continuam elegíveis.
 
 ## Limites que continuam visíveis
 
