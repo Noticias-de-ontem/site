@@ -45,7 +45,7 @@ O modo predefinido acompanha as escolhas humanas. Após 30 dias cobertos, concor
 
 A geração diária, a recuperação de dias incompletos, a recuperação progressiva de capturas e a criação de vetores executam em GitHub Actions. Hugging Face conserva os índices factuais, vetores e estado de recuperação. O modelo semântico E5 é opcional para a triagem; quando não está disponível, a ordenação local e a procura lexical continuam funcionais.
 
-A geração processa um dia por edição. Cada execução pode tentar recuperar até 12 000 capturas, com um orçamento de dez minutos para essa pesquisa. Estes são limites operacionais para respeitar APIs e quotas gratuitas. O estado guardado permite retomar a pesquisa. A geração diária tem verificações adicionais para retentar apenas edições cujo prazo de recuperação já passou. Os prompts usam pausas, modelos de recurso e validação de respostas para lidar com limites da NVIDIA/Gemini.
+A geração processa um dia por edição. Cada execução pode tentar recuperar até 12 000 capturas, com um orçamento de dez minutos para essa pesquisa. Estes são limites operacionais para respeitar APIs e quotas gratuitas. O estado guardado permite retomar a pesquisa. A geração diária tem verificações adicionais para retentar apenas edições cujo prazo de recuperação já passou. Os prompts usam pausas, modelos de recurso e validação de respostas para lidar com limites da Google e da Cloudflare. A alternativa temporária em CPU corre no runner do GitHub quando necessária.
 
 ## Limites que continuam visíveis
 
@@ -59,5 +59,5 @@ A geração processa um dia por edição. Cada execução pode tentar recuperar 
 
 1. Rever a lista de escolhas publicadas desde 23 de outubro e marcar apenas as que reconhece como escolhas suas. Não é necessário marcar as restantes.
 2. Rever as novas fichas no `review_pt.html` e aprovar ou rejeitar cada opção como habitualmente.
-3. Confirmar no GitHub que os segredos `HF_TOKEN`, `NVIDIA_API_KEY`, `GEMINI_API_KEY` e `IMGBB_API_KEY` continuam configurados; o `.env` local não é copiado para Actions.
+3. Manter configurados no GitHub os segredos de acesso ao arquivo e aos fornecedores ativos, incluindo `HF_TOKEN`, `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN` e `IMGBB_API_KEY`. A configuração Cloudflare exige também `CLOUDFLARE_ACCOUNT_ID` e a variável `CLOUDFLARE_FREE_ONLY=1` para a conta gratuita. O `.env` local não é copiado para Actions.
 4. Não é necessário contactar o Arquivo.pt/FCT para esta implementação.

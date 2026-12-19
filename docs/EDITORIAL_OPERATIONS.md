@@ -25,8 +25,9 @@ O fluxo diário prepara a edição completa. O fluxo `editorial_recovery.yml`
 retoma apenas edições suspensas cujo prazo de nova tentativa já passou e reutiliza
 as decisões guardadas. As verificações de contexto mantêm o seu horário próprio.
 
-O endpoint de desenvolvimento da NVIDIA é usado nos testes da branch `teste`.
-As execuções editoriais marcadas com `EDITORIAL_PRODUCTION=1` excluem a NVIDIA.
+O endpoint de desenvolvimento da NVIDIA permanece disponível para testes explícitos.
+As execuções editoriais marcadas com `EDITORIAL_PRODUCTION=1` excluem a NVIDIA,
+incluindo a geração automática na branch `teste`.
 Os termos da NVIDIA distinguem testes de utilização em produção. Ver o
 [FAQ de licenciamento](https://docs.api.nvidia.com/nim/docs/product).
 MiniMax e Super-VL ficam disponíveis apenas por seleção experimental explícita.
@@ -124,7 +125,7 @@ público. A seleção da data, recuperação e validação continuam no GitHub.
 
 O workflow `pregenerate_daily.yml` aceita `scheduler_setup=true` na branch `teste`.
 O modo de configuração valida primeiro o envio de uma execução de teste sem alterar
-a revisão. Depois publica o Worker com o segredo e verifica os três horários UTC.
+a revisão. Depois publica o Worker com os segredos e verifica os quatro horários UTC.
 O Worker solicita a edição diária às 07:15, a recuperação às 00:10, 08:10,
 13:10 e 19:10 e a atualização de contexto às 05:10 e 11:10.
 Para a retoma pedida em 19 de dezembro de 2026 às 10:00 de Lisboa,
