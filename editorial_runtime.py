@@ -244,6 +244,12 @@ class EditorialRuntime:
         self.state["providers"] = providers
         self.started = time.monotonic()
         self.deadline = time.monotonic() + run_seconds()
+        # These counters intentionally live only for this process. A scheduled
+        # recovery starts a fresh runtime and may continue unresolved records,
+        # while the shared daily counter below still enforces the hard quota.
+        self.run_cpu_requests = 0
+        self.run_cpu_bulk_requests = 0
+        self.run_cpu_stage_requests = Counter()
 
     def save(self):
         self.state["elapsed_seconds"] = round(time.monotonic() - self.started, 2)
@@ -269,6 +275,32 @@ class EditorialRuntime:
         state = self.state["providers"].setdefault(event["model"], {})
         state.update(retry_at=self.clock() + 180, last_kind="invalid_json")
         self.save()
+
+    @staticmethod
+    def _cpu_run_limit(key, fallback):
+        try:
+            return max(0, int(CONFIG.get(key, fallback)))
+        except (TypeError, ValueError):
+            return fallback
+
+    def _cpu_run_limit_failure(self, stage, entry):
+        """Stop bulk CPU work without turning an unresolved row into a result."""
+        limit = self._cpu_run_limit("max_cpu_requests_per_run", 40)
+        bulk_limit = self._cpu_run_limit("max_cpu_bulk_requests_per_run", 24)
+        stage_key = "max_cpu_{}_requests_per_run".format(stage)
+        stage_limit = self._cpu_run_limit(stage_key, bulk_limit)
+        if self.run_cpu_requests >= limit:
+            reason = "total"
+        elif stage in {"triage", "analysis"} and self.run_cpu_bulk_requests >= bulk_limit:
+            reason = "bulk"
+        elif stage in {"triage", "analysis"} and self.run_cpu_stage_requests[stage] >= stage_limit:
+            reason = stage
+        else:
+            return None
+        self.state["events"].append({"stage": stage, "model": entry, "result": "budget_exhausted",
+                                     "reason": "cpu_run_limit_" + reason})
+        self.save()
+        return ProviderFailure("budget_exhausted")
 
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True,
                 only_provider=None, extra_input_tokens=0, max_attempts=None):
@@ -337,6 +369,7 @@ class EditorialRuntime:
                     # uses the explicitly free-only Gemma model by default.
                     continue
                 state = self.state["providers"].setdefault(entry, {})
+                provider_state = self.state["providers"].setdefault("provider:" + provider, {})
                 if time.monotonic() >= self.deadline:
                     self.save()
                     raise ProviderFailure("budget_exhausted")
@@ -345,6 +378,10 @@ class EditorialRuntime:
                     from editorial_cpu import FINISH_RESERVE_SECONDS, max_items, prompt_item_count, seconds_remaining
                     if stage not in {"suggestions", "draft_article"} and prompt_item_count(prompt) > max_items(stage):
                         raise ProviderFailure("split_required")
+                    limited = self._cpu_run_limit_failure(stage, entry)
+                    if limited is not None:
+                        failures.append(limited)
+                        continue
                     cpu_seconds = seconds_remaining()
                     if (cpu_seconds == 0 or (role in {"triage", "analysis"} and cpu_seconds is not None
                                             and cpu_seconds <= FINISH_RESERVE_SECONDS)):
@@ -388,7 +425,14 @@ class EditorialRuntime:
                     if last.kind in {"temporary", "rate_limit", "invalid_json"} and last.retry_at <= max_wait:
                         retry_times.append(state["retry_at"])
                     continue
-                provider_state = self.state["providers"].setdefault("provider:" + provider, {})
+                if provider_state.get("retry_at", 0) > self.clock():
+                    remaining = provider_state["retry_at"] - self.clock()
+                    last = ProviderFailure(provider_state.get("last_kind", "temporary"), remaining,
+                                           provider_state.get("status"))
+                    failures.append(last)
+                    if last.kind in {"temporary", "rate_limit"} and remaining <= max_wait:
+                        retry_times.append(provider_state["retry_at"])
+                    continue
                 wait = max(0, state.get("next_at", 0) - self.clock(),
                            provider_state.get("next_at", 0) - self.clock())
                 if wait > 0:
@@ -400,6 +444,10 @@ class EditorialRuntime:
                 if provider == "cpu":
                     self.state["cpu_requests"] = self.state.get("cpu_requests", 0) + 1
                     self.shared["cpu_requests"] = self.shared.get("cpu_requests", 0) + 1
+                    self.run_cpu_requests += 1
+                    if stage in {"triage", "analysis"}:
+                        self.run_cpu_bulk_requests += 1
+                        self.run_cpu_stage_requests[stage] += 1
                 elif provider == "cloudflare":
                     self.shared["cloudflare_requests"] += 1
                     # Reserve before sending, including failed or interrupted calls.
@@ -439,6 +487,11 @@ class EditorialRuntime:
                     state.pop("failure_streak", None)
                     state.pop("retry_at", None)
                     state.pop("last_kind", None)
+                    if provider != "cpu":
+                        provider_state.pop("failure_streak", None)
+                        provider_state.pop("retry_at", None)
+                        provider_state.pop("last_kind", None)
+                        provider_state.pop("status", None)
                     self.save()
                     return result
                 except ProviderFailure as exc:
@@ -459,6 +512,20 @@ class EditorialRuntime:
                     state["failure_streak"] = state.get("failure_streak", 0) + 1
                     if state["failure_streak"] >= 3:
                         delay = max(delay, 120)
+                if provider != "cpu" and last.kind == "temporary" and last.status == 503:
+                    provider_streak = provider_state.get("failure_streak", 0) + 1
+                    provider_state["failure_streak"] = provider_streak
+                    if provider_streak >= 3:
+                        # Repeated gateway outages should not rotate through
+                        # every model and consume the run before recovery.
+                        delay = max(delay, min(1800, 120 * (2 ** (provider_streak - 3))))
+                        provider_state.update(retry_at=self.clock() + max(delay, last.retry_at),
+                                             last_kind=last.kind, status=last.status)
+                elif provider != "cpu":
+                    provider_state.pop("failure_streak", None)
+                    provider_state.pop("retry_at", None)
+                    provider_state.pop("last_kind", None)
+                    provider_state.pop("status", None)
                 last.retry_at = max(delay, last.retry_at)
                 state["retry_at"] = self.clock() + max(delay, last.retry_at)
                 state["last_kind"] = last.kind

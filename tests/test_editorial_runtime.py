@@ -215,6 +215,108 @@ def test_cpu_limit_is_shared_across_editions(tmp_path, monkeypatch):
     assert daily_budget_exhausted(second.shared, 300, now, production=True, cpu_available=True, cpu_limit=1)
 
 
+def test_cpu_bulk_run_limit_is_resumable_and_preserves_finishing_capacity(tmp_path, monkeypatch):
+    import editorial_cpu
+    monkeypatch.setattr(editorial_cpu, "enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [])
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", [])
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_requests_per_run", 2)
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_bulk_requests_per_run", 1)
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_analysis_requests_per_run", 1)
+    runner = runtime.EditorialRuntime("2026-12-20", root=tmp_path / "first")
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append((provider, model))
+        return "{}"
+
+    assert runner.request("analysis", 'instructions\n[{"idx":0}]', Pool(), send) == "{}"
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", 'instructions\n[{"idx":0}]', Pool(), send,
+                       retry_transient=False)
+    # A bulk cap is a resumable pause, not a fabricated decision, and the
+    # remaining per-run allowance can still be spent on a finishing audit.
+    assert runner.request("audit", "prompt", Pool(), send) == "{}"
+    assert [event["result"] for event in runner.state["events"]] == ["ok", "budget_exhausted", "ok"]
+    assert calls == [("cpu", editorial_cpu.MODEL), ("cpu", editorial_cpu.MODEL)]
+
+    recovered = runtime.EditorialRuntime("2026-12-20", root=tmp_path / "first")
+    assert recovered.run_cpu_requests == 0
+    assert recovered.request("analysis", 'instructions\n[{"idx":0}]', Pool(), send) == "{}"
+    assert recovered.shared["cpu_requests"] == 3
+
+
+def test_cpu_run_limit_resets_on_recovery_but_daily_quota_still_wins(tmp_path, monkeypatch):
+    import editorial_cpu
+    monkeypatch.setattr(editorial_cpu, "enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [])
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_requests_per_run", 1)
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_bulk_requests_per_run", 1)
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_analysis_requests_per_run", 1)
+    monkeypatch.setitem(runtime.CONFIG, "max_cpu_requests_per_day", 2)
+    send = lambda *args: "{}"
+
+    first = runtime.EditorialRuntime("2026-12-20", root=tmp_path / "first")
+    assert first.request("analysis", 'instructions\n[{"idx":0}]', Pool(), send) == "{}"
+    second = runtime.EditorialRuntime("2026-12-20", root=tmp_path / "second")
+    assert second.run_cpu_requests == 0
+    assert second.request("analysis", 'instructions\n[{"idx":0}]', Pool(), send) == "{}"
+    third = runtime.EditorialRuntime("2026-12-20", root=tmp_path / "third")
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        third.request("analysis", 'instructions\n[{"idx":0}]', Pool(), send)
+    assert third.shared["cpu_requests"] == 2
+
+
+def test_repeated_gemini_503s_back_off_provider_wide(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first"])
+    clock = [100.0]
+    runner = runtime.EditorialRuntime("2026-12-20", root=tmp_path, clock=lambda: clock[0])
+    calls = []
+
+    def unavailable(provider, model, prompt, pool):
+        calls.append(model)
+        raise runtime.ProviderFailure("temporary", status=503)
+
+    final_retry_at = None
+    for attempt in range(3):
+        with pytest.raises(runtime.ProviderFailure, match="temporary"):
+            runner.request("analysis", "prompt", Pool(), unavailable, retry_transient=False)
+        retry_at = runner.state["providers"]["provider:gemini"].get("retry_at")
+        retry_at = retry_at or runner.state["providers"]["gemini:first"]["retry_at"]
+        if attempt == 2:
+            final_retry_at = retry_at
+        else:
+            clock[0] = retry_at + 1
+
+    provider = runner.state["providers"]["provider:gemini"]
+    assert provider["failure_streak"] == 3
+    assert final_retry_at - clock[0] >= 120
+    # A provider cooldown is recorded only after the repeated outage threshold.
+    assert calls == ["first", "first", "first"]
+
+
+def test_first_gemini_503_can_fall_back_to_another_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first", "gemini:second"])
+    runner = runtime.EditorialRuntime("2026-12-20", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        if model == "first":
+            raise runtime.ProviderFailure("temporary", status=503)
+        return "{}"
+
+    assert runner.request("analysis", "prompt", Pool(), send) == "{}"
+    assert calls == ["first", "second"]
+    assert "retry_at" not in runner.state["providers"]["provider:gemini"]
+
+
 def test_production_cache_requires_free_model_provenance(monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})
