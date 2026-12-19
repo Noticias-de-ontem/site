@@ -253,3 +253,36 @@ def test_archive_outage_is_retried_after_its_replay_cooldown(tmp_path):
     assert state["status"] == "recovery_pending"
     assert state["error"] == "temporary"
     assert state["retry_after"] == retry.isoformat()
+
+
+def test_timed_out_wave_continues_if_it_saved_progress(tmp_path):
+    calls, progress = [], [0]
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        progress[0] += 1
+        if len(calls) == 1:
+            _write_state(tmp_path, status="in_progress", regenerate_pending=True)
+            return run_editorial_attempt.WaveResult(75, timed_out=True, terminated=True)
+        _write_state(tmp_path, status="ready", audit={"complete": True})
+        return 0
+
+    assert run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: str(progress[0]),
+        now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=1000, wave_limit=2,
+    ) == 0
+    assert len(calls) == 2
+
+
+def test_timed_out_wave_without_progress_suspends(tmp_path):
+    def wave(_day, **_kwargs):
+        _write_state(tmp_path, status="in_progress")
+        return run_editorial_attempt.WaveResult(75, timed_out=True, terminated=True)
+
+    assert run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: "same",
+        now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=1000,
+    ) == 75
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "deadline"

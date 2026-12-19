@@ -248,6 +248,7 @@ def _sqlite_progress(path: Path, day: date) -> Any:
         "imported_pages": "key,fingerprint,outcome",
         "replay_attempts": "key,outcome,extractor",
         "live_discovery_cursors": "cursor_key,next_year,next_term",
+        "live_discovery_candidates": "cursor_key,candidate_key",
     }
     result: dict[str, Any] = {"path": str(path), "tables": {}}
     try:
@@ -263,7 +264,7 @@ def _sqlite_progress(path: Path, day: date) -> Any:
                              "ORDER BY 1")
                     cursor = connection.execute(query, (day.strftime("%m-%d"),))
                 else:
-                    cursor = connection.execute(f"SELECT {columns} FROM {table} ORDER BY 1")
+                    cursor = connection.execute(f"SELECT {columns} FROM {table} ORDER BY 1,2")
             except sqlite3.Error:
                 continue
             digest = hashlib.sha256()
@@ -708,7 +709,9 @@ def run_attempt(
             state = {}
         before = fingerprint_fn(root, day)
         cpu_event_count = _runtime_event_count(root, day)
-        timeout = min(float(_generator_seconds()), max(0.1, remaining))
+        # The generator installs its own alarm after importing the pipeline.
+        # Allow it time to save its state before enforcing the outer timeout.
+        timeout = min(float(_generator_seconds() + 120), max(0.1, remaining))
         print(f"[Editorial] Edição {day}, ronda {local_wave}/{limit}.", flush=True)
         try:
             result = _normalise_result(runner(
@@ -795,7 +798,7 @@ def run_attempt(
             return 1
 
         if result.timed_out or result.terminated:
-            _write_recovery(
+            after_state = _write_recovery(
                 after_state,
                 state_path,
                 error="deadline",
@@ -804,6 +807,12 @@ def run_attempt(
                 fingerprint=after,
                 reason="one-wave generator timed out and was terminated",
             )
+            # A stalled child may still have saved useful work. Continue within
+            # this attempt when time remains, keeping the partial cache.
+            if progress and deadline - monotonic() > 120 and local_wave < limit:
+                state = after_state
+                fingerprint = after
+                continue
             return RETRY_EXIT_CODE
 
         # A recoverable child exit without a durable status usually means the
