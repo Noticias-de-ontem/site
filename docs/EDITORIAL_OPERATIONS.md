@@ -86,6 +86,8 @@ servidor. O modelo não é usado na aprovação nem na publicação. Uma verific
 manual sem alterar a fila está disponível em `pregenerate_daily.yml` com
 `cpu_smoke=true` na branch `teste`. A qualidade da alternativa exige validação
 editorial nas edições de teste.
+Cada execução limita também a alternativa CPU a 40 pedidos, dos quais até 8 de
+triagem e 16 de análise. As decisões por concluir ficam disponíveis para retoma.
 As auditorias podem avaliar dois registos por pedido na CPU. Se um lote falhar
 ou devolver decisões incompletas, os registos restantes são tentados um a um.
 
