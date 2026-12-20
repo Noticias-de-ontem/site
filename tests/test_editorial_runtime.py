@@ -93,15 +93,15 @@ def test_cpu_requires_smaller_batches_without_charging(tmp_path, monkeypatch):
     assert runner.shared.get("cpu_requests", 0) == 0
 
 
-def test_optional_proposals_skip_cpu_and_anniversary_audit_can_wait_for_it(tmp_path, monkeypatch):
+def test_suggestions_use_free_cpu_and_anniversary_audit_can_wait_for_it(tmp_path, monkeypatch):
     import editorial_cpu as cpu
     monkeypatch.setattr(cpu, "enabled", lambda: True)
     monkeypatch.setattr(cpu, "seconds_remaining", lambda: None)
     monkeypatch.setitem(runtime.CONFIG["models"], "suggestions", [])
     clock = [100.0]
     runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path, clock=lambda: clock[0])
-    with pytest.raises(runtime.ProviderFailure):
-        runner.request("suggestions", "prompt", Pool(), lambda *args: pytest.fail("CPU proposal"))
+    assert runner.request("suggestions", "prompt", Pool(), lambda *args: '{"wikipedia_indices":[],"ai_suggestions":[]}') == (
+        '{"wikipedia_indices":[],"ai_suggestions":[]}')
     runner.state["providers"]["cpu:" + cpu.MODEL] = {"retry_at": 220, "last_kind": "temporary"}
     monkeypatch.setattr(runtime.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
     assert runner.request("anniversary_audit", "prompt", Pool(), lambda *args: '{}') == '{}'

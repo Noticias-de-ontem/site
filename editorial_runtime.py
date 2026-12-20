@@ -323,9 +323,8 @@ class EditorialRuntime:
         if only_provider:
             entries = [entry for entry in entries if entry.split(":", 1)[0] == only_provider]
         from editorial_cpu import MODEL as CPU_MODEL, enabled as cpu_enabled
-        # Original anniversary proposals are optional and have a verified
-        # Wikipedia fallback. Avoid a long CPU generation for that stage.
-        if cpu_enabled() and only_provider in (None, "cpu") and stage != "suggestions":
+        # Use the free runner when remote providers cannot supply suggestions.
+        if cpu_enabled() and only_provider in (None, "cpu"):
             entries.append("cpu:" + CPU_MODEL)
         if role == "proofread":
             # A second provider can complete copy checks when Gemini is busy.
@@ -383,7 +382,8 @@ class EditorialRuntime:
                         failures.append(limited)
                         continue
                     cpu_seconds = seconds_remaining()
-                    if (cpu_seconds == 0 or (role in {"triage", "analysis"} and cpu_seconds is not None
+                    if (cpu_seconds == 0 or (role in {"triage", "analysis"}
+                                            and stage not in {"global_selection", "global_coverage"} and cpu_seconds is not None
                                             and cpu_seconds <= FINISH_RESERVE_SECONDS)):
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue

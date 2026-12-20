@@ -6,6 +6,21 @@ import pregenerator as p
 
 
 class SourceDraftRecoveryTests(unittest.TestCase):
+    def test_deferred_proofread_does_not_retry_or_use_unverified_copy(self):
+        from types import SimpleNamespace
+        runner = SimpleNamespace(state={"events": []})
+        def deferred(*args, **kwargs):
+            runner.state["deferred_provider_failure"] = {"kind": "budget_exhausted", "stage": "proofread"}
+            return []
+        with patch.dict("os.environ", EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner), \
+             patch.object(p, "_draft_selected_once", side_effect=deferred) as generate, \
+             patch.object(p, "_source_excerpt_draft") as fallback:
+            result = p._draft_selected([{"article_url": "https://example.org/a"}], "pt", date(2026, 12, 17))
+        self.assertEqual(result, [])
+        generate.assert_called_once()
+        fallback.assert_not_called()
+
     def test_recovers_exact_source_when_both_writes_fail(self):
         title = "Parlamento aprova reforma do ensino público"
         item = dict(_source_headline=title, _source_context=title + ". A medida altera regras do ensino público.",

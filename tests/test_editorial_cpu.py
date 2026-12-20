@@ -42,8 +42,13 @@ def test_cpu_schema_matches_editorial_validators():
     selection = cpu.response_schema("global_selection", 14)["properties"]["selected"]
     assert selection["minItems"] == selection["maxItems"] == 10
     assert selection["items"]["maximum"] == 13
-    coverage = cpu.response_schema("global_coverage", 4)["properties"]["items"]["items"]
-    assert coverage["properties"]["matches"]["maxItems"] == 3
+    coverage = cpu.response_schema("global_coverage", 4, 8)["properties"]["items"]["items"]
+    choices = coverage["properties"]["matches"]["anyOf"]
+    assert choices[0]["maxItems"] == 0
+    assert choices[1]["minItems"] == choices[1]["maxItems"] == 3
+    assert choices[1]["items"]["maximum"] == 7
+    proofread = cpu.response_schema("proofread", 1)["properties"]["items"]["items"]["anyOf"]
+    assert "title" not in proofread[0]["properties"] and "title" in proofread[1]["properties"]
     assert cpu.output_tokens("global_selection") == 256
     analysis = cpu.response_schema("analysis", 2)["properties"]["items"]
     assert analysis["minItems"] == analysis["maxItems"] == 2
@@ -57,7 +62,7 @@ def test_cpu_schema_matches_editorial_validators():
     assert audit["properties"]["verdict"]["enum"] == ["accept", "reject", "uncertain"]
     assert audit["properties"]["source_match"]["type"] == "boolean"
     draft = cpu.response_schema("draft", 1)["properties"]["items"]["items"]["properties"]
-    assert draft["title"]["maxLength"] == 120
+    assert draft["title"]["maxLength"] == 70
     for stage in ("triage", "draft", "draft_repair", "proofread", "headline_audit",
                   "anniversary_audit", "anniversary_reconsider", "suggestions_context",
                   "conditional_audit", "translation_audit"):

@@ -1837,7 +1837,7 @@ include the supported role or contribution. Never convert an opinion into a fact
     # Keep one post per proofreading call. A failed or truncated response then
     # affects only the corresponding story and can be retried independently.
     checked = decisions(nvidia_pool, "proofread", date, lang, prompt, records, valid, 1,
-                        independent=True, allow_unresolved=True)
+                        independent=True, allow_unresolved=True, defer_provider_failure=True)
     result = []
     for edit in checked:
         if edit["verdict"] == "reject":
@@ -2065,20 +2065,30 @@ def _source_excerpt_draft(option, lang, edition):
 
 def _draft_selected(options, lang, date):
     """Try one grounded rewrite before discarding a failed draft."""
+    runtime = None
+    if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+        from editorial_runtime import get_runtime
+        runtime = get_runtime(date)
+        runtime.state.pop("deferred_provider_failure", None)
     valid = _draft_selected_once(options, lang, date)
     accepted_urls = {item["article_url"] for item in valid}
     failed = [item for item in options if item["article_url"] not in accepted_urls]
     if failed:
+        if runtime and runtime.state.get("deferred_provider_failure", {}).get("stage") in {
+                "draft", "proofread", "headline_audit"}:
+            return valid
         provider_unavailable = False
-        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
-            from editorial_runtime import get_runtime
-            events = get_runtime(date).state.get("events", [])
+        if runtime:
+            events = runtime.state.get("events", [])
             provider_unavailable = bool(events and events[-1].get("stage") == "draft"
                                         and events[-1].get("result") in {
                                             "temporary", "rate_limit", "invalid_json", "daily_quota",
-                                            "model_unavailable"})
+                                            "model_unavailable", "budget_exhausted", "no_available_provider"})
         repaired = [] if provider_unavailable else _draft_selected_once(failed, lang, date, repair=True)
         valid.extend(repaired)
+        if runtime and runtime.state.get("deferred_provider_failure", {}).get("stage") in {
+                "draft_repair", "proofread", "headline_audit"}:
+            return valid
         repaired_urls = {item["article_url"] for item in repaired}
         fallback = []
         for option in failed:
@@ -2654,6 +2664,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             if (_fold_search_token(draft["title"]) not in occupied_titles
                     and not _history_collides(draft, history, current_date)):
                 drafted[draft["article_url"]] = draft
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            from editorial_runtime import get_runtime
+            deferred = get_runtime(current_date).state.get("deferred_provider_failure", {})
+            if deferred.get("stage") in {"draft", "draft_repair", "proofread", "headline_audit"}:
+                print("[Redação] A retoma aguardará a disponibilidade do fornecedor.")
+                report(False)
+                return []
         rejected = {o["article_url"] for o in pending} - drafted.keys()
         audited = [o for o in audited if o["article_url"] not in rejected]
         print(f"[Redação] {len(drafted)} textos válidos, {len(rejected)} por substituir.")

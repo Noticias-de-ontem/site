@@ -65,6 +65,8 @@ def output_tokens(stage):
         return 1536
     if stage == "global_selection":
         return 256
+    if stage == "suggestions":
+        return 1536
     if stage == "global_coverage":
         return 768
     if stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single",
@@ -170,7 +172,7 @@ def endpoint():
         raise CPUUnavailable(type(exc).__name__) from exc
 
 
-def response_schema(stage, count):
+def response_schema(stage, count, coverage_count=None):
     """Constrain common editorial responses to the same types as their validators."""
     text = {"type": "string"}
     boolean = {"type": "boolean"}
@@ -184,7 +186,8 @@ def response_schema(stage, count):
         return {"type": "string", "enum": list(values)}
     def bounded_text(length):
         return {"type": "string", "maxLength": length}
-    copy_fields = {"title": bounded_text(120), "overlay_description": bounded_text(220),
+    from editorial_copy_rules import EDITORIAL_HEADLINE_MAX_CHARS
+    copy_fields = {"title": bounded_text(EDITORIAL_HEADLINE_MAX_CHARS), "overlay_description": bounded_text(110),
                    "summary": bounded_text(300), "caption": bounded_text(700)}
     if stage == "draft_article":
         return obj({"body": text})
@@ -199,8 +202,13 @@ def response_schema(stage, count):
     if not 1 <= count <= 120:
         return None
     if stage == "global_coverage":
-        fields = {"matches": {"type": "array", "items": {"type": "integer", "minimum": 0},
-                              "maxItems": 3}}
+        if not coverage_count:
+            return None
+        index = {"type": "integer", "minimum": 0, "maximum": coverage_count - 1}
+        matches = {"type": "array", "items": index, "maxItems": 0}
+        if coverage_count >= 3:
+            matches = {"anyOf": [matches, {"type": "array", "items": index, "minItems": 3, "maxItems": 3}]}
+        fields = {"matches": matches}
     elif stage == "triage":
         fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": text}
     elif stage == "analysis":
@@ -216,7 +224,10 @@ def response_schema(stage, count):
                   "source_match": boolean, "current_relevance": boolean,
                   "independent_interest": score, "reason": text}
     elif stage == "proofread":
-        fields = {"verdict": enum("keep", "correct", "reject"), **copy_fields}
+        index = {"type": "integer", "minimum": 0, "maximum": count - 1}
+        row = {"anyOf": [obj({"idx": index, "verdict": enum("keep", "reject")}),
+                         obj({"idx": index, "verdict": enum("correct"), **copy_fields})]}
+        return obj({"items": {"type": "array", "minItems": count, "maxItems": count, "items": row}})
     elif stage in {"draft", "draft_repair"}:
         # Formatting is assigned by the application. Keep CPU generation focused
         # on the factual copy, which is independently checked downstream.
@@ -253,7 +264,15 @@ def ask(prompt, stage=None):
     url = endpoint()
     try:
         count = prompt_item_count(prompt)
-        schema = response_schema(stage, count)
+        coverage_count = None
+        if stage == "global_coverage":
+            for line in prompt.splitlines():
+                if line.startswith('[{"post_id"'):
+                    coverage_count = len(json.loads(line))
+                    break
+            if not coverage_count:
+                raise CPUUnavailable("missing coverage evidence")
+        schema = response_schema(stage, count, coverage_count)
         if stage in {"draft", "draft_repair"}:
             prompt = ("For this response return only title, overlay_description, summary, caption, "
                       "image_theme and rejected for each idx. Keep the factual copy concise. "
