@@ -4,48 +4,23 @@
   "status": "recovery_pending",
   "stage": "triage",
   "started_on": "2026-12-19",
-  "started_at": "2026-12-19T21:41:41+00:00",
-  "attempt": 1,
-  "requests": 500,
-  "cpu_requests": 267,
-  "multi_wave": {
-    "wave": 12,
-    "waves_total": 12,
-    "last_error": "temporary",
-    "stop_reason": "Provider outage during the requested regeneration"
-  },
+  "started_at": "2026-12-20T10:56:01+00:00",
   "regenerate_pending": true,
   "regeneration_requested_at": "2026-12-19T19:06:05+00:00",
+  "attempt": 1,
   "error": "temporary",
-  "retry_after": "2026-12-20T00:05:00+00:00",
-  "previous_ready_audit": {
-    "target_date": "2026-12-20",
-    "entries": 2,
-    "slots": {
-      "1": {
-        "entries": 1,
-        "options": 5,
-        "external_suggestions": 3
-      },
-      "2": {
-        "entries": 1,
-        "options": 5,
-        "external_suggestions": 3
-      }
-    },
-    "distinct_stories_across_slots": 10,
-    "options_with_verified_target_date": 10,
-    "options_with_image_reference": 10,
-    "options_with_image_provenance": 10,
-    "options_with_source_title_match": 10,
-    "options_with_clean_text": 10,
-    "translation_pairs_checked": 0,
-    "translation_pairs_matching": 0,
-    "complete": true,
-    "issues": [],
-    "warnings": [
-      "slot_1_has_title_over_60_characters",
-      "slot_2_has_title_over_60_characters"
-    ]
-  }
+  "retry_seconds": 793.0629713535309,
+  "retry_after": "2026-12-20T11:14:48.822348+00:00",
+  "requests": 100,
+  "cpu_requests": 96,
+  "multi_wave": {
+    "wave": 12,
+    "waves_total": 24,
+    "progress_fingerprint": "5043775a835fd500e105b1b282aa4a31a21a2cd7384fbd6fc2f779e005463cdf",
+    "progress": true,
+    "cpu_event_count": 124,
+    "last_error": "temporary",
+    "stop_reason": "maximum waves reached before the edition became ready"
+  },
+  "reason": "maximum waves reached before the edition became ready"
 }
