@@ -1,10 +1,23 @@
 {
   "date": "2026-12-20",
   "version": 1,
-  "status": "in_progress",
-  "stage": "discovery",
+  "status": "recovery_pending",
+  "stage": "triage",
   "started_on": "2026-12-19",
-  "started_at": "2026-12-20T16:25:04+00:00",
+  "started_at": "2026-12-20T17:37:35+00:00",
   "regenerate_pending": true,
-  "regeneration_requested_at": "2026-12-19T19:06:05+00:00"
+  "regeneration_requested_at": "2026-12-19T19:06:05+00:00",
+  "attempt": 1,
+  "error": "temporary",
+  "retry_seconds": 119.97376751899719,
+  "retry_after": "2026-12-20T17:57:44.404458+00:00",
+  "requests": 290,
+  "cpu_requests": 257,
+  "reason": "provider unavailable in two waves without new validated editorial decisions",
+  "multi_wave": {
+    "wave": 3,
+    "progress_fingerprint": "de9cd36d485b143659d318ebbcdb23065483b1905c46ae8eaae61232871e345e",
+    "last_error": "temporary",
+    "stop_reason": "provider unavailable in two waves without new validated editorial decisions"
+  }
 }
