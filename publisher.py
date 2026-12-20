@@ -411,6 +411,10 @@ def fold_for_search(value):
 
 
 def score_arquivo_candidate(item):
+    # A URL alone cannot establish editorial relevance. Keep the pointer
+    # eligible for replay without awarding it a content score.
+    if not normalize_text(item.get("title")) and not normalize_text(item.get("snippet")):
+        return 0
     # A pré-seleção precisa de títulos e contexto curto; alguns snippets podem
     # conter o artigo inteiro. O artigo completo continua disponível para a
     # validação posterior dos candidatos que avançam no processo.
@@ -797,8 +801,9 @@ def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None
             return None
         uncertain_path = not indexed and not is_probable_article_url(url)
         hint = date_hint(url)
+        # A capture URL is a pointer, never evidence of a published headline.
+        # Missing titles are recovered from the archived page before editorial scoring.
         title = normalize_text(record.get("title") or (record.get("metadata") or {}).get("title"))
-        title = title or title_from_url(url)
     except (ValueError, AttributeError):
         return None
     if (not capture_year and hint[5:] != f"{month:02d}-{day:02d}"
