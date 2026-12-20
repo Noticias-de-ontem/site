@@ -13018,5 +13018,63 @@
    "reason": "A foto mostra diplomatas/políticos, mas não há ligação direta com licença parental ou pré-escolar."
   },
   "_model": "gemma-4-31b-it"
+ },
+ "sha256:0d62c465344465b33d74937bc21539c5d3fa0e1f50fc9d7ea91c195aa46debed": {
+  "_final": {
+   "subject": "Retrato de José Saramago acompanhado por outras pessoas",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.31,
+     0.45
+    ],
+    [
+     0.49,
+     0.47
+    ]
+   ],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem apresenta José Saramago, o sujeito central da notícia sobre o Prémio Nobel."
+  },
+  "_model": "gemma-4-31b-it"
+ },
+ "sha256:397f45ac0e1e42cc6a6d49db08024b678eacede96cebcd8b22d0cccfbb4a0a2f": {
+  "_final": {
+   "subject": "Diplomatas e militares em reunião para o armistício da Primeira Guerra Mundial",
+   "embedded_text": false,
+   "faces": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa a negociação do armistício, evento central para o fim da Primeira Guerra Mundial."
+  },
+  "_model": "gemma-4-31b-it"
  }
 }
