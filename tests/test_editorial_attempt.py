@@ -202,6 +202,17 @@ def test_cpu_budget_with_progress_starts_a_fresh_wave(tmp_path, monkeypatch):
     assert len(calls) == 2
 
 
+def test_recorded_cpu_budget_wait_is_rechecked_against_current_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    budget = tmp_path / "shared.json"
+    state = {"status": "recovery_pending", "error": "budget_exhausted"}
+    budget.write_text(json.dumps({"cpu_requests": 300}), encoding="utf-8")
+    assert run_editorial_attempt._can_bypass_recorded_retry(state, "same", "same", root=tmp_path, day=DAY)
+    budget.write_text(json.dumps({"cpu_requests": 400}), encoding="utf-8")
+    assert not run_editorial_attempt._can_bypass_recorded_retry(state, "same", "same", root=tmp_path, day=DAY)
+
+
 def test_temporary_outage_can_wait_even_if_another_provider_is_quota_limited(tmp_path, monkeypatch):
     calls, waits = [], []
     monkeypatch.setattr(run_editorial_attempt, "_has_provider_quota_block", lambda *a: True)

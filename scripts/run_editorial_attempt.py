@@ -665,6 +665,10 @@ def _can_bypass_recorded_retry(
     error = _state_error(state)
     if error == "insufficient_verified_candidates" and before != current:
         return True
+    # A previous run may have recorded the old daily CPU guard before its
+    # limit changed. The hosted CPU fallback can resume when it has headroom.
+    if error == "budget_exhausted" and _cpu_fallback_enabled() and _cpu_daily_headroom(root):
+        return True
     # A CPU run limit is per-process, not a daily quota.  Starting a fresh
     # wave is safe as long as the shared CPU allowance still has headroom.
     return _cpu_wave_limited(root, day, state) and _cpu_daily_headroom(root)
