@@ -4,20 +4,19 @@
   "status": "recovery_pending",
   "stage": "triage",
   "started_on": "2026-12-19",
-  "started_at": "2026-12-20T17:37:35+00:00",
+  "started_at": "2026-12-20T18:06:23+00:00",
   "regenerate_pending": true,
   "regeneration_requested_at": "2026-12-19T19:06:05+00:00",
   "attempt": 1,
-  "error": "temporary",
-  "retry_seconds": 119.97376751899719,
-  "retry_after": "2026-12-20T17:57:44.404458+00:00",
-  "requests": 290,
-  "cpu_requests": 257,
-  "reason": "provider unavailable in two waves without new validated editorial decisions",
+  "error": "budget_exhausted",
+  "retry_after": "2026-12-21T00:05:00+00:00",
+  "requests": 341,
+  "cpu_requests": 298,
+  "reason": "provider cooldown or daily quota remains active",
   "multi_wave": {
-    "wave": 3,
-    "progress_fingerprint": "de9cd36d485b143659d318ebbcdb23065483b1905c46ae8eaae61232871e345e",
-    "last_error": "temporary",
-    "stop_reason": "provider unavailable in two waves without new validated editorial decisions"
+    "wave": 1,
+    "progress_fingerprint": "dd099dbe92daf8f6d9521cce6db48508bdd8346598e5fda32c273715a8195999",
+    "last_error": "budget_exhausted",
+    "stop_reason": "provider cooldown or daily quota remains active"
   }
 }
