@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
 from editorial_copy_rules import needs_day_quality_refresh
 from editorial_budget import minimum_cloudflare_reservation
-from editorial_calendar import is_calendar_edition
+from editorial_calendar import is_calendar_edition, EDITORIAL_SELECTION_VERSION
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
 
@@ -129,6 +129,17 @@ def select(posts, states, today, recovery=False):
                         and states.get(date.fromisoformat(p["date"]), {}).get("status") != "attention_required"})
     if requested:
         return requested[0]
+    # Refresh the next pending edition with the new selection process, preserving approvals.
+    for post in sorted(posts, key=lambda p: p.get("date", "")):
+        try:
+            day = date.fromisoformat(post.get("date", ""))
+        except (ValueError, TypeError):
+            continue
+        if (today <= day < end and post.get("lang", "pt") == "pt" and is_calendar_edition(post)
+                and post.get("status", "pending") == "pending"
+                and post.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
+                and states.get(day, {}).get("status") not in {"recovery_pending", "attention_required"}):
+            return day
     for day, state in sorted(states.items()):
         if today <= day < end and state.get("status") == "ready":
             edition = [post for post in posts if post.get("date") == str(day)

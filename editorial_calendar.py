@@ -31,3 +31,5 @@ def editorial_queue(posts):
             continue
         if edition >= FIRST_EDITION:
             yield post
+
+EDITORIAL_SELECTION_VERSION = "2026-12-20.1"

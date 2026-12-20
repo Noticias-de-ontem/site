@@ -102,7 +102,7 @@ def main():
                               regenerate_marked_posts, refresh_marked_post_images)
     from editorial_runtime import get_runtime, ProviderFailure, provider_failure_in_chain, run_seconds
     from editorial_copy_rules import needs_day_quality_refresh
-    from editorial_calendar import is_calendar_edition
+    from editorial_calendar import is_calendar_edition, EDITORIAL_SELECTION_VERSION
     from audit_editorial_day import audit_day
     if day < FIRST_EDITION:
         parser.error("Data anterior ao lançamento.")
@@ -118,7 +118,11 @@ def main():
     if previous:
         requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt" and is_calendar_edition(p)
                         and p.get("review_action") for p in original)
-        if previous.get("status") == "ready" and not regenerate_pending and not requested:
+        outdated_selection = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt"
+                                 and p.get("status", "pending") == "pending"
+                                 and p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
+                                 for p in original)
+        if previous.get("status") == "ready" and not regenerate_pending and not requested and not outdated_selection:
             report = audit_day(original, day, project_root=ROOT)
             if report["complete"]:
                 # Older ready states may lack the audit expected by the attempt runner.
@@ -162,7 +166,10 @@ def main():
                     state["error"] = "requested_refresh_incomplete"
                     break
                 # The existing generator preserves approved/published slots.
-                if regenerate_pending or needs_day_quality_refresh(targets):
+                outdated_selection = any(p.get("status", "pending") == "pending"
+                                         and p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
+                                         for p in targets)
+                if regenerate_pending or outdated_selection or needs_day_quality_refresh(targets):
                     invalidate_pending(targets)
                 generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")
                 report = audit_day(posts, day, project_root=ROOT)
