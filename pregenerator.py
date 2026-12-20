@@ -1834,7 +1834,9 @@ include the supported role or contribution. Never convert an opinion into a fact
             row["verdict"] = "correct"
         return (row.get("verdict") in ("keep", "reject") or
                 (row.get("verdict") == "correct" and _has_text(row, *fields)))
-    checked = decisions(nvidia_pool, "proofread", date, lang, prompt, records, valid, 5,
+    # Keep one post per proofreading call. A failed or truncated response then
+    # affects only the corresponding story and can be retried independently.
+    checked = decisions(nvidia_pool, "proofread", date, lang, prompt, records, valid, 1,
                         independent=True, allow_unresolved=True)
     result = []
     for edit in checked:
@@ -1926,7 +1928,9 @@ the evidence cannot support a faithful post.
     def valid(row):
         return row.get("rejected") is True or _has_text(row, *fields)
 
-    rows = decisions(nvidia_pool, "draft_repair" if repair else "draft", date, lang, prompt, records, valid, 5,
+    # Generate and validate each story separately. This avoids mixing facts or
+    # truncating the last title when a provider returns a long batch response.
+    rows = decisions(nvidia_pool, "draft_repair" if repair else "draft", date, lang, prompt, records, valid, 1,
                      allow_unresolved=True, defer_provider_failure=True)
     rows = _proofread_drafts(rows, records, lang, date)
     results, semantic_candidates = [], []
@@ -2005,7 +2009,7 @@ reject. Return idx, verdict (accept or reject), source_match (boolean), copy_sup
             return (row.get("verdict") in {"accept", "reject"} and _has_text(row, "reason")
                     and type(row.get("source_match")) is bool and type(row.get("copy_supported")) is bool)
 
-        checked = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 4,
+        checked = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 1,
                             independent=True, allow_unresolved=True)
         for check in checked:
             if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
@@ -2097,7 +2101,7 @@ reject), source_match (boolean), copy_supported (boolean) and reason."""
                 return (row.get("verdict") in {"accept", "reject"} and _has_text(row, "reason")
                         and type(row.get("source_match")) is bool and type(row.get("copy_supported")) is bool)
             try:
-                checks = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 4,
+                checks = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 1,
                                    independent=True, allow_unresolved=True, defer_provider_failure=True)
             except RuntimeError as exc:
                 if "serviço de IA indisponível" not in str(exc):
