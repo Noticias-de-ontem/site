@@ -1,6 +1,6 @@
 # Alterações dos prompts face ao rascunho
 
-Comparação com prompts-escolha-noticias-pt-para-editar.md. O Markdown é uma cópia de edição. Os prompts executados são construídos nos módulos indicados abaixo.
+Registo histórico anterior à revisão final de 20 de dezembro. O rascunho foi removido. A seleção em vigor está descrita em [Arquitetura editorial](EDITORIAL_SELECTION_PIPELINE.md).
 
 ## Secção 1 — Perfil editorial
 

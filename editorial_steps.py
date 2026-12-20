@@ -94,7 +94,7 @@ def _clamp(value):
     return max(0.0, min(100.0, float(value)))
 
 
-def _local_editorial_scores(item, document_frequency, population, history_titles, weights=None):
+def _local_editorial_scores(item, document_frequency, population, weights=None):
     """Cheap per-edition ranking hints; these never prove eligibility or facts."""
     title = str(item.get("title") or "")
     context = str(item.get("ai_summary") or item.get("global_context") or item.get("summary") or "")
@@ -133,14 +133,8 @@ def _local_editorial_scores(item, document_frequency, population, history_titles
     title_shape = 100 if 35 <= title_len <= 110 else 75 if 20 <= title_len <= 140 else 45
     clarity = _clamp(0.55 * title_shape + 18 * min(action_hits, 2) + (12 if len(context) >= 80 else 0))
 
-    tokens = set(_words(title))
-    recent_similarity = 0.0
-    for past in history_titles:
-        past_tokens = set(_words(past))
-        if tokens and past_tokens:
-            recent_similarity = max(recent_similarity, len(tokens & past_tokens) / len(tokens | past_tokens))
-    originality = _clamp(100 * (1 - recent_similarity))
-
+    # Keep the no-history baseline for existing preference weights.
+    # Actual recent coverage is assessed once across finalists.
     scores = {
         "portugal_interest": semantic_score,
         "surprise_curiosity": surprise,
@@ -148,13 +142,13 @@ def _local_editorial_scores(item, document_frequency, population, history_titles
         "edition_relevance": edition_relevance,
         "recognition": recognition,
         "clarity_strength": clarity,
-        "originality": originality,
+        "originality": 100.0,
     }
     total = sum(scores[name] * weight for name, weight in (weights or LOCAL_EDITORIAL_WEIGHTS).items())
     return {"version": LOCAL_EDITORIAL_VERSION, "score": round(total, 2), "criteria": scores}
 
 
-def _prepare_local_candidates(dated, profile, date, history_titles=()):
+def _prepare_local_candidates(dated, profile, date):
     from archive_semantic_rank import annotate_candidates
     from editorial_preferences import load_model, preference_hint
 
@@ -167,7 +161,7 @@ def _prepare_local_candidates(dated, profile, date, history_titles=()):
     model = load_model()
     for item in balanced:
         item["_local_editorial_rank"] = _local_editorial_scores(
-            item, frequency, len(balanced), history_titles, model.get("criterion_weights")
+            item, frequency, len(balanced), model.get("criterion_weights")
         )
         hint = preference_hint(item, model)
         if hint is not None:
@@ -470,11 +464,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     return [results[i] for i in range(len(records)) if i in results]
 
 
-def triage(pool, dated, lang, date, profile, *, history_titles=(), group_limit=LOCAL_TRIAGE_BATCH,
+def triage(pool, dated, lang, date, profile, *, group_limit=LOCAL_TRIAGE_BATCH,
            already_prepared=False, headline_only=False):
     """Locally rank candidates, then externally triage the selected batch."""
     prepared = ([dict(item) for item in dated] if already_prepared else
-                _prepare_local_candidates(dated, profile, date, history_titles))
+                _prepare_local_candidates(dated, profile, date))
     history_path = Path("temp_pregen/editorial_batches/exploration") / f"{date:%m-%d}.json"
     try:
         prior_scores = json.loads(history_path.read_text(encoding="utf-8"))
@@ -496,17 +490,12 @@ def triage(pool, dated, lang, date, profile, *, history_titles=(), group_limit=L
 Rank each article for this edition in Portugal. The day and month apply to original publication.
 Return an integer triage score from 1 to 5 and a short reason in {lang} (up to eight words).
 
-Give comparative priority to concrete events with substantial public consequences, including
-consequential public decisions, major institutional or political turning points, landmark judicial
-outcomes, broad disruption to essential services, and major conflicts or agreements. This is a
-ranking priority, never an automatic pass: judge the exact event, its evidence, and its interest to
-readers on the target edition date.
+Assess what happened, the evidence available and why this particular event would interest
+readers on the target edition date. No type of event receives automatic priority.
 
 Portuguese national or local stories may qualify at a smaller scale when the people, institutions,
 places, or consequences are familiar to readers in Portugal. International stories need much greater
-scale, durable global or cross-border consequences, or a particularly strong link to Portugal. Rank
-remote local stories from elsewhere below concrete Portuguese or European alternatives when such
-alternatives are present.
+scale, durable global or cross-border consequences, or a particularly strong link to Portugal.
 
 Give low scores or reject as weak: routine administrative or procedural steps; internal party
 contests and list disputes; personal views, accusations, warnings, or speculation without a concrete

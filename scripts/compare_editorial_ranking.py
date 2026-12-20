@@ -58,8 +58,8 @@ def main():
             for item in articles:
                 plain = dict(item)
                 plain.pop("_semantic_similarity", None)
-                baseline.append((_local_editorial_scores(plain, counts, len(articles), ())['score'], item))
-                semantic.append((_local_editorial_scores(item, counts, len(articles), ())['score'], item))
+                baseline.append((_local_editorial_scores(plain, counts, len(articles))['score'], item))
+                semantic.append((_local_editorial_scores(item, counts, len(articles))['score'], item))
             def top(rows):
                 chosen = set()
                 for _, a in sorted(rows, key=lambda x: -x[0]):

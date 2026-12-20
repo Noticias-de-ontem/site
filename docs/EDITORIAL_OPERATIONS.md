@@ -267,7 +267,9 @@ e data voltam a correr. Se faltarem notícias, o arquivo estiver indisponível o
 a cópia estiver danificada, a pesquisa volta a consultar as fontes. As execuções
 seguintes consultam novamente os índices e aproveitam as decisões válidas em cache.
 
-A originalidade considera publicações reais recentes. A aprendizagem de preferências
+A triagem não desconta pontos pela frequência no perfil. Na comparação global,
+a exclusão por repetição exige três referências distintas a publicações dos
+30 dias anteriores sobre o mesmo assunto e sob o mesmo ângulo. A aprendizagem de preferências
 usa apenas escolhas humanas confirmadas desde 23 de outubro de 2026 e rejeições
 explícitas. Uma seleção deliberada pode fornecer comparações relativas entre opções.
 As alternativas não escolhidas ficam sem classificação negativa. O modelo semanal

@@ -47,6 +47,8 @@ def max_items(stage):
     # Long CPU generations can exceed the server's request timeout.
     if stage == "global_selection":
         return 20
+    if stage == "global_coverage":
+        return 16
     if stage == "triage":
         return 4
     if stage in {"audit", "audit_reconsider"}:
