@@ -1,8 +1,8 @@
 {
     "pt": {
-        "date": "2026-12-18",
-        "morning_target_time": "12:22",
-        "evening_target_time": "20:57",
+        "date": "2026-12-19",
+        "morning_target_time": "11:22",
+        "evening_target_time": "18:11",
         "instagram": {
             "morning_posted": false,
             "evening_posted": false,
@@ -23,9 +23,9 @@
         }
     },
     "en": {
-        "date": "2026-12-18",
-        "morning_target_time": "12:22",
-        "evening_target_time": "20:57",
+        "date": "2026-12-19",
+        "morning_target_time": "11:22",
+        "evening_target_time": "18:11",
         "instagram": {
             "morning_posted": false,
             "evening_posted": false,

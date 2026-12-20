@@ -122,14 +122,7 @@
             "Criação do Museu Nacional de Belas Artes no Rio de Janeiro.",
             "Um plebiscito no Sarre mostra que 90,3% dos votantes desejam ingressar na Alemanha nazista.",
             "Guerras Revolucionárias Francesas: uma batalha naval entre um navio de linha francês e duas fragatas britânicas ao largo da costa da Bretanha termina com o navio francês encalhando, resultando em mais de 900 mortes.",
-            "Exército de Libertação de Marrocos embosca uma patrulha espanhola na Batalha de Edchera.",
-            "O rei João VI de Portugal eleva o Brasil à categoria de Reino Unido de Portugal, Brasil e Algarves.",
-            "É nomeado em Portugal o 34.º governo republicano, chefiado pelo presidente do Ministério Francisco da Cunha Leal.",
-            "Vasco da Gama passa pelo rio Great Fish, de onde Bartolomeu Dias havia retornado para Portugal.",
-            "Massacre de Wiriyamu em Moçambique, no contexto da Guerra Colonial Portuguesa.",
-            "O Acordo Ortográfico da Língua Portuguesa, um tratado internacional firmado com o objetivo de criar uma ortografia unificada para o português, passa a ser usado por todos os países de língua oficial portuguesa.",
-            "História da aviação: primeiro voo de aeroplano dos Irmãos Wright.",
-            "Mohamed Bouazizi atea fogo no próprio corpo. Este ato tornou-se o catalisador da Revolução Tunisina e da Primavera Árabe em geral."
+            "Exército de Libertação de Marrocos embosca uma patrulha espanhola na Batalha de Edchera."
         ]
     },
     "pt": {
@@ -138,9 +131,9 @@
         "new_entries_added": true,
         "incomplete_review_dates": {
             "2027-01-13": {
-                "attempts": 9,
+                "attempts": 11,
                 "status": "manual_attention",
-                "updated_at": "2026-12-17T15:52:04.748524",
+                "updated_at": "2026-12-19T14:48:22.158584",
                 "reasons": [
                     "opcoes 2/5"
                 ]
