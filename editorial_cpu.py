@@ -43,6 +43,23 @@ def prompt_item_count(prompt):
         return 0
 
 
+def compact_suggestion_candidates(prompt):
+    """Keep the verified source indices while reducing the CPU prompt."""
+    lines = prompt.splitlines()
+    for i, line in enumerate(lines):
+        if not line.startswith('[{"index":'):
+            continue
+        try:
+            candidates = json.loads(line)
+            if isinstance(candidates, list):
+                lines[i] = json.dumps([item for item in candidates if isinstance(item, dict)
+                                       and item.get("source_verified") is True][:12], ensure_ascii=False)
+        except ValueError:
+            pass
+        break
+    return "\n".join(lines)
+
+
 def max_items(stage):
     # Long CPU generations can exceed the server's request timeout.
     if stage == "global_selection":
@@ -51,7 +68,9 @@ def max_items(stage):
         return 16
     if stage == "triage":
         return 4
-    if stage in {"audit", "audit_reconsider"}:
+    if stage == "suggestions_context":
+        return 3
+    if stage in {"audit", "audit_reconsider", "anniversary_audit", "anniversary_reconsider"}:
         return 2
     return 1
 
@@ -66,7 +85,9 @@ def output_tokens(stage):
     if stage == "global_selection":
         return 256
     if stage == "suggestions":
-        return 1536
+        return 768
+    if stage == "suggestions_context":
+        return 768
     if stage == "global_coverage":
         return 768
     if stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single",
@@ -192,10 +213,11 @@ def response_schema(stage, count, coverage_count=None):
     if stage == "draft_article":
         return obj({"body": text})
     if stage == "suggestions":
-        proposal = obj({key: text for key in ("year", "title", "summary", "historical_date",
-                                               "source_url", "date_evidence")})
+        proposal = obj({key: bounded_text(length) for key, length in {
+            "year": 4, "title": 140, "summary": 260, "historical_date": 10,
+            "source_url": 400, "date_evidence": 240}.items()})
         return obj({"wikipedia_indices": array({"type": "integer", "minimum": 0, "maximum": 23}, 3),
-                    "ai_suggestions": array(proposal, 3)})
+                    "ai_suggestions": array(proposal, 1)})
     if stage == "global_selection" and 10 < count <= 20:
         index = {"type": "integer", "minimum": 0, "maximum": count - 1}
         return obj({"selected": {"type": "array", "items": index, "minItems": 10, "maxItems": 10}})
@@ -210,7 +232,7 @@ def response_schema(stage, count, coverage_count=None):
             matches = {"anyOf": [matches, {"type": "array", "items": index, "minItems": 3, "maxItems": 3}]}
         fields = {"matches": matches}
     elif stage == "triage":
-        fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": text}
+        fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": bounded_text(160)}
     elif stage == "analysis":
         from historical_relevance import SCORE_KEYS
         relevance = obj({**{key: score for key in SCORE_KEYS}, "justification": bounded_text(240)})
@@ -226,7 +248,7 @@ def response_schema(stage, count, coverage_count=None):
     elif stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
         fields = {"verdict": enum("accept", "reject", "uncertain"),
                   "source_match": boolean, "current_relevance": boolean,
-                  "independent_interest": score, "reason": text}
+                  "independent_interest": score, "reason": bounded_text(220)}
     elif stage == "proofread":
         index = {"type": "integer", "minimum": 0, "maximum": count - 1}
         row = {"anyOf": [obj({"idx": index, "verdict": enum("keep", "reject")}),
@@ -241,13 +263,13 @@ def response_schema(stage, count, coverage_count=None):
                   "copy_supported": boolean, "reason": text}
     elif stage == "anniversary_audit":
         fields = {"source_match": boolean, "audience_scope": enum("portugal", "international"),
-                  "interest": score, "reason": text}
+                  "interest": score, "reason": bounded_text(200)}
     elif stage == "anniversary_reconsider":
-        fields = {"exceptional": boolean, "reason": text}
+        fields = {"exceptional": boolean, "reason": bounded_text(200)}
     elif stage == "suggestions_context":
-        fields = {"supported": boolean, "event_name": text,
+        fields = {"supported": boolean, "event_name": bounded_text(100),
                   "phase": enum("", "preparação", "campanha", "debate", "decisão", "resultado", "consequência", "outra"),
-                  "reason": text}
+                  "reason": bounded_text(180)}
     elif stage == "conditional_audit":
         fields = {"same_event": boolean, "direct_link": boolean, "supported": boolean, "reason": text,
                   "event_anchor": text, "anchor_kind": enum("", "event", "measure", "process"),
@@ -280,6 +302,10 @@ def ask(prompt, stage=None):
         if stage == "analysis":
             prompt = ("Keep the reason, fact, risk and historical justification concise. "
                       "For an ineligible item return only idx, eligible=false and reason.\n" + prompt)
+        if stage == "suggestions":
+            prompt = ("Select up to three verified indices. Return at most one original proposal, "
+                      "only when its exact source and date evidence are known. Keep text concise.\n"
+                      + compact_suggestion_candidates(prompt))
         if stage in {"draft", "draft_repair"}:
             prompt = ("For this response return only title, overlay_description, summary, caption, "
                       "image_theme and rejected for each idx. Keep the factual copy concise. "

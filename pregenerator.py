@@ -3200,16 +3200,16 @@ exceptional international significance. Use only the supplied evidence."""
                             date_evidence=item.get("date_evidence", item.get("source_date_evidence", "")),
                             prior_reason=row["reason"],
                             _analysis_model=row.get("_model", "")) for item, row in shortlist]
-            unresolved = []
+            unresolved, timed_out = [], []
             rows = decisions(nvidia_pool, "anniversary_reconsider", date_obj, lang, prompt, records,
                              valid_reconsideration, 3, independent=True, allow_unresolved=True,
-                             unresolved_indices=unresolved, defer_provider_failure=True)
+                             unresolved_indices=unresolved, defer_provider_failure=True, timed_out_indices=timed_out)
             for row in rows:
                 if row["exceptional"]:
                     item, original = shortlist[row["idx"]]
                     accepted.append(dict(item, editorial_interest=original["interest"],
                                          relevance_reason=row["reason"]))
-            if unresolved:
+            if set(unresolved) - set(timed_out):
                 return False
             if len(_distinct_external_suggestions(accepted, [])) >= 3:
                 break
@@ -3222,11 +3222,11 @@ exceptional international significance. Use only the supplied evidence."""
                     ("title", "summary", "historical_date", "source_url", "date_source_url",
                      "source_page_title", "source_excerpt", "date_evidence", "source_verified")}
                    for item in batch]
-        unresolved = []
+        unresolved, timed_out = [], []
         try:
             rows = decisions(nvidia_pool, "anniversary_audit", date_obj, lang, prompt,
                              records, valid, 3, independent=True, allow_unresolved=True,
-                             unresolved_indices=unresolved, defer_provider_failure=True)
+                             unresolved_indices=unresolved, defer_provider_failure=True, timed_out_indices=timed_out)
         except (RuntimeError, ValueError):
             if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
                 raise
@@ -3245,7 +3245,7 @@ exceptional international significance. Use only the supplied evidence."""
                 break
             if len(_distinct_external_suggestions(accepted, [])) >= 3:
                 break
-        if unresolved:
+        if set(unresolved) - set(timed_out):
             break
     return _distinct_external_suggestions(accepted, [])
 

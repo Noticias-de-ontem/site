@@ -95,10 +95,22 @@ def test_cpu_prompt_batch_limits():
     assert cpu.max_items("analysis") == 1
     assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 2
     assert cpu.max_items("audit_single") == 1
+    assert cpu.max_items("suggestions_context") == 3
+    assert cpu.max_items("anniversary_audit") == 2
     assert cpu.output_tokens("triage") == 1024
     assert cpu.output_tokens("analysis") == 1024
     assert cpu.output_tokens("audit") == 768
     assert cpu.output_tokens("draft_article") == 3072
+
+
+def test_cpu_suggestion_prompt_preserves_verified_original_indices():
+    import json
+    candidates = [{"index": i, "source_verified": i % 2 == 0} for i in range(24)]
+    prompt = "Wikipedia candidates:\n" + json.dumps(candidates) + "\nOther data"
+    compact = cpu.compact_suggestion_candidates(prompt)
+    rows = json.loads(compact.splitlines()[1])
+    assert [row["index"] for row in rows] == list(range(0, 24, 2))
+    assert compact.endswith("Other data")
 
 
 def test_cpu_draft_assigns_formatting_without_model_generation():

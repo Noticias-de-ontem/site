@@ -16,6 +16,7 @@ from editorial_runtime import CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS
 # change. The snapshot is used exclusively to retain existing cache paths.
 _CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
 CPU_RECORD_TIMEOUT_COOLDOWN = 3600
+CPU_RECORD_TIMEOUT_STAGES = {"analysis", "anniversary_audit", "anniversary_reconsider", "suggestions_context"}
 
 
 def production_cache_allowed(row):
@@ -379,7 +380,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             get_runtime(date).state["deferred_provider_failure"] = {
                 "kind": "record_timeout", "retry_seconds": max(1, seconds), "stage": stage}
 
-    if stage == "analysis" and allow_unresolved:
+    if stage in CPU_RECORD_TIMEOUT_STAGES and allow_unresolved:
         for i in missing:
             try:
                 until = float(paths[i].with_suffix(".timeout").read_text(encoding="utf-8"))
@@ -458,7 +459,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     if timed_out_indices is not None:
                         timed_out_indices.extend(ids)
                     continue
-                if (stage == "analysis" and allow_unresolved and len(ids) == 1
+                if (stage in CPU_RECORD_TIMEOUT_STAGES and allow_unresolved and len(ids) == 1
                         and isinstance(cause, ProviderFailure) and cause.kind == "record_timeout"):
                     # The CPU server was stopped. Keep this source eligible for
                     # a later run while evaluating the remaining sources now.
@@ -477,7 +478,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     cpu_split = retry_split = True
                     print(f"[{stage}] A dividir o lote para a alternativa CPU.")
                     continue
-                if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {"temporary", "invalid_json"}:
+                if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {
+                        "temporary", "invalid_json", "record_timeout"}:
                     # A CPU batch can time out even when individual rows fit.
                     # Preserve completed rows and retry the remainder singly.
                     cpu_single = retry_split = True

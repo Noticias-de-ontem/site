@@ -434,6 +434,11 @@ def _cpu_daily_headroom(root: Path) -> bool:
         return True
 
 
+def _cpu_fallback_enabled() -> bool:
+    from editorial_cpu import enabled
+    return enabled()
+
+
 def _has_provider_quota_block(root: Path, day: date, now: Callable[[], datetime]) -> bool:
     """Detect a durable daily-quota block even when the child labels it temporary."""
 
@@ -924,6 +929,8 @@ def run_attempt(
         immediate = (
             (error == "insufficient_verified_candidates" and progress)
             or (cpu_limit and _cpu_daily_headroom(root))
+            or (error == "budget_exhausted" and progress and _cpu_daily_headroom(root)
+                and _cpu_fallback_enabled())
             or (error == "deadline" and progress)
         )
         if not immediate:

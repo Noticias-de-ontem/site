@@ -182,6 +182,26 @@ def test_cpu_per_wave_limit_can_continue_with_daily_headroom(tmp_path, monkeypat
     assert len(calls) == 2
 
 
+def test_cpu_budget_with_progress_starts_a_fresh_wave(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    (tmp_path / "shared.json").write_text(json.dumps({"cpu_requests": 298}), encoding="utf-8")
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            _write_state(tmp_path, status="recovery_pending", error="budget_exhausted",
+                         retry_after=(_fixed_now() + timedelta(days=1)).isoformat())
+            return 75
+        _write_state(tmp_path, status="ready", audit={"complete": True})
+        return 0
+    assert run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: str(len(calls)),
+        now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=100, wave_limit=2,
+    ) == 0
+    assert len(calls) == 2
+
+
 def test_temporary_outage_can_wait_even_if_another_provider_is_quota_limited(tmp_path, monkeypatch):
     calls, waits = [], []
     monkeypatch.setattr(run_editorial_attempt, "_has_provider_quota_block", lambda *a: True)

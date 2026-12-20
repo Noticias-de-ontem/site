@@ -107,3 +107,19 @@ def test_explicit_anniversary_audit_budget_cannot_exceed_hard_limit():
         p._audit_anniversary_suggestions(candidates, DAY, "pt", max_candidates=100)
 
     assert len(audited) == p._ANNIVERSARY_AUDIT_LIMIT
+
+
+def test_anniversary_audit_continues_after_one_cpu_timeout():
+    calls = []
+    def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        calls.append(records)
+        if len(calls) == 1:
+            kwargs["unresolved_indices"].append(0)
+            kwargs["timed_out_indices"].append(0)
+            return []
+        return [{"idx": i, "source_match": True, "audience_scope": "portugal", "interest": 90,
+                 "reason": "Interesse documentado."} for i in range(len(records))]
+    with patch.object(p, "decisions", side_effect=decide):
+        result = p._audit_anniversary_suggestions([_candidate(i) for i in range(6)], DAY, "pt")
+    assert len(calls) == 2
+    assert len(result) == 3
