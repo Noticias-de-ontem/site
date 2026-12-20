@@ -12840,5 +12840,154 @@
    "reason": "O objeto tecnológico (tablet) serve como representação visual genérica para notícias sobre novos dispositivos móveis."
   },
   "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:9be8b34d7c84826d06c83c1ad1b4f4801a7d82c87a600cf55cee934783ec723b": {
+  "_final": {
+   "subject": "Retrato de José Saramago acompanhado por outras pessoas",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.16,
+     0.08
+    ],
+    [
+     0.3,
+     0.45
+    ],
+    [
+     0.49,
+     0.47
+    ]
+   ],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem apresenta José Saramago, o sujeito central da notícia."
+  },
+  "_model": "gemma-4-31b-it"
+ },
+ "sha256:132c1d090d0b1bf9507cffc6d8f9d7e5055c831daee540d1ba056687b07cc781": {
+  "_final": {
+   "subject": "Mulheres segurando cartaz de apoio à greve da FASUBRA",
+   "embedded_text": true,
+   "faces": [
+    [
+     0.11,
+     0.35
+    ],
+    [
+     0.85,
+     0.33
+    ]
+   ],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra explicitamente um cartaz de apoio a uma greve no setor público."
+  },
+  "_model": "gemma-4-31b-it"
+ },
+ "sha256:0afdac489dde414cf122993d2a7b5e54b47424393aa185a0f42d49aa3dd75654": {
+  "_final": {
+   "subject": "Duas crianças a olhar para um smartphone",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.27,
+     0.23
+    ],
+    [
+     0.9,
+     0.2
+    ]
+   ],
+   "banner_focus": [
+    0.3,
+    0.3
+   ],
+   "cover_focus": [
+    0.4,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Ilustra a utilização de smartphones por alunos, tema central da notícia sobre a proibição."
+  },
+  "_model": "gemma-4-31b-it"
+ },
+ "sha256:89787442ae364f32a9c3a36633b65f569d1776ffdb3e20d86c89b073df35c724": {
+  "_final": {
+   "subject": "Exposição de aguarelas sobre a África",
+   "embedded_text": true,
+   "faces": [
+    [
+     0.05,
+     0.85
+    ]
+   ],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": false,
+   "relevant": false,
+   "reason": "A imagem mostra uma exposição de arte africana, sem relação com assistência alimentar escolar."
+  },
+  "_model": "gemma-4-31b-it"
+ },
+ "sha256:47344451d210e21b5074f2f16d66b78899366826f216a4346acc3c314d2f151d": {
+  "_final": {
+   "subject": "Muro de Berlim com grafites e pessoas ao lado",
+   "embedded_text": true,
+   "faces": [
+    [
+     0.668,
+     0.66
+    ],
+    [
+     0.833,
+     0.63
+    ],
+    [
+     0.925,
+     0.64
+    ]
+   ],
+   "banner_focus": [
+    0.3,
+    0.5
+   ],
+   "cover_focus": [
+    0.3,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra o Muro de Berlim com grafites icónicos, representando a queda da barreira."
+  },
+  "_model": "gemma-4-31b-it"
  }
 }

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T08:50:27+00:00",
+  "generated_at": "2026-12-20T09:14:30+00:00",
   "default_lang": "pt",
   "source_credit": "Dados recolhidos e contextualizados a partir do Arquivo.pt.",
   "instagram_profile_url": "https://www.instagram.com/noticiasdeontempt/",
@@ -5474,7 +5474,10 @@
         "instagram",
         "facebook"
       ],
-      "cover_focus": null,
+      "cover_focus": [
+        0.3,
+        0.5
+      ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/DfiCOjAl7oV/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122138126570824703"
@@ -6814,12 +6817,15 @@
       "facebook_url": "https://www.facebook.com/122136509126824703/posts/122136508376824703",
       "facebook_id": "1030669413467151_122136508376824703",
       "archive_credit": "Arquivo.pt",
-      "banner_ready": false,
+      "banner_ready": true,
       "networks": [
         "instagram",
         "facebook"
       ],
-      "cover_focus": null,
+      "cover_focus": [
+        0.4,
+        0.5
+      ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/DfCxiYWjNSh/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122136508376824703"
@@ -7020,7 +7026,10 @@
         "instagram",
         "facebook"
       ],
-      "cover_focus": null,
+      "cover_focus": [
+        0.5,
+        0.5
+      ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/DfFERIdFGd9/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122136604340824703"
@@ -7280,12 +7289,15 @@
       "facebook_url": "https://www.facebook.com/122136509126824703/posts/122140778912824703",
       "facebook_id": "1030669413467151_122140778912824703",
       "archive_credit": "Arquivo.pt",
-      "banner_ready": false,
+      "banner_ready": true,
       "networks": [
         "instagram",
         "facebook"
       ],
-      "cover_focus": null,
+      "cover_focus": [
+        0.5,
+        0.5
+      ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/DgXWkt_pU5U/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122140778912824703"
