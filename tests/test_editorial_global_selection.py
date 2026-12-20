@@ -164,3 +164,23 @@ def test_global_selection_invalid_indices_are_recoverable(monkeypatch, tmp_path)
     monkeypatch.setattr(p.nvidia_pool, "chat_json", lambda *a, **k: json.dumps({"selected": [0]*10}))
     with pytest.raises(ProviderFailure, match="invalid_json"):
         p._choose_global_editorial_candidates([{"title": str(i)} for i in range(11)], date(2026,12,21), "pt")
+
+
+def test_global_selection_uses_verified_scores_if_model_returns_invalid_json(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("EDITORIAL_PRODUCTION", raising=False)
+    monkeypatch.delenv("EDITORIAL_RUNTIME_ENABLED", raising=False)
+    calls = []
+    def invalid(*args, **kwargs):
+        calls.append(1)
+        return '{"selected":[0,0]}'
+    monkeypatch.setattr(p.nvidia_pool, "chat_json", invalid)
+    items = [dict(title=f"Notícia {i}", year=str(2000 + i), category="SOCIEDADE",
+                  editorial_tier="high", audience_interest_score=60 + i,
+                  independent_editorial_review=dict(source_match=True, current_relevance=True, interest=60 + i))
+             for i in range(11)]
+    chosen = p._choose_global_editorial_candidates(items, date(2026, 12, 21), "pt")
+    assert len(chosen) == 10 and items[0] not in chosen
+    assert len(calls) == 1
+    assert p._choose_global_editorial_candidates(items, date(2026, 12, 21), "pt") == chosen
+    assert len(calls) == 1

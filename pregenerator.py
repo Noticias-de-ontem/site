@@ -2313,6 +2313,30 @@ def _choose_global_editorial_candidates(options, current_date, lang):
         return list(options)
     from editorial_runtime import get_runtime, ProviderFailure
 
+    def reviewed_fallback(group):
+        # A local comparison is safe only after both source checks have passed.
+        if not all((item.get("independent_editorial_review") or {}).get("source_match") is True
+                   and (item.get("independent_editorial_review") or {}).get("current_relevance") is True
+                   and type((item.get("independent_editorial_review") or {}).get("interest")) is int
+                   and type(item.get("audience_interest_score")) in (int, float) for item in group):
+            return None
+        remaining, selected = set(range(len(group))), []
+        categories, years = set(), set()
+        while remaining and len(selected) < 10:
+            def priority(i):
+                item = group[i]
+                review = item["independent_editorial_review"]
+                interest = min(item["audience_interest_score"], review["interest"])
+                category, year = item.get("category"), item.get("year")
+                diversity = (3 if category and category not in categories else 0) + (2 if year and year not in years else 0)
+                return (item.get("editorial_tier") != "lower_relevance", interest + diversity, -i)
+            index = max(remaining, key=priority)
+            remaining.remove(index)
+            selected.append(index)
+            categories.add(group[index].get("category"))
+            years.add(group[index].get("year"))
+        return selected
+
     def choose(group):
         if len(group) <= 10:
             return group
@@ -2342,18 +2366,24 @@ Return JSON only with a selected array of exactly ten distinct integer idx value
         except (OSError, ValueError):
             indices = None
         if not valid(indices):
-            for attempt in range(2):
-                raw = (get_runtime(current_date).request("global_selection", prompt, nvidia_pool)
+            failure = None
+            try:
+                raw = (get_runtime(current_date).request("global_selection", prompt, nvidia_pool,
+                                                         retry_transient=False, max_attempts=1)
                        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" or os.getenv("EDITORIAL_PRODUCTION") == "1"
                        else nvidia_pool.chat_json(prompt, timeout=180))
-                try:
-                    indices = json.loads(raw).get("selected")
-                except (ValueError, AttributeError, TypeError):
-                    indices = None
-                if valid(indices):
-                    break
-            if not valid(indices):
-                raise ProviderFailure("invalid_json")
+                indices = json.loads(raw).get("selected")
+                if not valid(indices):
+                    failure = ProviderFailure("invalid_json")
+            except ProviderFailure as exc:
+                failure = exc
+            except (ValueError, AttributeError, TypeError):
+                failure = ProviderFailure("invalid_json")
+            if failure:
+                indices = reviewed_fallback(group)
+                if indices is None:
+                    raise failure
+                print(f"[Seleção] Comparação por pontuações verificadas após {failure.kind}.")
             try:
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 cache.write_text(json.dumps(indices), encoding="utf-8")

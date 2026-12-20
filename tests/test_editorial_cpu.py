@@ -39,6 +39,12 @@ def test_download_checks_digest_before_using_file(tmp_path):
 
 
 def test_cpu_schema_matches_editorial_validators():
+    selection = cpu.response_schema("global_selection", 14)["properties"]["selected"]
+    assert selection["minItems"] == selection["maxItems"] == 10
+    assert selection["items"]["maximum"] == 13
+    coverage = cpu.response_schema("global_coverage", 4)["properties"]["items"]["items"]
+    assert coverage["properties"]["matches"]["maxItems"] == 3
+    assert cpu.output_tokens("global_selection") == 256
     analysis = cpu.response_schema("analysis", 2)["properties"]["items"]
     assert analysis["minItems"] == analysis["maxItems"] == 2
     fields = analysis["items"]["properties"]

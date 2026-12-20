@@ -63,6 +63,10 @@ def output_tokens(stage):
         return 1024
     if stage == "analysis":
         return 1536
+    if stage == "global_selection":
+        return 256
+    if stage == "global_coverage":
+        return 768
     if stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single",
                  "headline_audit", "translation_audit", "anniversary_audit", "anniversary_reconsider"}:
         return 768
@@ -189,9 +193,15 @@ def response_schema(stage, count):
                                                "source_url", "date_evidence")})
         return obj({"wikipedia_indices": array({"type": "integer", "minimum": 0, "maximum": 23}, 3),
                     "ai_suggestions": array(proposal, 3)})
+    if stage == "global_selection" and 10 < count <= 20:
+        index = {"type": "integer", "minimum": 0, "maximum": count - 1}
+        return obj({"selected": {"type": "array", "items": index, "minItems": 10, "maxItems": 10}})
     if not 1 <= count <= 120:
         return None
-    if stage == "triage":
+    if stage == "global_coverage":
+        fields = {"matches": {"type": "array", "items": {"type": "integer", "minimum": 0},
+                              "maxItems": 3}}
+    elif stage == "triage":
         fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": text}
     elif stage == "analysis":
         from historical_relevance import SCORE_KEYS
