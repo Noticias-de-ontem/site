@@ -62,7 +62,7 @@ def output_tokens(stage):
     if stage == "triage":
         return 1024
     if stage == "analysis":
-        return 1536
+        return 1024
     if stage == "global_selection":
         return 256
     if stage == "suggestions":
@@ -213,12 +213,16 @@ def response_schema(stage, count, coverage_count=None):
         fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": text}
     elif stage == "analysis":
         from historical_relevance import SCORE_KEYS
-        relevance = obj({**{key: score for key in SCORE_KEYS}, "justification": bounded_text(360)})
-        fields = {"eligible": boolean, "reason": bounded_text(360),
+        relevance = obj({**{key: score for key in SCORE_KEYS}, "justification": bounded_text(240)})
+        fields = {"eligible": {"type": "boolean", "enum": [True]}, "reason": bounded_text(220),
                   "category": {"type": "string", "enum": ["EDUCAÇÃO", "ECONOMIA", "POLÍTICA", "SAÚDE",
                                 "JUSTIÇA", "SOCIEDADE", "CULTURA", "DESPORTO", "CIÊNCIA", "TECNOLOGIA", "MUNDIAL"]},
                   "audience_scope": {"type": "string", "enum": ["portugal", "international"]},
-                  "audience_interest_score": score, "fact": bounded_text(400), "risk": bounded_text(240), "relevance": relevance}
+                  "audience_interest_score": score, "fact": bounded_text(260), "risk": bounded_text(120), "relevance": relevance}
+        index = {"type": "integer", "minimum": 0, "maximum": count - 1}
+        row = {"anyOf": [obj({"idx": index, "eligible": {"type": "boolean", "enum": [False]}, "reason": bounded_text(220)}),
+                         obj({"idx": index, **fields})]}
+        return obj({"items": {"type": "array", "minItems": count, "maxItems": count, "items": row}})
     elif stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
         fields = {"verdict": enum("accept", "reject", "uncertain"),
                   "source_match": boolean, "current_relevance": boolean,
@@ -273,6 +277,9 @@ def ask(prompt, stage=None):
             if not coverage_count:
                 raise CPUUnavailable("missing coverage evidence")
         schema = response_schema(stage, count, coverage_count)
+        if stage == "analysis":
+            prompt = ("Keep the reason, fact, risk and historical justification concise. "
+                      "For an ineligible item return only idx, eligible=false and reason.\n" + prompt)
         if stage in {"draft", "draft_repair"}:
             prompt = ("For this response return only title, overlay_description, summary, caption, "
                       "image_theme and rejected for each idx. Keep the factual copy concise. "

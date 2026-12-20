@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import time
 from collections import Counter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -14,6 +15,7 @@ from editorial_runtime import CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS
 # Preserve the identity of validated rows when only provider routing or quotas
 # change. The snapshot is used exclusively to retain existing cache paths.
 _CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
+CPU_RECORD_TIMEOUT_COOLDOWN = 3600
 
 
 def production_cache_allowed(row):
@@ -330,7 +332,7 @@ def unique_rows(payload, expected, valid):
 
 
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
-              allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False):
+              allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False, timed_out_indices=None):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     runtime_enabled = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
                        or os.getenv("EDITORIAL_PRODUCTION") == "1")
@@ -370,6 +372,21 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         except (OSError, ValueError, TypeError):
             continue
     missing = [i for i in range(len(records)) if i not in results]
+    skipped, cooling = set(), {}
+    def defer_cpu_timeout(seconds):
+        if runtime_enabled:
+            from editorial_runtime import get_runtime
+            get_runtime(date).state["deferred_provider_failure"] = {
+                "kind": "record_timeout", "retry_seconds": max(1, seconds), "stage": stage}
+
+    if stage == "analysis" and allow_unresolved:
+        for i in missing:
+            try:
+                until = float(paths[i].with_suffix(".timeout").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if until > time.time():
+                cooling[i] = until
     if runtime_enabled:
         from editorial_runtime import get_runtime
         get_runtime(date).cache_counts(stage, len(results), len(missing))
@@ -384,7 +401,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         provider_failed = False
         # Invalid/omitted items are never scored as weak. Retry in compact
         # groups, then separately for unresolved audit or writing decisions.
-        if cpu_split:
+        if cooling:
+            step = 1
+        elif cpu_split:
             from editorial_cpu import max_items
             step = 1 if cpu_single else max_items(stage)
         elif not attempt:
@@ -411,10 +430,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     prior = {model.split(":", 1)[0] for model in prior_models}
                     optional_context = stage in {"suggestions_context", "conditional_audit",
                                                  "anniversary_audit", "anniversary_reconsider"}
+                    request_options = {"retry_transient": len(ids) == 1 and (not optional_context or stage in {
+                        "anniversary_audit", "anniversary_reconsider"})}
+                    if ids[0] in cooling:
+                        request_options.update(exclude_providers=("cpu",), max_attempts=1, retry_transient=False)
                     raw = get_runtime(date).request(stage, prompt, pool, avoid_providers=prior,
-                                                    avoid_models=prior_models,
-                                                    retry_transient=len(ids) == 1 and (not optional_context or stage in {
-                                                        "anniversary_audit", "anniversary_reconsider"}))
+                                                    avoid_models=prior_models, **request_options)
                 elif secondary:
                     try:
                         raw = _gemini_chat_json(prompt, timeout=150)
@@ -431,6 +452,27 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             except (NvidiaModelError, NvidiaQuotaExceeded, RuntimeError) as exc:
                 from editorial_runtime import ProviderFailure, provider_failure_in_chain
                 cause = provider_failure_in_chain(exc)
+                if ids[0] in cooling and isinstance(cause, ProviderFailure):
+                    skipped.update(ids)
+                    defer_cpu_timeout(cooling[ids[0]] - time.time())
+                    if timed_out_indices is not None:
+                        timed_out_indices.extend(ids)
+                    continue
+                if (stage == "analysis" and allow_unresolved and len(ids) == 1
+                        and isinstance(cause, ProviderFailure) and cause.kind == "record_timeout"):
+                    # The CPU server was stopped. Keep this source eligible for
+                    # a later run while evaluating the remaining sources now.
+                    skipped.update(ids)
+                    defer_cpu_timeout(CPU_RECORD_TIMEOUT_COOLDOWN)
+                    try:
+                        paths[ids[0]].with_suffix(".timeout").write_text(
+                            str(time.time() + CPU_RECORD_TIMEOUT_COOLDOWN), encoding="utf-8")
+                    except OSError:
+                        pass
+                    if timed_out_indices is not None:
+                        timed_out_indices.extend(ids)
+                    print(f"[{stage}] Tempo excedido neste registo. A continuar os restantes.")
+                    continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
                     cpu_split = retry_split = True
                     print(f"[{stage}] A dividir o lote para a alternativa CPU.")
@@ -449,7 +491,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     continue
                 if (defer_provider_failure and isinstance(cause, ProviderFailure)
                         and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota", "no_available_provider",
-                                           "budget_exhausted", "model_unavailable"}):
+                                           "budget_exhausted", "model_unavailable", "record_timeout"}):
                     print(f"[{stage}] Fornecedor indisponível, a preservar decisões já validadas.")
                     if runtime_enabled:
                         from editorial_runtime import get_runtime
@@ -479,14 +521,20 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             for local, row in accepted.items():
                 idx = ids[local]
                 results[idx] = dict(row, idx=idx)
+                if idx in cooling:
+                    try:
+                        paths[idx].with_suffix(".timeout").unlink(missing_ok=True)
+                    except OSError:
+                        pass
                 with NamedTemporaryFile(mode="w", dir=root, delete=False, encoding="utf-8") as tmp:
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
-        missing = [i for i in missing if i not in results]
+        missing = [i for i in missing if i not in results and i not in skipped]
         if provider_failed:
             break
         if len(missing) > 10 and attempt == 1 and not retry_split:
             break
+    missing = [i for i in range(len(records)) if i not in results]
     if missing and not allow_unresolved:
         error = RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")
         if last_provider_failure is not None:

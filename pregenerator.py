@@ -1638,14 +1638,15 @@ Only explicitly human-confirmed selections are evidence of editorial preference.
             and isinstance(r.get("relevance"), dict) and normalize_relevance(r["relevance"]) is not None
         )
 
-    unresolved_indices = []
+    unresolved_indices, timed_out_indices = [], []
     rows = decisions(
         nvidia_pool, "analysis", date, lang, prompt, inputs, valid,
         batch_size("PREGENERATOR_ANALYSIS_BATCH_SIZE", EDITORIAL_CONFIG["analysis_batch"], 6, 16),
         allow_unresolved=True, unresolved_indices=unresolved_indices, defer_provider_failure=True,
+        timed_out_indices=timed_out_indices,
     )
     if unresolved_sources is not None:
-        unresolved_sources.extend(batch[i] for i in unresolved_indices)
+        unresolved_sources.extend(batch[i] for i in unresolved_indices if i not in timed_out_indices)
     candidates = []
     for row in rows:
         if not row["eligible"]:

@@ -108,6 +108,26 @@ def test_suggestions_use_free_cpu_and_anniversary_audit_can_wait_for_it(tmp_path
     assert clock[0] == 220
 
 
+def test_cpu_record_timeout_does_not_block_the_next_source(tmp_path, monkeypatch):
+    import editorial_cpu as cpu
+    monkeypatch.setattr(cpu, "enabled", lambda: True)
+    monkeypatch.setattr(cpu, "seconds_remaining", lambda: None)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [])
+    runner = runtime.EditorialRuntime("2026-12-20", root=tmp_path)
+    calls = []
+    def transport(provider, model, prompt, pool):
+        calls.append(prompt)
+        if "slow" in prompt:
+            raise runtime.ProviderFailure("record_timeout")
+        return '{"items":[]}'
+    with pytest.raises(runtime.ProviderFailure, match="record_timeout"):
+        runner.request("analysis", 'slow\n[{"idx":0}]', Pool(), transport)
+    assert runner.request("analysis", 'fast\n[{"idx":0}]', Pool(), transport) == '{"items":[]}'
+    with pytest.raises(runtime.ProviderFailure):
+        runner.request("analysis", 'excluded\n[{"idx":0}]', Pool(), transport, exclude_providers=("cpu",))
+    assert len(calls) == 2
+
+
 def test_production_always_uses_free_runtime_even_without_explicit_flag(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")

@@ -52,12 +52,14 @@ def test_cpu_schema_matches_editorial_validators():
     assert cpu.output_tokens("global_selection") == 256
     analysis = cpu.response_schema("analysis", 2)["properties"]["items"]
     assert analysis["minItems"] == analysis["maxItems"] == 2
-    fields = analysis["items"]["properties"]
+    rejected, accepted = analysis["items"]["anyOf"]
+    assert rejected["properties"]["eligible"]["enum"] == [False]
+    fields = accepted["properties"]
     assert fields["idx"]["maximum"] == 1
     assert fields["eligible"]["type"] == "boolean"
     assert fields["audience_interest_score"]["maximum"] == 100
     assert "justification" in fields["relevance"]["properties"]
-    assert fields["fact"]["maxLength"] == 400
+    assert fields["fact"]["maxLength"] == 260
     audit = cpu.response_schema("audit_single", 1)["properties"]["items"]["items"]
     assert audit["properties"]["verdict"]["enum"] == ["accept", "reject", "uncertain"]
     assert audit["properties"]["source_match"]["type"] == "boolean"
@@ -82,7 +84,7 @@ def test_cpu_timeout_stops_server_and_is_recoverable():
             patch("requests.post", side_effect=requests.Timeout):
         with pytest.raises(ProviderFailure) as failure:
             EditorialRuntime._send("cpu", cpu.MODEL, "prompt", None, stage="audit")
-    assert failure.value.kind == "temporary"
+    assert failure.value.kind == "record_timeout"
     stop.assert_called_once()
 
 
@@ -94,7 +96,7 @@ def test_cpu_prompt_batch_limits():
     assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 2
     assert cpu.max_items("audit_single") == 1
     assert cpu.output_tokens("triage") == 1024
-    assert cpu.output_tokens("analysis") == 1536
+    assert cpu.output_tokens("analysis") == 1024
     assert cpu.output_tokens("audit") == 768
     assert cpu.output_tokens("draft_article") == 3072
 

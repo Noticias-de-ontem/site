@@ -303,7 +303,7 @@ class EditorialRuntime:
         return ProviderFailure("budget_exhausted")
 
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True,
-                only_provider=None, extra_input_tokens=0, max_attempts=None):
+                only_provider=None, exclude_providers=(), extra_input_tokens=0, max_attempts=None):
         role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
@@ -344,7 +344,7 @@ class EditorialRuntime:
         # outage. Preserve the most useful recovery reason across providers.
         priority = {"no_available_provider": 0, "budget_exhausted": 1, "model_unavailable": 2,
                     "daily_quota": 3, "credentials": 4, "invalid_request": 4,
-                    "temporary": 5, "rate_limit": 5, "invalid_json": 5}
+                    "temporary": 5, "rate_limit": 5, "invalid_json": 5, "record_timeout": 6}
         max_wait = 150 if cpu_enabled() and stage in {"anniversary_audit", "anniversary_reconsider"} else 60
         attempts = CONFIG["attempts"] if max_attempts is None else max(1, min(CONFIG["attempts"], int(max_attempts)))
         for attempt in range(attempts):
@@ -352,6 +352,8 @@ class EditorialRuntime:
             failures = []
             for entry in models:
                 provider, model = entry.split(":", 1)
+                if provider in exclude_providers:
+                    continue
                 if provider == "cloudflare" and not cloudflare_enabled():
                     continue
                 if provider == "gemini" and not os.getenv("GEMINI_API_KEY"):
@@ -500,7 +502,7 @@ class EditorialRuntime:
                     last = ProviderFailure("temporary")
                 except (ValueError, KeyError, TypeError):
                     last = ProviderFailure("invalid_json")
-                delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600,
+                delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600, "record_timeout": 0,
                          "budget_exhausted": 86400, "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
                 if last.kind == "daily_quota" and provider == "gemini":
                     delay = gemini_daily_reset_seconds(self.clock())
@@ -540,7 +542,7 @@ class EditorialRuntime:
             last = max(failures, key=lambda failure: (priority.get(failure.kind, 0), -failure.retry_at),
                        default=ProviderFailure("no_available_provider"))
             short_rate_limit = last.kind == "rate_limit" and last.retry_at <= 60
-            if ((not retry_transient and not short_rate_limit)
+            if (last.kind == "record_timeout" or (not retry_transient and not short_rate_limit)
                     or attempt + 1 >= attempts or not retry_times):
                 break
             wait = max(0, min(retry_times) - self.clock())
@@ -559,7 +561,7 @@ class EditorialRuntime:
                 return ask(prompt, stage=stage)
             except CPUUnavailable as exc:
                 if str(exc) == "timeout":
-                    raise ProviderFailure("temporary", 120) from exc
+                    raise ProviderFailure("record_timeout") from exc
                 raise ProviderFailure("model_unavailable", 300) from exc
         timeout = CONFIG["timeout_seconds"]
         messages = [{"role": "user", "content": prompt}]

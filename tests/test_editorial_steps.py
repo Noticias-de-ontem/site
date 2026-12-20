@@ -29,6 +29,44 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_cpu_analysis_timeout_defers_only_that_source(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.state = {"events": []}
+                self.calls = []
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                row = json.loads(prompt.splitlines()[-1])[0]
+                self.calls.append(row["name"])
+                if row["name"] == "slow" and "cpu" not in kwargs.get("exclude_providers", ()):
+                    raise ProviderFailure("record_timeout")
+                self.state["events"].append({"model": "gemini:test" if kwargs.get("exclude_providers") else "cpu:test"})
+                return '{"items":[{"idx":0,"score":4}]}'
+
+        runner, unresolved, timed_out = Runtime(), [], []
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "analysis", date(2026, 12, 20), "pt", "test",
+                             [{"name": name} for name in ("slow", "fast", "other")],
+                             lambda row: row.get("score") == 4, 1, allow_unresolved=True,
+                             unresolved_indices=unresolved, timed_out_indices=timed_out,
+                             defer_provider_failure=True)
+            recovered = decisions(StubPool(), "analysis", date(2026, 12, 20), "pt", "test",
+                                  [{"name": name} for name in ("slow", "fast", "other")],
+                                  lambda row: row.get("score") == 4, 1, allow_unresolved=True,
+                                  defer_provider_failure=True)
+        self.assertEqual(runner.calls, ["slow", "fast", "other", "slow"])
+        self.assertEqual([row["idx"] for row in rows], [1, 2])
+        self.assertEqual([row["idx"] for row in recovered], [0, 1, 2])
+        self.assertEqual(unresolved, [0])
+        self.assertEqual(timed_out, [0])
+
     def test_cpu_audit_batches_and_falls_back_to_single_rows(self):
         from editorial_runtime import ProviderFailure
 

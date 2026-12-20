@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 RETRY_EXIT_CODE = 75
 RECOVERABLE_ERRORS = {"temporary", "rate_limit", "daily_quota", "budget_exhausted", "invalid_json",
-                      "model_unavailable", "deadline", "insufficient_verified_candidates"}
+                      "model_unavailable", "record_timeout", "deadline", "insufficient_verified_candidates"}
 
 
 class Deadline(BaseException):
@@ -54,7 +54,7 @@ def retry_after(state, runtime, now):
     from editorial_cpu import enabled as cpu_enabled
     # A transient failure of the hosted fallback can recover before either
     # remote provider's daily quota resets.
-    if (state.get("error") in {"temporary", "rate_limit", "invalid_json"} and cpu_enabled()
+    if (state.get("error") in {"temporary", "rate_limit", "invalid_json", "record_timeout"} and cpu_enabled()
             and runtime.shared.get("cpu_requests", 0) < CONFIG["max_cpu_requests_per_day"]):
         delay = max(300, min(3600, float(state.get("retry_seconds", 0) or 0)))
         return now + timedelta(seconds=delay)
@@ -95,7 +95,7 @@ def retry_after(state, runtime, now):
         delay = float(state.get("retry_seconds", 0) or 0) or gemini_daily_reset_seconds(now.timestamp())
         return now + timedelta(seconds=max(300, min(26 * 3600, delay + 300)))
     provider_delay = float(state.get("retry_seconds", 0) or 0)
-    minimum = 300 if state.get("error") in {"rate_limit", "temporary", "invalid_json"} else 3600
+    minimum = 300 if state.get("error") in {"rate_limit", "temporary", "invalid_json", "record_timeout"} else 3600
     delay = max(minimum, min(26 * 3600, provider_delay))
     return now + timedelta(seconds=delay)
 

@@ -40,6 +40,7 @@ RETRY_EXIT_CODE = 75
 # recoverable; this list only tells the wrapper whether another wave is safe.
 RECOVERABLE_ERRORS = {
     "temporary",
+    "record_timeout",
     "rate_limit",
     "daily_quota",
     "budget_exhausted",
@@ -903,7 +904,7 @@ def run_attempt(
         # recovery to retry rather than rescan the entire archive indefinitely.
         deferred = _runtime_json(root, day).get("deferred_provider_failure") or {}
         provider_block = (isinstance(deferred, dict) and deferred.get("kind") == error
-                          and error in {"temporary", "rate_limit", "invalid_json", "model_unavailable"})
+                          and error in {"temporary", "rate_limit", "invalid_json", "model_unavailable", "record_timeout"})
         if provider_block:
             decisions_after = _decision_cache_fingerprint(root, day)
             stalled_provider_waves = (stalled_provider_waves + 1
