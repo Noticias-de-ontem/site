@@ -21,9 +21,11 @@ import os
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
@@ -578,6 +580,7 @@ def invoke_generator(
     timeout_seconds: Optional[float] = None,
     root: Path = ROOT,
     popen_factory: Callable[..., Any] = subprocess.Popen,
+    discovery_dir: Optional[str] = None,
 ) -> WaveResult:
     """Invoke the existing one-wave generator in a clean child process."""
 
@@ -590,7 +593,10 @@ def invoke_generator(
     ]
     if regenerate_pending:
         command.append("--regenerate-pending")
-    process = popen_factory(command, cwd=str(root))
+    kwargs = {}
+    if discovery_dir:
+        kwargs["env"] = dict(os.environ, EDITORIAL_DISCOVERY_DIR=discovery_dir)
+    process = popen_factory(command, cwd=str(root), **kwargs)
     try:
         output = process.communicate(timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
@@ -878,6 +884,7 @@ def run_attempt(
                 # A deferred archive response can become available later.
                 error = "temporary"
                 after_state["error"] = error
+                after_state["archive_retry"] = True
                 after_state["retry_after"] = archive_retry.isoformat()
             else:
                 _write_attention(
@@ -980,7 +987,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--date", required=True, type=date.fromisoformat)
     parser.add_argument("--regenerate-pending", action="store_true")
     args = parser.parse_args(argv)
-    return run_attempt(args.date, regenerate_pending=args.regenerate_pending)
+    # One private snapshot per attempt, never restored by Actions on a later run.
+    with tempfile.TemporaryDirectory(prefix="editorial-discovery-") as directory:
+        return run_attempt(args.date, regenerate_pending=args.regenerate_pending,
+                           wave_runner=partial(invoke_generator, discovery_dir=directory))
 
 
 if __name__ == "__main__":

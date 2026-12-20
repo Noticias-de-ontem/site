@@ -367,10 +367,6 @@ jobs:
             gemini_photo_cache.json
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Build review page
-        if: always() && steps.generate.outputs.ready == 'true'
-        run: python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"
-
       - name: Save review queue
         if: always() && steps.date.outputs.value != ''
         run: |
@@ -446,6 +442,10 @@ jobs:
               else
                 python scripts/audit_editorial_day.py --date "${{ steps.date.outputs.value }}" --posts pending_posts.json --strict > /dev/null
               fi
+            fi
+            # Render the merged queue even on a recoverable suspension, so the
+            # page cannot offer old drafts or overwrite newer approvals.
+            if [ -n "${{ steps.generate.outputs.ready }}" ]; then
               python -u scripts/rebuild_review.py --focus-month "${{ steps.date.outputs.value }}"
               git add -- review_pt.html
             fi

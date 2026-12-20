@@ -252,6 +252,7 @@ def test_archive_outage_is_retried_after_its_replay_cooldown(tmp_path):
     state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
     assert state["status"] == "recovery_pending"
     assert state["error"] == "temporary"
+    assert state["archive_retry"] is True
     assert state["retry_after"] == retry.isoformat()
 
 

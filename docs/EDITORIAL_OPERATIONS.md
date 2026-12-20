@@ -125,6 +125,10 @@ documentadas. Uma edição só é gravada quando contém três sugestões distin
 As efemérides internacionais com pontuações intermédias podem receber uma
 segunda avaliação explícita de relevância excecional antes de serem incluídas.
 
+## Agendamento na main
+
+Os horários são UTC. A seleção diária começa às 00:10. As verificações de recuperação ocorrem às 01:15, 07:15, 08:10, 13:15 e 19:15. O contexto é atualizado às 05:10 e às 11:10. A fila do GitHub pode atrasar estes horários. A recuperação chama o mesmo processo de geração e respeita a exclusão mútua por branch. O Worker de teste ficou sem agendamentos ativos após a integração.
+
 ## Agendamento opcional da branch teste
 
 O GitHub só executa eventos `schedule` na branch predefinida. Para manter a
@@ -250,12 +254,18 @@ as capturas. A data editorial vem da página recuperada e exige evidência próp
 O processo progressivo continua pelos prefixos ainda por processar. Uma captura
 inventariada ainda não equivale a uma notícia lida ou avaliada.
 
-A classificação local começa com os pesos 25/20/15/15/10/10/5. A triagem distribui
-aproximadamente 65% pelos melhores sinais, 20% pela cobertura de fontes, décadas
-e temas e 15% pela exploração. O histórico de triagem ajuda a recuperar artigos
-anteriormente pouco valorizados. Os grupos de 120, 36 e 16 são orçamentos iniciais
-de triagem, análise e revisão. O processo pede mais grupos quando necessário.
-As métricas por edição ficam no relatório da execução diária.
+Cada título distinto elegível da pesquisa passa pela triagem após a confirmação
+da data original. Cada lote de até 24 fornece até seis candidatas à lista
+conjunta de até 100 finalistas iniciais. A reserva conserva as restantes com
+as suas pontuações. A análise e a revisão começam com orçamentos de 36 e 16
+notícias e podem avançar para novos grupos. A comparação global precede a
+redação individual. As métricas por edição ficam no relatório da execução diária.
+
+Durante a mesma tentativa, as falhas de fornecedor permitem retomar a pesquisa
+já concluída a partir de uma cópia temporária integral. As verificações de título
+e data voltam a correr. Se faltarem notícias, o arquivo estiver indisponível ou
+a cópia estiver danificada, a pesquisa volta a consultar as fontes. As execuções
+seguintes consultam novamente os índices e aproveitam as decisões válidas em cache.
 
 A originalidade considera publicações reais recentes. A aprendizagem de preferências
 usa apenas escolhas humanas confirmadas desde 23 de outubro de 2026 e rejeições

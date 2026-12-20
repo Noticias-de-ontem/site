@@ -248,7 +248,7 @@ def needs_day_quality_refresh(posts):
 def hidden_pending_review_ids(posts):
     """Hide incomplete or outdated Portuguese drafts until they are regenerated."""
     from collections import defaultdict
-    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
+    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION, is_calendar_edition
 
     days = defaultdict(list)
     for post in posts:
@@ -257,7 +257,8 @@ def hidden_pending_review_ids(posts):
             days[post["date"]].append(post)
     return {post.get("id") for day in days.values()
             if (needs_day_quality_refresh(day) or any(
-                post.get("status", "pending") == "pending"
-                and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION for post in day))
+                str(post.get("status", "pending")).lower() == "pending"
+                and (post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
+                     or post.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION) for post in day))
             for post in day if post.get("id")
             and str(post.get("status", "pending")).lower() == "pending"}

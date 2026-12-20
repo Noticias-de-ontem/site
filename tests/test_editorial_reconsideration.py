@@ -105,6 +105,17 @@ class ReconsiderationTests(unittest.TestCase):
         self.assertEqual(hidden_pending_review_ids([draft, published]), {draft["id"]})
         self.assertEqual(select([draft, published], {}, day), day)
 
+    def test_only_current_selection_is_visible_but_decisions_are_always_kept(self):
+        draft = dict(id="pt_2026-12-21_1", date="2026-12-21", status="pending", lang="pt",
+                     editorial_pipeline_version=p.EDITORIAL_PIPELINE_VERSION)
+        other = dict(draft, id="pt_2026-12-21_2", editorial_selection_version=p.EDITORIAL_SELECTION_VERSION)
+        with patch("editorial_copy_rules.needs_day_quality_refresh", return_value=False):
+            self.assertEqual(hidden_pending_review_ids([draft, other]), {draft["id"], other["id"]})
+            for status in ("approved", "published", "skip"):
+                self.assertEqual(hidden_pending_review_ids([dict(draft, status=status), other]), set())
+            draft["editorial_selection_version"] = p.EDITORIAL_SELECTION_VERSION
+            self.assertEqual(hidden_pending_review_ids([draft, other]), set())
+
     def test_strong_second_score_cannot_promote_a_weak_first_score(self):
         day = date(2026, 12, 17)
         item = dict(title="Medida pública", _source_headline="Medida pública",

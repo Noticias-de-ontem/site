@@ -2584,6 +2584,47 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
 def _edition_batches(current_date, lang, mode):
     mode = normalize_source_mode(mode)
+    directory = os.getenv("EDITORIAL_DISCOVERY_DIR")
+    if not directory or lang != "pt" or mode != "arquivo-first":
+        yield from _discover_edition_batches(current_date, lang, mode)
+        return
+
+    # This file lives only for the parent attempt. Keep the entire discovery
+    # in order, before any scoring, exclusions for occupied slots or shortlists.
+    # The normal title, date and duplicate checks still run on every wave.
+    import gzip
+    import zlib
+    path = Path(directory) / f"{current_date.isoformat()}.json.gz"
+    if os.getenv("EDITORIAL_REUSE_DISCOVERY") == "1" and path.is_file():
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as handle:
+                cached = json.load(handle)
+            if (isinstance(cached, dict) and cached.get("edition") == current_date.isoformat()
+                    and isinstance(cached.get("rows"), list) and cached["rows"]
+                    and all(isinstance(item, dict) for item in cached["rows"])):
+                print(f"[Arquivo.pt] A retomar a triagem de {len(cached['rows'])} registos da mesma execução.")
+                yield cached["rows"]
+                return
+        except (OSError, EOFError, ValueError, zlib.error):
+            print("[Arquivo.pt] Cópia temporária ilegível. A repetir a pesquisa.")
+
+    path.unlink(missing_ok=True)
+    rows = []
+    for batch in _discover_edition_batches(current_date, lang, mode):
+        rows.extend(batch)
+        yield batch
+    # An interrupted iterator never publishes a partial discovery.
+    if rows:
+        tmp = path.with_suffix(".tmp")
+        try:
+            with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
+                json.dump({"edition": current_date.isoformat(), "rows": rows}, handle, ensure_ascii=False)
+            tmp.replace(path)
+        except (OSError, TypeError, ValueError) as exc:
+            print(f"[Arquivo.pt] Pesquisa sem cópia temporária ({type(exc).__name__}).")
+
+
+def _discover_edition_batches(current_date, lang, mode):
     local = []
     if mode != "arquivo-only":
         local = tag_source_origin(get_historical_news_for_date(current_date, lang), "local")
@@ -4597,6 +4638,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
             sibling.pop("approval_source", None)
             sibling["status"] = "pending"
             sibling["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
+            sibling["editorial_selection_version"] = EDITORIAL_SELECTION_VERSION
             sibling["review_action"] = ""
             sibling["last_regenerated_at"] = datetime.now().isoformat()
             sibling["regeneration_count"] = int(sibling.get("regeneration_count", 0) or 0) + 1
@@ -6425,7 +6467,8 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             for slot in (1, 2)
             if (f"{lang}_{date_str}_{slot}" in existing_ids
                 and str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "pending")).lower() == "pending"
-                and existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION)
+                and (existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
+                     or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION))
         }
         if slot1_exists and slot2_exists and not stale_pending_ids:
             print(f"[{lang}] Ambos os slots ja existem. A saltar.")

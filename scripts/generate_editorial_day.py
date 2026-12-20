@@ -33,6 +33,14 @@ def write_json(path, value):
     tmp.replace(path)
 
 
+def can_reuse_discovery(previous, day):
+    """A provider retry can reuse discovery. A source shortage needs a new scan."""
+    return (previous.get("status") == "recovery_pending"
+            and previous.get("date") == str(day)
+            and previous.get("error") in RECOVERABLE_ERRORS - {"deadline", "insufficient_verified_candidates"}
+            and not previous.get("archive_retry"))
+
+
 def invalidate_pending(targets):
     """Regenerate pending slots while preserving approved and published posts."""
     for post in targets:
@@ -114,6 +122,7 @@ def main():
     state_path = ROOT / "editorial_runs" / (day.isoformat() + ".json")
     original = json.loads(queue.read_text(encoding="utf-8"))
     previous = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+    os.environ["EDITORIAL_REUSE_DISCOVERY"] = "1" if can_reuse_discovery(previous, day) else "0"
     regenerate_pending = args.regenerate_pending or previous.get("regenerate_pending") is True
     if previous:
         requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt" and is_calendar_edition(p)
