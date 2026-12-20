@@ -1,25 +1,10 @@
 {
   "date": "2026-12-20",
   "version": 1,
-  "status": "recovery_pending",
-  "stage": "global_selection",
+  "status": "in_progress",
+  "stage": "discovery",
   "started_on": "2026-12-19",
-  "started_at": "2026-12-20T15:50:42+00:00",
+  "started_at": "2026-12-20T15:59:29+00:00",
   "regenerate_pending": true,
-  "regeneration_requested_at": "2026-12-19T19:06:05+00:00",
-  "attempt": 1,
-  "error": "invalid_json",
-  "retry_after": "2026-12-20T15:58:05.691179+00:00",
-  "requests": 259,
-  "cpu_requests": 235,
-  "multi_wave": {
-    "wave": 12,
-    "waves_total": 36,
-    "progress_fingerprint": "9a1a32f977f38f8be4794aa171561bdbc54facf1718318ae5f572851613cc58d",
-    "progress": false,
-    "cpu_event_count": 304,
-    "last_error": "invalid_json",
-    "stop_reason": "maximum waves reached before the edition became ready"
-  },
-  "reason": "maximum waves reached before the edition became ready"
+  "regeneration_requested_at": "2026-12-19T19:06:05+00:00"
 }
