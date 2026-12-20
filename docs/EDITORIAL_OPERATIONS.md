@@ -254,12 +254,13 @@ as capturas. A data editorial vem da página recuperada e exige evidência próp
 O processo progressivo continua pelos prefixos ainda por processar. Uma captura
 inventariada ainda não equivale a uma notícia lida ou avaliada.
 
-Cada título distinto elegível da pesquisa passa pela triagem após a confirmação
-da data original. Cada lote de até 24 fornece até seis candidatas à lista
-conjunta de até 100 finalistas iniciais. A reserva conserva as restantes com
-as suas pontuações. A análise e a revisão começam com orçamentos de 36 e 16
-notícias e podem avançar para novos grupos. A comparação global precede a
-redação individual. As métricas por edição ficam no relatório da execução diária.
+O modelo E5 representa cada título distinto com data original confirmada no
+GitHub. A ordenação local compara lotes de 120 e propõe até quatro candidatas
+de cada lote. A IA aprofunda os títulos propostos em grupos de até 24. Os
+restantes mantêm-se na reserva e são avaliados progressivamente quando faltam
+opções válidas. A análise e a revisão começam com orçamentos de 36 e 16 notícias
+e podem avançar para novos grupos. A comparação global precede a redação
+individual. As métricas por edição ficam no relatório da execução diária.
 
 Durante a mesma tentativa, as falhas de fornecedor permitem retomar a pesquisa
 já concluída a partir de uma cópia temporária integral. As verificações de título

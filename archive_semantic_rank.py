@@ -192,7 +192,7 @@ def _load_remote_vectors(root: Path, candidates: list[dict], wanted: set[str]) -
     return vectors
 
 
-def _encode_missing(root: Path, candidates: list[dict], missing: list[str], query_text: str):
+def _encode_missing(root: Path, candidates: list[dict], missing: list[str], query_text: str, *, headlines_only=False):
     """Encode only candidates with no persisted vector, in small CPU batches."""
     if not missing:
         return {}, None
@@ -212,9 +212,10 @@ def _encode_missing(root: Path, candidates: list[dict], missing: list[str], quer
         print(f"[Semântica] Modelo indisponível ({type(exc).__name__}); triage sem este sinal.")
         return {}, None
 
+    missing_keys = set(missing)
     by_key = {key: item for key, item in zip(
         (_candidate_key(item) for item in candidates), candidates
-    ) if key in missing}
+    ) if key in missing_keys}
     vectors = {}
     batch_size = max(1, min(16, int(os.getenv("ARQUIVO_SEMANTIC_BATCH_SIZE", "8"))))
     for start in range(0, len(missing), batch_size):
@@ -229,7 +230,7 @@ def _encode_missing(root: Path, candidates: list[dict], missing: list[str], quer
                 item.get("global_context") or item.get("ai_summary") or
                 item.get("summary") or item.get("snippet") or ""
             )
-            texts.append(f"passage: {title}. {context[:2400]}".strip())
+            texts.append(f"passage: {title}." if headlines_only else f"passage: {title}. {context[:2400]}".strip())
         try:
             encoded = _encode(tokenizer, session, texts)
         except Exception as exc:
@@ -242,7 +243,8 @@ def _encode_missing(root: Path, candidates: list[dict], missing: list[str], quer
     return vectors, query
 
 
-def annotate_candidates(candidates: Iterable[dict], profile: str, target_date: date) -> list[dict]:
+def annotate_candidates(candidates: Iterable[dict], profile: str, target_date: date, *,
+                        compute_missing=None, headlines_only=False) -> list[dict]:
     """Attach ``_semantic_similarity`` to candidates without dropping any.
 
     The returned scalar is an ephemeral hint for this edition.  No vector or
@@ -257,16 +259,21 @@ def annotate_candidates(candidates: Iterable[dict], profile: str, target_date: d
     if not keys:
         return items
     root = Path(os.getenv("ARQUIVO_CDXJ_DIR", "arquivo_cdxj"))
-    vectors = _load_local_vectors(root, keys)
+    # Headline-only ranking must use the same representation for every title.
+    # Persisted archive vectors can include the article's full context.
+    vectors = {} if headlines_only else _load_local_vectors(root, keys)
     missing = {key for key in keys if key not in vectors}
-    vectors.update(_load_remote_vectors(root, items, missing))
+    if not headlines_only:
+        vectors.update(_load_remote_vectors(root, items, missing))
     missing = [key for key in keys if key not in vectors]
     query_text = f"{profile}\nEdição de referência: {target_date.isoformat()}"
     # Missing vectors do not make a story ineligible. Score all such stories
     # with the local editorial signals and let progressive enrichment fill the
     # index. On-demand encoding is an explicit option for an index run.
-    compute_missing = os.getenv("ARQUIVO_SEMANTIC_COMPUTE_MISSING", "0").lower() in {"1", "true", "yes"}
-    computed, query = _encode_missing(root, items, missing if compute_missing else [], query_text)
+    if compute_missing is None:
+        compute_missing = os.getenv("ARQUIVO_SEMANTIC_COMPUTE_MISSING", "0").lower() in {"1", "true", "yes"}
+    computed, query = _encode_missing(root, items, missing if compute_missing else [], query_text,
+                                      headlines_only=headlines_only)
     vectors.update(computed)
     if not vectors:
         return items

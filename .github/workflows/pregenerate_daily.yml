@@ -199,7 +199,7 @@ jobs:
           path: arquivo_cdxj/models/multilingual-e5-small
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
-      - name: Prepare pinned E5 model for optional triage hint
+      - name: Prepare pinned E5 model for headline ranking
         if: steps.date.outputs.value != ''
         continue-on-error: true
         run: python archive_semantic_index.py --root arquivo_cdxj --download-model --skip-embeddings
@@ -282,6 +282,8 @@ jobs:
           # are cached; remaining records stay eligible in later runs.
           ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
           ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "600"
+          ARQUIVO_SEMANTIC_THREADS: "2"
+          ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
         run: |
           # Reuse the public capture shards in the existing Hugging Face cache.
           export ARQUIVO_CAPTURE_HF_CACHE="${HF_HOME:-$HOME/.cache/huggingface}/hub"

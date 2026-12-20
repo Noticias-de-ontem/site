@@ -148,22 +148,25 @@ def _local_editorial_scores(item, document_frequency, population, weights=None):
     return {"version": LOCAL_EDITORIAL_VERSION, "score": round(total, 2), "criteria": scores}
 
 
-def _prepare_local_candidates(dated, profile, date):
+def _prepare_local_candidates(dated, profile, date, *, semantic_all=False):
     from archive_semantic_rank import annotate_candidates
     from editorial_preferences import load_model, preference_hint
 
     balanced = [dict(item) for item in dated]
     try:
-        balanced = annotate_candidates(balanced, profile, date)
+        balanced = (annotate_candidates(balanced, profile, date, compute_missing=True, headlines_only=True)
+                    if semantic_all else annotate_candidates(balanced, profile, date))
     except Exception as exc:
         print(f"[Semântica] Sinal indisponível ({type(exc).__name__}); a continuar com sinais locais.")
     frequency = Counter(word for item in balanced for word in set(_words(item.get("title", ""))))
     model = load_model()
     for item in balanced:
+        scoring_item = (dict(item, ai_summary="", global_context="", summary="", snippet="")
+                        if semantic_all else item)
         item["_local_editorial_rank"] = _local_editorial_scores(
-            item, frequency, len(balanced), model.get("criterion_weights")
+            scoring_item, frequency, len(balanced), model.get("criterion_weights")
         )
-        hint = preference_hint(item, model)
+        hint = preference_hint(scoring_item, model)
         if hint is not None:
             rank = item["_local_editorial_rank"]
             rank["preference_hint"] = round(hint, 4)
@@ -239,6 +242,68 @@ def _select_triage_group(candidates, limit, edition_key, previous_scores=None):
     selected_ids = {id(item) for item in selected}
     deferred = [item for item in candidates if id(item) not in selected_ids]
     return selected, deferred
+
+
+def plan_headline_lots(candidates, profile, date):
+    """Rank every headline locally, keeping each lot's other rows recoverable."""
+    candidates = list(candidates)
+    lot_size = 120
+    if len(candidates) <= lot_size:
+        return candidates, [], False
+
+    from editorial_preferences import load_model
+    # The cache is tied to the complete input, profile, preferences and ranking
+    # version. Reuse it across provider retries in the same edition.
+    fingerprint = _digest([1, LOCAL_EDITORIAL_VERSION, date.isoformat(), profile, load_model(), candidates])
+    path = Path("temp_pregen/editorial_batches") / date.isoformat() / "headline_ranking" / (fingerprint + ".json")
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(saved, list) or len(saved) != len(candidates):
+            raise ValueError("incomplete ranking")
+        prepared = [dict(item, **extra) for item, extra in zip(candidates, saved)]
+    except (OSError, ValueError, TypeError):
+        prepared = _prepare_local_candidates(candidates, profile, date, semantic_all=True)
+        if os.getenv("EDITORIAL_PRODUCTION") == "1" and any("_semantic_similarity" not in item for item in prepared):
+            from editorial_runtime import ProviderFailure
+            raise ProviderFailure("model_unavailable", 900)
+        # A missing encoder can recover later. Do not persist a lexical-only
+        # result as if semantic analysis had succeeded.
+        if all("_semantic_similarity" in item for item in prepared):
+            fields = ("_local_editorial_rank", "_semantic_similarity", "semantic_vector_b64",
+                      "semantic_vector_model", "semantic_vector_dim", "semantic_vector_encoding")
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+                    json.dump([{key: item[key] for key in fields if key in item} for item in prepared],
+                              handle, ensure_ascii=False)
+                    temporary = handle.name
+                os.replace(temporary, path)
+            except OSError as exc:
+                print(f"[Semântica] Cache da edição indisponível ({type(exc).__name__}).")
+
+    def rank(item):
+        return (-float((item.get("_local_editorial_rank") or {}).get("score", 0)),
+                str(item.get("canonical_url") or item.get("url") or ""), str(item.get("source_published_at") or ""))
+
+    winners, reserve = [], []
+    for start in range(0, len(prepared), lot_size):
+        lot = sorted(prepared[start:start + lot_size], key=rank)
+        chosen = lot[:3]
+        # Give each lot a second source/category/decade when one is available.
+        buckets = {_coverage_key(item) for item in chosen}
+        fourth = next((item for item in lot[3:] if _coverage_key(item) not in buckets),
+                      lot[3] if len(lot) > 3 else None)
+        if fourth is not None:
+            chosen.append(fourth)
+        chosen_ids = {id(item) for item in chosen}
+        for item in chosen:
+            item["_triage_lane"] = "strong" if item is not fourth else "coverage"
+        winners.extend(chosen)
+        reserve.extend(item for item in lot if id(item) not in chosen_ids)
+    winners.sort(key=rank)
+    reserve.sort(key=rank)
+    print(f"[Semântica] {len(prepared)} títulos, {len(winners)} finalistas dos lotes e {len(reserve)} em reserva.")
+    return winners, reserve, True
 
 
 def batch_size(setting, default, lo, hi):
