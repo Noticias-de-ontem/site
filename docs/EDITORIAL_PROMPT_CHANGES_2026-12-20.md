@@ -6,11 +6,11 @@ Comparação com prompts-escolha-noticias-pt-para-editar.md. O Markdown é uma c
 
 O perfil português ativo está em perfil_editorial_pt.txt. A comparação literal das linhas está no apêndice. As regras acrescentadas ao rascunho reforçam a distinção entre o interesse histórico e o interesse atual, a avaliação de acontecimentos concluídos, o estatuto de antigos titulares e instituições extintas, a exigência de uma consequência concreta para atos rotineiros e a diversidade perante temas recorrentes. A identidade, a ortografia e a integridade dos títulos são verificadas em todos os campos.
 
-A data relevante para selecionar notícias do arquivo é a publicação original. A data do acontecimento pode ser diferente. Corrigimos também a frase inglesa que confundia estas datas. O perfil inglês ainda não tem todas as formulações do português.
+A data relevante para selecionar notícias do arquivo é a publicação original. A data do acontecimento pode ser diferente. O perfil inglês foi traduzido integralmente a partir do português, incluindo esta distinção e as restantes regras.
 
 ## Secção 2 — Seleção inicial
 
-O rascunho pede uma lista direta de índices selecionados. O código agora confirma a data original antes de enviar os títulos. Um registo sem título utilizável ou identificado apenas pelo URL não chega à triagem.
+O rascunho pede uma lista direta de índices selecionados. O código agora confirma a data original antes de enviar os títulos. Um registo sem título utilizável ou identificado apenas pelo URL não chega à triagem. Uma captura que só tem URL continua disponível para recuperação da página, sem pontuação editorial até haver título ou contexto confirmado.
 
 Em editorial_steps.py, a triagem recebe o título, a data e os sinais de origem, sem o resumo nesta primeira passagem. Devolve uma pontuação de 1 a 5 e uma razão breve para cada título. Para um título ambíguo, a nova instrução diz para manter o registo disponível para análise aprofundada e atribuir uma pontuação intermédia. Os títulos são avaliados em lotes e os melhores de cada lote entram na comparação global. Os restantes ficam em reserva.
 
@@ -39,7 +39,7 @@ Mantém-se a combinação de sugestões da IA com fontes externas, incluindo a W
 
 ## Secções 5 a 8
 
-A secção 5, sobre sugestões condicionais, não foi reestruturada nesta alteração. As secções 6 a 8 continuam responsáveis pela pontuação, redes, redação detalhada e tradução. A revisão individual reforça a correspondência entre os campos. Os textos e regras destas etapas mantêm-se nos módulos executáveis. O rascunho não é carregado diretamente pelo programa.
+A secção 5, sobre sugestões condicionais, não foi reestruturada nesta alteração. As secções 6 a 8 continuam responsáveis pela pontuação, redes, redação detalhada e tradução. A revisão individual reforça a correspondência entre os campos. Os textos e regras destas etapas mantêm-se nos módulos executáveis. As sugestões condicionais continuam a usar o perfil próprio, que ficou fora desta alteração. O rascunho não é carregado diretamente pelo programa.
 
 ## Comparação literal do perfil português
 
