@@ -44,7 +44,7 @@ def _normalise_url(value: Any) -> str:
     if not parsed.scheme or not parsed.netloc:
         return raw.casefold().rstrip("/")
     return urlunsplit((parsed.scheme.casefold(), parsed.netloc.casefold(),
-                       parsed.path.rstrip("/"), parsed.query, "")).casefold()
+                       parsed.path.rstrip("/"), parsed.query, ""))
 
 
 def _explicit_identity(record: Mapping[str, Any]) -> str:
@@ -54,7 +54,10 @@ def _explicit_identity(record: Mapping[str, Any]) -> str:
             continue
         if "url" in field:
             value = _normalise_url(value)
-        return f"{field}:{str(value).strip().casefold()}"
+        else:
+            value = str(value).strip().casefold()
+        published = str(record.get("source_published_at") or record.get("year") or "")[:10]
+        return f"{field}:{value}|{published}"
     return ""
 
 
@@ -163,6 +166,7 @@ def rank_verified_candidates(
     batch_size: int = 24,
     per_batch: int = 6,
     limit: int = 100,
+    propagate_errors: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return ``(shortlist, reserve)`` for already date-verified records.
 
@@ -186,16 +190,16 @@ def rank_verified_candidates(
 
     original_rows = [dict(row) for row in candidates if isinstance(row, Mapping)]
     unique_inputs = _unique_originals(original_rows)
-    original_by_key = {key: row for key, row in unique_inputs}
     evaluated_best: dict[str, tuple[int, dict[str, Any]]] = {}
-    lot_winners: list[tuple[int, dict[str, Any]]] = []
-    sequence = 0
+    winner_keys: set[str] = set()
 
     for start in range(0, len(original_rows), batch_size):
         batch = original_rows[start:start + batch_size]
         try:
             responses = _rows(evaluate_batch(batch))
         except Exception:
+            if propagate_errors:
+                raise
             responses = []
         batch_scored: dict[str, tuple[int, dict[str, Any]]] = {}
         for response in responses:
@@ -221,15 +225,14 @@ def rank_verified_candidates(
             if previous is None or _sort_key(merged, original_index) < _sort_key(previous[1], previous[0]):
                 batch_scored[key] = (original_index, merged)
         winners = _pick_batch(list(batch_scored.values()), per_batch)
-        for position, row in winners:
+        winner_keys.update(_identity(row) for _, row in winners)
+        for position, row in batch_scored.values():
             key = _identity(row)
             previous = evaluated_best.get(key)
             if previous is None or _sort_key(row, position) < _sort_key(previous[1], previous[0]):
                 evaluated_best[key] = (position, row)
-            lot_winners.append((sequence, row))
-            sequence += 1
 
-    ranked = sorted(evaluated_best.values(), key=lambda pair: _sort_key(pair[1], pair[0]))
+    ranked = sorted((evaluated_best[key] for key in winner_keys), key=lambda pair: _sort_key(pair[1], pair[0]))
     shortlist = [dict(row) for _, row in ranked[:limit]]
     selected_keys = {_identity(row) for row in shortlist}
     reserve: list[dict[str, Any]] = []
@@ -242,5 +245,3 @@ def rank_verified_candidates(
 
 
 __all__ = ["rank_verified_candidates"]
-
-

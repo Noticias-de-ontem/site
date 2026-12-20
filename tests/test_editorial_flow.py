@@ -489,7 +489,7 @@ class EditorialFlowTests(unittest.TestCase):
         def choose(items, *_):
             return {1: items[:5], 2: items[5:10]}
         with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
-             patch.object(p, "batch_size", return_value=12), \
+             patch.dict(p.os.environ, {"PREGENERATOR_REVIEW_BATCH_SIZE": "12", "PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE": "24"}), \
              patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*args,**kw: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], [])) as triage, \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*args: batch) as analysis, \
              patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*args: batch), \
@@ -501,7 +501,7 @@ class EditorialFlowTests(unittest.TestCase):
                                                 discovery_batches=discovery())
         self.assertEqual(len(result), 10)
         self.assertTrue(consumed_reserve)
-        self.assertEqual(len({x["url"] for c in triage.call_args_list for x in c.args[0]}), 25)
+        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [24, 1])
         self.assertEqual(sum(len(c.args[0]) for c in analysis.call_args_list), 25)
         self.assertIn("Manchete 24", [item["title"] for item in result])
 

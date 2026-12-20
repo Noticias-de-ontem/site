@@ -2276,8 +2276,7 @@ def _choose_global_editorial_candidates(options, current_date, lang):
     """Compare independently verified stories in bounded editorial rounds."""
     if len(options) <= 10:
         return list(options)
-    from editorial_runtime import get_runtime
-    import hashlib
+    from editorial_runtime import get_runtime, ProviderFailure
 
     def choose(group):
         if len(group) <= 10:
@@ -2309,7 +2308,8 @@ Return JSON only with a selected array of exactly ten distinct integer idx value
         if not valid(indices):
             for attempt in range(2):
                 raw = (get_runtime(current_date).request("global_selection", prompt, nvidia_pool)
-                       if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" else nvidia_pool.chat_json(prompt, timeout=180))
+                       if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" or os.getenv("EDITORIAL_PRODUCTION") == "1"
+                       else nvidia_pool.chat_json(prompt, timeout=180))
                 try:
                     indices = json.loads(raw).get("selected")
                 except (ValueError, AttributeError, TypeError):
@@ -2317,7 +2317,7 @@ Return JSON only with a selected array of exactly ten distinct integer idx value
                 if valid(indices):
                     break
             if not valid(indices):
-                raise RuntimeError("A seleção editorial global devolveu índices inválidos.")
+                raise ProviderFailure("invalid_json")
             try:
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 cache.write_text(json.dumps(indices), encoding="utf-8")
@@ -2371,7 +2371,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             print(f"[Seleção] Métricas indisponíveis ({type(exc).__name__}).")
     report(False)  # Clear any prior completion before discovery can fail.
     from editorial_shortlist import rank_verified_candidates
-    from itertools import chain
+    from editorial_runtime import ProviderFailure
     history_titles = [item.get("title", "") for item in history
                       if item.get("date") and current_date - timedelta(days=30) <= item["date"] < current_date]
     fresh = []
@@ -2391,34 +2391,31 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             if canonical_article_url(url) not in occupied_urls:
                 fresh.append(source)
 
-    failures = []
     def evaluate_batch(batch):
-        try:
-            scored, deferred = _triage_all_dated_candidates(
-                batch, lang, current_date, history_titles=history_titles)
-            if deferred:
-                failures.append(RuntimeError("Lote editorial incompleto."))
-            return [dict(row, idx=batch.index(next(x for x in batch if
-                         (x.get("canonical_url") or x.get("url") or x.get("source_url")) ==
-                         (row.get("canonical_url") or row.get("url") or row.get("source_url")))))
-                    for row in scored]
-        except Exception as exc:
-            failures.append(exc)
-            return []
+        # The triage output contains the original source fields, sorted by score.
+        # Let the shortlist match by dated source identity, never URL alone.
+        scored, deferred = _triage_all_dated_candidates(
+            batch, lang, current_date, history_titles=history_titles)
+        if deferred or len(scored) != len(batch):
+            raise ProviderFailure("invalid_json")
+        count_lanes(scored)
+        return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
+    group_size = min(24, batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120))
     queue, deferred_candidates = rank_verified_candidates(
-        fresh, evaluate_batch, batch_size=24, per_batch=6, limit=100)
-    if failures:
-        raise failures[0]
-    count_lanes(queue)
-    discovery = iter(())
+        fresh, evaluate_batch, batch_size=group_size, per_batch=6, limit=100,
+        propagate_errors=True)
+    if (len(queue) + len(deferred_candidates) != len(fresh)
+            or any(not item.get("_triage_reason") for item in deferred_candidates)):
+        raise ProviderFailure("invalid_json")
+    deferred_candidates.sort(key=lambda item: -item["_triage_score"])
     report(False)
     print(f"[Seleção] {len(fresh)} fontes verificadas, {len(queue)} finalistas e {len(deferred_candidates)} em reserva.")
 
     # Rank across the whole edition, then spend detailed calls only where
     # needed. Any later wave can contribute the highest-ranked article.
     queue.sort(key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
-    print(f"[Triagem] {len(queue)} decisões para {len(seen_titles)} fontes distintas.")
+    print(f"[Triagem] {sum(lane_counts.values())} decisões para {len(seen_titles)} fontes distintas.")
     start = 0
     exhausted = False
     initial_analysis_budget = batch_size("PREGENERATOR_DEEP_ANALYSIS_BUDGET", 36, 12, 1200)
@@ -2518,28 +2515,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             if not batch:
                 if start < len(queue):
                     continue
-                if not exhausted and deferred_candidates:
-                    deferred, deferred_candidates = deferred_candidates[:24], deferred_candidates[24:]
-                    triaged, remaining = _triage_all_dated_candidates(
-                        deferred, lang, current_date,
-                        history_titles=[item.get("title", "") for item in history
-                                        if item.get("date") and item["date"] < current_date
-                                        and item["date"] >= current_date - timedelta(days=30)],
-                        already_prepared=True,
-                    )
-                    deferred_candidates = remaining
-                    queue.extend(triaged)
-                    count_lanes(triaged)
-                    queue[start:] = sorted(queue[start:], key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
+                if deferred_candidates:
+                    # All these articles already have a valid triage decision.
+                    # Consume only this slice and retain every later batch.
+                    queue.extend(deferred_candidates[:24])
+                    del deferred_candidates[:24]
                     continue
-                if not exhausted:
-                    new_pages = next(discovery, None)
-                    if new_pages is None:
-                        exhausted = True
-                    else:
-                        enqueue(new_pages)
-                        queue[start:] = sorted(queue[start:], key=lambda item: (-item.get("_triage_score", 0), str(item.get("canonical_url") or item.get("url") or "")))
-                        continue
+                exhausted = True
                 if exhausted and low_triage_reserve:
                     queue.extend(sorted(low_triage_reserve, key=lambda a: -a.get("_triage_score", 0)))
                     low_triage_reserve.clear()

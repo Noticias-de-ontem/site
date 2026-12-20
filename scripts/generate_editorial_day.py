@@ -169,11 +169,20 @@ def main():
                 outdated_selection = any(p.get("status", "pending") == "pending"
                                          and p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
                                          for p in targets)
-                if regenerate_pending or outdated_selection or needs_day_quality_refresh(targets):
+                refreshing = regenerate_pending or outdated_selection or needs_day_quality_refresh(targets)
+                if refreshing:
                     invalidate_pending(targets)
-                generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")
+                generated = generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")
+                # A failed refresh deliberately leaves the previous queue intact.
+                # Auditing its two stale slots would turn a temporary shortage
+                # or a provider failure into a hard failure of the new edition.
+                retained_old_queue = (refreshing and isinstance(generated, tuple) and not generated[0]
+                                      and any(p.get("status", "pending") == "pending" for p in targets))
                 report = audit_day(posts, day, project_root=ROOT)
                 state["audit"] = report
+                if retained_old_queue:
+                    report["complete"] = False
+                    report["retained_previous_queue"] = True
                 if not report["complete"]:
                     events = runtime.state.get("events", [])[event_start:]
                     last_result = events[-1].get("result", "") if events else ""
@@ -181,7 +190,7 @@ def main():
                     # Discovery has already exhausted its available sources
                     # or time budget. Preserve progress for the next run.
                     state["status"] = "recovery_pending"
-                    quality_failed = report.get("entries") == 2 and bool(report.get("issues"))
+                    quality_failed = not retained_old_queue and report.get("entries") == 2 and bool(report.get("issues"))
                     state["error"] = ("quality_audit_failed" if quality_failed else
                                       deferred.get("kind") or (last_result if last_result and last_result != "ok"
                                                                else "insufficient_verified_candidates"))

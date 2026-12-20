@@ -215,3 +215,18 @@ def test_ready_legacy_state_gets_a_fresh_audit(tmp_path, monkeypatch):
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("unexpected regeneration")))
     assert generate_editorial_day.main() == 0
     assert json.loads(path.read_text(encoding="utf-8"))["audit"] == {"complete": True, "entries": 2}
+
+
+def test_unreplaced_legacy_slots_do_not_turn_a_shortage_into_bad_copy(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    queue = [{"id": f"pt_2026-12-15_{slot}", "date": "2026-12-15", "lang": "pt",
+              "status": "pending", "slot": slot, "options": []} for slot in (1, 2)]
+    path = tmp_path / "pending_posts.json"
+    path.write_text(json.dumps(queue), encoding="utf-8")
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", lambda *a, **k: (False, "2026-12"))
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
+    state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
+    assert state["error"] == "insufficient_verified_candidates"
+    assert state["audit"]["retained_previous_queue"]
+    assert not state["audit"]["complete"]
+    assert json.loads(path.read_text(encoding="utf-8")) == queue
