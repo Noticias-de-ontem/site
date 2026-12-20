@@ -60,19 +60,20 @@ class ReconsiderationTests(unittest.TestCase):
         def review(batch, *args, reconsider=False):
             if reconsider:
                 return [dict(item, editorial_tier="lower_relevance") for item in batch]
-            return batch[:8]
+            return [item for item in batch if int(item["title"].split()[-1]) < 8]
 
         def choose(items, *_):
             return {1: items[:5], 2: items[5:10]}
 
         with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
              patch.object(p, "_source_publication_date_matches", return_value="2020-12-17"), \
-             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a,**kw: (batch, [])), \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a,**kw: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], [])), \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
              patch.object(p, "_red_team_editorial_review", side_effect=review) as audits, \
              patch.object(p, "_editorial_finish_reserve_due", return_value=True), \
              patch.object(p, "_distinct_reports", side_effect=lambda batch: batch), \
              patch.object(p, "_same_reported_event", return_value=False), \
+             patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda batch, *a: batch[:10]), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
              patch.object(p, "_draft_selected", side_effect=lambda batch,*a: batch):
             result = p.rank_all_stories_for_day(articles, "pt", current_date=day)

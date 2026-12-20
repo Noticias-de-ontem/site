@@ -2148,7 +2148,7 @@ def _triage_all_dated_candidates(dated_items, lang, current_date, history_titles
         nvidia_pool, unique, lang, current_date, _edition_profile(current_date, lang),
         history_titles=history_titles,
         group_limit=batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120),
-        already_prepared=already_prepared,
+        already_prepared=already_prepared, headline_only=True,
     )
 
 
@@ -2334,11 +2334,10 @@ Return JSON only with a selected array of exactly ten distinct integer idx value
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None,
                              allow_partial_pool=False, *, further_batches=(), discovery_batches=(),
                              existing_options=(), suggestion_reserve=None, suggestion_results=None):
-    """Score all currently available dated candidates before external triage.
+    """Verify dates before scoring all discovered headlines in bounded lots.
 
-    Only the first stratified wave is sent to external triage. All remaining
-    verified candidates stay in a progressive reserve and are triaged if the
-    deeper editorial stages need replacements.
+    Compare lot winners across the edition. Keep other verified candidates
+    available for further analysis and replacements.
     """
     from itertools import chain
     if not current_date:
@@ -2370,6 +2369,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                                         "drafts": len(drafted), "complete": complete}, indent=2) + "\n", encoding="utf-8")
         except OSError as exc:
             print(f"[Seleção] Métricas indisponíveis ({type(exc).__name__}).")
+    report(False)  # Clear any prior completion before discovery can fail.
     from editorial_shortlist import rank_verified_candidates
     from itertools import chain
     history_titles = [item.get("title", "") for item in history
@@ -2380,7 +2380,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             day = _source_publication_date_matches(source, current_date)
             title_text = str(source.get("title") or "").strip()
             if (not day or not title_text or title_text.lower().startswith(("http://", "https://"))
-                    or not (source.get("ai_summary") or source.get("global_context") or source.get("summary"))):
+                    or source.get("title_source") == "url" or source.get("title_from_url") is True):
                 continue
             url = source.get("canonical_url") or canonical_article_url(source.get("url") or source.get("source_url"))
             title = (day, source.get("duplicate_key") or _fold_search_token(title_text))

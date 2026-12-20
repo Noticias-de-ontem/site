@@ -160,7 +160,7 @@ jobs:
         id: date
         env:
           TARGET_INPUT: ${{ inputs.target_date }}
-          RECOVERY_ONLY: ${{ inputs.recovery_only || (github.event_name == 'schedule' && github.event.schedule == '10 8 * * *') || false }}
+          RECOVERY_ONLY: ${{ inputs.recovery_only || (github.event_name == 'schedule' && (github.event.schedule == '10 8 * * *' || github.event.schedule == '15 7 * * *')) || false }}
           CONTEXT_ONLY: ${{ (github.event_name == 'schedule' && github.event.schedule == '10 5,11 * * *') || (github.event_name == 'workflow_dispatch' && inputs.refresh_context) }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
           EDITORIAL_CPU_FALLBACK: "1"

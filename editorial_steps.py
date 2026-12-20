@@ -471,8 +471,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
 
 
 def triage(pool, dated, lang, date, profile, *, history_titles=(), group_limit=LOCAL_TRIAGE_BATCH,
-           already_prepared=False):
-    """Locally rank every candidate, then externally triage one stratified wave."""
+           already_prepared=False, headline_only=False):
+    """Locally rank candidates, then externally triage the selected batch."""
     prepared = ([dict(item) for item in dated] if already_prepared else
                 _prepare_local_candidates(dated, profile, date, history_titles))
     history_path = Path("temp_pregen/editorial_batches/exploration") / f"{date:%m-%d}.json"
@@ -485,7 +485,7 @@ def triage(pool, dated, lang, date, profile, *, history_titles=(), group_limit=L
     selected, deferred = _select_triage_group(prepared, int(group_limit), date.isoformat(), prior_scores)
     records = [{
         "published": a["source_published_at"], "headline": a["title"],
-        "lead": (a.get("ai_summary") or a.get("global_context") or "")[:450],
+        **({} if headline_only else {"lead": (a.get("ai_summary") or a.get("global_context") or "")[:450]}),
         "type_hint": a.get("content_mode", ""), "source": a.get("source_profile", ""),
         "local_editorial_score": (a.get("_local_editorial_rank") or {}).get("score"),
         "selection_lane": a.get("_triage_lane", "strong"),
@@ -522,6 +522,12 @@ other archive records. The selection_lane marks stronger candidates, coverage ca
 exploration candidates. Judge each source independently and assess its actual action and reader
 interest. Reserve high scores for concrete, surprising, credible stories. A semantic hint is never
 evidence, freshness or importance. Do not write posts. Fields: idx, score, reason."""
+    if headline_only:
+        instruction += """
+Use only the supplied headline and publication metadata for this first pass.
+Do not infer missing facts. When the headline is ambiguous, keep the record
+available for deeper review and give a moderate score with a brief reason.
+The full source will be checked in the following stage."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),

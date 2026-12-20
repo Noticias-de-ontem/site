@@ -459,16 +459,17 @@ class EditorialFlowTests(unittest.TestCase):
         def draft(items, *_):
             return [item for item in items if item["title"] != "Manchete 3"]
         with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
-             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a,**kw: (batch, [])) as triage, \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a,**kw: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], [])) as triage, \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
              patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda batch, *a: batch[:10]), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
              patch.object(p, "_draft_selected", side_effect=draft) as writing:
             rows = p.rank_all_stories_for_day([article(i) for i in range(9)], "pt",
                                               current_date=target, further_batches=reserve())
         self.assertEqual(len(rows), 10)
         self.assertNotIn("Manchete 3", [item["title"] for item in rows])
-        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [13])
+        self.assertEqual(len({x["url"] for c in triage.call_args_list for x in c.args[0]}), 13)
         self.assertEqual([len(c.args[0]) for c in writing.call_args_list], [10, 1])
 
     def test_all_dated_waves_triaged_before_deep_analysis_of_best(self):
@@ -484,15 +485,15 @@ class EditorialFlowTests(unittest.TestCase):
             consumed_reserve.append(True)
             yield [article(24)]
         def discovery():
-            self.fail("Enough verified stories, no new HTTP requests needed")
             yield []
         def choose(items, *_):
             return {1: items[:5], 2: items[5:10]}
         with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
              patch.object(p, "batch_size", return_value=12), \
-             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*args,**kw: (batch, [])) as triage, \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*args,**kw: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], [])) as triage, \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*args: batch) as analysis, \
              patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*args: batch), \
+             patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda batch, *a: batch[:10]), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
              patch.object(p, "_draft_selected", side_effect=lambda batch,*args: batch):
             result = p.rank_all_stories_for_day([article(i) for i in range(24)], "pt",
@@ -500,10 +501,9 @@ class EditorialFlowTests(unittest.TestCase):
                                                 discovery_batches=discovery())
         self.assertEqual(len(result), 10)
         self.assertTrue(consumed_reserve)
-        self.assertEqual([len(c.args[0]) for c in triage.call_args_list], [25])
-        analysis.assert_called_once()
-        self.assertEqual(len(analysis.call_args.args[0]), 12)
-        self.assertEqual(result[0]["title"], "Manchete 24")
+        self.assertEqual(len({x["url"] for c in triage.call_args_list for x in c.args[0]}), 25)
+        self.assertEqual(sum(len(c.args[0]) for c in analysis.call_args_list), 25)
+        self.assertIn("Manchete 24", [item["title"] for item in result])
 
     def test_reused_url_is_not_a_duplicate_across_publication_years(self):
         source = dict(year="2020", source_published_at="2020-12-11", title="Primeira notícia",

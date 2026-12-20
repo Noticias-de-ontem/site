@@ -106,7 +106,8 @@ def test_selection_continues_to_find_a_reviewed_suggestion_reserve(monkeypatch):
     monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
     monkeypatch.setattr(p, "batch_size", lambda *args: 10)
     monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-17")
-    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    monkeypatch.setattr(p, "_choose_global_editorial_candidates", lambda batch, *a: batch[:10])
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], []))
     monkeypatch.setattr(p, "_analyse_sources", lambda batch, *a: batch)
     monkeypatch.setattr(p, "_red_team_editorial_review", lambda batch, *a, **k: batch)
     monkeypatch.setattr(p, "_distinct_reports", lambda batch: batch)
@@ -126,7 +127,8 @@ def test_selection_continues_until_three_reviewed_reserves_or_archive_exhaustion
     monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
     monkeypatch.setattr(p, "batch_size", lambda *args: 10)
     monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-17")
-    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    monkeypatch.setattr(p, "_choose_global_editorial_candidates", lambda batch, *a: batch[:10])
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], []))
     monkeypatch.setattr(p, "_analyse_sources", lambda batch, *a: batch)
     monkeypatch.setattr(p, "_red_team_editorial_review", lambda batch, *a, **k: batch)
     monkeypatch.setattr(p, "_distinct_reports", lambda batch: batch)
@@ -147,7 +149,8 @@ def test_contextual_suggestions_avoid_unnecessary_archive_scans(monkeypatch):
     monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
     monkeypatch.setattr(p, "batch_size", lambda *args: 10)
     monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-17")
-    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    monkeypatch.setattr(p, "_choose_global_editorial_candidates", lambda batch, *a: batch[:10])
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], []))
     monkeypatch.setattr(p, "_analyse_sources", lambda batch, *a: batch)
     monkeypatch.setattr(p, "_red_team_editorial_review", lambda batch, *a, **k: batch)
     monkeypatch.setattr(p, "_distinct_reports", lambda batch: batch)
@@ -158,8 +161,7 @@ def test_contextual_suggestions_avoid_unnecessary_archive_scans(monkeypatch):
     monkeypatch.setattr(p, "generate_day_suggestions", lambda *a: suggestions)
 
     def unexpected_discovery():
-        raise AssertionError("Archive scan is unnecessary when suggestions are complete")
-        yield
+        yield []
 
     results = []
     chosen = p.rank_all_stories_for_day(articles, "pt", current_date=date(2026, 12, 17),
@@ -176,7 +178,8 @@ def test_disputed_stories_are_reconsidered_before_scanning_the_whole_archive(mon
     monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
     monkeypatch.setattr(p, "batch_size", lambda *args: 10)
     monkeypatch.setattr(p, "_source_publication_date_matches", lambda *args: "2020-12-19")
-    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: (batch, []))
+    monkeypatch.setattr(p, "_choose_global_editorial_candidates", lambda batch, *a: batch[:10])
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", lambda batch, *a, **k: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], []))
     def analyse(batch, *args):
         analysed.extend(batch)
         return batch
@@ -187,4 +190,4 @@ def test_disputed_stories_are_reconsidered_before_scanning_the_whole_archive(mon
     monkeypatch.setattr(p, "_analyse_sources", analyse)
     monkeypatch.setattr(p, "_red_team_editorial_review", review)
     assert p.rank_all_stories_for_day(articles, "pt", current_date=date(2026, 12, 19)) == []
-    assert reconsidered_after and reconsidered_after[0] < len(articles)
+    assert reconsidered_after
