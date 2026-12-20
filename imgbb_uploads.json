@@ -14162,5 +14162,37 @@
         "created_at": "2026-12-20T00:07:27+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "published_post",
+        "lang": "pt",
+        "date": "2026-12-20",
+        "slot": "evening",
+        "platform": "facebook",
+        "post_id": "pt_2026-12-20_2",
+        "image_url": "https://i.ibb.co/LzGmZWyh/post-pt.jpg",
+        "delete_url": "https://ibb.co/QF5LKRVj/da3127edaf3e646025822eab41852c80",
+        "platform_post_id": "1030669413467151_122143268222824703",
+        "platform_post_url": "https://www.facebook.com/122136509126824703/posts/122143268222824703",
+        "published_at": "2026-12-20T00:09:43.201555",
+        "created_at": "2026-12-20T00:09:43+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "published_post",
+        "lang": "en",
+        "date": "2026-12-20",
+        "slot": "evening",
+        "platform": "facebook",
+        "post_id": "en_2026-12-20_2",
+        "image_url": "https://i.ibb.co/VcZWPYJ4/post-en.jpg",
+        "delete_url": "https://ibb.co/HfsDkTB8/47c1508e34ac272d963be47809bb322d",
+        "platform_post_id": "6b271d3d544619e160cf3769",
+        "platform_post_url": "https://www.facebook.com/profile.php?id=1318455601360516",
+        "published_at": "2026-12-20T00:12:18.787611",
+        "created_at": "2026-12-20T00:12:18+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
