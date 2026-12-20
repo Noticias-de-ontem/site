@@ -12989,5 +12989,34 @@
    "reason": "Mostra o Muro de Berlim com grafites icónicos, representando a queda da barreira."
   },
   "_model": "gemma-4-31b-it"
+ },
+ "sha256:4d60eebb4ab788052b481e20566407eec6fc555f0e09956f185b4cace1ec63dd": {
+  "_final": {
+   "subject": "Dois homens de fato posando para foto em ambiente formal",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.29,
+     0.31
+    ],
+    [
+     0.74,
+     0.29
+    ]
+   ],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A foto mostra diplomatas/políticos, mas não há ligação direta com licença parental ou pré-escolar."
+  },
+  "_model": "gemma-4-31b-it"
  }
 }
