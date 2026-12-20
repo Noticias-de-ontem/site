@@ -11490,5 +11490,1355 @@
    "reason": "A fotografia mostra jatos particulares no aeródromo de Cascais, diretamente relacionados com o protesto."
   },
   "_model": "gemini-3.5-flash-lite"
+ },
+ "sha256:ff043795ccd695382cd43143c259323b79492c8bc80350c51127bd95a471b852": {
+  "_final": {
+   "subject": "Vista aérea de um jardim público com caminhos geométricos",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma paisagem urbana genérica sem ligação direta ao contexto de revolta militar."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:0c041754942fa9eee75271eb3feccb9d5229c01f564e672553a8d89676ddbb9b": {
+  "_final": {
+   "subject": "Vista aérea de um jardim público com caminhos geométricos",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma paisagem urbana genérica sem ligação direta ao tema de revolta militar."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:d4958240a11568b919bb57cd9d1791eff131f3132979358c35a758aa981e4b6b": {
+  "_final": {
+   "subject": "Antigo dispositivo de rádio ou componente eletrónico decorativo com padrão geométrico",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Objeto tecnológico antigo que remete contextualmente para a era das primeiras emissões de rádio."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:1178ca008db0cd85cdf479c0fbe998663cc31edf83242871147abc059d9d8d31": {
+  "_final": {
+   "subject": "Antigo componente ou dispositivo de rádio com padrão decorativo circular",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O objeto remete para tecnologia de rádio antiga, contextualizando o tema da primeira transmissão experimental."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:9e8041df1f4d040e0a9dafa977e43b7b1aff8a166f8de971641d8d90f4941820": {
+  "_final": {
+   "subject": "Edifício da sede da RTP com camião e pessoas",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é a sede da RTP, local central para a emissão da RTP Cultura."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:ff885502c9f2dd6614b2ce36b32110df1d115f0c580d9578df54e17171cd3c54": {
+  "_final": {
+   "subject": "Folha de rosto da primeira edição de Os Lusíadas de Camões",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "É a imagem direta do objeto central da notícia: a primeira edição da obra."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:25d29c2dcbeb3e6ca3f5543f69518e0601def87caacad6acfb5eff2f3a41aa1c": {
+  "_final": {
+   "subject": "Torre de Belém em Lisboa, monumento histórico português",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.35,
+    0.45
+   ],
+   "cover_focus": [
+    0.35,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é um monumento histórico e não possui ligação direta com política ou estado de emergência."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:fd094e57e541df241d9e77a50d946fde66eb6ffc209bd18680a13c331ece00c5": {
+  "_final": {
+   "subject": "Torre de Belém em Lisboa, monumento histórico de pedra",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.35,
+    0.45
+   ],
+   "cover_focus": [
+    0.35,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é um monumento histórico e não possui ligação direta com decretos de estado de emergência."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:cf1053a842dfbe17d7dc33b550a57cc54eb8c9f3ddcb3f3db533e52f15975247": {
+  "_final": {
+   "subject": "Comboio moderno da CP parado numa estação ferroviária",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.65,
+    0.5
+   ],
+   "cover_focus": [
+    0.65,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O comboio da CP é o elemento central e diretamente ligado ao tema da notícia económica."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:3cec612347f3234cdbf4ef3d187f203db95d98fdfd03ca19f976c80bdb699466": {
+  "_final": {
+   "subject": "Comboio da CP parado numa plataforma de estação ferroviária",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.7,
+    0.5
+   ],
+   "cover_focus": [
+    0.7,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O comboio da CP é o elemento central e diretamente ligado à notícia sobre a empresa."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:6df4c19bc7b558cc86be8f8640ef758557b3039a6241d37a61d9181e948c4a34": {
+  "_final": {
+   "subject": "Retrato de jogador de futebol em plano médio",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.52,
+     0.31
+    ],
+    [
+     0.95,
+     0.45
+    ]
+   ],
+   "banner_focus": [
+    0.52,
+    0.35
+   ],
+   "cover_focus": [
+    0.52,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Retrato de um jogador de futebol, adequado para ilustrar notícias de desporto."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:221f01ecddff21f154240ee77f51fb9d485d749565156cc68177db581a609761": {
+  "_final": {
+   "subject": "Retrato de José Saramago, escritor português",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.49,
+     0.34
+    ],
+    [
+     0.81,
+     0.52
+    ]
+   ],
+   "banner_focus": [
+    0.49,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Retrato direto do escritor mencionado na notícia, ideal para ilustrar o falecimento."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:eb7f5b0a6ce871cd69679756d758ff21ed33e8b130e5a7b354bf0ff14882270e": {
+  "_final": {
+   "subject": "Mochilas penduradas num cabideiro de uma sala de aula infantil",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Contexto escolar de ambiente infantil, ilustrando indiretamente o tema de escolas e educação."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:758d1d31a57497995d699b7fafeb2b9d45b847d4988519081a465fcd0025a000": {
+  "_final": {
+   "subject": "Mural de desenho animado e mochilas em ambiente escolar",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.6,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa o ambiente escolar, contexto direto da notícia sobre o fecho de escolas."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:5bba8bdef363ffd7f6caf3b133b3fbc10906c9bca93c22114d33fad24fb3b85e": {
+  "_final": {
+   "subject": "Blocos de apartamentos residenciais em zona urbana",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Os edifícios representam o setor imobiliário e habitação, tema central da notícia sobre aumento de rendas."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:3b1d0fdd61f6c44ed6838733aa55f7c09f63c3d00ce83ba25f0a4b5c2aaa5f0e": {
+  "_final": {
+   "subject": "Fachada do Tribunal Constitucional em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa a instituição judicial central para decisões de Estado e economia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:f9db7b29d2cd3544b9242bf0af776d49cb2544c013f7e912bf6f38103079d174": {
+  "_final": {
+   "subject": "Multidão e clérigos durante celebração religiosa com grande cruz ao fundo",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem retrata uma grande celebração religiosa, condizente com um encontro do Papa."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:eca63b976d332b5c92cf6a2d12b96711ad5881612361410ee7f7325e4595b14d": {
+  "_final": {
+   "subject": "Multidão e clérigos em evento religioso com grande cruz ao fundo",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem capta a escala de um evento religioso massivo, condizente com a notícia sobre o Papa."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:2ddb5349bd241ee765ca850d7b860e83668044df39a2bb50511a287f89f40209": {
+  "_final": {
+   "subject": "Palácio de Westminster e Big Ben em Londres",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.6,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Palácio de Westminster é o símbolo central do parlamento britânico, relevante para a notícia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:444c992c586dc8b88bad35cff0c85fc209635398272f99408446d74d183a5924": {
+  "_final": {
+   "subject": "Palácio de Westminster e Big Ben em Londres",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.6,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Palácio de Westminster é a sede do Parlamento do Reino Unido, tema central da notícia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:d4603220812a3e0e55f87016b51ee89db5ea4e81875e9eda3fa0695a84d91ca8": {
+  "_final": {
+   "subject": "Dois homens de fato em ambiente formal com pintura clássica",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.288,
+     0.318
+    ],
+    [
+     0.735,
+     0.295
+    ]
+   ],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é um retrato genérico de figuras políticas sem ligação direta ao tema de licença parental."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:910515198f83f6790fff528b1c633cc38d9b5c4b00d421182932339e4a27a108": {
+  "_final": {
+   "subject": "Placa comemorativa em latim sobre a fronteira entre Espanha e Portugal",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.44
+   ],
+   "cover_focus": [
+    0.5,
+    0.44
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A placa menciona explicitamente a fronteira entre Hispânia e Lusitânia, ligando-se ao tema de fronteiras."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:bb47d16ff069e0cc44171d447c2c63a2dce74915a74d6eef401c7e93953b1ae8": {
+  "_final": {
+   "subject": "Placa comemorativa em latim sobre a fronteira entre Espanha e Portugal",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.44
+   ],
+   "cover_focus": [
+    0.5,
+    0.44
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A placa menciona a fronteira entre Hispânia e Lusitânia, ligando-se ao tema de fronteiras."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:c02bfcebe57b7bfab69cf9181bc35775aa289ae35bdce839116dcd92926be40a": {
+  "_final": {
+   "subject": "Interior do Parlamento do Irão com plenário e arquitetura característica",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o local oficial onde o acordo seria discutido e aprovado."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:0911e218fa91c68a52f9b2dcd914ed94c2e4962a2a8dc974cce93e3fa3379767": {
+  "_final": {
+   "subject": "Interior do parlamento iraniano durante uma sessão legislativa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o parlamento iraniano, local onde o acordo seria aprovado."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:24179b902af1de9b4fe1f0475784b9ee487a3605e8234cb4a0f7a5d36308a350": {
+  "_final": {
+   "subject": "Mulheres segurando cartaz de apoio à greve da FASUBRA",
+   "embedded_text": true,
+   "faces": [
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O cartaz sobre greve de servidores universitários liga-se diretamente ao tema de greve no setor público."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:9b589f6bd9cec750cf9d7e10af264c47b8e1b39a049f452b2e0ffc6002dc9f31": {
+  "_final": {
+   "subject": "Buster Keaton pendurado num relógio gigante em cena de filme clássico",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.458,
+     0.588
+    ]
+   ],
+   "banner_focus": [
+    0.35,
+    0.4
+   ],
+   "cover_focus": [
+    0.4,
+    0.6
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa o cinema clássico, tema central do Dia Mundial do Património Audiovisual."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:268b7d151e9003f91c5cd8f12987a46bd52adf2594ce1d07258c1d585c846d54": {
+  "_final": {
+   "subject": "Buster Keaton pendurado em relógio gigante em cena de filme clássico",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.458,
+     0.588
+    ]
+   ],
+   "banner_focus": [
+    0.3,
+    0.4
+   ],
+   "cover_focus": [
+    0.4,
+    0.6
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa o património audiovisual através de uma cena icónica do cinema mudo clássico."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:af9120cc4a9186441746ddc79d4a5fda71d03410a88f4177386fa40d79d3f563": {
+  "_final": {
+   "subject": "Fachada da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.4,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local onde ocorre a votação do Orçamento do Estado."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:e07db66c48fcc528008ace7ab0d1d94513caeb2ed8833b154924e3c127e43ae7": {
+  "_final": {
+   "subject": "Fachada do Palácio de São Bento, Assembleia da República de Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é a sede do Parlamento, local onde se decide o Orçamento do Estado."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:74137b70e036e190db0fcb398bef01641b4a84acc025af857ccdf5cdd2c8183f": {
+  "_final": {
+   "subject": "Edifício universitário de grandes dimensões rodeado por vegetação densa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.75,
+    0.55
+   ],
+   "cover_focus": [
+    0.75,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa visualmente a instituição universitária afetada pelo corte orçamental."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:1b3917bd7b3fd0124f49dfd62b1d32bd78c0fae2d8520ca0f2a1fc739df4324e": {
+  "_final": {
+   "subject": "Edifício universitário de grandes dimensões rodeado por vegetação densa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.75,
+    0.55
+   ],
+   "cover_focus": [
+    0.75,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa a instituição de ensino afetada pelo corte no orçamento."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:8900df71ccdb5b124c0cb593d58073eb7e40312ad5b61be847d96e3fecf30303": {
+  "_final": {
+   "subject": "Fruta fresca em exposição num mercado com cartazes de preços",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.6
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A fruta representa produtos alimentares essenciais, tema central da notícia sobre isenção de IVA."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:eaf73bf4f5d204ea9988568cbba94da2ddf52a723c34af1d7aaab2d999035b28": {
+  "_final": {
+   "subject": "Fruta fresca em exposição numa banca de mercado com preços",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.6
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de alimentos frescos ilustra diretamente o tema de cesta básica e economia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:288b244c066cd659fb8be1d038f0b61889524d8118eed7da9d9417e8cbcd1c08": {
+  "_final": {
+   "subject": "Retrato de oficial militar com bigode em uniforme de época",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.535,
+     0.365
+    ]
+   ],
+   "banner_focus": [
+    0.535,
+    0.4
+   ],
+   "cover_focus": [
+    0.535,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O retrato militar evoca o contexto de agitação militar e política da Primeira República."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:2cedd29f66b1a21b3aeab060f13297cf8ca57d4a2e552e2ec8e6d5d1de7ae07c": {
+  "_final": {
+   "subject": "Retrato de oficial militar com bigode em uniforme de época",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.53,
+     0.37
+    ]
+   ],
+   "banner_focus": [
+    0.53,
+    0.4
+   ],
+   "cover_focus": [
+    0.53,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O retrato militar evoca diretamente o tema de agitação militar e crise política da notícia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:0563e0dcdeb5151af9c15097820857bf57502cff449ee0ca6a63f6e2f3447388": {
+  "_final": {
+   "subject": "Lápis de cor num copo sobre fundo de quadro negro",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.9,
+    0.6
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O material escolar e o quadro remetem contextualmente ao ambiente de educação e professores."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:a3800031a0054f1f73e0770a39e7ce42de7943ca4020d756eedbbf0eff9a4323": {
+  "_final": {
+   "subject": "Torre de vigia de uma fortificação histórica sob céu azul",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.2,
+    0.4
+   ],
+   "cover_focus": [
+    0.2,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem de uma fortificação histórica não possui ligação temática com desigualdade salarial ou economia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:dfa74e02af8d9bdb137cb95ff5890d69e48229e50ec45509889b2a1deca759d7": {
+  "_final": {
+   "subject": "Torre de vigia de uma fortificação histórica sob céu azul",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.2,
+    0.4
+   ],
+   "cover_focus": [
+    0.2,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem de uma fortificação não possui ligação temática com desigualdade salarial ou economia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:cea6851b81226a4ef1e4d1e4026fa8ddcab7c0c519fd4c2709fa010f41cc44d7": {
+  "_final": {
+   "subject": "Edifício escolar de grandes dimensões com arquitetura clássica",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício escolar serve como representação visual contextual para uma notícia sobre o setor da educação."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:f6b657fc4cc61cd502c909ba6facc32d18132cac822847513bbcd40e92c18176": {
+  "_final": {
+   "subject": "Vista aérea da Praça de São Pedro no Vaticano",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o Vaticano, local central e diretamente relacionado ao tema da notícia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:810e8bcc1f0299f0547de8bf0a5d8d24a0e6c6309b49e91a0123246e7e78c628": {
+  "_final": {
+   "subject": "Ponte 25 de Abril sobre o Rio Tejo em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A ponte é um elemento geográfico genérico e não tem ligação direta com a Docapesca ou infraestruturas portuárias."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:00df35ca5e324631c600c49dc4e9f2adc782b9d2d07fdfcbd5e0658edcaec51a": {
+  "_final": {
+   "subject": "Ponte 25 de Abril sobre o Rio Tejo em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A ponte é um elemento infraestrutural central em Lisboa, relevante para notícias sobre obras e gestão portuária."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:dcc489d468fc8995dad254387ccf72da5599181fd68844f6a1c76962bfb95977": {
+  "_final": {
+   "subject": "Retrato de Barack Obama sorrindo com bandeiras ao fundo",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.488,
+     0.454
+    ]
+   ],
+   "banner_focus": [
+    0.488,
+    0.45
+   ],
+   "cover_focus": [
+    0.488,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Retrato direto do protagonista da notícia, ideal para ilustrar o contexto histórico."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:70e73968a49bd1e85606ff2b4cd3ce18e4330ad59ee43ccdc57033f67036aa36": {
+  "_final": {
+   "subject": "Retrato oficial de Barack Obama sorrindo com bandeiras ao fundo",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.488,
+     0.45
+    ]
+   ],
+   "banner_focus": [
+    0.488,
+    0.45
+   ],
+   "cover_focus": [
+    0.488,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Retrato direto do protagonista da notícia, ideal para contextos históricos e jornalísticos."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:7f8aa92c7e661fded9fcf32256152536af96f5e2f1534a9ad58aa102f891aab3": {
+  "_final": {
+   "subject": "Torre de vigia de uma fortificação histórica sob céu azul",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.2,
+    0.4
+   ],
+   "cover_focus": [
+    0.2,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem de uma fortificação não possui ligação temática com política ou programas de governo."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:39c02a4ac4963f1e99ae1cbd70d53cab75c6b2964bf7877c03a45e9b42a48679": {
+  "_final": {
+   "subject": "Torre de vigia de uma fortificação histórica sob céu azul",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.2,
+    0.4
+   ],
+   "cover_focus": [
+    0.2,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é de um monumento histórico e não possui ligação direta com política ou programas governamentais."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:95157de14a94de09035e19ca0f18726ae765fd9bcb63b2429b4422dcccbcf4f5": {
+  "_final": {
+   "subject": "Estátua de leão em frente ao edifício do Parlamento",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.28,
+    0.4
+   ],
+   "cover_focus": [
+    0.3,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício do Parlamento é o local onde a lei é aprovada, sendo um símbolo contextual relevante."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:68d4d208df0c870e36fa7d713733f81b9d80a61cd3b99c4fbfcc9f4c9099d43f": {
+  "_final": {
+   "subject": "Estátua de leão em frente ao edifício do Parlamento",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.28,
+    0.4
+   ],
+   "cover_focus": [
+    0.3,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício do Parlamento é o local onde a lei é aprovada, sendo um símbolo contextual relevante."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:40381125c99ee90b23220903119e3f1086a1bd432dae47a2cdc9cc026bbf5f83": {
+  "_final": {
+   "subject": "Exposição de aguarelas sobre África com cartazes informativos",
+   "embedded_text": true,
+   "faces": [
+    [
+     0.05,
+     0.85
+    ]
+   ],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A foto mostra uma exposição artística e não retrata diretamente alunos ou problemas de alimentação escolar."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:e749a20179052d5db185721d9a04bba680bcf3a55e32fe70f201b4c4b9211b76": {
+  "_final": {
+   "subject": "Escadaria e arquitetura de um edifício de cor amarela",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A arquitetura pode representar o edifício da escola mencionada na notícia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:b56ba2e1388fb22a237caeff1d1820eb9ecb1c2afcb6ba542a564a4611fd3544": {
+  "_final": {
+   "subject": "Arquitetura moderna de edifício escolar com escadarias e grades brancas",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem retrata a arquitetura de uma instituição de ensino, adequada para ilustrar o fecho da escola."
+  },
+  "_model": "gemma-4-31b-it"
+ },
+ "sha256:49175e38eb61e74ce11ed128d6fa807457052f6d281c4ec1d79bb0af497914c0": {
+  "_final": {
+   "subject": "Palácio de Belém com guardas na entrada",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Palácio de Belém é a residência oficial do Presidente da República de Portugal."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:e4efaa02db787490b055a573e7137a078f4d35393ab50f4248c5d1e9a9b3594b": {
+  "_final": {
+   "subject": "Interior de uma sala parlamentar clássica com assentos em semicírculo",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O cenário parlamentar é contextualmente perfeito para ilustrar notícias sobre acordos de governo e política."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:44fc8307f601e9035b1883e90319133e3cb27adeb636adee71e85c577d202214": {
+  "_final": {
+   "subject": "Palácio Nacional de Queluz, arquitetura histórica portuguesa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é de um palácio histórico e não possui ligação direta com acordos comerciais."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:a19f8fcceedf667450b0d647c29f44d54de7437e5eb7af7715134cd648342654": {
+  "_final": {
+   "subject": "Palácio Nacional de Queluz, arquitetura histórica portuguesa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa património e arquitetura de Portugal, contexto relevante para notícias de relações bilaterais."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:4896e1d13688fa0c7885d18f674515e1574b124353ab78e51d1778caed3cf675": {
+  "_final": {
+   "subject": "Comboio de alta velocidade da CP numa estação",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O comboio é o objeto central da notícia sobre a frota da CP."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:f29c52883aa312d1a93fac1177e429e4cef76fd090a590452fed11352bf2629d": {
+  "_final": {
+   "subject": "Vista noturna da Ponte D. Luís I no Porto",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o Porto, local onde ocorre o protesto mencionado na notícia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:10d541a97b387c0ab28ddcb650d45bf44b38d67cb7ff68959be89855e222736d": {
+  "_final": {
+   "subject": "Ativistas climáticos em protesto com faixas e cartazes em Lisboa",
+   "embedded_text": true,
+   "faces": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.6
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra ativistas em protesto com faixas, capturando o espírito da ação climática mencionada."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:3b3cc5aedf68a23ccf6921781741b7e32f570c334505fb12f66dd6dc6fb717ef": {
+  "_final": {
+   "subject": "Edifício da Faculdade de Ciências com identificação C2",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o local do crime mencionado na notícia (Faculdade de Ciências)."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:9c99ef583cb429127e1a6cf3d54022f97d9ef9b7ea5fb8cb05341cfcee896004": {
+  "_final": {
+   "subject": "Edifício de arquitetura clássica em zona urbana",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício pode representar contextualmente a escola ou o ambiente urbano do Lumiar mencionado na notícia."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:6f134800f628062dd3f99d5e797d029a04a8c5de705ba6ff0a2527e6adb7b44a": {
+  "_final": {
+   "subject": "Fachada imponente do edifício do Parlamento",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício do Parlamento é o local central onde as leis de arrendamento são discutidas."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:021e655eda8fb6c53a08c0da352af35223bd350e391ef98283eba1404ba4f9b1": {
+  "_final": {
+   "subject": "Fachada monumental do Palácio de São Bento, Assembleia da República",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o poder político, contexto direto para uma investigação sobre privatização política."
+  },
+  "_model": "gemma-4-26b-a4b-it"
+ },
+ "sha256:e1a3f1158c73090c170b9bf2e82d7d4f3a3739b59c3e0901576785f61d5d8647": {
+  "_final": {
+   "subject": "Mão segurando um tablet com tela preta ao ar livre",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.37,
+    0.51
+   ],
+   "cover_focus": [
+    0.37,
+    0.51
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O objeto tecnológico (tablet) serve como representação visual genérica para notícias sobre novos dispositivos móveis."
+  },
+  "_model": "gemma-4-26b-a4b-it"
  }
 }
