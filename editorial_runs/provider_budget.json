@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-21",
-  "requests": 492,
+  "requests": 497,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,9 +8,9 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1797875942.129855,
-      "failure_streak": 7,
-      "retry_at": 1797877800.8092759,
+      "next_at": 1797889329.454293,
+      "failure_streak": 8,
+      "retry_at": 1797891146.9745145,
       "last_kind": "temporary",
       "status": 503
     },
@@ -39,16 +39,16 @@
       "failure_streak": 5
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1797875942.129855,
-      "failure_streak": 6,
-      "retry_at": 1797877800.8092802,
+      "next_at": 1797889340.4542918,
+      "failure_streak": 7,
+      "retry_at": 1797891146.9745183,
       "last_kind": "temporary"
     },
     "cpu:qwen3.5-4b-q4_k_m@8d43d974efc48399cb58957ad49c8b26bf5a109c/llama-b13373": {
       "next_at": 1797435827.543998
     },
     "provider:cpu": {
-      "next_at": 1797877090.3483753
+      "next_at": 1797889542.938314
     },
     "cloudflare:@cf/google/gemma-4-26b-a4b-it": {
       "next_at": 1797876962.0048137
@@ -69,19 +69,19 @@
       "last_kind": "model_unavailable"
     },
     "cpu:qwen3-4b-instruct-2507-q4_k_m@0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef/llama-b13411": {
-      "next_at": 1797877090.3483753
+      "next_at": 1797889542.9383125
     }
   },
   "cloudflare_requests": 158,
   "gemini_hydrogen_requests": 0,
   "cloudflare_neurons_reserved": 9639,
-  "gemma_requests": 37,
+  "gemma_requests": 38,
   "gemma_model_requests": {
     "gemma-4-26b-a4b-it": 5,
-    "gemma-4-31b-it": 21
+    "gemma-4-31b-it": 22
   },
-  "cpu_requests": 297,
-  "gemma_pacific_requests": 26,
+  "cpu_requests": 301,
+  "gemma_pacific_requests": 27,
   "gemma_budget_day": "2026-12-21",
   "provider_requests": {
     "gemini": 0,
