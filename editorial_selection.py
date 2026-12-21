@@ -117,6 +117,37 @@ def normalize_title_key(value: Any) -> str:
     return re.sub(r"\s+", " ", folded).strip()
 
 
+def historical_source_fields(record: Mapping[str, Any] | None) -> dict[str, str]:
+    """Return the source evidence needed for cross-edition story identity.
+
+    The selected headline is deliberately kept separate from the generated
+    display title.  A provider-backed historical comparison needs the source
+    headline, URL, verified source date, and factual summary together; using
+    only a rewritten title loses the central fact that paraphrased reports
+    share.  Missing values remain empty instead of being inferred here.
+    """
+
+    if not isinstance(record, Mapping):
+        return {"source_headline": "", "source_url": "", "source_news_date": "", "summary": ""}
+    headline = (record.get("_source_headline") or record.get("source_headline")
+                or record.get("source_title")
+                or record.get("title") or record.get("headline") or "")
+    source_url = (record.get("article_url") or record.get("source_url")
+                  or record.get("canonical_url") or record.get("url") or "")
+    source_date = (record.get("source_news_date") or record.get("source_published_at")
+                   or record.get("source_date") or record.get("original_date") or "")
+    summary = (record.get("summary") or record.get("source_summary")
+               or record.get("ai_summary") or record.get("_source_context")
+               or record.get("global_context") or record.get("fact")
+               or record.get("source_excerpt") or "")
+    return {
+        "source_headline": str(headline).strip(),
+        "source_url": str(source_url).strip(),
+        "source_news_date": str(source_date).strip()[:10],
+        "summary": str(summary).strip(),
+    }
+
+
 def exact_duplicate_key(record: Mapping[str, Any] | None) -> str:
     """Return an exact-story key independent of capture/publication date.
 
@@ -348,6 +379,7 @@ __all__ = [
     "SELECTION_CRITERIA_PROMPT", "STORY_PHASES", "classify_story_phase",
     "deduplicate_exact_stories", "editorial_signals", "enrich_editorial_signals",
     "exact_duplicate_key", "fold_text", "historical_day_records",
+    "historical_source_fields",
     "is_saturated_by_three_posts", "normalize_title_key", "real_recent_publications",
     "story_tokens",
 ]
