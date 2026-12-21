@@ -193,3 +193,21 @@ def test_incomplete_comparison_is_not_cached(monkeypatch):
             [_candidate("Primeiro"), _candidate("Segundo")], date(2027, 3, 12), "pt", [_history()]
         )
 
+
+def test_source_evidence_ignores_account_boilerplate():
+    item = {
+        "title": "Município inaugura biblioteca",
+        "global_context": "Para poder guardar esta notícia deverá efectuar login.",
+        "ai_summary": "O município inaugurou uma biblioteca no centro da cidade.",
+    }
+    assert p._source_evidence_text(item) == item["ai_summary"]
+
+
+def test_source_evidence_prefers_relevant_article_text():
+    item = {
+        "title": "Município inaugura biblioteca",
+        "global_context": "Notícias e informação disponíveis na página principal.",
+        "summary": "A biblioteca municipal abriu ao público esta manhã.",
+    }
+    assert p._source_evidence_text(item) == item["summary"]
+

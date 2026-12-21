@@ -288,17 +288,36 @@ _DANGLING_HEADLINE_WORDS = {
 }
 
 
+def _source_evidence_text(item):
+    """Prefer relevant article evidence over navigation or account boilerplate."""
+    headline = str(item.get("title") or "")
+
+    def words(value):
+        folded = unicodedata.normalize("NFKD", str(value or "").casefold())
+        folded = "".join(char for char in folded if not unicodedata.combining(char))
+        return {word for word in re.findall(r"[a-z0-9]+", folded) if len(word) >= 5}
+
+    headline_words = words(headline)
+    candidates = []
+    for key in ("enriched_context", "source_excerpt", "global_context", "ai_summary", "summary", "caption", "raw_caption"):
+        value = normalize_text(item.get(key, ""))
+        if not value:
+            continue
+        opening = value[:240].casefold()
+        if re.search(r"\b(?:login|log in|sign in|inicie sess[aã]o|iniciar sess[aã]o|"
+                     r"aceitar cookies|accept cookies|ative o javascript|enable javascript)\b", opening):
+            continue
+        candidates.append(value)
+    for value in candidates:
+        if headline_words & words(value[:1200]):
+            return value
+    return candidates[0] if candidates else ""
+
+
 def build_editorial_context(item):
     headline = extract_item_headline(item)
     ai_summary = normalize_text(item.get("ai_summary", ""))
-    primary_context = compact_text(
-        item.get("enriched_context")
-        or item.get("global_context")
-        or item.get("caption")
-        or item.get("raw_caption")
-        or "",
-        limit=MAX_NVIDIA_CONTEXT_CHARS,
-    )
+    primary_context = compact_text(_source_evidence_text(item), limit=MAX_NVIDIA_CONTEXT_CHARS)
     source_profile = normalize_text(item.get("source_profile", ""))
     content_mode = normalize_text(item.get("content_mode", ""))
     archive_capture_at = normalize_text(item.get("archive_capture_at", ""))
@@ -1627,7 +1646,7 @@ Local rank and triage scores are search hints, not factual evidence or proof of 
 Apply the editorial criteria consistently without treating prior story titles as examples."""
     inputs = [dict(headline=a["title"], publication_year=int(a["source_published_at"][:4]),
                    years_before_edition=date.year - int(a["source_published_at"][:4]),
-                   excerpt=(a.get("global_context") or a.get("ai_summary") or "")[:1800],
+                   excerpt=_source_evidence_text(a)[:1800],
                    from_triage=a["_triage_reason"], initial_score=a["_triage_score"],
                    local_score=(a.get("_local_editorial_rank") or {}).get("score"),
                    selection_lane=a.get("_triage_lane", "strong"),
@@ -1701,7 +1720,7 @@ Apply the editorial criteria consistently without treating prior story titles as
                       source_news_date_verified=True, source_date_evidence=article.get("source_date_evidence", ""),
                       archive_capture_at=capture, original_article_url=original_url,
                       source_access_method=article.get("source_access_method") or ("archive" if capture else "publisher"),
-                      _source_headline=article["title"], _source_context=(article.get("global_context") or article.get("ai_summary") or ""),
+                      _source_headline=article["title"], _source_context=_source_evidence_text(article),
                       _risk=row.get("risk", ""),
                       # Keep a compact, versioned E5 vector with the selected
                       # option so weekly preference training works on cloud
