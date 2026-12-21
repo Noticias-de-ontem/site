@@ -441,7 +441,6 @@ class EditorialFlowTests(unittest.TestCase):
              patch.object(p, "_has_accidental_english_in_portuguese", return_value=False), \
              patch.object(p, "_has_internal_editorial_artifact", return_value=False), \
              patch.object(p, "_is_stale_or_non_action_story", return_value=False), \
-             patch.object(p, "_planned_campaign_spending", return_value=False), \
              patch.object(p, "_source_supports_generated_headline", return_value=(True, "")):
             result = p._draft_selected_once(options, "pt", date(2026, 12, 11))
         self.assertEqual(len(result), 1)

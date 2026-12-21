@@ -164,84 +164,6 @@ NVIDIA_HINT_KEYWORDS = [
     "liquidação", "loja", "lojas", "compras", "shopping", "mango", "zara",
     "primark", "outlet", "catalogo", "catálogo"
 ]
-def extract_macro_topic(title, summary="", category=""):
-    """
-    Identifica macro-temas para detetar repetição no mesmo dia e descrever decisões editoriais:
-    - covid: Covid-19, SARS-CoV-2, coronavirus, pandemia, confinamento, quarentena, etc.
-    - sef: Servico de Estrangeiros e Fronteiras / SEF / lei da nacionalidade / fronteiras
-    - bpp_rendeiro: Caso BPP / Joao Rendeiro
-    - bes_salgado: Caso BES / Ricardo Salgado / Espirito Santo
-    - eutanasia: Morte medicamente assistida / eutanasia
-    - guerra_ucrania: Invasao russa / guerra na Ucrania
-    - conflito_oriente: Israel, Gaza, Palestina
-    - greve_educacao: Greves e protestos de professores, docentes, estudantes e fecho de escolas
-    - orcamento_financas: Orcamento do Estado, beneficios fiscais, defice e divida
-    - eleicoes: Eleicoes legislativas, presidenciais, autarquicas ou internacionais marcantes
-    """
-    text = f"{title} {summary}".lower()
-    norm = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
-    if any(k in norm for k in ["covid", "anticovid", "coronavirus", "pandemia", "confinamento", "quarentena", "sars-cov"]):
-        return "covid"
-    if "estado de emergencia" in norm and any(k in norm for k in ["pandemia", "virus", "contagio", "restricoes", "mascaras", "sanitaria", "covid", "combate"]):
-        return "covid"
-    if any(k in norm for k in ["fecha escolas", "fecho de escolas", "suspende cantinas", "aulas presenciais"]) and any(k in norm for k in ["pandemia", "coronavirus", "covid", "confinamento", "novo coronavirus", "contagio", "2020", "2021"]):
-        return "covid"
-    if re.search(r"\bsef\b", norm) or ("fronteiras" in norm and ("estrangeiros" in norm or "aeroportos" in norm)) or "lei da nacionalidade" in norm:
-        return "sef"
-    if "rendeiro" in norm or "bpp" in norm:
-        return "bpp_rendeiro"
-    if "salgado" in norm or "espirito santo" in norm or re.search(r"\bbes\b", norm):
-        return "bes_salgado"
-    if "eutanasia" in norm or "medicamente assistida" in norm:
-        return "eutanasia"
-    if any(k in norm for k in ["ucrania", "zelensky", "zaporizhzhia", "invasao russa"]):
-        return "guerra_ucrania"
-    if any(k in norm for k in ["israel", "palestin", "gaza", "cisjordania", "netanyahu", "unrwa"]):
-        return "conflito_oriente"
-    if re.search(r"\bgreves?\b", norm):
-        return "greve"
-    if (
-        any(k in norm for k in [
-            "greve de professor", "greve dos professor", "greve nacional", "greve dos docentes",
-            "docentes do ensino", "professores realizam greve", "professores mobilizam",
-            "estudantes protestam", "fenprof", "fne", "fecho de escolas", "fecho de 311 escolas",
-        ])
-        and not any(k in norm for k in ["covid", "pandemia"])
-    ):
-        return "greve_educacao"
-    if any(k in norm for k in ["orcamento do estado", "beneficios fiscais", "beneficio fiscal", "chumbo do orcamento", "chumbado na generalidade", "chumbado na assembleia", "divida publica", "defice"]):
-        return "orcamento_financas"
-    if any(k in norm for k in ["eleicoes legislativas", "eleicao presidencial", "eleicoes presidenciais", "eleicoes autarquicas", "eleito presidente", "primeiro presidente afro-americano"]):
-        return "eleicoes"
-    return None
-
-
-WEAK_TOPIC_KEYWORDS = [
-    "segundo a ap", "durante a reunião", "reunião pública", "executivo municipal",
-    "relatório", "relatorio", "plano nacional", "secretário de estado",
-    "secretario de estado", "comunicado", "conferência de imprensa",
-    "conferencia de imprensa", "fonte oficial", "processo administrativo",
-    # Ruído efémero, cultura de nicho, cinema/música/prémios e efemérides enciclopédicas
-    "meme", "viral", "curioso", "insólito", "insolito", "bizarro",
-    "velório", "velorio", "funeral", "tiktok", "perdem pontos", "perde pontos",
-    "jornada da liga", "sondagem autárquica", "sondagem municipal", "concelhia",
-    "concelhias", "meias criativas", "sem dentes",
-    "festival", "concerto", "cinema", "filme", "série", "serie", "álbum", "album",
-    "canção", "cancao", "banda sonora", "óscar", "oscar", "globo de ouro",
-    "grammy", "guinness", "box office", "bilheteira", "teatro", "exposição",
-    "exposicao", "museu", "sonda espacial", "telescópio", "telescopio", "asteroide",
-    "fóssil", "fossil", "tratado de", "batalha de", "império romano", "cônsules",
-    "dinastia", "hóquei no gelo", "hoquei no gelo", "torneio de poker",
-    "saúde oral", "saude oral", "estátua", "estatua",
-    "esqueleto", "esqueletos", "arqueologia", "arqueológico", "arqueologico", "fóssil", "fossil",
-    "adega", "túmulo", "tumulo", "restos mortais", "turismo espacial", "telescópio webb", "sonda dawn",
-    # Rotina administrativa, burocracia menor e notas processuais recorrentes
-    "renova estado de emergencia", "renovacao do estado de emergencia",
-    "tabela taxas", "taxas de entrega", "mefedrona", "adia extincao",
-    "adia por seis meses", "evita encerramento do governo", "orcamento parcial",
-    "orcamento provisorio", "revogacao de decretos", "edificios mais eficientes",
-    "alimentacao saudavel nas escolas", "derrame de petroleo", "inspecao do sef",
-]
 NICHE_OR_PROMO_PATTERNS = [
     # Reject presentation formats or calls to consume content, not subject
     # areas. A strong event remains eligible regardless of its category.
@@ -251,16 +173,6 @@ NICHE_OR_PROMO_PATTERNS = [
     r"\b(?:comunicado|nota\s+de\s+imprensa|press\s+release)\b",
 ]
 
-WEAK_TOPIC_KEYWORDS.extend([
-    "saldos", "promocao", "promoção", "desconto", "descontos", "liquidacao",
-    "liquidação", "loja", "lojas", "compras", "shopping", "mango", "zara",
-    "primark", "outlet", "catalogo", "catálogo",
-])
-COMMERCIAL_TOPIC_KEYWORDS = [
-    "saldos", "promocao", "promoção", "desconto", "descontos", "liquidacao",
-    "liquidação", "loja", "lojas", "compras", "shopping", "mango", "zara",
-    "primark", "outlet", "catalogo", "catálogo",
-]
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
 
 _WEEKDAY_RE = re.compile(
@@ -1443,28 +1355,15 @@ def _is_stale_or_non_action_story(option, current_date=None):
     return False
 
 
-def _planned_campaign_spending(option):
-    text = normalize_text(option.get("title", "") + " " + str(option.get("summary") or "")).casefold()
-    return bool(
-        re.search(r"campanhas?|candidaturas?", text)
-        and re.search(r"presidenciais|eleiç|eleitora", text)
-        and re.search(r"\b(?:gastará|gastarão|(?:vai|vão|prevê\w*|plane\w*|conta\w*)\s+gastar|(?:gastos|despesas)\s+previst[oa]s)\b", text)
-    )
-
-
 def _history_collides(option, selected_history, current_date=None):
     if not selected_history or current_date is None:
         return False
-    toks = _story_tokens(option.get("title", ""))
-    topic = extract_macro_topic(option.get("title", ""), option.get("summary", ""), option.get("category", ""))
-    year = str(option.get("year", ""))[:4]
     for item in selected_history:
         if item.get("date") != current_date:
             continue
-        if topic and item.get("topic") == topic:
-            return True
-        ov = len(toks & item.get("tokens", set()))
-        if ov >= 3 or (year == item.get("year") and ov >= 2):
+        left = canonical_article_url(option.get("article_url") or option.get("source_url") or "")
+        right = canonical_article_url(item.get("article_url") or item.get("source_url") or "")
+        if (left and left == right) or _same_reported_event(option, item):
             return True
     return False
 
@@ -1812,7 +1711,7 @@ Apply the editorial criteria consistently without treating prior story titles as
                       semantic_vector_dim=article.get("semantic_vector_dim", 0),
                       semantic_vector_encoding=article.get("semantic_vector_encoding", ""))
         if (_eligible_for_independent_review(option) and option["source_news_date"] and is_valid_article_url(source)
-                and not _history_collides(option, history, date) and not _planned_campaign_spending(option)):
+                and not _history_collides(option, history, date)):
             candidates.append(option)
     return sorted(candidates, key=lambda a: (-a["audience_interest_score"], -a["relevance"]["weighted_score"]))
 
@@ -2118,7 +2017,7 @@ the evidence cannot support a faithful post.
             failures.append("título incompleto")
         if _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft):
             failures.append("idioma ou artefacto")
-        if _is_stale_or_non_action_story(draft, date) or _planned_campaign_spending(draft):
+        if _is_stale_or_non_action_story(draft, date):
             failures.append("ação ou contexto temporal")
         if any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
                or has_relative_time(draft[k]) for k in fields):
@@ -2198,7 +2097,7 @@ def _source_excerpt_draft(option, lang, edition):
                      caption=sentence, image_theme=title, highlight_text="", layout_preference="template_1",
                      conditional_trigger="", breaking_candidate=False)
         draft = _use_documented_office_in_headline(draft)
-        if (_is_stale_or_non_action_story(draft, edition) or _planned_campaign_spending(draft)
+        if (_is_stale_or_non_action_story(draft, edition)
                 or _has_accidental_english_in_portuguese(draft, lang)
                 or _has_internal_editorial_artifact(draft)
                 or not _source_supports_generated_headline(draft)[0]):
@@ -6322,7 +6221,6 @@ def build_selected_history(pending_posts, lang="pt"):
             except Exception:
                 continue
             source_fields = historical_source_fields(c_opt)
-            p_topic = extract_macro_topic(c_opt.get("title", ""), c_opt.get("summary", ""), c_opt.get("category", ""))
             p_toks = _story_tokens(c_opt.get("title", ""))
             status = str(p.get("status", "")).lower()
             published = status == "published"
@@ -6332,7 +6230,6 @@ def build_selected_history(pending_posts, lang="pt"):
                 "slot": int(p.get("slot", 1) or 1),
                 "year": str(c_opt.get("year", "") or source_fields["source_news_date"][:4])[:4],
                 "category": normalize_text(c_opt.get("category", ""), uppercase=True),
-                "topic": p_topic,
                 "tokens": p_toks,
                 "title": c_opt.get("title", ""),
                 # Keep the source evidence with the selected option.  The
@@ -6526,7 +6423,6 @@ def retry_pending_shadow_recommendations(pending_posts, current_date, lang="pt")
 
 def select_diverse_slot_options(options_list, current_date, all_selected_history, slots_to_create):
     """Ordena pelo interesse avaliado para a edição e diversifica os dois slots."""
-    day_selected_topics = set()
     day_selected_tokens = []
     day_selected_years = set()
     day_selected_decades = set()
@@ -6534,7 +6430,6 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
 
     def _evaluate_candidate(cand, allow_repeat_topic=False):
         c_title = cand.get("title", "")
-        c_summary = cand.get("summary", "")
         c_cat = normalize_text(cand.get("category", ""), uppercase=True)
         c_year = str(cand.get("year", ""))[:4]
         try:
@@ -6544,16 +6439,10 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         c_decade = (year_int // 10) * 10 if year_int >= 1900 else 0
         c_tier = str(cand.get("editorial_tier", "lower_relevance")).lower()
         c_toks = _story_tokens(c_title)
-        c_topic = extract_macro_topic(c_title, c_summary, c_cat)
-
-        # No próprio dia:
-        if c_topic and c_topic in day_selected_topics and not allow_repeat_topic:
-            return -50, "repeat_topic"
-        for prev_toks in day_selected_tokens:
-            if len(c_toks & prev_toks) >= 2 and not allow_repeat_topic:
-                return -50, "headline_overlap"
-
         score = 100 + int(cand.get("audience_interest_score") or 0)
+        # Shared words alone do not establish that two stories are identical.
+        if not allow_repeat_topic and any(len(c_toks & previous) >= 2 for previous in day_selected_tokens):
+            score -= 8
         if c_tier == "high":
             score += 45
         signals = cand.get("editorial_selection_signals") or {}
@@ -6587,8 +6476,6 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
         title = clean_headline_text(cand.get("title", ""))
         cand["title"] = title
         if not cand.get("_source_headline") and not _is_valid_option_title(title):
-            continue
-        if _planned_campaign_spending(cand):
             continue
         url = cand.get("article_url")
         if any(
@@ -6639,11 +6526,6 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
             repeated_topic_candidates.sort(key=slot_rank, reverse=True)
             chosen_primary = repeated_topic_candidates[0][1] if repeated_topic_candidates else None
         if chosen_primary:
-            cp_top = extract_macro_topic(
-                chosen_primary.get("title", ""),
-                chosen_primary.get("summary", ""),
-                chosen_primary.get("category", ""),
-            )
             cp_toks = _story_tokens(chosen_primary.get("title", ""))
             cp_yr = str(chosen_primary.get("year", ""))[:4]
             cp_cat = normalize_text(chosen_primary.get("category", ""), uppercase=True)
@@ -6651,8 +6533,6 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
                 cp_dec = (int(cp_yr or 0) // 10) * 10
             except ValueError:
                 cp_dec = 0
-            if cp_top:
-                day_selected_topics.add(cp_top)
             if cp_cat:
                 day_selected_categories.add(cp_cat)
             day_selected_tokens.append(cp_toks)
@@ -6664,7 +6544,6 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
                 "slot": slot,
                 "year": cp_yr,
                 "category": cp_cat,
-                "topic": cp_top,
                 "tokens": cp_toks,
                 "title": chosen_primary.get("title", ""),
             })
@@ -6687,14 +6566,7 @@ def select_diverse_slot_options(options_list, current_date, all_selected_history
                 continue
             backups.append(candidate)
             assigned_backups.add(id(candidate))
-            candidate_topic = extract_macro_topic(
-                candidate.get("title", ""),
-                candidate.get("summary", ""),
-                candidate.get("category", ""),
-            )
             candidate_tokens = _story_tokens(candidate.get("title", ""))
-            if candidate_topic:
-                day_selected_topics.add(candidate_topic)
             day_selected_tokens.append(candidate_tokens)
             if len(backups) >= 4:
                 break

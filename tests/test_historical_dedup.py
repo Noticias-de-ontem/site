@@ -159,3 +159,37 @@ def test_no_published_history_makes_no_provider_call(monkeypatch):
         [candidate], date(2027, 3, 12), "pt", [unmarked]
     ) == [candidate]
 
+
+def test_same_subject_does_not_block_distinct_same_day_reports():
+    day = date(2027, 3, 12)
+    previous = {
+        "date": day, "year": "2020", "source_news_date": "2020-03-12",
+        "title": "Município abre biblioteca", "summary": "A biblioteca abriu no centro da cidade.",
+        "source_url": "https://example.invalid/biblioteca", "topic": "municipio",
+    }
+    candidate = {
+        "year": "2020", "source_news_date": "2020-03-12",
+        "title": "Município aprova nova ponte", "summary": "A ponte vai ligar duas localidades rurais.",
+        "source_url": "https://example.invalid/ponte", "topic": "municipio",
+    }
+    assert not p._history_collides(candidate, [previous], day)
+    assert p._history_collides(dict(candidate, source_url=previous["source_url"]), [previous], day)
+
+
+def test_incomplete_comparison_is_not_cached(monkeypatch):
+    def inspect_validation(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        record = records[0]
+        row = {"comparisons": [{"candidate_idx": 0, "same_event": False,
+                                 "same_central_information": False, "matches": [],
+                                 "reason": "A informação central é distinta."}]}
+        assert valid(row)
+        assert not kwargs["record_valid"](row, record)
+        return []
+
+    monkeypatch.setattr(p, "decisions", inspect_validation)
+    from editorial_runtime import ProviderFailure
+    with pytest.raises(ProviderFailure):
+        p._filter_historical_duplicates(
+            [_candidate("Primeiro"), _candidate("Segundo")], date(2027, 3, 12), "pt", [_history()]
+        )
+
