@@ -33,6 +33,12 @@ jobs:
       EDITORIAL_RUNTIME_ENABLED: "1"
       EDITORIAL_CPU_FALLBACK: "1"
       EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+      ARQUIVO_E5_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-e5-small
+      ARQUIVO_NER_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-ner
+      ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
+      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "600"
+      ARQUIVO_SEMANTIC_THREADS: "2"
+      ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
       EDITORIAL_RUN_SECONDS: "7200"
       EDITORIAL_ATTEMPT_SECONDS: "18000"
       EDITORIAL_ATTEMPT_MAX_WAVES: "12"
@@ -55,6 +61,19 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install -r requirements-archive-storage.txt
           python -m pip install -r requirements-archive-semantic.txt
+
+      - name: Restore pinned headline encoder
+        uses: actions/cache@v6
+        with:
+          path: arquivo_cdxj/models/multilingual-e5-small
+          key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
+
+      - name: Prepare headline encoder for the isolated checkout
+        run: python archive_semantic_index.py --root arquivo_cdxj --download-model --skip-embeddings
+
+      - name: Prepare local entity recognition
+        uses: ./.github/actions/archive-entities
+        continue-on-error: true
 
       - name: Restore isolated editorial result cache
         uses: actions/cache/restore@v6
