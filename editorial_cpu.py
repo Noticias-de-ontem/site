@@ -71,7 +71,7 @@ def max_items(stage):
     if stage == "global_coverage":
         return 16
     if stage == "triage":
-        return 4
+        return 24
     if stage == "suggestions_context":
         return 3
     if stage in {"audit", "audit_reconsider", "anniversary_audit", "anniversary_reconsider"}:
@@ -85,7 +85,7 @@ def output_tokens(stage):
     if stage == "historical_dedup":
         return 2048
     if stage == "triage":
-        return 1024
+        return 192
     if stage == "shadow_comparison":
         return 1024
     if stage == "analysis":
@@ -216,6 +216,11 @@ def response_schema(stage, count, coverage_count=None):
     def bounded_text(length):
         return {"type": "string", "maxLength": length}
     from editorial_copy_rules import EDITORIAL_HEADLINE_MAX_CHARS
+    if stage == "triage" and 1 <= count <= max_items("triage"):
+        # A compact score for each source avoids spending CPU inference time
+        # generating repeated keys and explanations. Detailed review follows.
+        return obj({"scores": {"type": "array", "minItems": count, "maxItems": count,
+                               "items": {"type": "integer", "minimum": 1, "maximum": 5}}})
     if stage == "shadow_comparison" and 1 <= count <= 10:
         recommendation = obj({"slot": {"type": "integer", "minimum": 1, "maximum": 2},
                               "selected_option": {"type": "integer", "minimum": 0, "maximum": 4},
@@ -326,6 +331,11 @@ def ask(prompt, stage=None):
             if not coverage_count:
                 raise CPUUnavailable("missing coverage evidence")
         schema = response_schema(stage, count, coverage_count)
+        if stage == "triage" and schema:
+            instructions, records = prompt.rsplit("\n", 1)
+            prompt = (instructions + "\nFor this CPU pass, return only a JSON object with a scores "
+                      "array of integers from 1 to 5, in the exact input order. Include one score "
+                      "for every record. Keep uncertain headlines available with a moderate score.\n" + records)
         if stage == "analysis":
             prompt = ("Keep the reason, fact, risk and historical justification concise. "
                       "For an ineligible item return only idx, eligible=false and reason.\n" + prompt)
@@ -344,6 +354,15 @@ def ask(prompt, stage=None):
         response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
+        if stage == "triage" and schema:
+            scores = json.loads(content).get("scores")
+            if (not isinstance(scores, list) or len(scores) != count
+                    or any(type(score) is not int or not 1 <= score <= 5 for score in scores)):
+                raise CPUUnavailable("invalid triage scores")
+            return json.dumps({"items": [
+                {"idx": idx, "score": score, "reason": f"Triagem preliminar do modelo: {score}/5."}
+                for idx, score in enumerate(scores)
+            ]}, ensure_ascii=False)
         if stage in {"draft", "draft_repair"}:
             data = json.loads(content)
             for row in data["items"]:

@@ -153,6 +153,13 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Summarize provider outcomes without source text
+        if: always()
+        run: |
+          python scripts/summarize_editorial_diagnostics.py \
+            "$RUNNER_TEMP/editorial-isolated-sandbox/temp_pregen/editorial_runtime/$EDITORIAL_ISOLATED_TARGET_DATE.json" \
+            > "$RUNNER_TEMP/editorial-provider-diagnostics.json"
+
       - name: Save shared isolated quota accounting
         if: always()
         uses: actions/cache/save@v6
@@ -183,4 +190,5 @@ jobs:
           path: |
             ${{ runner.temp }}/editorial-isolated-report.json
             ${{ runner.temp }}/editorial-isolated-report.md
+            ${{ runner.temp }}/editorial-provider-diagnostics.json
           if-no-files-found: warn
