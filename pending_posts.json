@@ -43644,7 +43644,9 @@
                 "source_profile": "observador.pt",
                 "score": 65.0
             }
-        ]
+        ],
+        "publication_revalidation_status": "blocked",
+        "publication_revalidation_reason": "source date is invalid"
     },
     {
         "id": "pt_2026-12-21_2",
@@ -64272,7 +64274,9 @@
                 "local_background_path": "images/backgrounds/2026-12-21_01_2023_adepto-do-benfica-esfaqueado-durante-jogo-da-taca-da-liga-fundo.jpg",
                 "caption_en": "A 44-year-old man suffered minor injuries after being stabbed in one of the stands of Estádio da Luz, in Lisbon. The attack happened during half-time of the match between Benfica and AVS in the League Cup.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports"
             }
-        ]
+        ],
+        "publication_revalidation_status": "blocked",
+        "publication_revalidation_reason": "source date is invalid"
     },
     {
         "id": "en_2026-12-21_2",
