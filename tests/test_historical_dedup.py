@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 import pregenerator as p
 
 
@@ -105,9 +107,39 @@ def test_incomplete_provider_response_blocks_selection(monkeypatch):
         return []
 
     monkeypatch.setattr(p, "decisions", incomplete)
-    assert p._filter_historical_duplicates(
-        [_candidate()], date(2027, 3, 12), "pt", [_history()]
-    ) is None
+    from editorial_runtime import ProviderFailure
+
+    with pytest.raises(ProviderFailure, match="invalid_json"):
+        p._filter_historical_duplicates(
+            [_candidate()], date(2027, 3, 12), "pt", [_history()]
+        )
+
+
+def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatch):
+    calls = _provider(monkeypatch, lambda record: (False, False))
+    candidates = [_candidate(title=f"Finalista {i}") for i in range(25)]
+    history = [_history(title=f"Histórico {i}", year=str(1980 + i)) for i in range(50)]
+    result = p._filter_historical_duplicates(candidates, date(2027, 3, 12), "pt", history)
+    assert result == candidates
+    assert len(calls) == 1
+    records = calls[0]["records"]
+    assert len(records) == 16  # ceil(25 / 8) * ceil(50 / 16)
+    assert all(len(record["finalists"]) <= 8 for record in records)
+    assert all(len(record["published_history"]) <= 16 for record in records)
+
+
+def test_provider_timeout_is_recoverable_without_local_fallback(monkeypatch):
+    from editorial_runtime import ProviderFailure
+
+    def timeout(*args, **kwargs):
+        raise ProviderFailure("record_timeout")
+
+    monkeypatch.setattr(p, "decisions", timeout)
+    with pytest.raises(ProviderFailure) as failure:
+        p._filter_historical_duplicates(
+            [_candidate()], date(2027, 3, 12), "pt", [_history()]
+        )
+    assert failure.value.kind == "record_timeout"
 
 
 def test_no_published_history_makes_no_provider_call(monkeypatch):
@@ -119,5 +151,11 @@ def test_no_published_history_makes_no_provider_call(monkeypatch):
     unpublished = _history(published=False, status="approved")
     assert p._filter_historical_duplicates(
         [candidate], date(2027, 3, 12), "pt", [unpublished]
+    ) == [candidate]
+    unmarked = _history()
+    unmarked.pop("published")
+    unmarked.pop("status")
+    assert p._filter_historical_duplicates(
+        [candidate], date(2027, 3, 12), "pt", [unmarked]
     ) == [candidate]
 

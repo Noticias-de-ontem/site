@@ -1487,10 +1487,10 @@ def _published_history_for_semantic_dedup(history):
         status = str(item.get("status") or "").strip().casefold()
         published = item.get("published")
         if published is not True and status != "published":
-            # A bare mapping is accepted for focused callers/tests, but any
-            # explicit non-published marker is never historical coverage.
-            if published is False or status:
-                continue
+            # Only explicit publication is historical coverage.  A selected
+            # option without a persisted publication marker may be a draft or
+            # a caller's unconfirmed choice and must never block a finalist.
+            continue
         fields = historical_source_fields(item)
         if not fields["source_headline"] or not fields["summary"]:
             continue
@@ -1535,37 +1535,42 @@ def _filter_historical_duplicates(options, current_date, lang, history):
     Every historical record is compared; there is intentionally no year or
     calendar-day cutoff.  Requests are bounded by source-record chunks and
     persisted through :func:`editorial_steps.decisions`, so retries reuse the
-    existing provider/runtime cache.  ``None`` means that at least one
-    comparison did not receive a complete validated response.  Callers must
-    then leave the affected finalists unselected rather than guessing.
+    existing provider/runtime cache.  An incomplete response raises a
+    recoverable :class:`editorial_runtime.ProviderFailure`; callers must leave
+    the affected finalists unselected rather than guessing.
     """
 
     candidates = list(options or [])
     published_history = _published_history_for_semantic_dedup(history)
     if not candidates or not published_history:
         return candidates
+    from editorial_runtime import ProviderFailure
 
-    chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 24, 4, 48)
+    finalist_group_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_GROUP", 8, 4, 10)
+    chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 16, 8, 24)
     records = []
-    candidate_payloads = [
-        {"candidate_idx": index,
-         "record": _historical_duplicate_payload(candidate, edition_date=current_date)}
-        for index, candidate in enumerate(candidates)
-    ]
-    for offset in range(0, len(published_history), chunk_size):
-        chunk = published_history[offset:offset + chunk_size]
-        history_payload = [
-            dict(_historical_duplicate_payload(item), history_idx=offset + index)
-            for index, item in enumerate(chunk)
+    for finalist_offset in range(0, len(candidates), finalist_group_size):
+        finalist_group = candidates[finalist_offset:finalist_offset + finalist_group_size]
+        candidate_payloads = [
+            {"candidate_idx": index,
+             "record": _historical_duplicate_payload(candidate, edition_date=current_date)}
+            for index, candidate in enumerate(finalist_group)
         ]
-        records.append({
-            "finalists": candidate_payloads,
-            "published_history": history_payload,
-            "history_indices": [row["history_idx"] for row in history_payload],
-        })
+        for offset in range(0, len(published_history), chunk_size):
+            chunk = published_history[offset:offset + chunk_size]
+            history_payload = [
+                dict(_historical_duplicate_payload(item), history_idx=offset + index)
+                for index, item in enumerate(chunk)
+            ]
+            records.append({
+                "candidate_indices": list(range(finalist_offset, finalist_offset + len(finalist_group))),
+                "finalists": candidate_payloads,
+                "published_history": history_payload,
+                "history_indices": [row["history_idx"] for row in history_payload],
+            })
 
     prompt = f"""Historical duplicate review for the target edition {current_date.isoformat()}.
-Compare every finalist with the published-history records supplied in its bounded input chunk.
+Compare every finalist in this small group with the published-history records supplied in its bounded input chunk.
 Mark same_event=true only when both records describe the same specific
 occurrence, not merely the same subject, person, institution, process, or recurring annual
 activity. Mark same_central_information=true only when the central factual occurrence, result,
@@ -1580,14 +1585,14 @@ true), and a concise factual reason. A complete reason is required for every fin
 
     def valid(row):
         comparisons = row.get("comparisons")
-        if not isinstance(comparisons, list) or len(comparisons) != len(candidates):
+        if not isinstance(comparisons, list) or not 1 <= len(comparisons) <= finalist_group_size:
             return False
         seen = set()
         for comparison in comparisons:
             if not isinstance(comparison, dict) or type(comparison.get("candidate_idx")) is not int:
                 return False
             candidate_idx = comparison["candidate_idx"]
-            if not 0 <= candidate_idx < len(candidates) or candidate_idx in seen:
+            if not 0 <= candidate_idx < finalist_group_size or candidate_idx in seen:
                 return False
             seen.add(candidate_idx)
             matches = comparison.get("matches")
@@ -1599,7 +1604,7 @@ true), and a concise factual reason. A complete reason is required for every fin
                     or not isinstance(comparison.get("reason"), str)
                     or len(comparison["reason"].strip()) < 12):
                 return False
-        return seen == set(range(len(candidates)))
+        return bool(seen)
 
     unresolved = []
     try:
@@ -1616,50 +1621,53 @@ true), and a concise factual reason. A complete reason is required for every fin
             unresolved_indices=unresolved,
             defer_provider_failure=True,
         )
+    except ProviderFailure:
+        raise
     except Exception as exc:
         print(f"[Histórico] Comparação sem resposta completa ({type(exc).__name__}).")
-        return None
+        raise ProviderFailure("invalid_json") from exc
 
     if len(rows) != len(records) or unresolved:
         print("[Histórico] Comparação incompleta; os finalistas ficam por selecionar.")
-        return None
+        raise ProviderFailure("invalid_json")
 
     blocked = set()
     for row, record in zip(rows, records):
         allowed = set(record["history_indices"])
         comparisons = row.get("comparisons")
-        if not isinstance(comparisons, list) or len(comparisons) != len(candidates):
+        expected_candidates = set(range(len(record["candidate_indices"])))
+        if not isinstance(comparisons, list) or len(comparisons) != len(expected_candidates):
             print("[Histórico] Resposta sem todos os finalistas; os finalistas ficam por selecionar.")
-            return None
+            raise ProviderFailure("invalid_json")
         seen_candidates = set()
         for comparison in comparisons:
             if not isinstance(comparison, dict):
-                return None
+                raise ProviderFailure("invalid_json")
             candidate_idx = comparison.get("candidate_idx")
-            if (type(candidate_idx) is not int or not 0 <= candidate_idx < len(candidates)
+            if (type(candidate_idx) is not int or candidate_idx not in expected_candidates
                     or candidate_idx in seen_candidates):
                 print("[Histórico] Resposta com índices inválidos; os finalistas ficam por selecionar.")
-                return None
+                raise ProviderFailure("invalid_json")
             seen_candidates.add(candidate_idx)
             matches = comparison.get("matches")
             if not isinstance(matches, list) or not set(matches).issubset(allowed):
                 print("[Histórico] Resposta fora do conjunto comparado; os finalistas ficam por selecionar.")
-                return None
+                raise ProviderFailure("invalid_json")
             same_event = comparison.get("same_event")
             same_information = comparison.get("same_central_information")
             if same_event and same_information:
                 if not matches:
                     print("[Histórico] Duplicado sem registo correspondente; os finalistas ficam por selecionar.")
-                    return None
-                blocked.add(candidate_idx)
+                    raise ProviderFailure("invalid_json")
+                blocked.add(record["candidate_indices"][candidate_idx])
             elif matches:
                 # A match list is meaningful only for the conjunction above.
                 # Do not let a contradictory provider response silently pass.
                 print("[Histórico] Resposta contraditória; os finalistas ficam por selecionar.")
-                return None
-        if seen_candidates != set(range(len(candidates))):
+                raise ProviderFailure("invalid_json")
+        if seen_candidates != expected_candidates:
             print("[Histórico] Resposta incompleta; os finalistas ficam por selecionar.")
-            return None
+            raise ProviderFailure("invalid_json")
     return [candidate for index, candidate in enumerate(candidates) if index not in blocked]
 
 
@@ -2722,19 +2730,45 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             reconsider_next()
             continue
         pool = high + lower[:max(0, min(2, 10 - len(high)))] if len(high) >= 8 else high
-        # Compare the entire initial shortlist before committing to the ten.
-        # Subsequent verified reserves are analysed only when replacements are needed.
+        # Compare the selected ten against history first.  If a historical
+        # duplicate is removed, rerank only the remaining replacement pool;
+        # the full archive has already been triaged, but it does not need to be
+        # repeated in every historical provider prompt.
         if len(pool) >= 10 and ready_to_select:
-            deduped_pool = _filter_historical_duplicates(pool, current_date, lang, history)
+            from editorial_runtime import ProviderFailure
+            global_pool = _choose_global_editorial_candidates(pool, current_date, lang)
+            deduped_pool = _filter_historical_duplicates(global_pool, current_date, lang, history)
             if deduped_pool is None:
-                # A missing historical comparison is not evidence that a
-                # finalist is new.  Leave the set unselectable until a later
-                # retry can obtain a complete provider/runtime response.
-                global_pool = []
-                slots = {}
-            else:
-                global_pool = _choose_global_editorial_candidates(deduped_pool, current_date, lang)
-                slots = select_diverse_slot_options(global_pool, current_date, list(history), [1, 2])
+                raise ProviderFailure("invalid_json")
+            target_count = min(10, len(pool))
+            selected_keys = {
+                canonical_article_url(item.get("article_url") or item.get("source_url") or "")
+                or f"object:{id(item)}" for item in global_pool
+            }
+            replacements = [
+                item for item in pool
+                if (canonical_article_url(item.get("article_url") or item.get("source_url") or "")
+                    or f"object:{id(item)}") not in selected_keys
+            ]
+            while len(deduped_pool) < target_count and replacements:
+                replacement_batch = _choose_global_editorial_candidates(replacements, current_date, lang)
+                checked_replacements = _filter_historical_duplicates(
+                    replacement_batch, current_date, lang, history,
+                )
+                if checked_replacements is None:
+                    raise ProviderFailure("invalid_json")
+                deduped_pool.extend(checked_replacements)
+                consumed = {
+                    canonical_article_url(item.get("article_url") or item.get("source_url") or "")
+                    or f"object:{id(item)}" for item in replacement_batch
+                }
+                replacements = [
+                    item for item in replacements
+                    if (canonical_article_url(item.get("article_url") or item.get("source_url") or "")
+                        or f"object:{id(item)}") not in consumed
+                ]
+            global_pool = deduped_pool[:target_count]
+            slots = select_diverse_slot_options(global_pool, current_date, list(history), [1, 2])
         else:
             slots = {}
         chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]

@@ -62,6 +62,8 @@ def compact_suggestion_candidates(prompt):
 
 def max_items(stage):
     # Long CPU generations can exceed the server's request timeout.
+    if stage == "historical_dedup":
+        return 1
     if stage == "shadow_comparison":
         return 10
     if stage == "global_selection":
@@ -80,6 +82,8 @@ def max_items(stage):
 def output_tokens(stage):
     # Bound short decisions so a small local model cannot consume the entire
     # request window producing verbose explanations.
+    if stage == "historical_dedup":
+        return 2048
     if stage == "triage":
         return 1024
     if stage == "shadow_comparison":
@@ -218,6 +222,19 @@ def response_schema(stage, count, coverage_count=None):
                               "reason": bounded_text(300), "fact": bounded_text(250)})
         return obj({"recommendations": {"type": "array", "minItems": 1, "maxItems": 2,
                                         "items": recommendation}})
+    if stage == "historical_dedup" and count == 1:
+        comparison = obj({
+            "candidate_idx": {"type": "integer", "minimum": 0, "maximum": 9},
+            "same_event": boolean,
+            "same_central_information": boolean,
+            "matches": array({"type": "integer", "minimum": 0, "maximum": 100000}, 24),
+            "reason": bounded_text(220),
+        })
+        row = obj({
+            "idx": {"type": "integer", "minimum": 0, "maximum": 0},
+            "comparisons": {"type": "array", "minItems": 1, "maxItems": 10, "items": comparison},
+        })
+        return obj({"items": {"type": "array", "minItems": 1, "maxItems": 1, "items": row}})
     copy_fields = {"title": bounded_text(EDITORIAL_HEADLINE_MAX_CHARS), "overlay_description": bounded_text(110),
                    "summary": bounded_text(300), "caption": bounded_text(700)}
     if stage == "draft_article":
