@@ -43585,7 +43585,7 @@
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-21_1.jpg",
                 "image_delete_url": "https://ibb.co/FbQQntW7/ecc16312e27ac7cb7cd0c1e49a200651",
                 "local_image_path": "images/review/pt/2026-12-21_01_2023_adepto-do-benfica-esfaqueado-durante-jogo-da-taca-da-liga.jpg",
-                "background_source_url": "generated:editorial-illustration-v2",
+                "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2023_adepto-do-benfica-esfaqueado-durante-jogo-da-taca-da-liga-fundo.jpg",
                 "caption_instagram": "Um homem de 44 anos sofreu ferimentos ligeiros depois de ser esfaqueado numa das bancadas do Estádio da Luz, em Lisboa. A agressão aconteceu durante o intervalo da partida entre o Benfica e o AVS para a Taça da Liga.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2023.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Desporto",
                 "caption_facebook": "Um homem de 44 anos sofreu ferimentos ligeiros depois de ser esfaqueado numa das bancadas do Estádio da Luz, em Lisboa. A agressão aconteceu durante o intervalo da partida entre o Benfica e o AVS para a Taça da Liga.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2023.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Desporto",
@@ -43644,9 +43644,7 @@
                 "source_profile": "observador.pt",
                 "score": 65.0
             }
-        ],
-        "publication_revalidation_status": "blocked",
-        "publication_revalidation_reason": "source date is invalid"
+        ]
     },
     {
         "id": "pt_2026-12-21_2",
@@ -43705,7 +43703,7 @@
                 "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-21_2.jpg",
                 "image_delete_url": "https://ibb.co/MDRkX9J3/7970fa0ea2a470c582ea856afb0c8bfe",
                 "local_image_path": "images/review/pt/2026-12-21_01_2013_cidadao-arguido-por-interromper-primeiro-ministro-no-parlamento.jpg",
-                "background_source_url": "generated:editorial-illustration-v2",
+                "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2013_cidadao-arguido-por-interromper-primeiro-ministro-no-parlamento-fundo.jpg",
                 "caption_instagram": "Um cidadão foi constituído arguido depois de interromper o primeiro-ministro no Parlamento. Disse que só queria demonstrar que estavam a ser cometidos graves crimes por parte dos políticos portugueses.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2013.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
                 "caption_facebook": "Um cidadão foi constituído arguido depois de interromper o primeiro-ministro no Parlamento. Disse que só queria demonstrar que estavam a ser cometidos graves crimes por parte dos políticos portugueses.\n\nEste post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2013.\n\n🔗 Lê a notícia completa no link da bio.\n\n#NoticiasDeOntem #ArquivoPT #Politica",
@@ -64270,13 +64268,11 @@
                 "image_credit": {},
                 "image_delete_url": "",
                 "local_image_path": "site/images/approved/en_2026-12-21_1.jpg",
-                "background_source_url": "generated:editorial-illustration-v2",
+                "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2023_adepto-do-benfica-esfaqueado-durante-jogo-da-taca-da-liga-fundo.jpg",
                 "caption_en": "A 44-year-old man suffered minor injuries after being stabbed in one of the stands of Estádio da Luz, in Lisbon. The attack happened during half-time of the match between Benfica and AVS in the League Cup.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sports"
             }
-        ],
-        "publication_revalidation_status": "blocked",
-        "publication_revalidation_reason": "source date is invalid"
+        ]
     },
     {
         "id": "en_2026-12-21_2",
@@ -64350,7 +64346,7 @@
                 "image_credit": {},
                 "image_delete_url": "",
                 "local_image_path": "site/images/approved/en_2026-12-21_2.jpg",
-                "background_source_url": "generated:editorial-illustration-v2",
+                "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2013_cidadao-arguido-por-interromper-primeiro-ministro-no-parlamento-fundo.jpg",
                 "caption_en": "A citizen was charged after interrupting the prime minister in Parliament. He said he only wanted to demonstrate that serious crimes were being committed by Portuguese politicians.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2013.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics"
             }
