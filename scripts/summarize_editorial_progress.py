@@ -163,6 +163,10 @@ def summarize_progress(
             "selected": _option_summary(selected),
             "recommendation": _option_summary(recommendation)
             if isinstance(recommendation, Mapping) else None,
+            "recommendation_reason": str(recommendation.get("reason") or "").strip()
+            if isinstance(recommendation, Mapping) else "",
+            "recommendation_fact": str(recommendation.get("factual_justification") or "").strip()
+            if isinstance(recommendation, Mapping) else "",
             "external_suggestions": len(post.get("external_suggestions") or [])
             if isinstance(post.get("external_suggestions"), list) else 0,
         })
@@ -237,6 +241,10 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             f"  - Escolha guardada: {selected_title}",
             f"  - Recomendação: {recommendation_title}",
         ])
+        if slot.get("recommendation_reason"):
+            lines.append(f"  - Justificação: {slot['recommendation_reason']}")
+        if slot.get("recommendation_fact"):
+            lines.append(f"  - Facto de suporte: {slot['recommendation_fact']}")
         details = slot.get("option_details") if isinstance(slot.get("option_details"), list) else []
         for index, option in enumerate(details, 1):
             if not isinstance(option, Mapping):
