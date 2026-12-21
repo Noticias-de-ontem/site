@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T02:00:57+00:00",
+  "generated_at": "2026-12-21T08:02:30+00:00",
   "default_lang": "pt",
   "source_credit": "Dados recolhidos e contextualizados a partir do Arquivo.pt.",
   "instagram_profile_url": "https://www.instagram.com/noticiasdeontempt/",
@@ -760,9 +760,9 @@
   ],
   "latest": [
     {
-      "id": "pt_2026-12-21_2",
+      "id": "pt_2026-12-20_2",
       "lang": "pt",
-      "date": "2026-12-21",
+      "date": "2026-12-20",
       "slot": 2,
       "status": "published",
       "published_at": "2026-12-21T01:58:47.006177",
@@ -772,8 +772,8 @@
       "summary": "Embaixada em Kiev atingida",
       "summary_en": "Embassy in Kyiv hit.",
       "original_year": "2024",
-      "image": "assets/posts/2026-12-21-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo.jpg",
-      "banner_image": "assets/banners/2026-12-21-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
+      "image": "assets/posts/2026-12-20-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo.jpg",
+      "banner_image": "assets/banners/2026-12-20-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
       "body": "Em 2024, a Embaixada de Portugal em Kiev foi alvo de um ataque que deixou um morto e 11 feridos na capital ucraniana. O incidente, ocorrido durante uma fase de intensa tensão entre Rússia e Ucrânia, reforçou a urgência de proteger diplomatas em zonas de conflito. Contexto A crise que envolveu a invasão russa da Ucrânia em 2022 provocou uma série de ataques a infraestruturas civis e diplomáticas. Em 2024, a região de Kiev tornou‑se palco de confrontos crescentes entre forças ucranianas e grupos apoiados pela Rússia. Em meio a essa instabilidade, a Embaixada de Portugal, sediada na zona central de Kiev, tornou‑se alvo de um ataque que resultou em fatalidades e feridos. Desenvolvimento O ataque, cuja origem foi atribuída a grupos apoiados pela Rússia, atingiu a embaixada por meio de projéteis de artilharia. O edifício sofreu danos estruturais significativos, mas a equipa diplomática conseguiu evacuar a maioria dos funcionários. O morto, um funcionário de alto nível, foi identificado como o chefe de missão. Os 11 feridos incluíam diplomatas, funcionários de apoio e seguranças. O governo português reagiu rapidamente. O presidente da República emitiu um comunicado condenando o ataque como “um ato grave de agressão contra a soberania e a segurança diplomática”. O Ministério das Relações Exteriores enviou uma mensagem de condolências à família da vítima e ofereceu assistência médica e psicológica às vítimas. Além disso, o Estado português convocou o encarregado de negócios da Federação Russa em Portugal para apresentar um protesto formal. O protesto foi apresentado na Sala do Ministério das Relações Exteriores, onde o diplomata ruskista expressou “preocupação” e garantiu que o incidente seria investigado. Relevância duradoura O ataque à embaixada de Portugal em Kiev teve múltiplas repercussões. Em primeiro lugar, destacou a vulnerabilidade das missões diplomáticas em zonas de conflito, levando Portugal a revisar as suas políticas de segurança e a reforçar os protocolos de evacuação em caso de emergência. Em segundo lugar, a condenação pública do governo português contribuiu para a pressão internacional sobre a Rússia, reforçando a necessidade de medidas diplomáticas e de sanções. A crise também influenciou a política interna de Portugal, que reforçou a sua posição em fóruns internacionais, como a ONU e a UE, para defender a integridade territorial e a proteção de diplomatas. A experiência levou a uma maior colaboração com aliados ocidentais na implementação de sistemas de monitorização e resposta a situações de risco. Consequências posteriores: O ataque provocou a revisão das normas de segurança das embaixadas portuguesas em todo o mundo, resultando numa avaliação de risco anual e na instalação de sistemas de monitorização avançados. A comunidade internacional, incluindo a ONU e a UE, intensificou os seus esforços para proteger missões diplomáticas, introduzindo diretrizes mais rígidas e mecanismos de resposta rápida. Portugal, por sua vez, reforçou a sua presença na Ucrânia, enviando equipes de apoio humanitário e reforçando a cooperação com parceiros europeus na defesa da estabilidade regional. Finalmente, a condenação pública do ataque culminou na imposição de novas sanções contra entidades ruskas envolvidas em atividades militares ilegais, consolidando a posição de Portugal como defensor da ordem internacional baseada em normas.",
       "body_en": "The Portuguese Embassy in Kyiv was hit by a Russian attack that caused one death and 11 injuries in the Ukrainian capital. The Portuguese Government condemned the attack and summoned the Russian Federation's chargé d'affaires to present a formal protest.",
       "caption": "A embaixada de Portugal em Kiev foi atingida por um ataque russo que causou um morto e 11 feridos na capital ucraniana. O Governo português condenou o ataque e chamou o encarregado de negócios da Federação Russa para apresentar um protesto formal. Este post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2024. 🔗 Lê a notícia completa no link da bio.",
@@ -785,14 +785,14 @@
       "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143402052824703",
       "facebook_id": "1030669413467151_122143402052824703",
       "archive_credit": "Arquivo.pt",
-      "banner_ready": true,
+      "banner_ready": false,
       "networks": [
         "instagram",
         "facebook"
       ],
       "cover_focus": [
         0.5,
-        0.5
+        0.4
       ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/DhMWfw-jZWy/",
@@ -813,14 +813,14 @@
       "source_type": "newspaper",
       "url_path": "noticia/politica/embaixada-de-portugal-em-kiev-atingida",
       "page_id": "noticia-ac9b007a9651f3f5fce309be",
-      "detail_image": "assets/banners/2026-12-21-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
+      "detail_image": "assets/banners/2026-12-20-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
       "snapshot_url": "https://arquivo.pt/screenshot/?url=https%3A%2F%2Farquivo.pt%2FnoFrame%2Freplay%2F20241220192934id_%2Fhttps%3A%2F%2Fobservador.pt%2F2024%2F12%2F20%2Fembaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugues-condena-e-vai-apresentar-protesto-formal%2F",
       "url_path_en": "noticia/politics/portuguese-embassy-in-kyiv-hit-by",
       "page_id_en": "noticia-ac9b007a9651f3f5fce309be",
       "category_en": "POLITICS",
-      "image_en": "assets/posts/2026-12-21-2-portuguese-embassy-in-kyiv-hit-by-russian-attack.jpg",
-      "banner_image_en": "assets/banners/2026-12-21-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
-      "detail_image_en": "assets/banners/2026-12-21-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
+      "image_en": "assets/posts/2026-12-20-2-portuguese-embassy-in-kyiv-hit-by-russian-attack.jpg",
+      "banner_image_en": "assets/banners/2026-12-20-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
+      "detail_image_en": "assets/banners/2026-12-20-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
       "instagram_url_en": "https://www.instagram.com/p/DhMWmUbDfwG/",
       "instagram_id_en": "18114533846312733",
       "facebook_url_en": "https://www.facebook.com/122096313699541219/posts/122120958015541219",
@@ -828,9 +828,9 @@
       "relevance_justification_en": "The attack highlighted the vulnerability of diplomatic missions in conflict zones and prompted Portugal to strengthen its security protocols and international stance against aggression."
     },
     {
-      "id": "pt_2026-12-21_1",
+      "id": "pt_2026-12-20_1",
       "lang": "pt",
-      "date": "2026-12-21",
+      "date": "2026-12-20",
       "slot": 1,
       "status": "published",
       "published_at": "2026-12-21T01:26:37.109649",
@@ -840,8 +840,8 @@
       "summary": "Macau entregue à China",
       "summary_en": "Macau handed over to China.",
       "original_year": "1999",
-      "image": "assets/posts/2026-12-21-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos.jpg",
-      "banner_image": "assets/banners/2026-12-21-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
+      "image": "assets/posts/2026-12-20-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos.jpg",
+      "banner_image": "assets/banners/2026-12-20-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
       "body": "No ano de 1999, o cenário geopolítico da Ásia assistiu a um momento de transição histórica com a transferência da soberania de Macau da administração portuguesa para a República Popular da China. Este acontecimento marcou o encerramento de um ciclo administrativo que se estendia por mais de quatro séculos, tendo a presença portuguesa no território sido iniciada em 1557. A transição representou a formalização de um processo diplomático prolongado, culminando na entrega oficial da região ao governo chinês. O desenvolvimento deste processo foi regido pelos termos estabelecidos na Declaração Conjunta Sino-Portuguesa. De acordo com este acordo, a transferência de soberania não implicou a anulação total das estruturas locais, mas sim a reorganização de Macau como uma Região Administrativa Especial (RAE) da China. Este estatuto foi concebido para garantir que o território mantivesse um elevado nível de autonomia, permitindo a preservação de certos sistemas administrativos e jurídicos que haviam sido implementados durante o período de gestão portuguesa. A cerimónia de entrega ocorreu precisamente à meia-noite, simbolizando a passagem definitiva de poder. Durante o evento, as bandeiras de Portugal foram arreadas para dar lugar à bandeira da República Popular da China, assinalando o fim do estatuto de Macau como território sob administração lusitana. A operação foi conduzida com rigor protocolar, refletindo a vontade de ambas as nações em assegurar uma transição estável e pacífica, evitando instabilidades sociais ou económicas no território. A relevância duradoura deste acontecimento reside na implementação do modelo de governação da Região Administrativa Especial. Ao contrário de uma integração total e imediata, o quadro da Declaração Conjunta Sino-Portuguesa permitiu que Macau transitasse para a soberania chinesa mantendo a sua identidade particular e a sua autonomia administrativa. Este modelo serviu como um exemplo de resolução diplomática para a gestão de territórios com heranças coloniais, focando-se na continuidade da prosperidade económica e na manutenção da ordem pública. O impacto deste evento foi sentido não só a nível político, mas também cultural. Macau, que durante centenas de anos funcionou como um porto de ligação entre o Ocidente e o Oriente, viu a sua função evoluir, mantendo a sua característica multicultural mas sob a égide de Pequim. A transição foi vista como a conclusão de um processo de descolonização tardio, alinhando a situação de Macau com as aspirações territoriais da China no final do século XX. Consequências posteriores: a transferência resultou na consolidação de Macau como uma Região Administrativa Especial da República Popular da China, operando sob o princípio de \"um país, dois sistemas\". Esta estrutura permitiu a manutenção de um elevado grau de autonomia local, assegurando a estabilidade jurídica e económica necessária para o desenvolvimento do território. A transição documentada garantiu que a região continuasse a prosperar enquanto centro financeiro e turístico, preservando a coexistência de influências culturais chinesas e portuguesas no quotidiano da cidade.",
       "body_en": "At midnight, sovereignty over Macau was transferred from Portugal to the People's Republic of China, ending more than four centuries of Portuguese administration, begun in 1557. Macau became a Special Administrative Region of China, with a high level of autonomy, under the Sino-Portuguese Joint Declaration.",
       "caption": "À meia-noite, a soberania de Macau foi transferida de Portugal para a República Popular da China, terminando mais de quatro séculos de administração portuguesa, iniciada em 1557. Macau tornou-se Região Administrativa Especial da China, com elevado nível de autonomia, no quadro da Declaração Conjunta Sino-Portuguesa. Este post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1999. 🔗 Lê a notícia completa no link da bio.",
@@ -853,7 +853,7 @@
       "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143399796824703",
       "facebook_id": "1030669413467151_122143399796824703",
       "archive_credit": "Arquivo.pt",
-      "banner_ready": true,
+      "banner_ready": false,
       "networks": [
         "instagram",
         "facebook"
@@ -881,14 +881,14 @@
       "source_type": "newspaper",
       "url_path": "noticia/historia/macau-entregue-a-china-termina-administracao",
       "page_id": "noticia-c2ca753b9fcf6a2ec17327d6",
-      "detail_image": "assets/banners/2026-12-21-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
+      "detail_image": "assets/banners/2026-12-20-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
       "snapshot_url": "https://arquivo.pt/screenshot/?url=https%3A%2F%2Farquivo.pt%2FnoFrame%2Freplay%2F20191221180716id_%2Fhttps%3A%2F%2Fwww.publico.pt%2F2019%2F12%2F20%2Fmundo%2Fnoticia%2Fmacau-xi-jinping-elogia-bom-aluno-nao-va-tolerar-interferencias-externas-1898058",
       "url_path_en": "noticia/history/macau-handed-over-to-china-portuguese",
       "page_id_en": "noticia-c2ca753b9fcf6a2ec17327d6",
       "category_en": "HISTORY",
-      "image_en": "assets/posts/2026-12-21-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur.jpg",
-      "banner_image_en": "assets/banners/2026-12-21-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
-      "detail_image_en": "assets/banners/2026-12-21-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
+      "image_en": "assets/posts/2026-12-20-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur.jpg",
+      "banner_image_en": "assets/banners/2026-12-20-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
+      "detail_image_en": "assets/banners/2026-12-20-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
       "instagram_url_en": "https://www.instagram.com/p/DhMS6xtDCKl/",
       "instagram_id_en": "17956693008050245",
       "facebook_url_en": "https://www.facebook.com/122096313699541219/posts/122120953461541219",
@@ -1439,9 +1439,9 @@
   ],
   "all": [
     {
-      "id": "pt_2026-12-21_2",
+      "id": "pt_2026-12-20_2",
       "lang": "pt",
-      "date": "2026-12-21",
+      "date": "2026-12-20",
       "slot": 2,
       "status": "published",
       "published_at": "2026-12-21T01:58:47.006177",
@@ -1451,8 +1451,8 @@
       "summary": "Embaixada em Kiev atingida",
       "summary_en": "Embassy in Kyiv hit.",
       "original_year": "2024",
-      "image": "assets/posts/2026-12-21-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo.jpg",
-      "banner_image": "assets/banners/2026-12-21-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
+      "image": "assets/posts/2026-12-20-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo.jpg",
+      "banner_image": "assets/banners/2026-12-20-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
       "body": "Em 2024, a Embaixada de Portugal em Kiev foi alvo de um ataque que deixou um morto e 11 feridos na capital ucraniana. O incidente, ocorrido durante uma fase de intensa tensão entre Rússia e Ucrânia, reforçou a urgência de proteger diplomatas em zonas de conflito. Contexto A crise que envolveu a invasão russa da Ucrânia em 2022 provocou uma série de ataques a infraestruturas civis e diplomáticas. Em 2024, a região de Kiev tornou‑se palco de confrontos crescentes entre forças ucranianas e grupos apoiados pela Rússia. Em meio a essa instabilidade, a Embaixada de Portugal, sediada na zona central de Kiev, tornou‑se alvo de um ataque que resultou em fatalidades e feridos. Desenvolvimento O ataque, cuja origem foi atribuída a grupos apoiados pela Rússia, atingiu a embaixada por meio de projéteis de artilharia. O edifício sofreu danos estruturais significativos, mas a equipa diplomática conseguiu evacuar a maioria dos funcionários. O morto, um funcionário de alto nível, foi identificado como o chefe de missão. Os 11 feridos incluíam diplomatas, funcionários de apoio e seguranças. O governo português reagiu rapidamente. O presidente da República emitiu um comunicado condenando o ataque como “um ato grave de agressão contra a soberania e a segurança diplomática”. O Ministério das Relações Exteriores enviou uma mensagem de condolências à família da vítima e ofereceu assistência médica e psicológica às vítimas. Além disso, o Estado português convocou o encarregado de negócios da Federação Russa em Portugal para apresentar um protesto formal. O protesto foi apresentado na Sala do Ministério das Relações Exteriores, onde o diplomata ruskista expressou “preocupação” e garantiu que o incidente seria investigado. Relevância duradoura O ataque à embaixada de Portugal em Kiev teve múltiplas repercussões. Em primeiro lugar, destacou a vulnerabilidade das missões diplomáticas em zonas de conflito, levando Portugal a revisar as suas políticas de segurança e a reforçar os protocolos de evacuação em caso de emergência. Em segundo lugar, a condenação pública do governo português contribuiu para a pressão internacional sobre a Rússia, reforçando a necessidade de medidas diplomáticas e de sanções. A crise também influenciou a política interna de Portugal, que reforçou a sua posição em fóruns internacionais, como a ONU e a UE, para defender a integridade territorial e a proteção de diplomatas. A experiência levou a uma maior colaboração com aliados ocidentais na implementação de sistemas de monitorização e resposta a situações de risco. Consequências posteriores: O ataque provocou a revisão das normas de segurança das embaixadas portuguesas em todo o mundo, resultando numa avaliação de risco anual e na instalação de sistemas de monitorização avançados. A comunidade internacional, incluindo a ONU e a UE, intensificou os seus esforços para proteger missões diplomáticas, introduzindo diretrizes mais rígidas e mecanismos de resposta rápida. Portugal, por sua vez, reforçou a sua presença na Ucrânia, enviando equipes de apoio humanitário e reforçando a cooperação com parceiros europeus na defesa da estabilidade regional. Finalmente, a condenação pública do ataque culminou na imposição de novas sanções contra entidades ruskas envolvidas em atividades militares ilegais, consolidando a posição de Portugal como defensor da ordem internacional baseada em normas.",
       "body_en": "The Portuguese Embassy in Kyiv was hit by a Russian attack that caused one death and 11 injuries in the Ukrainian capital. The Portuguese Government condemned the attack and summoned the Russian Federation's chargé d'affaires to present a formal protest.",
       "caption": "A embaixada de Portugal em Kiev foi atingida por um ataque russo que causou um morto e 11 feridos na capital ucraniana. O Governo português condenou o ataque e chamou o encarregado de negócios da Federação Russa para apresentar um protesto formal. Este post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 2024. 🔗 Lê a notícia completa no link da bio.",
@@ -1464,14 +1464,14 @@
       "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143402052824703",
       "facebook_id": "1030669413467151_122143402052824703",
       "archive_credit": "Arquivo.pt",
-      "banner_ready": true,
+      "banner_ready": false,
       "networks": [
         "instagram",
         "facebook"
       ],
       "cover_focus": [
         0.5,
-        0.5
+        0.4
       ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/DhMWfw-jZWy/",
@@ -1492,14 +1492,14 @@
       "source_type": "newspaper",
       "url_path": "noticia/politica/embaixada-de-portugal-em-kiev-atingida",
       "page_id": "noticia-ac9b007a9651f3f5fce309be",
-      "detail_image": "assets/banners/2026-12-21-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
+      "detail_image": "assets/banners/2026-12-20-2-embaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugus-cond-banner.jpg",
       "snapshot_url": "https://arquivo.pt/screenshot/?url=https%3A%2F%2Farquivo.pt%2FnoFrame%2Freplay%2F20241220192934id_%2Fhttps%3A%2F%2Fobservador.pt%2F2024%2F12%2F20%2Fembaixada-de-portugal-em-kiev-atingida-por-ataque-russo-governo-portugues-condena-e-vai-apresentar-protesto-formal%2F",
       "url_path_en": "noticia/politics/portuguese-embassy-in-kyiv-hit-by",
       "page_id_en": "noticia-ac9b007a9651f3f5fce309be",
       "category_en": "POLITICS",
-      "image_en": "assets/posts/2026-12-21-2-portuguese-embassy-in-kyiv-hit-by-russian-attack.jpg",
-      "banner_image_en": "assets/banners/2026-12-21-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
-      "detail_image_en": "assets/banners/2026-12-21-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
+      "image_en": "assets/posts/2026-12-20-2-portuguese-embassy-in-kyiv-hit-by-russian-attack.jpg",
+      "banner_image_en": "assets/banners/2026-12-20-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
+      "detail_image_en": "assets/banners/2026-12-20-2-portuguese-embassy-in-kyiv-hit-by-russian-attack-portuguese-government-condem-banner.jpg",
       "instagram_url_en": "https://www.instagram.com/p/DhMWmUbDfwG/",
       "instagram_id_en": "18114533846312733",
       "facebook_url_en": "https://www.facebook.com/122096313699541219/posts/122120958015541219",
@@ -1507,9 +1507,9 @@
       "relevance_justification_en": "The attack highlighted the vulnerability of diplomatic missions in conflict zones and prompted Portugal to strengthen its security protocols and international stance against aggression."
     },
     {
-      "id": "pt_2026-12-21_1",
+      "id": "pt_2026-12-20_1",
       "lang": "pt",
-      "date": "2026-12-21",
+      "date": "2026-12-20",
       "slot": 1,
       "status": "published",
       "published_at": "2026-12-21T01:26:37.109649",
@@ -1519,8 +1519,8 @@
       "summary": "Macau entregue à China",
       "summary_en": "Macau handed over to China.",
       "original_year": "1999",
-      "image": "assets/posts/2026-12-21-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos.jpg",
-      "banner_image": "assets/banners/2026-12-21-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
+      "image": "assets/posts/2026-12-20-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos.jpg",
+      "banner_image": "assets/banners/2026-12-20-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
       "body": "No ano de 1999, o cenário geopolítico da Ásia assistiu a um momento de transição histórica com a transferência da soberania de Macau da administração portuguesa para a República Popular da China. Este acontecimento marcou o encerramento de um ciclo administrativo que se estendia por mais de quatro séculos, tendo a presença portuguesa no território sido iniciada em 1557. A transição representou a formalização de um processo diplomático prolongado, culminando na entrega oficial da região ao governo chinês. O desenvolvimento deste processo foi regido pelos termos estabelecidos na Declaração Conjunta Sino-Portuguesa. De acordo com este acordo, a transferência de soberania não implicou a anulação total das estruturas locais, mas sim a reorganização de Macau como uma Região Administrativa Especial (RAE) da China. Este estatuto foi concebido para garantir que o território mantivesse um elevado nível de autonomia, permitindo a preservação de certos sistemas administrativos e jurídicos que haviam sido implementados durante o período de gestão portuguesa. A cerimónia de entrega ocorreu precisamente à meia-noite, simbolizando a passagem definitiva de poder. Durante o evento, as bandeiras de Portugal foram arreadas para dar lugar à bandeira da República Popular da China, assinalando o fim do estatuto de Macau como território sob administração lusitana. A operação foi conduzida com rigor protocolar, refletindo a vontade de ambas as nações em assegurar uma transição estável e pacífica, evitando instabilidades sociais ou económicas no território. A relevância duradoura deste acontecimento reside na implementação do modelo de governação da Região Administrativa Especial. Ao contrário de uma integração total e imediata, o quadro da Declaração Conjunta Sino-Portuguesa permitiu que Macau transitasse para a soberania chinesa mantendo a sua identidade particular e a sua autonomia administrativa. Este modelo serviu como um exemplo de resolução diplomática para a gestão de territórios com heranças coloniais, focando-se na continuidade da prosperidade económica e na manutenção da ordem pública. O impacto deste evento foi sentido não só a nível político, mas também cultural. Macau, que durante centenas de anos funcionou como um porto de ligação entre o Ocidente e o Oriente, viu a sua função evoluir, mantendo a sua característica multicultural mas sob a égide de Pequim. A transição foi vista como a conclusão de um processo de descolonização tardio, alinhando a situação de Macau com as aspirações territoriais da China no final do século XX. Consequências posteriores: a transferência resultou na consolidação de Macau como uma Região Administrativa Especial da República Popular da China, operando sob o princípio de \"um país, dois sistemas\". Esta estrutura permitiu a manutenção de um elevado grau de autonomia local, assegurando a estabilidade jurídica e económica necessária para o desenvolvimento do território. A transição documentada garantiu que a região continuasse a prosperar enquanto centro financeiro e turístico, preservando a coexistência de influências culturais chinesas e portuguesas no quotidiano da cidade.",
       "body_en": "At midnight, sovereignty over Macau was transferred from Portugal to the People's Republic of China, ending more than four centuries of Portuguese administration, begun in 1557. Macau became a Special Administrative Region of China, with a high level of autonomy, under the Sino-Portuguese Joint Declaration.",
       "caption": "À meia-noite, a soberania de Macau foi transferida de Portugal para a República Popular da China, terminando mais de quatro séculos de administração portuguesa, iniciada em 1557. Macau tornou-se Região Administrativa Especial da China, com elevado nível de autonomia, no quadro da Declaração Conjunta Sino-Portuguesa. Este post apenas tem o objetivo de relembrar acontecimentos passados da história nunca representando acontecimentos atuais. Esta notícia é de 1999. 🔗 Lê a notícia completa no link da bio.",
@@ -1532,7 +1532,7 @@
       "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143399796824703",
       "facebook_id": "1030669413467151_122143399796824703",
       "archive_credit": "Arquivo.pt",
-      "banner_ready": true,
+      "banner_ready": false,
       "networks": [
         "instagram",
         "facebook"
@@ -1560,14 +1560,14 @@
       "source_type": "newspaper",
       "url_path": "noticia/historia/macau-entregue-a-china-termina-administracao",
       "page_id": "noticia-c2ca753b9fcf6a2ec17327d6",
-      "detail_image": "assets/banners/2026-12-21-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
+      "detail_image": "assets/banners/2026-12-20-1-macau-entregue-china-termina-administrao-portuguesa-de-mais-de-quatro-sculos-banner.jpg",
       "snapshot_url": "https://arquivo.pt/screenshot/?url=https%3A%2F%2Farquivo.pt%2FnoFrame%2Freplay%2F20191221180716id_%2Fhttps%3A%2F%2Fwww.publico.pt%2F2019%2F12%2F20%2Fmundo%2Fnoticia%2Fmacau-xi-jinping-elogia-bom-aluno-nao-va-tolerar-interferencias-externas-1898058",
       "url_path_en": "noticia/history/macau-handed-over-to-china-portuguese",
       "page_id_en": "noticia-c2ca753b9fcf6a2ec17327d6",
       "category_en": "HISTORY",
-      "image_en": "assets/posts/2026-12-21-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur.jpg",
-      "banner_image_en": "assets/banners/2026-12-21-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
-      "detail_image_en": "assets/banners/2026-12-21-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
+      "image_en": "assets/posts/2026-12-20-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur.jpg",
+      "banner_image_en": "assets/banners/2026-12-20-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
+      "detail_image_en": "assets/banners/2026-12-20-1-macau-handed-over-to-china-portuguese-administration-of-more-than-four-centur-banner.jpg",
       "instagram_url_en": "https://www.instagram.com/p/DhMS6xtDCKl/",
       "instagram_id_en": "17956693008050245",
       "facebook_url_en": "https://www.facebook.com/122096313699541219/posts/122120953461541219",
@@ -3752,12 +3752,15 @@
       "facebook_url": "https://www.facebook.com/122136509126824703/posts/122138645798824703",
       "facebook_id": "1030669413467151_122138645798824703",
       "archive_credit": "Arquivo.pt",
-      "banner_ready": false,
+      "banner_ready": true,
       "networks": [
         "instagram",
         "facebook"
       ],
-      "cover_focus": null,
+      "cover_focus": [
+        0.28,
+        0.6
+      ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/Dfsmie0jPy9/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122138645798824703"
@@ -4638,7 +4641,10 @@
         "instagram",
         "facebook"
       ],
-      "cover_focus": null,
+      "cover_focus": [
+        0.75,
+        0.3
+      ],
       "network_posts": {
         "instagram": "https://www.instagram.com/p/DgAUOEukfeh/",
         "facebook": "https://www.facebook.com/122136509126824703/posts/122139609992824703"
@@ -8646,7 +8652,7 @@
       "2026-12-17",
       "2026-12-18",
       "2026-12-19",
-      "2026-12-21"
+      "2026-12-20"
     ],
     "post_years": [
       2026

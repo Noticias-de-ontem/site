@@ -14670,5 +14670,102 @@
    "reason": "A imagem mostra o skyline de Kyiv, o local onde ocorreu o ataque à embaixada."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:8453599288ede9734a13b74bcd68827ee0edf28ee56d9e56810f7df8dd1a7e64": {
+  "_final": {
+   "subject": "Mulheres reunidas em torno de uma mesa de reunião",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.66,
+     0.24
+    ],
+    [
+     0.84,
+     0.22
+    ],
+    [
+     0.07,
+     0.21
+    ]
+   ],
+   "banner_focus": [
+    0.75,
+    0.3
+   ],
+   "cover_focus": [
+    0.75,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é demasiado genérica e não remete para o Parlamento ou para o tema económico/pensões."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:ecf2134be60ceb568e93c28db671dda4458577efec578b86bec6e02e28b0ca82": {
+  "_final": {
+   "subject": "Idosos a caminhar numa rua urbana com comércio e árvores",
+   "embedded_text": false,
+   "faces": [
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.28,
+    0.55
+   ],
+   "cover_focus": [
+    0.28,
+    0.6
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A presença de pessoas idosas é uma representação visual direta e contextual para o tema de pensões."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:6b9f3f6414c290569222cb2abfbeff1deaeaa09275a6da8375512140367ca923": {
+  "_final": {
+   "subject": "Grades de uma cela ou estrutura metálica branca",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem de grades não possui ligação contextual com a transferência de soberania de Macau."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:63e41caa2f719be8facf9650fb935883c59ae58306c9abca8e1c91a429953df3": {
+  "_final": {
+   "subject": "Edifício do Capitólio dos Estados Unidos em Washington D.C.",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A foto mostra o Capitólio dos EUA, não a Embaixada de Portugal em Kiev."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
