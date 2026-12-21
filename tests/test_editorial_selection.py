@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from editorial_selection import (
@@ -20,6 +21,18 @@ def test_exact_duplicates_are_removed_even_when_archive_dates_differ():
     assert [row["title"] for row in result] == [
         "Decisão concreta com impacto público",
         "Outra decisão concreta com impacto público",
+    ]
+
+
+def test_archive_duplicate_identity_is_independent_of_calendar_date():
+    rows = [
+        {"title": "Primeira formulação do acontecimento", "duplicate_key": "central-fact",
+         "source_published_at": "1998-03-12"},
+        {"title": "Formulação revista do acontecimento", "duplicate_key": "central-fact",
+         "source_published_at": "2018-03-13"},
+    ]
+    assert [row["title"] for row in deduplicate_exact_stories(rows)] == [
+        "Primeira formulação do acontecimento",
     ]
 
 
@@ -69,36 +82,66 @@ def test_recent_coverage_requires_real_distinct_publications():
     assert [row["post_id"] for row in recent] == ["published-1", "published-2", "published-3"]
 
 
-def test_shadow_recommendation_compares_all_eligible_options_without_approval():
-    from pregenerator import shadow_recommendation
+def test_shadow_comparison_uses_one_validated_call_for_both_slots_and_cache(tmp_path, monkeypatch):
+    import pregenerator as p
 
-    options = [
-        {
-            "title": "Facto de interesse limitado", "year": "2010",
-            "audience_interest_score": 80, "editorial_tier": "high",
-            "collective_impact_score": 35, "factual_surprise_score": 20,
-            "nostalgia_score": 10, "story_phase": "continuation",
-            "independent_editorial_review": {
-                "interest": 80, "source_match": True, "current_relevance": True,
-                "edition": "2027-03-12",
-            },
-        },
-        {
-            "title": "Facto de impacto coletivo", "year": "2011",
-            "audience_interest_score": 80, "editorial_tier": "high",
-            "collective_impact_score": 90, "factual_surprise_score": 70,
-            "nostalgia_score": 40, "story_phase": "outcome",
-            "independent_editorial_review": {
-                "interest": 80, "source_match": True, "current_relevance": True,
-                "edition": "2027-03-12",
-            },
-        },
-    ]
-    recommendation = shadow_recommendation(options)
-    assert recommendation["selected_option"] == 1
-    assert recommendation["approved"] is False
-    assert recommendation["human_approval_required"] is True
-    assert recommendation["algorithm_version"] == "independent-interest-v2"
-    assert recommendation["comparison_algorithm_version"] == "comparative-selection-v1"
-    assert len(recommendation["compared_options"]) == 2
-    assert "Comparação" in recommendation["reason"]
+    monkeypatch.chdir(tmp_path)
+    slot_options = {
+        slot: [
+            {
+                "title": f"Ocorrência concreta {slot}-{index}",
+                "summary": f"A fonte documenta a consequência factual {slot}-{index}.",
+                "year": str(2000 + index),
+                "article_url": f"https://news.invalid/{slot}/{index}",
+                "story_phase": "beginning" if index == 0 else "continuation",
+            }
+            for index in range(5)
+        ]
+        for slot in (1, 2)
+    }
+    calls = []
+
+    def provider(prompt, **kwargs):
+        calls.append(prompt)
+        assert all(option["title"] in prompt for options in slot_options.values() for option in options)
+        return json.dumps({
+            "comparison_summary": "As alternativas foram comparadas em conjunto.",
+            "recommendations": [
+                {"slot": 1, "selected_option": 4,
+                 "reason": "A ocorrência tem consequência mais clara que as alternativas.",
+                 "fact": "A fonte documenta a consequência factual 1-4."},
+                {"slot": 2, "selected_option": 2,
+                 "reason": "Esta alternativa apresenta a mudança mais distintiva documentada.",
+                 "fact": "A fonte documenta a consequência factual 2-2."},
+            ],
+        })
+
+    monkeypatch.setattr(p.nvidia_pool, "chat_json", provider)
+    result = p.compare_shadow_recommendations(slot_options, date(2027, 3, 12))
+    assert result[1]["selected_option"] == 4
+    assert result[2]["selected_option"] == 2
+    assert result[1]["approved"] is False
+    assert result[1]["human_approval_required"] is True
+    assert result[1]["comparison_algorithm_version"] == "comparative-selection-v2"
+    assert result[1]["factual_justification"]
+    assert len(result[1]["compared_options"]) == 10
+    assert len(calls) == 1
+
+    cached = p.compare_shadow_recommendations(slot_options, date(2027, 3, 12))
+    assert cached[1]["selected_option"] == 4
+    assert len(calls) == 1
+
+
+def test_shadow_comparison_failure_is_pending_without_local_fallback(tmp_path, monkeypatch):
+    import pregenerator as p
+
+    monkeypatch.chdir(tmp_path)
+    options = {slot: [{"title": f"Opção {slot}-{idx}", "summary": "Facto documentado pela fonte."}
+                     for idx in range(5)] for slot in (1, 2)}
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("quota")
+
+    monkeypatch.setattr(p.nvidia_pool, "chat_json", unavailable)
+    assert p.compare_shadow_recommendations(options, date(2027, 3, 13)) is None
+    assert p.shadow_recommendation(options[1]) is None
