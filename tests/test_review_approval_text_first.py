@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pregenerator as p
-from editorial_approval import approval_mode, eligible_option
+from editorial_approval import APPROVAL_ALGORITHM, approval_mode, approval_plan, eligible_option
 from scripts.audit_editorial_day import audit_day
 
 
@@ -62,11 +62,16 @@ def _pending_posts(with_images=False):
             ],
             "shadow_recommendation": {
                 "selected_option": 0,
-                "title": "Título factual validado 1",
+                "title": "",
                 "year": "2021",
                 "reason": "Fonte independente e interesse duradouro.",
+                "algorithm_version": APPROVAL_ALGORITHM,
+                "edition": "2026-12-15",
+                "article_url": "",
             },
         })
+        posts[-1]["shadow_recommendation"]["title"] = posts[-1]["options"][0]["title"]
+        posts[-1]["shadow_recommendation"]["article_url"] = posts[-1]["options"][0]["article_url"]
     return posts
 
 
@@ -115,7 +120,120 @@ def test_automatic_approval_is_shadow_until_explicit_authorization():
         "EDITORIAL_APPROVAL_MODE": "partial",
         "EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "",
     }, clear=False):
+        assert approval_mode([], date(2026, 12, 15)) == "shadow"
+    with patch.dict(os.environ, {
+        "EDITORIAL_APPROVAL_MODE": "partial",
+        "EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1",
+    }, clear=False):
         assert approval_mode([], date(2026, 12, 15)) == "partial"
+    with patch.dict(os.environ, {
+        "EDITORIAL_APPROVAL_MODE": "autonomous",
+        "EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1",
+    }, clear=False):
+        assert approval_mode([], date(2026, 12, 15)) == "autonomous"
+
+
+def test_approval_plan_requires_authorization_for_partial_and_autonomous():
+    posts = _pending_posts()
+    for mode in ("partial", "autonomous"):
+        with patch.dict(os.environ, {
+            "EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "",
+        }, clear=False), patch("editorial_approval.summarize", side_effect=AssertionError("must stay shadow")):
+            assert approval_plan(posts, date(2026, 12, 15), mode, lambda *_: [0]) == []
+
+
+def test_approval_plan_revalidates_saved_recommendation_without_score_fallback():
+    posts = _pending_posts()
+    for post in posts:
+        post["options"][0]["independent_editorial_review"]["interest"] = 100
+        post["options"][1]["independent_editorial_review"]["interest"] = 60
+        post["shadow_recommendation"].update(
+            selected_option=1,
+            title=post["options"][1]["title"],
+            article_url=post["options"][1]["article_url"],
+        )
+    refreshed = []
+    with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}, clear=False), \
+            patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        choices = approval_plan(
+            posts, date(2026, 12, 15), "partial",
+            lambda options, _edition: refreshed.append(options[0]["article_url"]) or [0],
+        )
+    assert [index for _post, index in choices] == [1, 1]
+    assert refreshed == [post["options"][1]["article_url"] for post in posts]
+
+
+def test_rejected_recommendation_requests_recomparison_without_approving_reserve():
+    posts = _pending_posts()
+    for post in posts:
+        post["shadow_recommendation"].update(
+            title=post["options"][0]["title"],
+            article_url=post["options"][0]["article_url"],
+        )
+    recovered = []
+
+    def recover(post, excluded, _edition):
+        recovered.append((post["slot"], excluded))
+        candidate = _option(90 + post["slot"])
+        candidate["article_url"] = f"https://example.test/recovered-{post['slot']}"
+        return [candidate]
+
+    with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}, clear=False), \
+            patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        choices = approval_plan(
+            posts, date(2026, 12, 15), "partial", lambda _options, _edition: [], recover=recover,
+        )
+    assert choices == []
+    assert len(recovered) == 2
+    assert all(post["automatic_recovery_pending"] is True for post in posts)
+    assert all(len(post["options"]) == 5 for post in posts)
+    assert all(post["automatic_revalidation_error"] == "shadow_recommendation_rejected" for post in posts)
+
+
+def test_invalid_saved_recommendation_stays_pending_without_refresh():
+    posts = _pending_posts()
+    posts[0]["shadow_recommendation"]["article_url"] = "https://example.test/not-an-option"
+    refresh = lambda *_args: (_ for _ in ()).throw(AssertionError("refresh must not run"))
+    with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}, clear=False), \
+            patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        choices = approval_plan(posts, date(2026, 12, 15), "partial", refresh)
+    assert choices == []
+    assert posts[0]["automatic_revalidation_error"] == "shadow_recommendation_url_mismatch"
+
+
+def test_conflicting_refresh_indices_are_not_treated_as_approval():
+    posts = _pending_posts()
+    with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}, clear=False), \
+            patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        choices = approval_plan(
+            posts, date(2026, 12, 15), "partial",
+            lambda _options, _edition: {"verified_indices": [0], "rejected_indices": [0]},
+        )
+    assert choices == []
+    assert all(post["automatic_revalidation_error"] == "incomplete_review" for post in posts)
+
+
+def test_reserve_recovery_keeps_candidate_text_only_before_recommendation():
+    from scripts.approve_editorial_day import build_reserve_recovery
+
+    posts = _pending_posts()
+    candidate = _option(99)
+    candidate["article_url"] = "https://example.test/reserve"
+    prepared_calls = []
+
+    def prepare(options, *args, **kwargs):
+        prepared_calls.append((options, kwargs))
+        return [candidate]
+
+    with patch.object(p, "_edition_batches", return_value=iter([[candidate]])), \
+            patch.object(p, "rank_all_stories_for_day", return_value=[candidate]), \
+            patch.object(p, "build_selected_history", return_value=[]), \
+            patch.object(p, "prepare_options_for_review", side_effect=prepare):
+        recover = build_reserve_recovery(posts)
+        result = recover(posts[0], set(), date(2026, 12, 15))
+    assert result == [candidate]
+    assert prepared_calls[0][1]["render_images"] is False
+    assert "render_all" not in prepared_calls[0][1]
 
 
 def test_automatic_text_eligibility_does_not_require_a_cover():
