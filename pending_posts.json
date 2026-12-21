@@ -43401,7 +43401,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_2-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 20 de dezembro (2005, 2010, 2012, 2017, 2018, 2019, 2020, 2022, 2023, 2024) verificadas na pagina arquivada do dia, mais a efemeride de Macau 1999 pedida por ele como opcao 11. Escolha dele: a efemeride e a 10. Publicado ja a 21 dez pelos slots do dia e reorganizado para 20 dez. Slot 2: a 10 (Kiev 2024). Fundo manual verificado: Kiev.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -43894,8 +43894,8 @@
                 "highlight_text_en": "hit by Russian attack",
                 "caption_narrative_en": "In 2024, a Russian attack on Portugal’s embassy in Kyiv resulted in one fatality and eleven injuries. The Portuguese government condemned the assault and summoned the Russian Federation’s chargé d’affaires to present a formal protest. The incident underscored the urgent need to safeguard diplomats amid escalating tensions in Ukraine.",
                 "body_en": "The Portuguese Embassy in Kyiv was hit by a Russian attack that caused one death and 11 injuries in the Ukrainian capital. The Portuguese Government condemned the attack and summoned the Russian Federation's chargé d'affaires to present a formal protest.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/vvJkzG78/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/Qj6MmR2G/4c5743f5e9988f12d69e3a0afab3cd36",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -43956,7 +43956,14 @@
                 "source_profile": "publico.pt",
                 "score": 91.4
             }
-        ]
+        ],
+        "instagram_id": "18450254917195804",
+        "instagram_url": "https://www.instagram.com/p/DhMWfw-jZWy/",
+        "published_at": "2026-12-21T01:58:47.006177",
+        "instagram_story_id": "18094634957271291",
+        "facebook_id": "1030669413467151_122143402052824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143402052824703",
+        "facebook_story_id": "1709001941017386"
     },
     {
         "id": "pt_2026-12-22_1",
@@ -64086,7 +64093,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-21_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -64143,14 +64150,21 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-21_2.jpg",
+                "image_url": "https://i.ibb.co/cc9z0x17/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/WWXSZs6Y/fce87517aa34e1be7ad73d05f0bac6d6",
                 "local_image_path": "site/images/approved/en_2026-12-21_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "site/images/backgrounds/pt_2026-12-21_2-bg.jpg",
                 "caption_en": "The Portuguese Embassy in Kyiv was hit by a Russian attack that caused one death and 11 injuries in the Ukrainian capital. The Portuguese Government condemned the attack and summoned the Russian Federation's chargé d'affaires to present a formal protest.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics"
             }
-        ]
+        ],
+        "instagram_id": "18114533846312733",
+        "instagram_url": "https://www.instagram.com/p/DhMWmUbDfwG/",
+        "published_at": "2026-12-21T02:00:00.018983",
+        "instagram_story_id": "17954003349099349",
+        "facebook_id": "1318455601360516_122120958015541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122120958015541219",
+        "facebook_story_id": "1493885569511040"
     }
 ]

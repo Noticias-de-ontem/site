@@ -14630,5 +14630,45 @@
    "reason": "As Ruínas de São Paulo são o símbolo iconográfico mais reconhecível de Macau."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:bc938d497db42f872d01ebe58f3d2a0302f68190172c794891b9d7d39a15490b": {
+  "_final": {
+   "subject": "Panorama da linha do horizonte de Kiev ao amanhecer ou entardecer",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.6
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o skyline de Kiev, o local onde ocorreu o incidente na embaixada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:665551595cb20191506e75afca786046c1e9bc970e10cd64641e936857737bde": {
+  "_final": {
+   "subject": "Panorama do skyline de Kyiv durante o amanhecer ou entardecer",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.6
+   ],
+   "cover_focus": [
+    0.5,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o skyline de Kyiv, o local onde ocorreu o ataque à embaixada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
