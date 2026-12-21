@@ -1,4 +1,7 @@
 from datetime import date
+import subprocess
+import sys
+from pathlib import Path
 
 from scripts.audit_editorial_day import _comparison_issue
 from scripts.summarize_editorial_progress import render_markdown, summarize_progress
@@ -48,3 +51,16 @@ def test_cpu_can_compare_both_slots_with_structured_output():
     assert output_tokens("shadow_comparison") >= 512
     schema = response_schema("shadow_comparison", 10)
     assert schema["properties"]["recommendations"]["maxItems"] == 2
+
+
+def test_isolated_budget_import_works_when_invoked_as_script(tmp_path):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "run_isolated_editorial_test.py"
+    program = (
+        "import runpy, pathlib, sys; "
+        "module=runpy.run_path(sys.argv[1]); "
+        "root=pathlib.Path(sys.argv[2]); (root/'source').mkdir(); "
+        "(root/'sandbox'/'editorial_runs').mkdir(parents=True); "
+        "module['_seed_shared_budget'](root/'source',root/'sandbox')"
+    )
+    subprocess.run([sys.executable, "-I", "-c", program, str(script), str(tmp_path)], check=True)
+    assert (tmp_path / "sandbox" / "editorial_runs" / "provider_budget.json").is_file()

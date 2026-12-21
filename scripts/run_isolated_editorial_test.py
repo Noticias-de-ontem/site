@@ -24,6 +24,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Direct script execution places only ``scripts/`` on sys.path.
+sys.path.insert(0, str(ROOT))
 PROTECTED_PATHS = (
     "pending_posts.json", "pregeneration_state.json", "publish_state.json",
     "carrossel_estado.json", "social_metrics.json", "review_pt.html",
