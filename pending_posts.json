@@ -43139,7 +43139,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 21 de dezembro (2013, 2014, 2015, 2016, 2017, 2018, 2020, 2022, 2023, 2024) verificadas na pagina arquivada do dia, apos auditoria da nova versao e leitura do plano. Escolha dele: 9 e 1. Slot 1: a 9 (adepto Benfica 2023). Fundo manual verificado: Estadio da Luz.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -43582,8 +43582,8 @@
                 "highlight_text_en": "stabbed",
                 "caption_narrative_en": "A 44-year-old man suffered minor injuries after being stabbed in one of the stands of Estádio da Luz, in Lisbon. The attack happened during half-time of the match between Benfica and AVS in the League Cup.",
                 "body_en": "A 44-year-old man suffered minor injuries after being stabbed in one of the stands of Estádio da Luz, in Lisbon. The attack happened during half-time of the match between Benfica and AVS in the League Cup.",
-                "image_url": "https://i.ibb.co/Ywt91Y2/post-pt.jpg",
-                "image_delete_url": "https://ibb.co/rNZPzTk/8dbbd7a9413279c5ffe0ff5ba46c4cfc",
+                "image_url": "https://i.ibb.co/zhcVF7Hv/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/hR5FcZ1z/5f715f15ed7b890e6aa5495742bc4d69",
                 "local_image_path": "images/review/pt/2026-12-21_01_2023_adepto-do-benfica-esfaqueado-durante-jogo-da-taca-da-liga.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2023_adepto-do-benfica-esfaqueado-durante-jogo-da-taca-da-liga-fundo.jpg",
@@ -43646,7 +43646,14 @@
             }
         ],
         "instagram_attempted": true,
-        "facebook_attempted": true
+        "facebook_attempted": true,
+        "instagram_id": "17949553194382728",
+        "instagram_url": "https://www.instagram.com/p/DhOf8cEjCv7/",
+        "published_at": "2026-12-21T22:00:56.162916",
+        "instagram_story_id": "18120712034622498",
+        "facebook_id": "1030669413467151_122143509314824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143509314824703",
+        "facebook_story_id": "1178626378467981"
     },
     {
         "id": "pt_2026-12-21_2",
@@ -64209,7 +64216,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-21_1",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -64266,9 +64273,9 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://i.ibb.co/Q5x57DJ/post-en.jpg",
+                "image_url": "https://i.ibb.co/XfD6W3s1/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "https://ibb.co/8hQhnYm/a91b5073ccc8181606a5b7fc6eda0919",
+                "image_delete_url": "https://ibb.co/twznHxsg/78a21d59091a4c48484bdb6c6f011565",
                 "local_image_path": "site/images/approved/en_2026-12-21_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2023_adepto-do-benfica-esfaqueado-durante-jogo-da-taca-da-liga-fundo.jpg",
@@ -64276,7 +64283,14 @@
             }
         ],
         "instagram_attempted": true,
-        "facebook_attempted": true
+        "facebook_attempted": true,
+        "instagram_id": "17995236317867609",
+        "instagram_url": "https://www.instagram.com/p/DhOgLYhjOv8/",
+        "published_at": "2026-12-21T22:02:22.351076",
+        "instagram_story_id": "18348462823256698",
+        "facebook_id": "1318455601360516_122121143163541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122121143163541219",
+        "facebook_story_id": "3088034484883907"
     },
     {
         "id": "en_2026-12-21_2",

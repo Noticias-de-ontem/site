@@ -4,22 +4,22 @@
         "morning_target_time": "09:15",
         "evening_target_time": "18:48",
         "instagram": {
-            "morning_posted": false,
+            "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
             "evening_attempted": false,
-            "morning_story_posted": false,
+            "morning_story_posted": true,
             "evening_story_posted": false,
-            "last_post_time": null
+            "last_post_time": "2026-12-21T21:59:04.659741+00:00"
         },
         "facebook": {
-            "morning_posted": false,
+            "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
             "evening_attempted": false,
-            "morning_story_posted": false,
+            "morning_story_posted": true,
             "evening_story_posted": false,
-            "last_post_time": null
+            "last_post_time": "2026-12-21T21:59:04.659741+00:00"
         }
     },
     "en": {
@@ -27,22 +27,22 @@
         "morning_target_time": "09:15",
         "evening_target_time": "18:48",
         "instagram": {
-            "morning_posted": false,
+            "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
             "evening_attempted": false,
-            "morning_story_posted": false,
+            "morning_story_posted": true,
             "evening_story_posted": false,
-            "last_post_time": null
+            "last_post_time": "2026-12-21T22:01:05.424670+00:00"
         },
         "facebook": {
-            "morning_posted": false,
+            "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
             "evening_attempted": false,
-            "morning_story_posted": false,
+            "morning_story_posted": true,
             "evening_story_posted": false,
-            "last_post_time": null
+            "last_post_time": "2026-12-21T22:01:05.424670+00:00"
         }
     }
 }
