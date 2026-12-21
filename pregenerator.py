@@ -1606,6 +1606,20 @@ true), and a concise factual reason. A complete reason is required for every fin
                 return False
         return bool(seen)
 
+    def valid_for_record(row, record):
+        comparisons = row["comparisons"]
+        expected = set(range(len(record["finalists"])))
+        allowed = set(record["history_indices"])
+        if {comparison["candidate_idx"] for comparison in comparisons} != expected:
+            return False
+        for comparison in comparisons:
+            matches = comparison["matches"]
+            if not set(matches).issubset(allowed):
+                return False
+            if bool(matches) != (comparison["same_event"] and comparison["same_central_information"]):
+                return False
+        return True
+
     unresolved = []
     try:
         rows = decisions(
@@ -1620,6 +1634,7 @@ true), and a concise factual reason. A complete reason is required for every fin
             allow_unresolved=True,
             unresolved_indices=unresolved,
             defer_provider_failure=True,
+            record_valid=valid_for_record,
         )
     except ProviderFailure:
         raise

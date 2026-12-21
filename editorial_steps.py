@@ -315,7 +315,8 @@ def unique_rows(payload, expected, valid):
 
 
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
-              allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False, timed_out_indices=None):
+              allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False, timed_out_indices=None,
+              record_valid=None):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     runtime_enabled = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
                        or os.getenv("EDITORIAL_PRODUCTION") == "1")
@@ -348,7 +349,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 if cpu_enabled() and row.get("_model") == "cpu:" + SERVER_MODEL:
                     row["_model"] = "cpu:" + CPU_MODEL
                     migrated_cpu = True
-            if isinstance(row, dict) and production_cache_allowed(row) and valid(row):
+            if (isinstance(row, dict) and production_cache_allowed(row) and valid(row)
+                    and (record_valid is None or record_valid(row, record))):
                 results[idx] = dict(row, idx=idx)
                 if migrated_cpu or (path != legacy and not path.exists()):
                     path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
@@ -491,6 +493,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     if isinstance(row, dict) and isinstance(row.get("idx"), str) and row["idx"].isdigit():
                         row["idx"] = int(row["idx"])
             accepted = unique_rows(parsed, range(len(ids)), valid)
+            if record_valid is not None:
+                accepted = {local: row for local, row in accepted.items()
+                            if record_valid(row, records[ids[local]])}
             if runtime_enabled:
                 from editorial_runtime import get_runtime
                 event = get_runtime(date).state["events"][-1]
