@@ -1,0 +1,242 @@
+"""Run one production editorial generation in a disposable sandbox.
+
+This command is workflow-facing and deliberately has no publication or Git
+write path.  It copies the checkout to a temporary directory, restores the
+verified Arquivo.pt index there, invokes the same generation entry point used
+by the daily workflow, and writes only a JSON/Markdown report outside the
+checkout.  The source checkout is fingerprinted before and after the run so a
+future change that accidentally writes to it is reported as a failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROTECTED_PATHS = (
+    "pending_posts.json", "pregeneration_state.json", "publish_state.json",
+    "carrossel_estado.json", "social_metrics.json", "review_pt.html",
+    "editorial_runs", "site/data/news.json", "tools/editorial-test-scheduler",
+)
+COPY_IGNORES = {
+    ".git", ".github", ".zcode", ".pytest_cache", ".ruff_cache",
+    "__pycache__", "arquivo_cdxj", "site", "images", "pt", "en",
+    "newsletter_previews", "temp_pregen", "editorial_runs_backup",
+    "editorial_runs",
+}
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _manifest(root: Path) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for relative in PROTECTED_PATHS:
+        path = root / relative
+        if path.is_file():
+            result[relative] = _sha256(path)
+        elif path.is_dir():
+            for child in sorted(path.rglob("*")):
+                if child.is_file():
+                    result[str(child.relative_to(root)).replace(os.sep, "/")] = _sha256(child)
+        else:
+            result[relative] = "<missing>"
+    return result
+
+
+def _ignore(_directory: str, names: list[str]) -> set[str]:
+    ignored = {name for name in names if name in COPY_IGNORES}
+    # Local credentials and generated logs are never needed by the generator.
+    ignored.update(name for name in names if name in {".env", "instaloader.session"})
+    return ignored
+
+
+def _copy_checkout(source: Path, destination: Path) -> None:
+    destination.mkdir(parents=True, exist_ok=True)
+    for child in source.iterdir():
+        if child.name in COPY_IGNORES or child.name in {".env", "instaloader.session"}:
+            continue
+        target = destination / child.name
+        if child.is_dir():
+            shutil.copytree(child, target, ignore=_ignore)
+        elif child.is_file():
+            # The workflow may have restored this result cache before the
+            # checkout is copied.  Keep it so a pending retry reuses valid
+            # batches instead of charging the same provider again.
+            if child.name == "gemini_photo_cache.json" and target.exists():
+                continue
+            shutil.copy2(child, target)
+    (destination / "arquivo_cdxj").mkdir(parents=True, exist_ok=True)
+    (destination / "temp_pregen").mkdir(parents=True, exist_ok=True)
+    # Editorial run history and certificates are intentionally not copied.
+    # The production entry point creates only the target state in this
+    # disposable directory; no real history can be overwritten or resumed.
+    (destination / "editorial_runs").mkdir(parents=True, exist_ok=True)
+
+
+def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    # Keep normal progress visible in the Actions log.  Only stderr is held so
+    # an eventual diagnostic can be truncated and scrubbed before it enters
+    # the artifact report.
+    return subprocess.run(command, cwd=str(cwd), env=env, text=True,
+                          stdout=None, stderr=subprocess.PIPE)
+
+
+def _safe_tail(value: str | None, env: dict[str, str], limit: int = 2000) -> str:
+    text = str(value or "")
+    for key in ("HF_TOKEN", "GEMINI_API_KEY", "CLOUDFLARE_API_TOKEN",
+                "EDITORIAL_DISPATCH_TOKEN", "GITHUB_TOKEN"):
+        secret = str(env.get(key) or "")
+        if secret:
+            text = text.replace(secret, "[redacted]")
+    return text[-limit:]
+
+
+def _write_report(path: Path, report: dict, markdown: str | None = None,
+                  markdown_path: Path | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8")
+    if markdown_path is not None and markdown is not None:
+        markdown_path.parent.mkdir(parents=True, exist_ok=True)
+        markdown_path.write_text(markdown, encoding="utf-8")
+
+
+def run_isolated(
+    target: date,
+    *,
+    source_root: Path = ROOT,
+    dataset: str,
+    report_path: Path,
+    markdown_path: Path | None = None,
+    sandbox_path: Path | None = None,
+) -> int:
+    """Run restore + production generation and return its workflow-style code."""
+
+    source_root = source_root.resolve()
+    before = _manifest(source_root)
+    temporary = sandbox_path is None
+    context = tempfile.TemporaryDirectory(prefix="editorial-isolated-") if temporary else None
+    sandbox = Path(context.name) if context else Path(sandbox_path).resolve()
+    try:
+        _copy_checkout(source_root, sandbox)
+        env = os.environ.copy()
+        env.update({
+            "EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE": "1",
+            "EDITORIAL_GENERATION_BYPASS_PAUSE": "1",
+            "EDITORIAL_RUNTIME_ENABLED": "1",
+            "EDITORIAL_PRODUCTION": "1",
+            "PREGENERATOR_SKIP_HF_SYNC": "1",
+            "PYTHONUNBUFFERED": "1",
+            "HF_DATASET": dataset,
+        })
+        restore = _run([
+            sys.executable, str(sandbox / "archive_semantic_index.py"),
+            "--root", str(sandbox / "arquivo_cdxj"),
+            "--dataset", dataset,
+            "--restore-dataset", "--restore-day", target.strftime("%m-%d"),
+            "--skip-embeddings",
+        ], cwd=sandbox, env=env)
+        restore_ok = restore.returncode == 0
+        generation = None
+        if restore_ok:
+            generation = _run([
+                sys.executable, str(sandbox / "scripts" / "run_editorial_attempt.py"),
+                "--date", target.isoformat(), "--regenerate-pending",
+            ], cwd=sandbox, env=env)
+
+        state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+        except (OSError, ValueError):
+            state = {}
+        posts_path = sandbox / "pending_posts.json"
+        try:
+            posts = json.loads(posts_path.read_text(encoding="utf-8")) if posts_path.is_file() else []
+        except (OSError, ValueError):
+            posts = []
+        if not isinstance(posts, list):
+            posts = []
+
+        if not restore_ok:
+            state = {"status": "failure", "error": "hf_restore_failed"}
+            workflow_status = "failure"
+        elif generation is None or generation.returncode not in {0, 75}:
+            workflow_status = "failure"
+        elif generation.returncode == 75:
+            workflow_status = "pending"
+        else:
+            workflow_status = "ready"
+        # Importing the report code from this source checkout is safe: it is
+        # read-only and receives only sandbox data.
+        sys.path.insert(0, str(source_root / "scripts"))
+        from summarize_editorial_progress import render_markdown, summarize_progress
+        report = summarize_progress(posts, target, state, workflow_status=workflow_status)
+        report.update({
+            "isolated": True,
+            "source_checkout_unchanged": True,
+            "hf_restore": {"returncode": restore.returncode, "ok": restore_ok},
+            "generation": {
+                "returncode": generation.returncode if generation else None,
+                "ok": bool(generation and generation.returncode == 0),
+                "pending": bool(generation and generation.returncode == 75),
+            },
+        })
+        if not restore_ok and restore.stderr:
+            report["hf_restore"]["error_tail"] = _safe_tail(restore.stderr, env)
+        if generation is not None and generation.stderr:
+            report["generation"]["error_tail"] = _safe_tail(generation.stderr, env)
+        markdown = render_markdown(report)
+        after = _manifest(source_root)
+        if before != after:
+            report["source_checkout_unchanged"] = False
+            report["status"] = "failure"
+            report["status_pt"] = "falha"
+            markdown += "\n- **Falha de isolamento:** o checkout original foi alterado.\n"
+        _write_report(report_path, report, markdown, markdown_path)
+        if report["status"] == "ready":
+            return 0
+        if report["status"] == "pending":
+            return 75
+        return 1
+    finally:
+        if context is not None:
+            context.cleanup()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--date", default=os.getenv("EDITORIAL_ISOLATED_TARGET_DATE", ""))
+    parser.add_argument("--dataset", default=os.getenv("HF_DATASET", "MaNmAxImO/arquivo-pt-news-index"))
+    parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--markdown", type=Path)
+    parser.add_argument("--sandbox", type=Path,
+                        help="Diretório descartável explícito (fora do checkout).")
+    args = parser.parse_args(argv)
+    try:
+        target = date.fromisoformat(str(args.date).strip())
+    except (TypeError, ValueError):
+        parser.error("--date/EDITORIAL_ISOLATED_TARGET_DATE deve usar YYYY-MM-DD.")
+    if target.year < 1900:
+        parser.error("A data tem de ser uma data editorial válida.")
+    return run_isolated(target, dataset=args.dataset, report_path=args.report,
+                        markdown_path=args.markdown, sandbox_path=args.sandbox)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

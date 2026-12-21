@@ -9,6 +9,7 @@ jobs:
   recover:
     permissions:
       contents: write
+      actions: write
     uses: ./.github/workflows/pregenerate_daily.yml
     with:
       recovery_only: true

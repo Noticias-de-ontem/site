@@ -192,8 +192,13 @@ def _load_prefix_cursor(api, dataset):
             return {"next_prefix": INITIAL_PREFIX, "retry_prefixes": {},
                     "last_prefix": INITIAL_PREFIX}
         raise
-    with open(path, "r", encoding="utf-8") as handle:
-        cursor = json.load(handle)
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            cursor = json.load(handle)
+    except (OSError, ValueError, TypeError) as exc:
+        raise ValueError(f"O cursor de prefixos não é JSON válido: {exc}") from exc
+    if not isinstance(cursor, dict):
+        raise ValueError("O cursor de prefixos tem de ser um objeto JSON.")
     next_prefix = _prefixes(cursor.get("next_prefix", INITIAL_PREFIX))[0]
     retry_prefixes = cursor.get("retry_prefixes", {})
     if not isinstance(retry_prefixes, dict):
@@ -234,7 +239,8 @@ def _select_next_prefix(api, dataset, now=None):
     return cursor["next_prefix"]
 
 
-def _write_prefix_summary(output_dir, prefix, run_id, *, more_due, retry_at):
+def _write_prefix_summary(output_dir, prefix, run_id, *, more_due, retry_at,
+                          advance_cursor=True, reason=""):
     directory = Path(output_dir) / f"prefix={prefix}"
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"cursor-summary-{run_id}.json"
@@ -242,8 +248,13 @@ def _write_prefix_summary(output_dir, prefix, run_id, *, more_due, retry_at):
         "prefix": prefix,
         "more_due": bool(more_due),
         "retry_at": max(0, int(retry_at or 0)),
+        "advance_cursor": bool(advance_cursor),
         "run_id": run_id,
     }, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    if reason:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["reason"] = str(reason)
+        path.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     return path
 
 
@@ -256,10 +267,20 @@ def _advance_prefix_cursor(api, dataset, prefix, output_dir, run_id, now=None):
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     if summary.get("prefix") != prefix or str(summary.get("run_id")) != str(run_id):
         raise ValueError("O resumo de progresso não corresponde à execução atual.")
+    if summary.get("advance_cursor", True) is not True:
+        print(f"[Enriquecimento] Cursor não avançado para {prefix}: "
+              f"{summary.get('reason') or 'o dataset remoto não estava disponível'}.", flush=True)
+        return False
 
     cursor = _load_prefix_cursor(api, dataset)
     if cursor["next_prefix"] == prefix:
         cursor["next_prefix"] = _prefix_at(_prefix_index(prefix) + 1)
+    elif cursor.get("last_prefix") == prefix:
+        # A retry of the same workflow (or a duplicate dispatcher delivery)
+        # must be idempotent.  Rewriting an old cursor here could otherwise
+        # move ``next_prefix`` backwards and make a later prefix disappear.
+        print(f"[Enriquecimento] Cursor já avançou o prefixo {prefix}; nada a fazer.", flush=True)
+        return False
     elif prefix not in cursor["retry_prefixes"]:
         raise ValueError(
             f"O cursor aponta para {cursor['next_prefix']}, não para o prefixo processado {prefix}."
@@ -291,6 +312,7 @@ def _advance_prefix_cursor(api, dataset, prefix, output_dir, run_id, now=None):
     )
     print(f"[Enriquecimento] Cursor: próximo={cursor['next_prefix']}; prefixo={prefix}; "
           f"mais_vencidos={bool(summary.get('more_due'))}; retry_at={retry_at}.", flush=True)
+    return True
 
 
 def _quote(path):
@@ -306,7 +328,7 @@ def _remote_files(api, dataset, prefix):
         name = type(exc).__name__
         if "NotFound" in name or "Repository" in name or "HTTP" in name:
             print(f"[Enriquecimento] Dataset {dataset} ainda não está disponível ({name}); a adiar.", flush=True)
-            return (), ()
+            return None, None
         raise
     reps = tuple(sorted(
         item for item in files
@@ -472,6 +494,15 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
     import duckdb
 
     reps, state_paths = _remote_files(api, dataset, prefix)
+    if reps is None:
+        # A transient HF outage must never consume a prefix.  The workflow may
+        # still upload the diagnostic summary, but the persistent cursor stays
+        # exactly where it was for the next scheduled run.
+        _write_prefix_summary(
+            output_dir, prefix, run_id, more_due=False, retry_at=0,
+            advance_cursor=False, reason="dataset_unavailable",
+        )
+        return 0
     if not reps:
         print(f"[Enriquecimento] Prefixo {prefix}: nenhuma partição encontrada; a adiar.", flush=True)
         _write_prefix_summary(output_dir, prefix, run_id, more_due=False, retry_at=0)

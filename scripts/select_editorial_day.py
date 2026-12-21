@@ -15,8 +15,26 @@ from editorial_calendar import is_calendar_edition, EDITORIAL_SELECTION_VERSION
 from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
 
 
+def _env_truthy(name):
+    return str(os.getenv(name, "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
 def generation_paused(now, pause_path=None):
-    """Honor a temporary automatic-generation pause on the test branch."""
+    """Honor the automatic-generation pause without stopping publication.
+
+    ``EDITORIAL_GENERATION_PAUSED`` (or its ``..._SUSPENDED`` alias) is the
+    repository-variable switch used by both the GitHub schedule and the
+    external dispatcher.  The old resume file
+    remains supported for a time-bounded pause.  Only the isolated test
+    workflow may explicitly bypass this check; publication has its separate
+    ``EDITORIAL_PUBLICATION_SUSPENDED`` control and is never read here.
+    """
+    if _env_truthy("EDITORIAL_GENERATION_BYPASS_PAUSE") or _env_truthy(
+            "EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE"):
+        return False
+    if (_env_truthy("EDITORIAL_GENERATION_PAUSED")
+            or _env_truthy("EDITORIAL_GENERATION_SUSPENDED")):
+        return True
     path = pause_path or ROOT / "tools" / "editorial-test-scheduler" / "resume.json"
     if not path.exists():
         return False
@@ -245,14 +263,14 @@ def main():
     from editorial_cpu import enabled as cpu_enabled
     today = max(FIRST_EDITION, datetime.now(ZoneInfo("Europe/Lisbon")).date())
     explicit = os.getenv("TARGET_INPUT", "").strip()
+    if generation_paused(datetime.now(timezone.utc)):
+        print("")
+        return
     if explicit:
         day = date.fromisoformat(explicit)
         if day < FIRST_EDITION:
             raise SystemExit("Data anterior ao lançamento.")
         print(day)
-        return
-    if generation_paused(datetime.now(timezone.utc)):
-        print("")
         return
     budget_path = ROOT / "editorial_runs" / "provider_budget.json"
     budget = {}

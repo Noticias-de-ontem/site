@@ -1,0 +1,124 @@
+name: Test isolated editorial edition
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: "Data a testar (YYYY-MM-DD)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editorial-isolated-test-${{ github.ref }}-${{ inputs.target_date }}
+  cancel-in-progress: false
+
+jobs:
+  isolated:
+    if: github.ref_name == 'main' || github.ref_name == 'teste'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_DATASET: MaNmAxImO/arquivo-pt-news-index
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
+      EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE: "1"
+      EDITORIAL_GENERATION_BYPASS_PAUSE: "1"
+      EDITORIAL_PRODUCTION: "1"
+      EDITORIAL_RUNTIME_ENABLED: "1"
+      EDITORIAL_CPU_FALLBACK: "1"
+      EDITORIAL_RUN_SECONDS: "7200"
+      EDITORIAL_ATTEMPT_SECONDS: "18000"
+      EDITORIAL_ATTEMPT_MAX_WAVES: "12"
+      EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "900"
+      PYTHONUNBUFFERED: "1"
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      EDITORIAL_ISOLATED_TARGET_DATE: ${{ inputs.target_date }}
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14.6"
+
+      - name: Install isolated test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-archive-storage.txt
+          python -m pip install -r requirements-archive-semantic.txt
+
+      - name: Restore isolated editorial result cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
+            ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
+          key: editorial-isolated-${{ hashFiles('pregenerator.py', 'editorial_models.json', 'editorial_runtime.py', 'editorial_steps.py', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            editorial-isolated-${{ hashFiles('pregenerator.py', 'editorial_models.json', 'editorial_runtime.py', 'editorial_steps.py', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-
+
+      - name: Restore HF index and generate in sandbox
+        id: isolated
+        shell: bash
+        run: |
+          set +e
+          python scripts/run_isolated_editorial_test.py \
+            --dataset "$HF_DATASET" \
+            --report "$RUNNER_TEMP/editorial-isolated-report.json" \
+            --markdown "$RUNNER_TEMP/editorial-isolated-report.md" \
+            --sandbox "$RUNNER_TEMP/editorial-isolated-sandbox"
+          code=$?
+          echo "returncode=$code" >> "$GITHUB_OUTPUT"
+          if [[ "$code" == '0' ]]; then
+            echo 'status=ready' >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [[ "$code" == '75' ]]; then
+            echo 'status=pending' >> "$GITHUB_OUTPUT"
+            echo 'A edição isolada ficou pendente; o relatório contém o progresso guardado.'
+            exit 0
+          else
+            echo 'status=failure' >> "$GITHUB_OUTPUT"
+            exit "$code"
+          fi
+
+      - name: Save isolated editorial result cache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
+            ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
+          key: editorial-isolated-${{ hashFiles('pregenerator.py', 'editorial_models.json', 'editorial_runtime.py', 'editorial_steps.py', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Add isolated Portuguese report to summary
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/editorial-isolated-report.md" ]]; then
+            cat "$RUNNER_TEMP/editorial-isolated-report.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '## Teste editorial isolado'
+              echo
+              echo 'Falha antes da criação do relatório; ver os logs da etapa de restauro/geração.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload isolated report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: editorial-isolated-${{ inputs.target_date }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/editorial-isolated-report.json
+            ${{ runner.temp }}/editorial-isolated-report.md
+          if-no-files-found: warn

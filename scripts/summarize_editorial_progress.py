@@ -1,0 +1,272 @@
+"""Build a small, read-only Portuguese report for one editorial edition.
+
+The report is intentionally independent from the review page.  It is useful
+for scheduled runs, recovery runs and the isolated generation test because it
+keeps three outcomes distinct:
+
+``ready``
+    The saved state says the edition is ready and its audit is complete.
+``pending``
+    Work is resumable (or has not started yet) and should not be described as
+    a failed edition.
+``failure``
+    The state records a hard/manual-attention failure, or the workflow itself
+    reported a hard failure.
+
+No input file is written.  The optional Markdown output is suitable for
+``GITHUB_STEP_SUMMARY`` and the JSON output is suitable for an artifact.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from datetime import date
+from pathlib import Path
+from typing import Any, Mapping
+
+
+READY_STATES = {"ready", "completed"}
+PENDING_STATES = {
+    "", "pending", "in_progress", "recovery_pending", "incomplete",
+    "waiting", "paused", "manual_pending",
+}
+FAILURE_STATES = {
+    "failed", "failure", "attention_required", "error", "cancelled",
+}
+
+
+def _read_json(path: Path, default: Any) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return default
+
+
+def _normal_status(value: Any) -> str:
+    return str(value or "").strip().lower()
+
+
+def classify_status(state: Mapping[str, Any] | None, *, workflow_status: str = "") -> str:
+    """Return ``ready``, ``pending`` or ``failure`` for a saved run state.
+
+    A workflow failure is authoritative when explicitly supplied.  A state
+    with a recoverable error remains pending; hard errors are failures even if
+    a caller omitted the workflow status.
+    """
+
+    explicit = _normal_status(workflow_status)
+    if explicit in {"failure", "failed", "error"}:
+        return "failure"
+    if explicit in {"pending", "recovery_pending", "in_progress", "paused"}:
+        return "pending"
+    if explicit in {"ready", "completed"}:
+        return "ready"
+    state = state if isinstance(state, Mapping) else {}
+    status = _normal_status(state.get("status"))
+    if status in FAILURE_STATES:
+        return "failure"
+    audit = state.get("audit") if isinstance(state.get("audit"), Mapping) else {}
+    if status in READY_STATES and audit.get("complete") is True:
+        return "ready"
+    if status in READY_STATES:
+        # A legacy ready state without an audit is still useful context, but
+        # must not be presented as a verified edition.
+        return "pending"
+    error = _normal_status(state.get("error"))
+    recoverable = {
+        "temporary", "record_timeout", "rate_limit", "daily_quota",
+        "budget_exhausted", "invalid_json", "model_unavailable", "deadline",
+        "insufficient_verified_candidates", "interrupted", "no_progress",
+    }
+    if error and error not in recoverable:
+        return "failure"
+    return "pending"
+
+
+def _safe_selected(post: Mapping[str, Any]) -> tuple[int | None, Mapping[str, Any] | None]:
+    options = post.get("options")
+    if not isinstance(options, list) or not options:
+        return None, None
+    try:
+        index = int(post.get("selected_option", 0) or 0)
+    except (TypeError, ValueError):
+        return None, None
+    if not 0 <= index < len(options) or not isinstance(options[index], Mapping):
+        return None, None
+    return index, options[index]
+
+
+def _option_summary(option: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if not option:
+        return None
+    return {
+        "title": str(option.get("title") or "").strip(),
+        "year": str(option.get("year") or "").strip(),
+        "article_url": str(option.get("article_url") or "").strip(),
+        "source_news_date": str(option.get("source_news_date") or "").strip(),
+        "source_date_verified": option.get("source_news_date_verified") is True,
+    }
+
+
+def summarize_progress(
+    posts: list[Any],
+    target: date | str | None,
+    state: Mapping[str, Any] | None = None,
+    *,
+    workflow_status: str = "",
+) -> dict[str, Any]:
+    """Return a deterministic progress/choice/coverage report.
+
+    ``posts`` is normally the isolated sandbox queue, but the function also
+    accepts a normal queue.  Non-PT and non-target entries are ignored.
+    """
+
+    target_text = target.isoformat() if isinstance(target, date) else str(target or "")
+    entries = [
+        post for post in posts
+        if isinstance(post, Mapping)
+        and target_text and str(post.get("date") or "") == target_text
+        and str(post.get("lang", "pt")).lower() == "pt"
+    ]
+    slots: list[dict[str, Any]] = []
+    option_count = 0
+    verified_dates = 0
+    source_urls = 0
+    recommendations = 0
+    for post in sorted(entries, key=lambda item: (int(item.get("slot", 0) or 0), str(item.get("id") or ""))):
+        options = post.get("options") if isinstance(post.get("options"), list) else []
+        option_count += len(options)
+        verified_dates += sum(
+            1 for option in options
+            if isinstance(option, Mapping) and option.get("source_news_date_verified") is True
+        )
+        source_urls += sum(
+            1 for option in options
+            if isinstance(option, Mapping) and str(option.get("article_url") or "").strip()
+        )
+        recommendation = post.get("shadow_recommendation")
+        if isinstance(recommendation, Mapping) and str(recommendation.get("title") or "").strip():
+            recommendations += 1
+        selected_index, selected = _safe_selected(post)
+        slots.append({
+            "slot": post.get("slot"),
+            "id": post.get("id"),
+            "status": _normal_status(post.get("status", "pending")) or "pending",
+            "options": len(options),
+            "selected_option": selected_index,
+            "selected": _option_summary(selected),
+            "recommendation": _option_summary(recommendation)
+            if isinstance(recommendation, Mapping) else None,
+            "external_suggestions": len(post.get("external_suggestions") or [])
+            if isinstance(post.get("external_suggestions"), list) else 0,
+        })
+
+    complete_slots = sum(1 for item in slots if item["options"] >= 5)
+    derived_state = state if isinstance(state, Mapping) else {}
+    status = classify_status(derived_state, workflow_status=workflow_status)
+    ready_slots = (len(slots) if status == "ready" else
+                   sum(1 for item in slots if item["status"] in {"ready", "approved", "published"}))
+    report = {
+        "target_date": target_text,
+        "status": status,
+        "status_pt": {"ready": "pronto", "pending": "pendente", "failure": "falha"}[status],
+        "state": {
+            "status": _normal_status(derived_state.get("status")) or None,
+            "error": derived_state.get("error"),
+            "stage": derived_state.get("stage"),
+            "retry_after": derived_state.get("retry_after"),
+            "audit_complete": (derived_state.get("audit") or {}).get("complete") is True
+            if isinstance(derived_state.get("audit"), Mapping) else False,
+        },
+        "progress": {
+            "slots_found": len(slots),
+            "slots_expected": 2,
+            "slots_with_five_options": complete_slots,
+            "slots_ready": ready_slots,
+            "options_total": option_count,
+            "options_expected": 10,
+            "verified_target_dates": verified_dates,
+            "source_urls": source_urls,
+            "recommendations": recommendations,
+        },
+        "slots": slots,
+        "notes": [
+            "Relatório somente de leitura; não aprova, publica nem altera a fila.",
+            "As escolhas indicadas são a opção guardada e a recomendação independente, quando existem.",
+        ],
+    }
+    return report
+
+
+def render_markdown(report: Mapping[str, Any]) -> str:
+    """Render a compact Portuguese workflow summary."""
+
+    status_pt = str(report.get("status_pt") or report.get("status") or "desconhecido")
+    target = str(report.get("target_date") or "data não selecionada")
+    progress = report.get("progress") if isinstance(report.get("progress"), Mapping) else {}
+    lines = [
+        "## Estado editorial",
+        "",
+        f"- Data: `{target}`",
+        f"- Estado: **{status_pt}**",
+        f"- Progresso: {progress.get('slots_found', 0)}/{progress.get('slots_expected', 2)} slots; "
+        f"{progress.get('options_total', 0)}/{progress.get('options_expected', 10)} opções; "
+        f"{progress.get('verified_target_dates', 0)} datas verificadas",
+        f"- Cobertura: {progress.get('source_urls', 0)} opções com fonte e "
+        f"{progress.get('recommendations', 0)} recomendações",
+        "",
+        "### Escolhas e recomendações",
+        "",
+    ]
+    slots = report.get("slots") if isinstance(report.get("slots"), list) else []
+    if not slots:
+        lines.append("Nenhum slot encontrado para esta data.")
+    for slot in slots:
+        selected = slot.get("selected") if isinstance(slot.get("selected"), Mapping) else {}
+        recommendation = slot.get("recommendation") if isinstance(slot.get("recommendation"), Mapping) else {}
+        selected_title = selected.get("title") or "não selecionada"
+        recommendation_title = recommendation.get("title") or "sem recomendação"
+        lines.extend([
+            f"- Slot {slot.get('slot')}: {slot.get('status')}; {slot.get('options', 0)} opções",
+            f"  - Escolha guardada: {selected_title}",
+            f"  - Recomendação: {recommendation_title}",
+        ])
+    state = report.get("state") if isinstance(report.get("state"), Mapping) else {}
+    if state.get("error"):
+        lines.extend(["", f"Motivo registado: `{state['error']}`."])
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--date", type=date.fromisoformat)
+    parser.add_argument("--posts", default="pending_posts.json", type=Path)
+    parser.add_argument("--state", type=Path)
+    parser.add_argument("--workflow-status", default=os.getenv("EDITORIAL_WORKFLOW_STATUS", ""))
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--markdown", type=Path)
+    args = parser.parse_args(argv)
+    posts = _read_json(args.posts, [])
+    if not isinstance(posts, list):
+        parser.error("pending_posts.json deve conter uma lista")
+    target = args.date
+    state_path = args.state or (args.posts.parent / "editorial_runs" / f"{target.isoformat()}.json" if target else None)
+    state = _read_json(state_path, {}) if state_path else {}
+    report = summarize_progress(posts, target, state, workflow_status=args.workflow_status)
+    payload = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    markdown = render_markdown(report)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(payload, encoding="utf-8")
+    else:
+        print(payload, end="")
+    if args.markdown:
+        args.markdown.parent.mkdir(parents=True, exist_ok=True)
+        args.markdown.write_text(markdown, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

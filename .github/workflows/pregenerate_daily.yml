@@ -148,6 +148,7 @@ jobs:
       day: ${{ steps.date.outputs.value }}
       paused: ${{ steps.date.outputs.paused }}
       ready: ${{ steps.generate.outputs.ready }}
+      status: ${{ steps.generate.outputs.status }}
     permissions:
       contents: write
     steps:
@@ -167,6 +168,8 @@ jobs:
           EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
           GEMINI_CONFIGURED: ${{ secrets.GEMINI_API_KEY != '' }}
           EDITORIAL_PRODUCTION: "1"
+          EDITORIAL_GENERATION_PAUSED: ${{ vars.EDITORIAL_GENERATION_PAUSED || vars.EDITORIAL_GENERATION_SUSPENDED || 'false' }}
+          EDITORIAL_GENERATION_SUSPENDED: ${{ vars.EDITORIAL_GENERATION_SUSPENDED || vars.EDITORIAL_GENERATION_PAUSED || 'false' }}
         run: |
           if [[ "${{ inputs.regenerate_pending }}" == 'true' && ( "$GITHUB_REF_NAME" != 'teste' || -z "$TARGET_INPUT" || "${{ inputs.refresh_context }}" == 'true' ) ]]; then
             echo 'A regeneração exige uma data explícita na branch teste e uma execução sem atualização de contexto.' >&2
@@ -290,21 +293,46 @@ jobs:
           if [[ "$CONTEXT_ONLY" == "true" ]]; then
             python -u scripts/refresh_editorial_context.py --date "${{ steps.date.outputs.value }}" --apply
             echo 'ready=true' >> "$GITHUB_OUTPUT"
+            echo 'status=ready' >> "$GITHUB_OUTPUT"
           else
             args=()
             if [[ "$REGENERATE_PENDING" == 'true' ]]; then args+=(--regenerate-pending); fi
             if python -u scripts/run_editorial_attempt.py --date "${{ steps.date.outputs.value }}" "${args[@]}"; then
               echo 'ready=true' >> "$GITHUB_OUTPUT"
+              echo 'status=ready' >> "$GITHUB_OUTPUT"
             else
               code=$?
               if [[ "$code" == '75' ]]; then
                 echo 'ready=false' >> "$GITHUB_OUTPUT"
+                echo 'status=pending' >> "$GITHUB_OUTPUT"
                 echo 'Edição suspensa. O progresso será guardado para a próxima retoma.'
               else
+                echo 'status=failure' >> "$GITHUB_OUTPUT"
                 exit "$code"
               fi
             fi
           fi
+
+      - name: Add Portuguese progress summary
+        if: always()
+        env:
+          TARGET_DATE: ${{ steps.date.outputs.value }}
+          DATE_PAUSED: ${{ steps.date.outputs.paused }}
+          WORKFLOW_STATUS: ${{ steps.generate.outputs.status }}
+          GENERATE_OUTCOME: ${{ steps.generate.outcome }}
+        run: |
+          status="$WORKFLOW_STATUS"
+          if [[ -z "$status" && "$GENERATE_OUTCOME" == 'failure' ]]; then status=failure; fi
+          if [[ -z "$status" && "$DATE_PAUSED" == 'true' ]]; then status=paused; fi
+          if [[ -z "$status" ]]; then status=pending; fi
+          args=(--posts pending_posts.json --workflow-status "$status" \
+            --output "$RUNNER_TEMP/editorial-progress.json" \
+            --markdown "$RUNNER_TEMP/editorial-progress.md")
+          if [[ -n "$TARGET_DATE" ]]; then
+            args+=(--date "$TARGET_DATE" --state "editorial_runs/$TARGET_DATE.json")
+          fi
+          python scripts/summarize_editorial_progress.py "${args[@]}"
+          cat "$RUNNER_TEMP/editorial-progress.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Audit the day's review without changing the queue
         if: always() && steps.generate.outputs.ready == 'true'
@@ -328,6 +356,8 @@ jobs:
           name: review-quality-${{ steps.date.outputs.value }}-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/review-quality.json
+            ${{ runner.temp }}/editorial-progress.json
+            ${{ runner.temp }}/editorial-progress.md
             temp_pregen/editorial_batches/
             temp_pregen/editorial_runtime/${{ steps.date.outputs.value }}.json
           if-no-files-found: ignore
