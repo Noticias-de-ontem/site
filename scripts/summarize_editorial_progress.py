@@ -103,6 +103,7 @@ def _option_summary(option: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None
     return {
         "title": str(option.get("title") or "").strip(),
+        "description": str(option.get("overlay_description") or option.get("summary") or "").strip(),
         "year": str(option.get("year") or "").strip(),
         "article_url": str(option.get("article_url") or "").strip(),
         "source_news_date": str(option.get("source_news_date") or "").strip(),
@@ -155,6 +156,9 @@ def summarize_progress(
             "id": post.get("id"),
             "status": _normal_status(post.get("status", "pending")) or "pending",
             "options": len(options),
+            "option_details": [
+                _option_summary(option) for option in options if isinstance(option, Mapping)
+            ],
             "selected_option": selected_index,
             "selected": _option_summary(selected),
             "recommendation": _option_summary(recommendation)
@@ -233,6 +237,16 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             f"  - Escolha guardada: {selected_title}",
             f"  - Recomendação: {recommendation_title}",
         ])
+        details = slot.get("option_details") if isinstance(slot.get("option_details"), list) else []
+        for index, option in enumerate(details, 1):
+            if not isinstance(option, Mapping):
+                continue
+            title = str(option.get("title") or "sem título").replace("\n", " ")
+            description = str(option.get("description") or "").replace("\n", " ")
+            url = str(option.get("article_url") or "")
+            lines.append(f"  {index}. {title}" + (f" — {description}" if description else ""))
+            if url.startswith(("https://", "http://")):
+                lines.append(f"     - Fonte: {url}")
     state = report.get("state") if isinstance(report.get("state"), Mapping) else {}
     if state.get("error"):
         lines.extend(["", f"Motivo registado: `{state['error']}`."])
