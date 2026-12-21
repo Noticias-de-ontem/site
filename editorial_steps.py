@@ -375,7 +375,15 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     if runtime_enabled:
         from editorial_runtime import get_runtime
         get_runtime(date).cache_counts(stage, len(results), len(missing))
-    print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.")
+    # A resumed triage run visits every lot so the caller can globally rank
+    # them, but a fully cached lot has no work left for this function.  Return
+    # before entering the retry state machine.  In particular, do not emit one
+    # identical cache-only line per lot: a large recovery can otherwise fill
+    # the log with hundreds of lines while doing only filesystem reads.
+    if not missing and not allow_unresolved:
+        return [results[i] for i in range(len(records))]
+    if missing:
+        print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.")
     last_provider_failure = None
     cpu_split = False
     cpu_single = False

@@ -173,7 +173,7 @@ class EditorialRuntime:
             self.state.setdefault(key, default)
         utc_day = datetime.now(timezone.utc).date().isoformat()
         if self.state.get("budget_day") != utc_day:
-            self.state.update(budget_day=utc_day, requests=0, cpu_requests=0, stages={}, events=[])
+            self.state.update(budget_day=utc_day, requests=0, cpu_requests=0, stages={}, events=[], routing_skips={})
         try:
             self.shared = json.loads(self.shared_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -345,6 +345,12 @@ class EditorialRuntime:
             return max(0, model_state.get("next_at", 0) - self.clock(),
                        provider_state.get("next_at", 0) - self.clock())
 
+        def skipped(entry, reason):
+            # Routing decisions are distinct from HTTP requests and never consume
+            # provider allowance. Keep them out of the request event stream.
+            counts = self.state.setdefault("routing_skips", {}).setdefault(stage, {}).setdefault(entry, {})
+            counts[reason] = counts.get(reason, 0) + 1
+
         # Use another available provider during long cooldowns. Independent
         # reviews still prefer a provider different from the analysis provider.
         entries = list(CONFIG["models"][role])
@@ -383,8 +389,10 @@ class EditorialRuntime:
                 if provider in exclude_providers:
                     continue
                 if provider == "cloudflare" and not cloudflare_enabled():
+                    skipped(entry, "disabled")
                     continue
                 if provider == "gemini" and not os.getenv("GEMINI_API_KEY"):
+                    skipped(entry, "disabled")
                     continue
                 if provider == "nvidia" and not getattr(pool, "api_keys", []):
                     continue
@@ -409,6 +417,7 @@ class EditorialRuntime:
                         raise ProviderFailure("split_required")
                     limited = self._cpu_run_limit_failure(stage, entry)
                     if limited is not None:
+                        skipped(entry, limited.kind)
                         failures.append(limited)
                         continue
                     cpu_seconds = seconds_remaining()
@@ -418,6 +427,7 @@ class EditorialRuntime:
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                     if self.shared.get("cpu_requests", 0) >= CONFIG["max_cpu_requests_per_day"]:
+                        skipped(entry, "budget_exhausted")
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "cloudflare":
@@ -426,6 +436,7 @@ class EditorialRuntime:
                     except KeyError:
                         continue
                     if self.shared["cloudflare_neurons_reserved"] + reservation > limits["cloudflare"]:
+                        skipped(entry, "budget_exhausted")
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "gemini" and model == "gemini-4-hydrogen":
@@ -436,6 +447,7 @@ class EditorialRuntime:
                     if (self.shared["gemma_pacific_requests"] >= limits["gemma"]
                             or self.shared["gemma_model_requests"].get(model, 0)
                             >= limits["gemma_model"]):
+                        skipped(entry, "budget_exhausted")
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]

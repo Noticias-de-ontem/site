@@ -356,6 +356,30 @@ class EditorialStepsTests(unittest.TestCase):
             run(12, "new rules")
             self.assertEqual(len(pool.batches), 4)
 
+    def test_fully_cached_batch_exits_without_retry_log_or_provider_call(self):
+        class Pool:
+            models = ["test"]
+
+            def __init__(self):
+                self.calls = 0
+
+            def chat_json(self, prompt, timeout):
+                self.calls += 1
+                return '{"items":[{"idx":0,"score":4,"reason":"ok"}]}'
+
+        pool = Pool()
+        record = [{"name": "cached"}]
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            args = (pool, "triage", date(2026, 12, 15), "pt", "rank", record,
+                    lambda row: row.get("score") == 4, 1)
+            decisions(*args)
+            with patch("builtins.print") as output:
+                rows = decisions(*args)
+
+        self.assertEqual(rows[0]["score"], 4)
+        self.assertEqual(pool.calls, 1)
+        output.assert_not_called()
+
     def test_unresolved_items_block_completion(self):
         pool = StubPool()
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp), patch.object(pool, "chat_json", return_value='{"items":[]}'):

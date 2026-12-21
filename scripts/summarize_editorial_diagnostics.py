@@ -19,7 +19,17 @@ def summarize(path):
             continue
         key = tuple(str(event.get(field) or "unknown") for field in ("stage", "model", "result", "http_status"))
         counts[key] += 1
-    return {"available": True, "requests": state.get("requests", 0), "outcomes": [
+    skips = []
+    for stage, models in (state.get("routing_skips") or {}).items():
+        if not isinstance(models, dict):
+            continue
+        for model, reasons in models.items():
+            if not isinstance(reasons, dict):
+                continue
+            for reason, count in reasons.items():
+                if type(count) is int:
+                    skips.append({"stage": stage, "model": model, "reason": reason, "count": count})
+    return {"available": True, "requests": state.get("requests", 0), "routing_skips": skips, "outcomes": [
         dict(zip(("stage", "model", "result", "http_status"), key), count=count)
         for key, count in sorted(counts.items())
     ]}
