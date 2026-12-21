@@ -13,6 +13,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 
 # Keep the instructions general.  In particular, do not put named stories,
@@ -119,9 +120,12 @@ def normalize_title_key(value: Any) -> str:
 def exact_duplicate_key(record: Mapping[str, Any] | None) -> str:
     """Return an exact-story key independent of capture/publication date.
 
-    A source-provided ``duplicate_key`` is authoritative.  Otherwise an exact
-    normalized headline is used.  The date is intentionally absent so a
-    repeated record found on another calendar date cannot re-enter selection.
+    A source-provided ``duplicate_key`` is authoritative.  An exact normalized
+    headline is the primary fallback, followed by a stable story identifier or
+    canonical source URL when no headline is available.  The date is intentionally
+    absent so a repeated record found on another calendar date cannot re-enter
+    selection.  The archive's duplicate key is built from the central source
+    headline, so it remains an identity signal rather than a topical keyword.
     The key is empty when there is no usable headline, leaving URL/year
     identity to the archive and shortlist layers.
     """
@@ -134,9 +138,24 @@ def exact_duplicate_key(record: Mapping[str, Any] | None) -> str:
     title = (record.get("_source_headline") or record.get("source_headline")
              or record.get("title") or record.get("headline"))
     normalized = normalize_title_key(title)
-    if len(normalized) < 12:
-        return ""
-    return "title:" + normalized
+    if len(normalized) >= 12:
+        return "title:" + normalized
+    for field in ("story_id", "event_id", "source_id", "article_id"):
+        supplied = normalize_title_key(record.get(field))
+        if supplied:
+            return f"{field}:{supplied}"
+    source_url = str(record.get("canonical_url") or record.get("article_url") or "").strip()
+    if source_url:
+        try:
+            parsed = urlsplit(source_url)
+            if parsed.scheme and parsed.netloc:
+                source_url = urlunsplit((parsed.scheme.casefold(), parsed.netloc.casefold(),
+                                         parsed.path.rstrip("/"), parsed.query, ""))
+        except ValueError:
+            source_url = source_url.casefold().rstrip("/")
+        if source_url:
+            return "url:" + source_url
+    return ""
 
 
 def deduplicate_exact_stories(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:

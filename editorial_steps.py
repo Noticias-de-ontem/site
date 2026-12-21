@@ -53,7 +53,7 @@ LOCAL_EDITORIAL_WEIGHTS = {
     "clarity_strength": 0.10,
     "originality": 0.05,
 }
-LOCAL_EDITORIAL_VERSION = "local-rank-exp1"
+LOCAL_EDITORIAL_VERSION = "local-rank-semantic-v2"
 LOCAL_TRIAGE_BATCH = 120
 TRIAGE_LANE_WEIGHTS = {"strong": 0.65, "coverage": 0.20, "exploration": 0.15}
 
@@ -65,22 +65,6 @@ _STOPWORDS = {
     "por", "ao", "aos", "nas", "nos", "num", "numa", "the", "and", "with", "from", "this",
     "that", "for", "into", "after", "before", "over", "under", "was", "were", "has", "have",
 }
-_ACTION_TERMS = {
-    "aprova", "aprovou", "aprovam", "chumba", "chumbou", "condena", "condenou", "proibe",
-    "proibiu", "decide", "decidiu", "rejeita", "rejeitou", "cria", "criou", "fecha", "fechou",
-    "suspende", "suspendeu", "demite", "demitiu", "demitiu-se", "aumenta", "aumentou", "reduz",
-    "reduziu", "detem", "detem", "detido", "assinou", "lança", "lanca", "retira", "retirou",
-    "eleito", "eleita", "morre", "morreu", "mata", "matou", "launches", "approved", "bans",
-    "condemns", "closes", "suspends", "resigns", "raises", "cuts", "elects", "elected",
-}
-_IMPACT_TERMS = {
-    "milhoes", "milhao", "milhares", "milhar", "familias", "salarios", "pensoes", "escolas",
-    "hospitais", "servicos", "direitos", "taxas", "impostos", "emprego", "rendimento", "seguranca",
-    "crise", "greve", "guerra", "morte", "mortos", "feridos", "protesto", "lei", "acordo", "tribunal",
-    "million", "thousands", "families", "schools", "hospitals", "rights", "taxes", "jobs", "crisis",
-}
-
-
 def _fold(value):
     import unicodedata
 
@@ -104,8 +88,7 @@ def _local_editorial_scores(item, document_frequency, population, weights=None):
     text = _fold(f"{title} {context}")
     words = _words(title)
     semantic = item.get("_semantic_similarity")
-    semantic_score = _clamp((float(semantic) + 1.0) * 50.0) if isinstance(semantic, (int, float)) else (
-        65.0 if re.search(r"\b(portugal|portugues[ae]s?|nacional|lisboa|assembleia da republica)\b", text) else 50.0)
+    semantic_score = _clamp((float(semantic) + 1.0) * 50.0) if isinstance(semantic, (int, float)) else 50.0
 
     rarity = [math.log((population + 1) / (document_frequency.get(word, 0) + 1))
               for word in set(words)]
@@ -116,10 +99,11 @@ def _local_editorial_scores(item, document_frequency, population, weights=None):
                       + 3.0 * len(item.get("institution_candidates") or []))
     surprise = _clamp(0.75 * distinctiveness + specificity)
 
-    action_hits = sum(1 for token in set(_words(title)) if token in _ACTION_TERMS)
-    impact_hits = sum(1 for token in set(_words(text)) if token in _IMPACT_TERMS)
     quantities = len(re.findall(r"\d+(?:[.,]\d+)?\s*(?:%|milh(?:ao|oes)|million|mil|euros?|€)", text))
-    concrete_impact = _clamp(38 + 18 * min(action_hits, 2) + 7 * min(impact_hits, 3) + 7 * min(quantities, 2))
+    # Quantities are a neutral precision signal. Subject nouns and action
+    # words are intentionally not used as lexical boosts; semantic review
+    # supplies the documented occurrence and consequence.
+    concrete_impact = _clamp(38 + 7 * min(quantities, 2))
 
     recurring_or_process = any(term in text for term in (
         "rotineir", "periodic", "renovacao anual", "renovação anual", "prorrogacao", "prorrogação",
@@ -134,7 +118,7 @@ def _local_editorial_scores(item, document_frequency, population, weights=None):
 
     title_len = len(title.strip())
     title_shape = 100 if 35 <= title_len <= 110 else 75 if 20 <= title_len <= 140 else 45
-    clarity = _clamp(0.55 * title_shape + 18 * min(action_hits, 2) + (12 if len(context) >= 80 else 0))
+    clarity = _clamp(0.55 * title_shape + (12 if len(context) >= 80 else 0))
 
     # Keep the no-history baseline for existing preference weights.
     # Actual recent coverage is assessed once across finalists.
@@ -217,17 +201,15 @@ def _select_triage_group(candidates, limit, edition_key, previous_scores=None):
     # Greedily pick high-scoring candidates from the least represented source,
     # decade and category buckets, improving coverage without fixed quotas.
     counts = Counter(_coverage_key(item) for item in selected)
-    topics = Counter(_fold(term) for item in selected for term in (item.get("topic_terms") or [])[:6])
     for _ in range(min(coverage_n, len(remaining))):
         candidate = max(remaining, key=lambda item: (
-            -counts[_coverage_key(item)] - sum(topics[_fold(t)] for t in (item.get("topic_terms") or [])[:6]) / 6,
+            -counts[_coverage_key(item)],
             rank(item),
             str(item.get("canonical_url") or item.get("url") or ""),
         ))
         selected.append(candidate)
         candidate["_triage_lane"] = "coverage"
         counts[_coverage_key(candidate)] += 1
-        topics.update(_fold(term) for term in (candidate.get("topic_terms") or [])[:6])
         remaining.remove(candidate)
 
     # Deterministic exploration samples lower-ranked records; reruns use the
