@@ -22,7 +22,7 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
     from scripts.summarize_shadow_approval import summarize
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
+from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION, is_calendar_edition
 from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject,
                                  changes_future_to_completed,
                                  external_suggestion_key, has_editorial_metadata_artifact,
@@ -147,6 +147,27 @@ def _translation_pair(posts, post):
                  if isinstance(candidate, dict) and candidate.get("id") == wanted), None)
 
 
+def _comparison_issue(post, target):
+    """Check that a current edition has a usable comparative recommendation."""
+    recommendation = post.get("shadow_recommendation")
+    options = post.get("options")
+    if not isinstance(recommendation, dict) or not isinstance(options, list):
+        return "missing_comparative_recommendation"
+    if (recommendation.get("edition") != target.isoformat()
+            or recommendation.get("comparison_algorithm_version") != "comparative-selection-v2"):
+        return "outdated_comparative_recommendation"
+    index = recommendation.get("selected_option")
+    if type(index) is not int or not 0 <= index < len(options) or not isinstance(options[index], dict):
+        return "invalid_comparative_option"
+    option = options[index]
+    if (not option.get("article_url") or recommendation.get("article_url") != option.get("article_url")
+            or recommendation.get("title") != option.get("title")
+            or not str(recommendation.get("reason") or "").strip()
+            or not str(recommendation.get("factual_justification") or "").strip()):
+        return "invalid_comparative_evidence"
+    return None
+
+
 def audit_day(posts, target, *, project_root=None):
     """Audit the two slots for ``target`` without mutating the queue.
 
@@ -179,6 +200,11 @@ def audit_day(posts, target, *, project_root=None):
         if (str(post.get("status", "pending")).lower() == "pending"
                 and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION):
             issues.append(f"slot_{slot}_uses_an_outdated_editorial_pipeline")
+        if (str(post.get("status", "pending")).lower() == "pending"
+                and post.get("editorial_selection_version") == EDITORIAL_SELECTION_VERSION):
+            comparison_issue = _comparison_issue(post, target)
+            if comparison_issue:
+                issues.append(f"slot_{slot}_{comparison_issue}")
         options = post.get("options") or []
         if len(options) != 5:
             issues.append(f"slot_{slot}_has_{len(options)}_options")

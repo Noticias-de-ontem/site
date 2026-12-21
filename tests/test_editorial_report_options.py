@@ -1,3 +1,6 @@
+from datetime import date
+
+from scripts.audit_editorial_day import _comparison_issue
 from scripts.summarize_editorial_progress import render_markdown, summarize_progress
 from scripts.run_isolated_editorial_test import _copy_checkout
 
@@ -25,3 +28,15 @@ def test_isolated_copy_omits_local_databases_logs_and_credentials(tmp_path):
     assert (destination / "app.py").is_file()
     assert not any((destination / name).exists() for name in
                    (".env", ".env.local", "arquivo_cache.db", "debug.log", "account.session"))
+def test_comparison_requires_matching_option_and_evidence():
+    target = date(2027, 3, 12)
+    option = {"title": "Título", "article_url": "https://example.org/1"}
+    recommendation = {**option, "edition": target.isoformat(),
+                      "comparison_algorithm_version": "comparative-selection-v2", "selected_option": 0,
+                      "reason": "Razão editorial", "factual_justification": "Facto documentado"}
+    post = {"options": [option], "shadow_recommendation": recommendation}
+    assert _comparison_issue(post, target) is None
+    recommendation["article_url"] = "https://example.org/2"
+    assert _comparison_issue(post, target) == "invalid_comparative_evidence"
+    post.pop("shadow_recommendation")
+    assert _comparison_issue(post, target) == "missing_comparative_recommendation"
