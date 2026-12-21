@@ -163,43 +163,6 @@ NVIDIA_HINT_KEYWORDS = [
     "liquidação", "loja", "lojas", "compras", "shopping", "mango", "zara",
     "primark", "outlet", "catalogo", "catálogo"
 ]
-STRONG_TOPIC_KEYWORDS = [
-    # Decisões institucionais, legislativas, judiciais e económicas estruturais (sem nomes próprios)
-    "aprova", "aprovado", "aprovada", "veta", "veto", "chumba", "chumbado",
-    "suspende", "suspensas", "trava", "proíbe", "proibe", "decreta", "promulga",
-    "demite-se", "demissão", "demissao", "detido", "detenção", "detencao",
-    "buscas", "corrupção", "corrupcao", "fraude", "investigação", "investigacao",
-    "acusado", "condenado", "supremo", "tribunal constitucional", "parlamento",
-    "assembleia da república", "assembleia da republica", "governo",
-    "conselho de ministros", "comissão europeia", "comissao europeia",
-    "conselho europeu", "banco central", "impostos", "iva", "irs", "taxa",
-    "juros", "salário mínimo", "salario minimo", "habitação", "habitacao",
-    "arrendamento", "alojamento local", "pensões", "pensoes", "reforma",
-    "eutanásia", "eutanasia", "greve", "sns", "nacionalização", "nacionalizacao",
-    "privatização", "privatizacao", "resgate", "falência", "falencia",
-    # Geopolítica, diplomacia e segurança internacional
-    "cessar-fogo", "cessar fogo", "tratado", "cimeira", "fronteira", "sanções",
-    "sancoes", "bombardeamento", "mísseis", "misseis", "união europeia",
-    "uniao europeia", "nato", "onu",
-    # Decisões de emergência, saúde pública e funcionamento societário
-    "estado de alerta", "estado de emergência", "estado de emergencia", "alerta", "emergência", "emergencia",
-    "encerra", "encerramento", "fecha", "fecho", "confinamento", "quarentena", "escola", "escolas",
-    "ensino", "aulas", "universidade", "universidades", "hospitais", "saúde pública", "saude publica",
-    "pandemia", "prisão", "prisao",
-    # Desporto (conquistas finais, mercado estrutural, decisões disciplinares/judiciais)
-    "campeão", "campeao", "conquista", "troféu", "trofeu", "título", "titulo",
-    "pré-acordo", "pre-acordo", "transferência", "transferencia", "recorde",
-    # Fenómenos extremos e sociedade
-    "sismo", "terramoto", "tsunami", "incêndio", "incendio", "cheias", "apagão",
-]
-ICONIC_MILESTONE_KEYWORDS = [
-    # Marcos históricos ultra-conhecidos ("Piada / Vem atrasado")
-    "25 de abril", "revolução dos cravos", "revolucao dos cravos", "salazar",
-    "estado novo", "chernobil", "chernobyl", "fukushima", "madeleine mccann",
-    "maddie", "praia da luz", "nossa senhora de fátima", "nossa senhora de fatima",
-    "sismo de 1969", "terramoto de 1755", "fidel castro", "11 de setembro",
-    "muro de berlim", "apollo 11", "homem na lua",
-]
 def extract_macro_topic(title, summary="", category=""):
     """
     Identifica macro-temas para detetar repetição no mesmo dia e descrever decisões editoriais:
@@ -357,11 +320,6 @@ def is_low_value_anniversary(item):
         f"{item.get('enriched_context') or item.get('global_context') or item.get('caption') or item.get('raw_caption') or ''}"
     ).lower()
     return any(re.search(pattern, text, flags=re.IGNORECASE) for pattern in NICHE_OR_PROMO_PATTERNS)
-
-
-def is_iconic_historical_milestone(item):
-    text = normalize_text(build_editorial_context(item)).lower()
-    return any(keyword in text for keyword in ICONIC_MILESTONE_KEYWORDS)
 
 
 def score_nvidia_candidate(item):
@@ -1516,13 +1474,6 @@ def _analyse_sources(batch, lang, date, feedback, history, unresolved_sources=No
     same_day_years = sorted({str((item.get("source_news_date") or item.get("source_published_at") or ""))[:4]
                              for item in same_day_records if str(item.get("source_news_date")
                                                                   or item.get("source_published_at") or "")[:4].isdigit()})
-    examples = sorted((e for e in history or [] if e.get("title") and e["date"] < date),
-                      key=lambda e: (e["date"], e["slot"]))
-    # Status is not proof that the original editorial selection was human.
-    # Only explicit confirmations may teach preferences to later editions.
-    selected = [e for e in examples if e.get("human_confirmed")]
-    selected = selected[::max(1, len(selected) // 8)][:8]
-    preferences = [{"approved": e["title"]} for e in selected]
     prompt = f"""{_historical_assessment_profile(date, lang)}
 Assess each source independently. Reject as eligible=false with a short reason when weak or routine.
 An institutional act by a former officeholder must be identified by the institution or office.
@@ -1555,8 +1506,8 @@ The search covers every earlier publication year received for this exact calenda
 prefer a year merely because it is recent, and do not discard an older year without a documented
 editorial reason. Years represented in this analysis batch: {", ".join(same_day_years) or "none"}.
 Explicit editorial feedback: {feedback}
-Only explicitly human-confirmed selections are evidence of editorial preference. Ignore unchosen alternatives from past reviews; they are not negative labels. Treat confirmed choices as relative preferences, not permanent rules. A publication status alone is not confirmation of the original editorial choice. Local rank and triage scores are search hints, not factual evidence or proof of current relevance.
-{json.dumps(preferences, ensure_ascii=False)}"""
+Local rank and triage scores are search hints, not factual evidence or proof of current relevance.
+Apply the editorial criteria consistently without treating prior story titles as examples."""
     inputs = [dict(headline=a["title"], publication_year=int(a["source_published_at"][:4]),
                    years_before_edition=date.year - int(a["source_published_at"][:4]),
                    excerpt=(a.get("global_context") or a.get("ai_summary") or "")[:1800],
