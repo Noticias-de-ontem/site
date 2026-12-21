@@ -2,6 +2,7 @@ from datetime import date
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 from scripts.audit_editorial_day import _comparison_issue
 from scripts.summarize_editorial_progress import render_markdown, summarize_progress
@@ -64,3 +65,26 @@ def test_isolated_budget_import_works_when_invoked_as_script(tmp_path):
     )
     subprocess.run([sys.executable, "-I", "-c", program, str(script), str(tmp_path)], check=True)
     assert (tmp_path / "sandbox" / "editorial_runs" / "provider_budget.json").is_file()
+
+
+def test_preflight_restores_and_checks_without_generation(tmp_path, monkeypatch):
+    import scripts.run_isolated_editorial_test as isolated
+
+    calls = []
+    monkeypatch.setattr(isolated, "_copy_checkout", lambda *_: None)
+    monkeypatch.setattr(isolated, "_seed_shared_budget", lambda *_: None)
+    monkeypatch.setattr(isolated, "_manifest", lambda *_: {})
+
+    def run(command, **_):
+        calls.append(command[1])
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(isolated, "_run", run)
+    report = tmp_path / "report.json"
+    assert isolated.run_isolated(date(2027, 3, 12), source_root=tmp_path, dataset="test",
+                                 report_path=report, sandbox_path=tmp_path / "sandbox",
+                                 preflight_only=True) == 0
+    assert len(calls) == 2
+    assert calls[0].endswith("archive_semantic_index.py")
+    assert calls[1].endswith("verify_editorial_index.py")
+    assert '"provider_calls": 0' in report.read_text(encoding="utf-8")

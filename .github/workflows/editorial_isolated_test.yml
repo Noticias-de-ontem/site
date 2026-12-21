@@ -7,6 +7,11 @@ on:
         description: "Data a testar (YYYY-MM-DD)"
         required: true
         type: string
+      preflight_only:
+        description: "Verificar o índice sem chamadas de IA"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -46,6 +51,7 @@ jobs:
       PYTHONUNBUFFERED: "1"
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
       EDITORIAL_ISOLATED_TARGET_DATE: ${{ inputs.target_date }}
+      INPUT_PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
     steps:
       - name: Checkout branch
         uses: actions/checkout@v7
@@ -101,15 +107,23 @@ jobs:
         shell: bash
         run: |
           set +e
+          extra=()
+          if [[ "$INPUT_PREFLIGHT_ONLY" == 'true' ]]; then
+            extra+=(--preflight-only)
+          fi
           python scripts/run_isolated_editorial_test.py \
             --dataset "$HF_DATASET" \
             --report "$RUNNER_TEMP/editorial-isolated-report.json" \
             --markdown "$RUNNER_TEMP/editorial-isolated-report.md" \
-            --sandbox "$RUNNER_TEMP/editorial-isolated-sandbox"
+            --sandbox "$RUNNER_TEMP/editorial-isolated-sandbox" "${extra[@]}"
           code=$?
           echo "returncode=$code" >> "$GITHUB_OUTPUT"
           if [[ "$code" == '0' ]]; then
-            echo 'status=ready' >> "$GITHUB_OUTPUT"
+            if [[ "$INPUT_PREFLIGHT_ONLY" == 'true' ]]; then
+              echo 'status=preflight' >> "$GITHUB_OUTPUT"
+            else
+              echo 'status=ready' >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           elif [[ "$code" == '75' ]]; then
             echo 'status=pending' >> "$GITHUB_OUTPUT"

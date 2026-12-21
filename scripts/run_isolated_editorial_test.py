@@ -155,6 +155,7 @@ def run_isolated(
     report_path: Path,
     markdown_path: Path | None = None,
     sandbox_path: Path | None = None,
+    preflight_only: bool = False,
 ) -> int:
     """Run restore + production generation and return its workflow-style code."""
 
@@ -185,6 +186,24 @@ def run_isolated(
             "--skip-embeddings",
         ], cwd=sandbox, env=env)
         restore_ok = restore.returncode == 0
+        if preflight_only:
+            check = None
+            if restore_ok:
+                check = _run([
+                    sys.executable, str(sandbox / "scripts" / "verify_editorial_index.py"), target.isoformat(),
+                ], cwd=sandbox, env=env)
+            ok = restore_ok and check is not None and check.returncode == 0 and before == _manifest(source_root)
+            report = {"target_date": target.isoformat(), "status": "preflight" if ok else "failure",
+                      "isolated": True, "source_checkout_unchanged": before == _manifest(source_root),
+                      "hf_restore_ok": restore_ok, "index_check_ok": bool(check and check.returncode == 0),
+                      "provider_calls": 0}
+            if not restore_ok or (check and check.returncode != 0):
+                failed = restore if not restore_ok else check
+                report["error_tail"] = _safe_tail(failed.stderr, env)
+            _write_report(report_path, report, "## Pré-verificação editorial\n\n"
+                          f"- Data `{target.isoformat()}`\n- Estado `{'validado' if ok else 'falha'}`\n"
+                          "- Sem chamadas a modelos de IA.\n", markdown_path)
+            return 0 if ok else 1
         generation = None
         if restore_ok:
             generation = _run([
@@ -259,6 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--markdown", type=Path)
     parser.add_argument("--sandbox", type=Path,
                         help="Diretório descartável explícito (fora do checkout).")
+    parser.add_argument("--preflight-only", action="store_true", help="Verifica o índice sem chamar IA.")
     args = parser.parse_args(argv)
     try:
         target = date.fromisoformat(str(args.date).strip())
@@ -267,7 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     if target.year < 1900:
         parser.error("A data tem de ser uma data editorial válida.")
     return run_isolated(target, dataset=args.dataset, report_path=args.report,
-                        markdown_path=args.markdown, sandbox_path=args.sandbox)
+                        markdown_path=args.markdown, sandbox_path=args.sandbox,
+                        preflight_only=args.preflight_only)
 
 
 if __name__ == "__main__":
