@@ -4727,7 +4727,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
                 manual_background_url=manual_background_url,
                 matching_news=matching_news,
                 selected_option_index=current_selected,
-                render_all=True,
+                render_images=False,
             )
             invalid_options = [
                 option for option in sibling_options
@@ -4956,7 +4956,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .review-recommendation { display: grid; gap: 0.3rem; padding: 0.75rem 0.85rem; border: 1px solid #b9e8eb; border-radius: 10px; background: var(--brand-soft); }
         .review-recommendation strong { font-size: 0.88rem; }
         .review-recommendation small { color: var(--muted); font-size: 0.78rem; }
-        .cover-after-approval { padding: 0.7rem 0.8rem; border: 1px dashed var(--line-strong); border-radius: 10px; color: var(--muted); background: var(--canvas); font-size: 0.82rem; }
         .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
         .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
         .source-ok { color: var(--success); }
@@ -5533,7 +5532,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
                     <div class="post-body">
                         ${shadowMarkup}
-                        <div class="cover-after-approval">Capa omitida nesta revisão. Depois da aprovação humana, o pregenerator prepara a capa PT selecionada e só então sincroniza a versão EN.</div>
                         ${sourceVerifyMarkup}
                         ${option ? `
                             <div class="meta-row">${pills}</div>
@@ -6814,7 +6812,6 @@ def finalize_approved_editions(posts):
                     "pt",
                     str(post.get("date") or ""),
                     selected_option_index=0,
-                    render_all=True,
                     render_images=True,
                 )
             except Exception as exc:
@@ -7095,7 +7092,7 @@ def main():
                     date_str,
                     matching_news=matching_news,
                     selected_option_index=selected_option,
-                    render_all=True,
+                    render_images=False,
                 )
                 new_post = normalize_pending_post(
                     {

@@ -239,11 +239,12 @@ def approval_mode(posts=None, as_of=None, certificate_path=None):
 
 
 def eligible_option(option, edition, mode):
-    """Require independent evidence, complete copy and an attributed image.
+    """Require independent evidence and complete text for a decision.
 
     Interest is a ranking signal, not a validity gate: an independently
     verified lower-interest story can still be the best honest option for a
-    slot.  Automatic approval remains separately gated by ``approval_mode``.
+    slot.  Cover attribution belongs to the publication revalidation gate, not
+    to this pre-publication text decision.
     """
     from en_sync import is_valid_article_url
 
@@ -265,8 +266,7 @@ def eligible_option(option, edition, mode):
         and review.get("current_relevance") is True and 0 <= score <= 100
         and option.get("audience_scope") in {"portugal", "international"}
         and 10 <= len(title) <= _max_editorial_title_length() and "\ufffd" not in title and not title.endswith(("…", "..."))
-        and option.get("summary") and option.get("caption") and option.get("image_url")
-        and option.get("background_source_url")
+        and option.get("summary") and option.get("caption")
     )
 
 

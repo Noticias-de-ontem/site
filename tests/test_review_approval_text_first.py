@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pregenerator as p
-from editorial_approval import approval_mode
+from editorial_approval import approval_mode, eligible_option
 from scripts.audit_editorial_day import audit_day
 
 
@@ -92,7 +92,7 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
         p.generate_review_html(posts, focus_month="2099-12", lang_filter="pt")
     html = output.read_text(encoding="utf-8")
     assert "<img" not in html
-    assert "cover-after-approval" in html
+    assert "cover-after-approval" not in html
     assert "review-recommendation" in html
     assert "reason" in html
     assert all(f"Título factual validado {i}" in html for i in range(5, 15))
@@ -118,6 +118,13 @@ def test_automatic_approval_is_shadow_until_explicit_authorization():
         assert approval_mode([], date(2026, 12, 15)) == "partial"
 
 
+def test_automatic_text_eligibility_does_not_require_a_cover():
+    option = _option(1)
+    assert not option.get("image_url")
+    assert not option.get("background_source_url")
+    assert eligible_option(option, date(2026, 12, 15), "partial")
+
+
 def test_finalization_prepares_only_the_selected_pt_cover_after_approval():
     option = _option(1)
     post = {
@@ -141,7 +148,7 @@ def test_finalization_prepares_only_the_selected_pt_cover_after_approval():
     def prepare(options, *args, **kwargs):
         assert len(options) == 1
         assert kwargs["render_images"] is True
-        assert kwargs["render_all"] is True
+        assert "render_all" not in kwargs
         prepared = copy.deepcopy(options[0])
         prepared.update(
             image_url="https://example.test/pt-cover.jpg",
