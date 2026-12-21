@@ -19,18 +19,16 @@ APPROVAL_ALGORITHM = "independent-interest-v2"
 _DEFAULT_REVALIDATION_MAX_AGE_HOURS = 36
 
 
-def _automatic_approval_authorized(certificate_path=None):
-    """Require an explicit operator opt-in before using the auto mode.
+def _automatic_approval_authorized():
+    """Require the explicit operator opt-in for every automatic mode.
 
-    ``EDITORIAL_APPROVAL_MODE=auto`` is kept as a workflow-compatible default,
-    but it is shadow-only in normal runs.  A deliberate
-    ``EDITORIAL_AUTO_APPROVAL_AUTHORIZED=1`` opt-in enables the recorded
-    certificate; a caller-supplied certificate path is also treated as an
-    explicit test/operator boundary and keeps existing dry-run tooling
-    deterministic.
+    A certificate path, an old workflow flag, or ``EDITORIAL_APPROVAL_MODE``
+    alone is not authorization.  Keeping this gate independent of the mode
+    prevents ``partial`` and ``autonomous`` from silently bypassing the same
+    explicit operator decision required by ``auto``.
     """
     explicit = os.getenv("EDITORIAL_AUTO_APPROVAL_AUTHORIZED", "").strip().lower()
-    return explicit in {"1", "true", "yes", "on"} or certificate_path is not None
+    return explicit in {"1", "true", "yes", "on"}
 
 
 def _revalidation_max_age():
@@ -199,7 +197,7 @@ def automatic_approval_certified(posts, as_of, certificate_path=None):
 def certify_automatic_approval(posts, as_of, certificate_path=None):
     """Record the completed human trial once. A critical error requires review."""
     if (os.getenv("EDITORIAL_APPROVAL_MODE", "auto").strip().lower() != "auto"
-            or not _automatic_approval_authorized(certificate_path)
+            or not _automatic_approval_authorized()
             or os.getenv("EDITORIAL_PUBLICATION_SUSPENDED", "false").lower() in {"1", "true", "yes"}):
         return False
     path = Path(certificate_path) if certificate_path is not None else APPROVAL_CERTIFICATE
@@ -224,7 +222,7 @@ def approval_mode(posts=None, as_of=None, certificate_path=None):
         return "manual"
     mode = os.getenv("EDITORIAL_APPROVAL_MODE", "auto").strip().lower()
     if mode == "auto":
-        if not _automatic_approval_authorized(certificate_path):
+        if not _automatic_approval_authorized():
             return "shadow"
         path = Path(certificate_path) if certificate_path is not None else APPROVAL_CERTIFICATE
         if not path.exists():
@@ -235,6 +233,8 @@ def approval_mode(posts=None, as_of=None, certificate_path=None):
             except (OSError, ValueError):
                 return "shadow"
         return "autonomous" if automatic_approval_certified(posts, as_of or _approval_day(), path) else "shadow"
+    if mode in {"partial", "autonomous"} and not _automatic_approval_authorized():
+        return "shadow"
     return mode if mode in {"manual", "shadow", "partial", "autonomous"} else "manual"
 
 
@@ -270,16 +270,109 @@ def eligible_option(option, edition, mode):
     )
 
 
-def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_rounds=2):
-    """Return choices only after the observed threshold and fresh independent review.
+def _article_identity(value):
+    return str(value or "").strip().rstrip("/").casefold()
 
-    refresh receives candidate options and returns the indices it verified. An
-    unavailable reviewer leaves the edition pending. ``recover`` is an optional
-    bounded callback with signature ``(post, excluded_urls, edition)``. It may
-    append new, verified reserve candidates when all five displayed options are
-    rejected. A provider exception never triggers automatic approval.
+
+def _recommended_option(post, options, edition, mode):
+    """Resolve the persisted comparative recommendation without guessing."""
+    recommendation = post.get("shadow_recommendation")
+    if not isinstance(recommendation, dict):
+        return None, "shadow_recommendation_missing"
+    if recommendation.get("algorithm_version") != APPROVAL_ALGORITHM:
+        return None, "shadow_recommendation_algorithm_mismatch"
+    if recommendation.get("edition") != edition.isoformat():
+        return None, "shadow_recommendation_edition_mismatch"
+    index = recommendation.get("selected_option")
+    if type(index) is not int or not 0 <= index < len(options):
+        return None, "shadow_recommendation_index_invalid"
+    option = options[index]
+    if not isinstance(option, dict):
+        return None, "shadow_recommendation_option_invalid"
+    recommendation_url = _article_identity(recommendation.get("article_url"))
+    option_url = _article_identity(option.get("article_url"))
+    if not recommendation_url or recommendation_url != option_url:
+        return None, "shadow_recommendation_url_mismatch"
+    recommendation_title = str(recommendation.get("title") or "").strip().casefold()
+    if recommendation_title and recommendation_title != str(option.get("title") or "").strip().casefold():
+        return None, "shadow_recommendation_title_mismatch"
+    if not eligible_option(option, edition, mode):
+        return None, "shadow_recommendation_option_ineligible"
+    return (index, option), ""
+
+
+def _refresh_result(result, count):
+    """Normalize a verifier response and retain whether every row was answered."""
+    all_indices = set(range(count))
+
+    def parse_indices(values):
+        if not isinstance(values, (list, tuple, set)):
+            return set(), False
+        parsed = set()
+        valid = True
+        for index in values:
+            if type(index) is not int or index not in all_indices:
+                valid = False
+                continue
+            if index in parsed:
+                valid = False
+                continue
+            parsed.add(index)
+        return parsed, valid
+
+    if isinstance(result, dict):
+        raw_verified = result.get("verified_indices", result.get("verified", []))
+        verified, verified_valid = parse_indices(raw_verified)
+        if "rejected_indices" not in result:
+            return verified, all_indices - verified, verified_valid
+        rejected, rejected_valid = parse_indices(result.get("rejected_indices"))
+        complete = (verified_valid and rejected_valid and not verified & rejected
+                    and verified | rejected == all_indices)
+        return verified, rejected, complete
+    verified, verified_valid = parse_indices(result)
+    return verified, all_indices - verified, verified_valid
+
+
+def _request_recovery_for_recomparison(post, excluded_urls, edition, mode, recover):
+    """Fetch reserve material for a later comparison, never approve it here."""
+    if recover is None:
+        return False
+    try:
+        recovered = recover(post, set(excluded_urls), edition) or []
+    except Exception as exc:
+        post["automatic_recovery_error"] = type(exc).__name__
+        return False
+    if not isinstance(recovered, (list, tuple)):
+        return False
+    pending = []
+    seen = set(excluded_urls)
+    for candidate in recovered:
+        if not isinstance(candidate, dict):
+            continue
+        url = _article_identity(candidate.get("article_url"))
+        if not url or url in seen or not eligible_option(candidate, edition, mode):
+            continue
+        seen.add(url)
+        pending.append(candidate)
+    if not pending:
+        return False
+    # Keep the displayed five-option review intact.  A later comparative run
+    # must attach a fresh shadow_recommendation before any recovered story can
+    # be approved.
+    post["automatic_recovery_candidates"] = pending
+    post["automatic_recovery_pending"] = True
+    return True
+
+
+def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_rounds=2):
+    """Revalidate exactly the persisted comparative recommendation.
+
+    A fresh verifier never silently replaces a rejected recommendation with a
+    higher-scoring option.  Reserve recovery is recorded for a later
+    recomparison, while the current run remains pending until a new
+    ``shadow_recommendation`` is persisted.
     """
-    if mode not in {"partial", "autonomous"}:
+    if mode not in {"partial", "autonomous"} or not _automatic_approval_authorized():
         return []
     metrics = summarize(posts, edition)
     if not metrics["meets_experimental_threshold"] and not (
@@ -302,82 +395,45 @@ def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_r
         if post.get("status") != "pending" or post.get("review_action"):
             continue
         options = post.get("options") or []
-        rejected = set(post.get("automatic_rejected_urls") or [])
-        candidates = [(i, o) for i, o in enumerate(options)
-                      if isinstance(o, dict) and o.get("article_url") not in rejected
-                      and eligible_option(o, edition, mode)]
-        candidates.sort(key=lambda pair: pair[1]["independent_editorial_review"]["interest"], reverse=True)
-        candidates = [(i, o) for i, o in candidates if o.get("article_url") not in used]
-        recovery_round = 0
-        while recovery_round <= max(0, int(max_recovery_rounds)):
-            if not candidates:
-                verified = set()
-                rejected_indices = set()
-            else:
-                try:
-                    result = refresh([o for _, o in candidates], edition)
-                    if isinstance(result, dict):
-                        rejected_indices = {index for index in result.get("rejected_indices", [])
-                                            if type(index) is int and 0 <= index < len(candidates)}
-                        result = result.get("verified_indices", result.get("verified", []))
-                    else:
-                        rejected_indices = None
-                    verified = {
-                        index for index in result or []
-                        if type(index) is int and 0 <= index < len(candidates)
-                    }
-                    if rejected_indices is None:
-                        rejected_indices = set(range(len(candidates))) - verified
-                except Exception as exc:
-                    # A rate limit, timeout, or malformed provider response is
-                    # a reason to retry later, never a reason to approve.
-                    post["automatic_revalidation_error"] = type(exc).__name__
-                    break
-            choice = next(((i, o) for j, (i, o) in enumerate(candidates) if j in verified), None)
-            if choice:
-                i, option = choice
-                stamp = datetime.now(timezone.utc).isoformat()
-                post.pop("automatic_revalidation_error", None)
-                option["publication_revalidated_at"] = stamp
-                option["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
-                post["publication_revalidated_at"] = stamp
-                post["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
-                used.add(option["article_url"])
-                choices.append((post, i))
-                break
-
-            if candidates and len(verified | rejected_indices) < len(candidates):
-                # Missing model rows remain eligible for a later review.
-                post["automatic_revalidation_error"] = "incomplete_review"
-                break
-            if candidates:
-                rejected_urls = post.setdefault("automatic_rejected_urls", [])
-                for _index, rejected in candidates:
-                    url = rejected.get("article_url")
-                    if url and url not in rejected_urls:
-                        rejected_urls.append(url)
-            if recover is None or recovery_round >= max(0, int(max_recovery_rounds)):
-                break
-            try:
-                recovered = recover(post, set(used) | set(post.get("automatic_rejected_urls") or []), edition) or []
-            except Exception as exc:
-                post["automatic_recovery_error"] = type(exc).__name__
-                break
-            if not isinstance(recovered, (list, tuple)):
-                break
-            existing_urls = {o.get("article_url") for o in options if isinstance(o, dict)}
-            added = []
-            for candidate in recovered:
-                if (isinstance(candidate, dict) and candidate.get("article_url")
-                        and candidate["article_url"] not in existing_urls):
-                    options.append(candidate)
-                    existing_urls.add(candidate["article_url"])
-                    added.append(candidate)
-            if not added:
-                break
-            recovery_round += 1
-            candidates = [(i, o) for i, o in enumerate(options)
-                          if isinstance(o, dict) and o.get("article_url") not in post.get("automatic_rejected_urls", [])
-                          and o.get("article_url") not in used and eligible_option(o, edition, mode)]
-            candidates.sort(key=lambda pair: pair[1]["independent_editorial_review"]["interest"], reverse=True)
+        recommendation, reason = _recommended_option(post, options, edition, mode)
+        if reason:
+            post["automatic_revalidation_error"] = reason
+            continue
+        index, option = recommendation
+        option_url = _article_identity(option.get("article_url"))
+        if option_url in {_article_identity(url) for url in used}:
+            post["automatic_revalidation_error"] = "shadow_recommendation_conflicts_with_approved_story"
+            continue
+        try:
+            result = refresh([option], edition)
+            verified, rejected_indices, complete = _refresh_result(result, 1)
+        except Exception as exc:
+            # A rate limit, timeout, or malformed provider response is a
+            # reason to retry later, never a reason to approve.
+            post["automatic_revalidation_error"] = type(exc).__name__
+            continue
+        if not complete:
+            post["automatic_revalidation_error"] = "incomplete_review"
+            continue
+        if 0 in verified:
+            stamp = datetime.now(timezone.utc).isoformat()
+            post.pop("automatic_revalidation_error", None)
+            option["publication_revalidated_at"] = stamp
+            option["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
+            post["publication_revalidated_at"] = stamp
+            post["publication_revalidation_version"] = PUBLICATION_REVALIDATION_VERSION
+            used.add(option.get("article_url"))
+            choices.append((post, index))
+            continue
+        post["automatic_revalidation_error"] = "shadow_recommendation_rejected"
+        rejected_urls = post.setdefault("automatic_rejected_urls", [])
+        if option.get("article_url") and option.get("article_url") not in rejected_urls:
+            rejected_urls.append(option["article_url"])
+        _request_recovery_for_recomparison(
+            post,
+            set(used) | set(rejected_urls),
+            edition,
+            mode,
+            recover,
+        )
     return choices

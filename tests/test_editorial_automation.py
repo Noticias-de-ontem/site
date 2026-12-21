@@ -83,7 +83,8 @@ class EditorialAutomationTests(unittest.TestCase):
                           "shadow_recommendation": {"title": title, "year": "2020", "edition": str(day),
                                                     "algorithm_version": "independent-interest-v2"}})
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
-                "EDITORIAL_APPROVAL_MODE": "auto", "EDITORIAL_PUBLICATION_SUSPENDED": "false"}):
+                "EDITORIAL_APPROVAL_MODE": "auto", "EDITORIAL_PUBLICATION_SUSPENDED": "false",
+                "EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}):
             certificate = Path(tmp) / "certificate.json"
             self.assertEqual(approval_mode(posts, end, certificate), "shadow")
             self.assertFalse(certify_automatic_approval(posts[:-1], end, certificate))

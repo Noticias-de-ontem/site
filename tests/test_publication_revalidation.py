@@ -1,3 +1,4 @@
+import os
 import unittest
 from datetime import date, datetime, timedelta, timezone
 import json
@@ -36,6 +37,21 @@ def make_option(day="2022-12-15", title="Parlamento aprova medida relevante"):
             "interest": 95,
         },
     }
+
+
+def add_recommendation(post, index=0):
+    option = post["options"][index]
+    post["shadow_recommendation"] = {
+        "mode": "shadow",
+        "algorithm_version": "independent-interest-v2",
+        "selected_option": index,
+        "edition": post["date"],
+        "title": option["title"],
+        "year": option.get("year", ""),
+        "article_url": option["article_url"],
+        "reason": "Comparação independente.",
+    }
+    return post
 
 
 class PublicationRevalidationTests(unittest.TestCase):
@@ -117,9 +133,10 @@ class PublicationRevalidationTests(unittest.TestCase):
                 "id": f"pt_{edition}_{slot}", "date": edition.isoformat(), "slot": slot,
                 "lang": "pt", "status": "pending", "options": options,
             })
+            add_recommendation(posts[-1], 0)
 
-        def refresh(options, _edition):
-            return [0] if len(options) == 1 else []
+        def refresh(_options, _edition):
+            return []
 
         def recover(post, excluded, _edition):
             option = make_option(title=f"Recuperada para o slot {post['slot']}")
@@ -127,18 +144,22 @@ class PublicationRevalidationTests(unittest.TestCase):
             self.assertNotIn(option["article_url"], excluded)
             return [option]
 
-        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}), \
+                patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
             choices = approval_plan(posts, edition, "partial", refresh, recover=recover)
-        self.assertEqual([(post["slot"], index) for post, index in choices], [(1, 5), (2, 5)])
-        self.assertTrue(all(post.get("publication_revalidated_at") for post, _index in choices))
+        self.assertEqual(choices, [])
+        self.assertTrue(all(post.get("automatic_recovery_pending") for post in posts))
+        self.assertTrue(all(len(post["options"]) == 5 for post in posts))
 
     def test_automatic_plan_ignores_a_moved_publication_on_the_same_calendar_day(self):
         edition = date(2026, 12, 15)
-        posts = [dict(id=f"pt_{edition}_{slot}", date=str(edition), slot=slot, lang="pt", status="pending",
-                      options=[dict(make_option(), article_url=f"https://example.org/{slot}")])
+        posts = [add_recommendation(dict(id=f"pt_{edition}_{slot}", date=str(edition), slot=slot,
+                                         lang="pt", status="pending",
+                                         options=[dict(make_option(), article_url=f"https://example.org/{slot}")]))
                  for slot in (1, 2)]
         posts.append(dict(id="pt_2026-11-02_2", date=str(edition), slot=2, lang="pt", status="published"))
-        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}), \
+                patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
             choices = approval_plan(posts, edition, "partial", lambda options, day: [0])
         self.assertEqual([post["slot"] for post, _ in choices], [1, 2])
 
@@ -148,10 +169,12 @@ class PublicationRevalidationTests(unittest.TestCase):
             "id": f"pt_{edition}_1", "date": edition.isoformat(), "slot": 1,
             "lang": "pt", "status": "pending", "options": [make_option()],
         }
+        add_recommendation(post)
         second = {
             "id": f"pt_{edition}_2", "date": edition.isoformat(), "slot": 2,
             "lang": "pt", "status": "pending", "options": [make_option(title="Outra medida pública relevante")],
         }
+        add_recommendation(second)
         recovered = []
 
         def refresh(_options, _edition):
@@ -161,7 +184,8 @@ class PublicationRevalidationTests(unittest.TestCase):
             recovered.append(True)
             return [make_option(title="Nunca deve ser usada")]
 
-        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}), \
+                patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
             choices = approval_plan([post, second], edition, "partial", refresh, recover=recover)
         self.assertEqual(choices, [])
         self.assertEqual(recovered, [])
@@ -169,11 +193,13 @@ class PublicationRevalidationTests(unittest.TestCase):
 
     def test_incomplete_review_does_not_reject_or_replace_unanswered_options(self):
         edition = date(2026, 12, 15)
-        posts = [{"id": f"pt_{edition}_{slot}", "date": str(edition), "slot": slot, "lang": "pt",
-                  "status": "pending", "options": [dict(make_option(), article_url=f"https://example.org/{slot}")]}
+        posts = [add_recommendation({"id": f"pt_{edition}_{slot}", "date": str(edition), "slot": slot,
+                                     "lang": "pt", "status": "pending",
+                                     "options": [dict(make_option(), article_url=f"https://example.org/{slot}")]})
                  for slot in (1, 2)]
         recovered = []
-        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+        with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}), \
+                patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
             choices = approval_plan(posts, edition, "partial",
                                     lambda *_: {"verified_indices": [], "rejected_indices": []},
                                     recover=lambda *args: recovered.append(args))
@@ -198,8 +224,9 @@ class PublicationRevalidationTests(unittest.TestCase):
         from pathlib import Path
 
         edition = date(2026, 12, 15)
-        posts = [{"id": f"pt_{edition}_{slot}", "date": str(edition), "slot": slot, "lang": "pt",
-                  "status": "pending", "options": [dict(make_option(), article_url=f"https://example.org/{slot}")]}
+        posts = [add_recommendation({"id": f"pt_{edition}_{slot}", "date": str(edition), "slot": slot,
+                                     "lang": "pt", "status": "pending",
+                                     "options": [dict(make_option(), article_url=f"https://example.org/{slot}")]})
                  for slot in (1, 2)]
         certificate = {"algorithm_version": "independent-interest-v2", "window_start": "2026-11-15",
                        "window_end": "2026-12-14", "days_covered": 30, "confirmed_comparisons": 60,
@@ -207,7 +234,8 @@ class PublicationRevalidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "certificate.json"
             path.write_text(json.dumps(certificate), encoding="utf-8")
-            with patch("editorial_approval.APPROVAL_CERTIFICATE", path), \
+            with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}), \
+                 patch("editorial_approval.APPROVAL_CERTIFICATE", path), \
                  patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": False}):
                 choices = approval_plan(posts, edition, "autonomous", lambda *_: [0])
         self.assertEqual(len(choices), 2)

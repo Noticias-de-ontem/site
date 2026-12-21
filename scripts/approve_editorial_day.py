@@ -57,9 +57,9 @@ def build_reserve_recovery(posts):
 
     The callback keeps a per-edition reserve in memory for the current workflow
     run. It uses the same progressive archive selector as daily generation and
-    renders only the candidate requested by the approval planner. A later
-    recovery round therefore continues through the remaining ranked sources
-    without rebuilding the complete review queue.
+    prepares only text for the candidate requested by the approval planner.
+    A later recovery round therefore continues through the remaining ranked
+    sources without creating covers before a recommendation is approved.
     """
     cache = {}
 
@@ -114,7 +114,7 @@ def build_reserve_recovery(posts):
                 edition.isoformat(),
                 matching_news=state["matching_news"],
                 selected_option_index=0,
-                render_all=True,
+                render_images=False,
             )
             if prepared:
                 return prepared
