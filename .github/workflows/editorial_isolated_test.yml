@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: editorial-isolated-test-${{ github.ref }}-${{ inputs.target_date }}
+  group: editorial-isolated-test-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -32,6 +32,7 @@ jobs:
       EDITORIAL_PRODUCTION: "1"
       EDITORIAL_RUNTIME_ENABLED: "1"
       EDITORIAL_CPU_FALLBACK: "1"
+      EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
       EDITORIAL_RUN_SECONDS: "7200"
       EDITORIAL_ATTEMPT_SECONDS: "18000"
       EDITORIAL_ATTEMPT_MAX_WAVES: "12"
@@ -62,9 +63,19 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
             ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
-          key: editorial-isolated-${{ hashFiles('pregenerator.py', 'editorial_models.json', 'editorial_runtime.py', 'editorial_steps.py', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: editorial-isolated-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            editorial-isolated-${{ hashFiles('pregenerator.py', 'editorial_models.json', 'editorial_runtime.py', 'editorial_steps.py', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-
+            editorial-isolated-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-
+
+      - name: Restore shared isolated quota accounting
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/provider_budget.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/isolated_budget_base.json
+          key: editorial-isolated-budget-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            editorial-isolated-budget-
 
       - name: Restore HF index and generate in sandbox
         id: isolated
@@ -98,7 +109,16 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
             ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
-          key: editorial-isolated-${{ hashFiles('pregenerator.py', 'editorial_models.json', 'editorial_runtime.py', 'editorial_steps.py', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: editorial-isolated-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save shared isolated quota accounting
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/provider_budget.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/isolated_budget_base.json
+          key: editorial-isolated-budget-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Add isolated Portuguese report to summary
         if: always()

@@ -89,6 +89,30 @@ def _copy_checkout(source: Path, destination: Path) -> None:
     (destination / "editorial_runs").mkdir(parents=True, exist_ok=True)
 
 
+def _seed_shared_budget(source: Path, sandbox: Path) -> None:
+    """Account for production usage and previous isolated runs without writing main."""
+    from scripts.merge_editorial_state import merge_budget
+
+    original = source / "editorial_runs" / "provider_budget.json"
+    working = sandbox / "editorial_runs" / "provider_budget.json"
+    baseline = sandbox / "editorial_runs" / "isolated_budget_base.json"
+
+    def read(path):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    current, previous, generated = read(original), read(baseline), read(working)
+    if generated and previous:
+        budget = merge_budget(previous, current, generated)
+    else:
+        budget = current or generated
+    working.write_text(json.dumps(budget, indent=2) + "\n", encoding="utf-8")
+    baseline.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
+
+
 def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     # Keep normal progress visible in the Actions log.  Only stderr is held so
     # an eventual diagnostic can be truncated and scrubbed before it enters
@@ -135,6 +159,7 @@ def run_isolated(
     sandbox = Path(context.name) if context else Path(sandbox_path).resolve()
     try:
         _copy_checkout(source_root, sandbox)
+        _seed_shared_budget(source_root, sandbox)
         env = os.environ.copy()
         env.update({
             "EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE": "1",
@@ -144,6 +169,7 @@ def run_isolated(
             "PREGENERATOR_SKIP_HF_SYNC": "1",
             "PYTHONUNBUFFERED": "1",
             "HF_DATASET": dataset,
+            "EDITORIAL_SHARED_BUDGET_PATH": "editorial_runs/provider_budget.json",
         })
         restore = _run([
             sys.executable, str(sandbox / "archive_semantic_index.py"),
