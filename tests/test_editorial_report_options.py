@@ -3,6 +3,7 @@ from datetime import date
 from scripts.audit_editorial_day import _comparison_issue
 from scripts.summarize_editorial_progress import render_markdown, summarize_progress
 from scripts.run_isolated_editorial_test import _copy_checkout
+from editorial_cpu import max_items, output_tokens, response_schema
 
 
 def test_report_contains_all_options_and_sources_without_changing_posts():
@@ -40,3 +41,10 @@ def test_comparison_requires_matching_option_and_evidence():
     assert _comparison_issue(post, target) == "invalid_comparative_evidence"
     post.pop("shadow_recommendation")
     assert _comparison_issue(post, target) == "missing_comparative_recommendation"
+
+
+def test_cpu_can_compare_both_slots_with_structured_output():
+    assert max_items("shadow_comparison") >= 10
+    assert output_tokens("shadow_comparison") >= 512
+    schema = response_schema("shadow_comparison", 10)
+    assert schema["properties"]["recommendations"]["maxItems"] == 2

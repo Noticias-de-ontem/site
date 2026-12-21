@@ -332,7 +332,7 @@ class EditorialRuntime:
 
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True,
                 only_provider=None, exclude_providers=(), extra_input_tokens=0, max_attempts=None):
-        role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage else "proofread" if "proofread" in stage
+        role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage or stage == "shadow_comparison" else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage == "triage" else "analysis")
         limits = stage_limits(CONFIG, role, os.getenv("EDITORIAL_PRODUCTION") == "1")

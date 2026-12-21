@@ -62,6 +62,8 @@ def compact_suggestion_candidates(prompt):
 
 def max_items(stage):
     # Long CPU generations can exceed the server's request timeout.
+    if stage == "shadow_comparison":
+        return 10
     if stage == "global_selection":
         return 20
     if stage == "global_coverage":
@@ -79,6 +81,8 @@ def output_tokens(stage):
     # Bound short decisions so a small local model cannot consume the entire
     # request window producing verbose explanations.
     if stage == "triage":
+        return 1024
+    if stage == "shadow_comparison":
         return 1024
     if stage == "analysis":
         return 1024
@@ -208,6 +212,12 @@ def response_schema(stage, count, coverage_count=None):
     def bounded_text(length):
         return {"type": "string", "maxLength": length}
     from editorial_copy_rules import EDITORIAL_HEADLINE_MAX_CHARS
+    if stage == "shadow_comparison" and 1 <= count <= 10:
+        recommendation = obj({"slot": {"type": "integer", "minimum": 1, "maximum": 2},
+                              "selected_option": {"type": "integer", "minimum": 0, "maximum": 4},
+                              "reason": bounded_text(300), "fact": bounded_text(250)})
+        return obj({"recommendations": {"type": "array", "minItems": 1, "maxItems": 2,
+                                        "items": recommendation}})
     copy_fields = {"title": bounded_text(EDITORIAL_HEADLINE_MAX_CHARS), "overlay_description": bounded_text(110),
                    "summary": bounded_text(300), "caption": bounded_text(700)}
     if stage == "draft_article":
