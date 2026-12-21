@@ -1,8 +1,17 @@
 {
   "date": "2026-12-21",
   "version": 1,
-  "status": "in_progress",
+  "status": "recovery_pending",
   "stage": "discovery",
   "started_on": "2026-12-20",
-  "started_at": "2026-12-20T00:30:15+00:00"
+  "started_at": "2026-12-21T10:13:58+00:00",
+  "error": "deadline",
+  "retry_after": "2026-12-21T10:31:48.842042+00:00",
+  "reason": "one-wave generator timed out and was terminated",
+  "multi_wave": {
+    "wave": 6,
+    "progress_fingerprint": "b6b487fe8d476cbe660459992c5ac712157beb85c6c6cd7802ce30671dbd4682",
+    "last_error": "deadline",
+    "stop_reason": "one-wave generator timed out and was terminated"
+  }
 }
