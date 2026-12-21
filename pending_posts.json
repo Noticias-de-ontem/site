@@ -43666,7 +43666,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 21 de dezembro (2013, 2014, 2015, 2016, 2017, 2018, 2020, 2022, 2023, 2024) verificadas na pagina arquivada do dia, apos auditoria da nova versao e leitura do plano. Escolha dele: 9 e 1. Slot 2: a 1 (cidadao arguido 2013, regra do cargo). Fundo manual verificado: Palacio de Sao Bento.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -43709,8 +43709,8 @@
                 "highlight_text_en": "interrupting prime minister",
                 "caption_narrative_en": "A citizen was charged after interrupting the prime minister in Parliament. He said he only wanted to demonstrate that serious crimes were being committed by Portuguese politicians.",
                 "body_en": "A citizen was charged after interrupting the prime minister in Parliament. He said he only wanted to demonstrate that serious crimes were being committed by Portuguese politicians.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-21_2.jpg",
-                "image_delete_url": "https://ibb.co/MDRkX9J3/7970fa0ea2a470c582ea856afb0c8bfe",
+                "image_url": "https://i.ibb.co/rGKSmmWR/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/vxCGHHt6/f2b22a085e05435ee36b4142a35406c8",
                 "local_image_path": "images/review/pt/2026-12-21_01_2013_cidadao-arguido-por-interromper-primeiro-ministro-no-parlamento.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2013_cidadao-arguido-por-interromper-primeiro-ministro-no-parlamento-fundo.jpg",
@@ -44171,7 +44171,14 @@
                 "source_profile": "observador.pt",
                 "score": 65.0
             }
-        ]
+        ],
+        "instagram_id": "18112729622578473",
+        "instagram_url": "https://www.instagram.com/p/DhOgkl9l5A7/",
+        "published_at": "2026-12-21T22:05:30.327914",
+        "instagram_story_id": "18411483586204523",
+        "facebook_id": "1030669413467151_122143510382824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143510382824703",
+        "facebook_story_id": "1529657622475190"
     },
     {
         "id": "pt_2026-12-22_1",
@@ -64303,7 +64310,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-21_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
@@ -64360,14 +64367,21 @@
                 "publication_revalidated_at": "",
                 "source_profile": "publico.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-21_2.jpg",
+                "image_url": "https://i.ibb.co/5gsjKzfc/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/XrF5YdvJ/e6b1eb339320ca124aea4ae97bc00309",
                 "local_image_path": "site/images/approved/en_2026-12-21_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-21_01_2013_cidadao-arguido-por-interromper-primeiro-ministro-no-parlamento-fundo.jpg",
                 "caption_en": "A citizen was charged after interrupting the prime minister in Parliament. He said he only wanted to demonstrate that serious crimes were being committed by Portuguese politicians.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2013.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics"
             }
-        ]
+        ],
+        "instagram_id": "18114790676301196",
+        "instagram_url": "https://www.instagram.com/p/DhOgs21F289/",
+        "published_at": "2026-12-21T22:06:51.147132",
+        "instagram_story_id": "18102028454135994",
+        "facebook_id": "1318455601360516_122121143913541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122121143913541219",
+        "facebook_story_id": "1018429254222945"
     }
 ]
