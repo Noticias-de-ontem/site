@@ -20,9 +20,10 @@ GEMMA_MODELS = {GEMMA_MODEL, "gemma-4-31b-it"}
 
 
 class ProviderFailure(RuntimeError):
-    def __init__(self, kind, retry_at=0, status=None):
+    def __init__(self, kind, retry_at=0, status=None, scope="model"):
         super().__init__(kind)
         self.kind, self.retry_at, self.status = kind, retry_at, status
+        self.scope = scope
 
 
 def provider_failure_in_chain(error):
@@ -54,6 +55,33 @@ def failure_kind(status, body=""):
     if status >= 500:
         return "temporary"
     return "invalid_request"
+
+
+def google_quota_scope(body):
+    """Only share a cooldown when Google explicitly identifies a project quota."""
+    try:
+        details = json.loads(body).get("error", {}).get("details", [])
+    except (ValueError, TypeError, AttributeError):
+        return "model"
+    if not isinstance(details, list):
+        return "model"
+    for detail in details:
+        if not isinstance(detail, dict):
+            continue
+        violations = detail.get("violations")
+        if not isinstance(violations, list):
+            continue
+        for violation in violations:
+            if not isinstance(violation, dict):
+                continue
+            dimensions = violation.get("quotaDimensions") or {}
+            identity = " ".join(str(violation.get(k, "")) for k in ("quotaId", "quotaMetric", "subject")).lower()
+            if (isinstance(dimensions, dict) and any("model" in str(k).lower() for k in dimensions)
+                    or "model" in identity):
+                continue
+            if "perproject" in identity.replace("_", "").replace(" ", ""):
+                return "provider"
+    return "model"
 
 
 def cloudflare_failure_kind(status, body):
@@ -467,7 +495,10 @@ class EditorialRuntime:
                 self.state["current_stage"] = stage
                 self.state["stages"][stage] = self.state["stages"].get(stage, 0) + 1
                 state["next_at"] = self.clock() + CONFIG.get(provider + "_cooldown", 0 if provider == "cpu" else 12)
-                provider_state["next_at"] = state["next_at"]
+                # Pace each model separately. A short shared spacing also
+                # protects the project endpoint when rotating models.
+                shared_spacing = CONFIG.get(provider + "_shared_cooldown", 1)
+                provider_state["next_at"] = self.clock() + (0 if provider == "cpu" else shared_spacing)
                 self.save()
                 try:
                     result = (transport(provider, model, prompt, pool) if transport else
@@ -514,7 +545,11 @@ class EditorialRuntime:
                     state["failure_streak"] = state.get("failure_streak", 0) + 1
                     if state["failure_streak"] >= 3:
                         delay = max(delay, 120)
-                if provider != "cpu" and last.kind == "temporary" and last.status == 503:
+                if provider != "cpu" and last.scope == "provider" and last.kind in {
+                        "rate_limit", "daily_quota", "budget_exhausted", "temporary"}:
+                    provider_state.update(retry_at=self.clock() + max(delay, last.retry_at),
+                                          last_kind=last.kind, status=last.status)
+                elif provider != "cpu" and last.kind == "temporary" and last.status == 503:
                     provider_streak = provider_state.get("failure_streak", 0) + 1
                     provider_state["failure_streak"] = provider_streak
                     if provider_streak >= 3:
@@ -608,15 +643,18 @@ class EditorialRuntime:
         if not response.ok:
             kind = (cloudflare_failure_kind(response.status_code, response.text) if provider == "cloudflare"
                     else failure_kind(response.status_code, response.text))
-            raise ProviderFailure(kind,
-                                  retry_seconds(response), response.status_code)
+            scope = ("provider" if provider == "cloudflare" and kind == "budget_exhausted"
+                     else google_quota_scope(response.text) if provider == "gemini" and response.status_code == 429
+                     else "model")
+            raise ProviderFailure(kind, retry_seconds(response), response.status_code, scope)
         data = response.json()
         if provider == "gemini":
             return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"] if not p.get("thought"))
         if provider == "cloudflare":
             if data.get("success") is False:
                 kind = cloudflare_failure_kind(response.status_code, json.dumps(data))
-                raise ProviderFailure("temporary" if kind == "invalid_request" else kind)
+                raise ProviderFailure("temporary" if kind == "invalid_request" else kind,
+                                      scope="provider" if kind == "budget_exhausted" else "model")
             result = data["result"]
             value = result.get("response") if "response" in result else result["choices"][0]["message"]["content"]
             value = json.dumps(value) if isinstance(value, dict) else value
