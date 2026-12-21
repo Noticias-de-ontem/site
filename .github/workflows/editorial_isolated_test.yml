@@ -158,6 +158,7 @@ jobs:
         run: |
           python scripts/summarize_editorial_diagnostics.py \
             "$RUNNER_TEMP/editorial-isolated-sandbox/temp_pregen/editorial_runtime/$EDITORIAL_ISOLATED_TARGET_DATE.json" \
+            --budget "$RUNNER_TEMP/editorial-isolated-sandbox/editorial_runs/provider_budget.json" \
             > "$RUNNER_TEMP/editorial-provider-diagnostics.json"
 
       - name: Save shared isolated quota accounting

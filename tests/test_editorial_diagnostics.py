@@ -41,3 +41,13 @@ def test_budget_routing_skip_is_distinct_from_an_http_request(tmp_path, monkeypa
         runner.request("triage", "prompt", None, lambda *args: pytest.fail("unexpected request"))
     assert runner.state["routing_skips"]["triage"]["cloudflare:@cf/openai/gpt-oss-20b"] == {"budget_exhausted": 1}
     assert runner.state["events"] == []
+
+
+def test_diagnostics_reports_only_allowed_budget_counters(tmp_path):
+    runtime_path, budget_path = tmp_path / "runtime.json", tmp_path / "budget.json"
+    runtime_path.write_text('{"events": []}', encoding="utf-8")
+    budget_path.write_text('{"cpu_requests": 378, "cloudflare_neurons_reserved": 9639, "token": "secret"}',
+                           encoding="utf-8")
+    result = summarize(runtime_path, budget_path)
+    assert result["shared_budget"] == {"cpu_requests": 378, "cloudflare_neurons_reserved": 9639}
+    assert "secret" not in str(result)

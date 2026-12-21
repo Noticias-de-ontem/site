@@ -424,10 +424,11 @@ class EditorialRuntime:
                     if (cpu_seconds == 0 or (role in {"triage", "analysis"}
                                             and stage not in {"global_selection", "global_coverage"} and cpu_seconds is not None
                                             and cpu_seconds <= FINISH_RESERVE_SECONDS)):
+                        skipped(entry, "cpu_time_exhausted" if cpu_seconds == 0 else "finish_reserve")
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                     if self.shared.get("cpu_requests", 0) >= CONFIG["max_cpu_requests_per_day"]:
-                        skipped(entry, "budget_exhausted")
+                        skipped(entry, "daily_budget_exhausted")
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "cloudflare":
