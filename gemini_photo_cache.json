@@ -13076,5 +13076,1559 @@
    "reason": "Representa a negociação do armistício, evento central para o fim da Primeira Guerra Mundial."
   },
   "_model": "gemma-4-31b-it"
+ },
+ "sha256:71852a58a5520403944fb9fb05a640f146c6d9ef8477d0b8bc68eb572fb2a33a": {
+  "_final": {
+   "subject": "Crianças a utilizar um smartphone num ambiente escolar ou social",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.9,
+     0.2
+    ]
+   ],
+   "banner_focus": [
+    0.3,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa diretamente o tema da notícia: jovens e o uso de smartphones em espaços partilhados."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:c6d0568fbff8df3ba9864182110f2895049636decf4f4e7ec47d2abf51a535ad": {
+  "_final": {
+   "subject": "Avião da companhia aérea Ryanair em voo",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra diretamente o objeto central da notícia: a companhia aérea Ryanair."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:0fa1a45673db60a83e8f564954ad212355b9408e73dd609dd78b6741bde51dd4": {
+  "_final": {
+   "subject": "Fachada do Aeroporto de Lisboa com logótipo da ANA",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local mencionado na notícia, servindo como ilustração contextual adequada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e2fd5437f2a628634aace67101da44ff340b85660333e960500f55aaee51206e": {
+  "_final": {
+   "subject": "Pessoas a aplaudir numa assembleia ou conferência política",
+   "embedded_text": false,
+   "faces": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A foto mostra público genérico a aplaudir, mas não contém Greta Thunberg ou elementos visuais da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:f6c3b41376ee5f331fcd5e8c5881946c0217a6501a0b779c36029aa13cd9d8fe": {
+  "_final": {
+   "subject": "Arquitetura de edifício antigo contra céu azul",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.2,
+    0.6
+   ],
+   "cover_focus": [
+    0.2,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma paisagem arquitetónica genérica sem ligação direta ao tema de saúde ou restrições governamentais."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:463aac7776421056cc17cd7fd9b630e0940d54e98aec763c76ca61049f02d52b": {
+  "_final": {
+   "subject": "Cúpula de edifício histórico contra céu azul",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.2,
+    0.5
+   ],
+   "cover_focus": [
+    0.2,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é um cenário genérico de arquitetura sem ligação direta à saúde ou restrições governamentais."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:5b1d2651ebe1158a231afd545b5bbd8fcd5c80b8b93da5d9498713b92b92a39e": {
+  "_final": {
+   "subject": "Fachada imponente de um edifício governamental clássico em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o cenário político e institucional onde ocorreria a tentativa de golpe."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e134a52cd561becb44a03130390fc7fe1dbdcea59c8ba6792d783486bb189d7e": {
+  "_final": {
+   "subject": "Fachada do Palácio de São Bento, sede da Assembleia da República",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local central da política legislativa em Portugal, relevante para o contexto de eleições."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:b7f4030281de6ed31e540e93331e6dfde7d914714f76eebe840f2c2f231ae62d": {
+  "_final": {
+   "subject": "Fachada do edifício do Parlamento",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício do Parlamento é o local direto onde a decisão de trava foi tomada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:7c3f09363ead75b3c60befc1e2e0726c4345dbcb32ff68e5dad0c54d1206c031": {
+  "_final": {
+   "subject": "Fachada do edifício da Assembleia da República de Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o Parlamento Português, o local onde a decisão de bloqueio foi tomada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:3608df90daced814a43ee75bc09a657a3ec84f832f05e1fe3a1ef3c0d3e5112d": {
+  "_final": {
+   "subject": "Fachada do edifício histórico do Banco de Portugal em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é a sede do Banco de Portugal, diretamente ligado ao tema da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:7148dcfe86e5d6d64a6c641a842fed26393cf2bc8b2c24862f9ea34eca25326c": {
+  "_final": {
+   "subject": "Edifício histórico em Lisboa/centro urbano relacionado com contexto financeiro",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Arquitetura clássica que evoca instituições financeiras ou o centro histórico onde o Banco de Portugal opera."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:1e1c7b8802409c47eff0ab5faf8806e1f10f53cc205a3e2dca2e6a73a7ddabc3": {
+  "_final": {
+   "subject": "Fachada do Palácio de São Bento, Assembleia da República",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra a sede da Assembleia da República, local da aprovação do orçamento."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:ac507be5a571d8b5b1ee1debf59334ac6cab1b45d05c88ca3b7c67d5b7c23c7d": {
+  "_final": {
+   "subject": "Fachada da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local onde o orçamento é aprovado, sendo uma imagem institucional direta."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:de8112dbf5138ee46806584a9d4c0cd040cf5a155900f89dd07438612c60de59": {
+  "_final": {
+   "subject": "Vista aérea de uma área urbana extensa, possivelmente Teerão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem oferece contexto geográfico através de uma vista aérea urbana relevante para o cenário iraniano."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e639336edbc783af534a53fc5dc3d3aceee69fe0fe412971cd8e477cde44be6b": {
+  "_final": {
+   "subject": "Palácio de São Bento, sede do Governo e Parlamento em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o centro do poder político onde decorre a crise governativa mencionada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:38bca189c922a901a159dc9f142e4f5cfa4bf3f4c3bd828030953826eb0cc06e": {
+  "_final": {
+   "subject": "Paisagem urbana de uma cidade colombiana com colinas ao fundo",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra o cenário urbano/geográfico da Colômbia, fornecendo contexto visual ao local do desastre."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:38461d62ebdb7e8ed2089d2fcae4d5072d5248cdcfb76331cdc3dd54d6138a83": {
+  "_final": {
+   "subject": "Parque eólico em terreno montanhoso sob céu nublado",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.45
+   ],
+   "cover_focus": [
+    0.5,
+    0.55
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra diretamente turbinas eólicas, o tema central da notícia económica."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:76be5e1db7c93d31f6bc8ee7bdb69088e4919c5d9963a3043653bc22ff33b484": {
+  "_final": {
+   "subject": "Turbinas eólicas num terreno montanhoso sob céu nublado",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de turbinas eólicas ilustra diretamente o tema da energia eólica mencionada na notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:98cec7484e38d225029445927b2977d2d126fcfd9f6911e66104424cd3b6c543": {
+  "_final": {
+   "subject": "Praça do Rossio em Lisboa com estátua central e pessoas",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Local icónico em Lisboa que contextualiza geograficamente a notícia da greve."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:4a78ebfc0e3290a579f5afd3667612289d88d781379e26ede12ccacb47052795": {
+  "_final": {
+   "subject": "Estátua no centro de uma praça em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.46,
+    0.4
+   ],
+   "cover_focus": [
+    0.46,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A foto mostra apenas uma praça estática, sem manifestantes ou elementos que liguem ao clima ou protesto."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:ad2afc9bfefb585c446033f6c085af03f8dc2106ae789978f4784692ab313eb9": {
+  "_final": {
+   "subject": "Monumento aos Restauradores em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O monumento celebra diretamente o evento histórico da Restauração da Independência de Portugal."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:593bc712ef92a37a44a1b74d7bff4a83176d2edd1209307eb5c1afb85af3c806": {
+  "_final": {
+   "subject": "Bolo de frutas secas e açúcar sobre prato decorativo",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa produtos alimentares típicos de época, contextualizando o tema de consumo de Natal."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e947d3f15ab6781c57a11449c1a35dcb477388131b3407c92d1f1232170835db": {
+  "_final": {
+   "subject": "Bolo de Natal decorado com frutas cristalizadas e açúcar",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O bolo de Natal representa visualmente o tema de cesta de alimentos natalinos e economia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:9fd86c3dcf7889e1dcd3387e50ac8175c5d91165f4fc6d0d9aafe1a81d9a4995": {
+  "_final": {
+   "subject": "Fachada de edifício antigo de cor terracota com varandas",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa o alojamento local através da arquitetura típica de edifícios urbanos em Portugal."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:5e5f51e3fdac9f930b3e2022645904ccbd1b282f99e5a09c8c1497d1bf7915c2": {
+  "_final": {
+   "subject": "Edifício histórico de cor terracota com varandas em Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.45
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa o alojamento local e património arquitetónico, tema central da notícia económica."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:9accf41bbfd9881365c8158bfa5573cbfd8e273d9814f4a869f5bdd09ae28b89": {
+  "_final": {
+   "subject": "Jatos privados estacionados num aeródromo",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra os jatos no aeródromo, objeto central da notícia sobre o bloqueio e protesto."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:a6556c85c293540e1d4d0ca4df3a38969e105839e2f1a9a271ec272e082f388c": {
+  "_final": {
+   "subject": "Jatos privados estacionados num aeródromo",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra os jatos privados que são o alvo central da ação dos ativistas."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:8f71c46630c58a884da54b0bf0ace92c5630c76462fc7ea27f3ca9a8d1fe953b": {
+  "_final": {
+   "subject": "Caminho arborizado com sobreiros num cenário natural do Algarve",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem ilustra o ambiente natural e as árvores (sobreiros) afetadas pela notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e77653b172bd653d1bab5c5f3b25db48ffdbd9749162d8faf22a452afd4e8bd9": {
+  "_final": {
+   "subject": "Caminho arborizado com sobreiros num cenário natural do Algarve",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem representa o ambiente natural de sobreiros afetado pela notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:d4c43530524fb3f3a97a445090e843e7398bc7a77aaac5d78004aa173c5740fe": {
+  "_final": {
+   "subject": "Edifício de tribunal ou sede de justiça governamental",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o tema da justiça mencionado na notícia de forma contextual."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:ea721a900c41160c21534996553168758a6f6ca066dac8f6dde555e17a08dca0": {
+  "_final": {
+   "subject": "Edifício de um tribunal ou edifício governamental de betão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício institucional evoca o tema da justiça mencionado na notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:029b9dfec2f08feccf47230f563aeb7a0c10c21f2fda9094993de6c26f0c731e": {
+  "_final": {
+   "subject": "Edifício da Comissão Europeia com bandeiras da União Europeia",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A Comissão Europeia é o órgão responsável por investigar e multar cartéis na União Europeia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:c54f9a983247368c9cb9793a8bce54140661da3146ee73eb93eec6c3602e8eee": {
+  "_final": {
+   "subject": "Edifício da Comissão Europeia com bandeiras da União Europeia",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício da UE é contexto direto para multas aplicadas por reguladores europeus contra cartéis."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:9aade10127daab2e62ab4338d9a8db3893588ee7aa23b8f89dd623f2c767e98a": {
+  "_final": {
+   "subject": "Edifício do Hospital Santa Maria",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.6
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Mostra o hospital mencionado no contexto da greve e das cirurgias adiadas."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:5ac3e5ef2215ee04fb22de08744acbeb4080da2f3f511bbd3fd82faa2581bc29": {
+  "_final": {
+   "subject": "Edifício do Hospital Santa Maria em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.6,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O hospital é o cenário direto e contextual para a notícia sobre greve de enfermeiros."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:52806b8f387970a50a24ca05dfc19ab7cf39dce68e4898da32e9a12a3e429d13": {
+  "_final": {
+   "subject": "Exposição de máscaras e arte tradicional em ambiente de museu",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.6,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de artefactos culturais em museu ilustra diretamente o tema de património e cultura."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:bf47741385a448cad6dc2e046d95fb0cdfbd00b1c8d2125a304de64d85b2d509": {
+  "_final": {
+   "subject": "Arte e artefactos culturais angolanos expostos num museu",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.6,
+    0.4
+   ],
+   "cover_focus": [
+    0.6,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de artefactos culturais liga-se diretamente ao tema do património histórico em disputa."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:39fe4cd75bdca673979b566e6c9dcb3764945f403c4e056f6bc3f8e30cc2cc74": {
+  "_final": {
+   "subject": "Fachada da Faculdade de Medicina-Hospital de S. João",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.43,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O hospital é um símbolo institucional de saúde, relevante para notícias sobre temas médicos e bem-estar."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:41ff575809e0134401971085de6dd072c790d7ce1d30687ddcdcc9acd97ff1d9": {
+  "_final": {
+   "subject": "Fachada do Hospital de Santo João e Faculdade de Medicina",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O hospital é um cenário contextualmente ligado a temas de saúde e medicina."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:96a3ad12ad4cf0d351510750a33584a9cbe94f5eaa9346ef97363e21b0643603": {
+  "_final": {
+   "subject": "Edifício do Parlamento Europeu",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício do Parlamento Europeu é o local central da investigação mencionada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:bc266cda9fb216737d3c7fc385f34188a3d9366a71913475df5e4fa6444b4b40": {
+  "_final": {
+   "subject": "Edifício do Parlamento Europeu",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representação institucional direta do Parlamento Europeu, local central do escândalo mencionado."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:d3587a222892ab05ae433894c8a6ea6f0811a62327422b9afc4989a58710b137": {
+  "_final": {
+   "subject": "Edifício moderno de arquitetura contemporânea sob céu nublado",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Pode representar um edifício institucional ou sede governamental relacionado com a investigação judicial mencionada."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:7c999e1ab3fc7bad7bd1b2baa4204f4f02193a5f6a4e1c74e1cfed4cc9d38656": {
+  "_final": {
+   "subject": "Edifício moderno de arquitetura contemporânea com fachada geométrica",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Pode representar um edifício institucional ou sede de autoridades ligadas à investigação judicial."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:73b5c976e217896dfd24194c7d61063c136f39d4253dc8615efbfd1cbe6bc918": {
+  "_final": {
+   "subject": "Edifício do Aeroporto Humberto Delgado em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o local onde o incidente de furto ocorreu."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e7e3e643c5d4dc0b3fb1bf5d7aad7d846b8341e4fb303f0255dbfbc2fc1cabe8": {
+  "_final": {
+   "subject": "Estádio da Luz com palmeiras e fonte em primeiro plano",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.65,
+    0.5
+   ],
+   "cover_focus": [
+    0.65,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O estádio é um símbolo de um dos 'grandes' clubes envolvidos na dívida desportiva."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:d556fa872d9d6d52d3122b7ea13a3bcc098b897ebe56735fca705d483196b48a": {
+  "_final": {
+   "subject": "Estádio de Camp Nou com palmeiras e fonte em primeiro plano",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.6,
+    0.5
+   ],
+   "cover_focus": [
+    0.6,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O estádio é um símbolo central relacionado com os clubes do 'big three' no desporto."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:6e459a381599180df3281a543dc53fd4bc574e7a0cdc3e06199af48870dc228b": {
+  "_final": {
+   "subject": "Edifício do Aeroporto Humberto Delgado em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A foto de um aeroporto não tem ligação direta com corrupção política municipal."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:573bff63ef04dfe49ad44c338ce2e59e18abfd041633555f0e76b14de054d540": {
+  "_final": {
+   "subject": "Fachada de um edifício com a inscrição DOMVS IVSTITIAE",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A inscrição 'Casa da Justiça' simboliza o tema de condenação e justiça da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:323c9cc07a613ff384c5d8c07283dc12ac22fcd5e0c3d0810bc08c2481ae6c7a": {
+  "_final": {
+   "subject": "Fachada do Aeroporto Humberto Delgado em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local onde ocorreu a apreensão mencionada na notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:5956d99de7a794ded7f94d60663f96ebae1a4db646485b21d0940287cbae4e84": {
+  "_final": {
+   "subject": "Grades de uma cela de prisão vazia",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de grades de prisão ilustra perfeitamente o contexto de transferência para uma prisão."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e885184e135eec2512f45797c533b892ab9898152fedc1c37064978398faf6b2": {
+  "_final": {
+   "subject": "Edifício do Aeroporto Humberto Delgado em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem mostra um aeroporto, não tendo ligação direta com o Banco de Portugal ou os indivíduos mencionados."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:42e60b5be01a8b2290f5843e744c1e6d6648f0c83bee79fae7e0685aed6fda3c": {
+  "_final": {
+   "subject": "Fachada do edifício do Banco de Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem mostra o edifício do Banco de Portugal, tema direto da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e7d501971dc5a335d84bd398cc560fe99c54daa1702a4aefb0736dda72c2caff": {
+  "_final": {
+   "subject": "Grades de uma cela ou recinto de segurança",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem de grades é demasiado genérica e simbólica, não relacionando-se diretamente com os protagonistas da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:b74ea9f0d578c7cf62bf5293836d5fc5c6df51bd866e826ca201c32dd0821c38": {
+  "_final": {
+   "subject": "Palácio de São Bento, sede da Assembleia da República",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o centro do poder político em Portugal, relevante para notícias de política nacional."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:17902666ec8e82ea0b2e91c8b5e1de31d3befdfcfc959c8637f7efe343e8c9d8": {
+  "_final": {
+   "subject": "Grades de uma cela de prisão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "As grades simbolizam diretamente o contexto de uma prisão e uma tentativa de fuga."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:08c0d97914c05deed419315409fc838b54e381e5708467708301219fc230011c": {
+  "_final": {
+   "subject": "Grades de uma cela de prisão vazia",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de grades simboliza diretamente o tema de prisão e detenção da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:b31590e2088c54522d82f8415dad69807f799aa04954e8c20d5d5bad40a0d809": {
+  "_final": {
+   "subject": "Edifício da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local direto onde ocorre o evento descrito na notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e6f340649b8cf753d2efd28d26f2f95928094a856b650c936d06b0e0c175ee3e": {
+  "_final": {
+   "subject": "Edifício da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A foto mostra o local exato mencionado na notícia, sendo uma imagem contextual perfeita."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:6e5a843e81c8cf3f6562b92443b85002835ee8dfc699536ac1cd19d768e3e48f": {
+  "_final": {
+   "subject": "Palácio de São Bento, sede da Assembleia da República em Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local onde a política nacional e decisões sobre pensões são discutidas."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:4a5216bf629eacc7d76f75921beb3a5fdb1e99419752d51211c87c3f561b277b": {
+  "_final": {
+   "subject": "Palácio de São Bento, sede da Assembleia da República em Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa o cenário político institucional onde se debatem políticas públicas e orçamentos."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:becee05151d7e3e3ae7a50aa4f63e04cc4d3c1ac00c6638e2979d087cb3c1b6f": {
+  "_final": {
+   "subject": "Fachadas de edifícios residenciais de cor terracota",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representação visual de habitação, tema central da notícia sobre política de habitação."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:0ebe3240ccda1b2b829379f5ee2c080444e4b75da81cb55df786a624c3776349": {
+  "_final": {
+   "subject": "Edifícios residenciais de cor terra com janelas e persianas",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de habitação é uma metáfora visual direta para o tema da crise de habitação."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:96f860a14993331705e9b631b8c4a506c47e751b2f7d963f5d4694d6f2d2f80c": {
+  "_final": {
+   "subject": "Paisagem de um parque ou jardim com edifício ao fundo",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A foto de um parque genérico não tem ligação direta com o crime bancário ou a ré."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:f882bbe646ad5e6b755086546171be134caf8db6729ab8a1b5881ed1c250d1af": {
+  "_final": {
+   "subject": "Parque ou jardim amplo com edifício ao fundo sob céu azul",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma paisagem genérica sem ligação ao tema de fraude bancária."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e9dda58651d24eb775632de4737db859d0107d9612168a3bcdd93a08bec31b57": {
+  "_final": {
+   "subject": "Fachada do Aeroporto Humberto Delgado em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O aeroporto é o local central da notícia, fornecendo contexto visual imediato ao leitor."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:61e7f9057421600cfddf26b31fe234aa16cbf90c9dd091fa88a464a96d75baa7": {
+  "_final": {
+   "subject": "Edifício do Aeroporto Humberto Delgado em Lisboa",
+   "embedded_text": true,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício é o local direto onde o crime ocorreu, fornecendo contexto visual imediato."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:3aff2099c786a70a0640c9591cb9e58ceb8574849c751ba5179ccba091d26e9c": {
+  "_final": {
+   "subject": "Grades de uma cela de prisão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de grades de prisão ilustra metaforicamente a condenação mencionada na notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:577f5ab984edc85f5f7063b50c196ecccc6435ad2fc9723e9829a3fb146df2d4": {
+  "_final": {
+   "subject": "Grades de uma cela de prisão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de grades de prisão ilustra metaforicamente a sentença de prisão mencionada na notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:79e53801575d09c91d78663cbf5868245292db6015da3e19114d18978075a53c": {
+  "_final": {
+   "subject": "Edifício da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o local onde se debate o Orçamento do Estado e as políticas governamentais."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:df6aa0377f29dd03a7d697aa702ca6ed47b78c8a905e2437bf2287c196b3beb8": {
+  "_final": {
+   "subject": "Edifício da Assembleia da República em Lisboa",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O edifício representa o local de decisão política e orçamento mencionado na notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:46852002805d34ee2f8ae222eae8d4389db55072556376efd212325ded7cb683": {
+  "_final": {
+   "subject": "Palácio de São Bento, sede da Assembleia da República em Portugal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representa o poder político e institucional português, contexto relevante para decisões de economia e segurança social."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:99b3d02be3f79a8e4b9c0f628cffe045d3bbfa3c48200a094125e1b0a6ce0744": {
+  "_final": {
+   "subject": "Palácio da Bolsa em Lisboa, arquitetura neoclássica imponente",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é de um edifício em Portugal, sem ligação direta ao tema de imigrantes e Social Security."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:052123580ab42c740a6ab6d5c27da878e8ea7730b3a9e848687e26cc9e280950": {
+  "_final": {
+   "subject": "Grades de uma cela ou prisão",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de grades simboliza prisão e prisão domiciliária, contextualizando o tema jurídico da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:fd79b08b52b6c3eb2721662f7cd23fa08b013ddd472c11983e239c58bb005302": {
+  "_final": {
+   "subject": "Edifício do Capitólio dos Estados Unidos em Washington D.C.",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O Capitólio é o local simbólico onde o Congresso atua em processos de impeachment."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:832b7288cc7a2f4f5143b50a4b8fb89e7ee26c29a8ae969a097a3636b0582717": {
+  "_final": {
+   "subject": "Fachada das Ruínas de São Paulo em Macau",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "As Ruínas de São Paulo são o principal símbolo histórico de Macau."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:ad4b858f5a13ce8032f4e307787497a4cb69968bb695cd3f68f574a76a8ac397": {
+  "_final": {
+   "subject": "Ruínas de São Paulo, um marco histórico de Macau",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.45,
+    0.5
+   ],
+   "cover_focus": [
+    0.45,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "As Ruínas de São Paulo são o símbolo iconográfico mais reconhecível de Macau."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }

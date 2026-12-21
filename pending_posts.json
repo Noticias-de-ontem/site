@@ -42826,7 +42826,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_1-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 20 de dezembro (2005, 2010, 2012, 2017, 2018, 2019, 2020, 2022, 2023, 2024) verificadas na pagina arquivada do dia, mais a efemeride de Macau 1999 pedida por ele como opcao 11. Escolha dele: a efemeride e a 10. Publicado ja a 21 dez pelos slots do dia e reorganizado para 20 dez. Slot 1: efemeride Macau 1999. Fundo manual verificado: Ruinas de Sao Paulo.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -43369,8 +43369,8 @@
                 "highlight_text_en": "more than four centuries",
                 "caption_narrative_en": "At midnight, sovereignty over Macau was transferred from Portugal to the People's Republic of China, ending a Portuguese administration that began in 1557. In 1999, Macau officially became a Special Administrative Region of China. Under the Sino-Portuguese Joint Declaration, the territory maintains a high level of autonomy.",
                 "body_en": "At midnight, sovereignty over Macau was transferred from Portugal to the People's Republic of China, ending more than four centuries of Portuguese administration, begun in 1557. Macau became a Special Administrative Region of China, with a high level of autonomy, under the Sino-Portuguese Joint Declaration.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/MWvrV1Y/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/FNr2wYS/b8d843e0459a3ed60887fb04fb9647a8",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -43381,7 +43381,14 @@
                 "source_profile": "publico.pt",
                 "score": 91.4
             }
-        ]
+        ],
+        "instagram_id": "18122556173333829",
+        "instagram_url": "https://www.instagram.com/p/DhMSyiuDKjM/",
+        "published_at": "2026-12-21T01:26:37.109649",
+        "instagram_story_id": "18233396026333400",
+        "facebook_id": "1030669413467151_122143399796824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143399796824703",
+        "facebook_story_id": "4583876901886934"
     },
     {
         "id": "pt_2026-12-21_2",
@@ -63994,7 +64001,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-21_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-21_1",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
@@ -64051,15 +64058,22 @@
                 "publication_revalidated_at": "",
                 "source_profile": "publico.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-21_1.jpg",
+                "image_url": "https://i.ibb.co/Y74phGzz/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/QF7rMG22/f29ca4e6a5614567728b653b41d50dba",
                 "local_image_path": "site/images/approved/en_2026-12-21_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "site/images/backgrounds/pt_2026-12-21_1-bg.jpg",
                 "caption_en": "At midnight, sovereignty over Macau was transferred from Portugal to the People's Republic of China, ending more than four centuries of Portuguese administration, begun in 1557. Macau became a Special Administrative Region of China, with a high level of autonomy, under the Sino-Portuguese Joint Declaration.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 1999.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #History"
             }
-        ]
+        ],
+        "instagram_id": "17956693008050245",
+        "instagram_url": "https://www.instagram.com/p/DhMS6xtDCKl/",
+        "published_at": "2026-12-21T01:27:46.588011",
+        "instagram_story_id": "18143062039733080",
+        "facebook_id": "1318455601360516_122120953461541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122120953461541219",
+        "facebook_story_id": "1103434882709199"
     },
     {
         "id": "en_2026-12-21_2",
