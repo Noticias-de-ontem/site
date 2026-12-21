@@ -10,8 +10,15 @@
     "surprise_curiosity": 0.2
   },
   "event_counts": {},
+  "event_kinds": {
+    "content": {},
+    "presentation": {},
+    "workflow": {}
+  },
+  "feature_schema": "hashed_text_v1+local_e5_vector_v1",
   "negatives": 0,
   "positives": 0,
-  "version": 1,
+  "semantic_examples": 0,
+  "version": 2,
   "weights": {}
 }
