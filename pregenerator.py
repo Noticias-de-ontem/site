@@ -4377,7 +4377,18 @@ def prepare_options_for_review(
     selected_option_index=0,
     render_all=False,
     render_missing_only=False,
+    render_images=False,
 ):
+    """Normalize review options without doing cover work by default.
+
+    The review queue is a text-first contract: source evidence, headlines and
+    descriptions are safe to inspect before a human has chosen a story.  Cover
+    lookup/render/upload is deliberately opt-in and is used only by the
+    approved-edition finalization path (or an explicit post-approval image
+    refresh).  Keeping the switch here, instead of relying on callers to omit
+    ``render_all``, prevents an old call site from accidentally spending image
+    quota while building a review queue.
+    """
     prepared_options = []
     try:
         selected_option_index = int(selected_option_index or 0)
@@ -4388,7 +4399,9 @@ def prepare_options_for_review(
         option = dict(opt)
         option["title"] = clean_headline_text(option.get("title", ""))
         has_preview = bool(option.get("image_url") or option.get("local_image_path"))
-        should_render_image = (render_all or option_index == selected_option_index) and not (render_missing_only and has_preview)
+        should_render_image = bool(render_images) and (
+            render_all or option_index == selected_option_index
+        ) and not (render_missing_only and has_preview)
         matched_background_url = ""
         matched_article_url = ""
         if matching_news:
@@ -4521,12 +4534,22 @@ def clone_options(options_list):
 
 
 def refresh_marked_post_images(pending_posts):
-    targets = [post for post in pending_posts if post.get("review_action") == "refresh_image"]
-    if not targets:
+    requested = [post for post in pending_posts if post.get("review_action") == "refresh_image"]
+    if not requested:
         return False, False, ""
 
     changed = False
-    focus_month = determine_focus_month(targets, fallback_month="")
+    # A refresh requested while a slot is pending remains a review action.  It
+    # must not turn into a cover lookup before the editor has approved the
+    # story.  Approved/published entries are the only ones eligible for this
+    # explicit post-approval image operation.
+    targets = [
+        post for post in requested
+        if str(post.get("status") or "").strip().lower() in {"approved", "published"}
+    ]
+    focus_month = determine_focus_month(requested, fallback_month="")
+    if not targets:
+        return True, False, focus_month
 
     for post in targets:
         lang = post.get("lang", "pt")
@@ -4544,6 +4567,7 @@ def refresh_marked_post_images(pending_posts):
             manual_background_url=manual_background_url,
             force_new_background=not bool(manual_background_url),
             selected_option_index=post.get("selected_option", 0),
+            render_images=True,
         )
         was_published = str(post.get("status") or "").strip().lower() == "published"
         post["options"] = clone_options(prepared_options)
@@ -4929,8 +4953,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .quick-status-group .secondary { min-height: 36px; font-size: 0.8rem; padding: 0.35rem 0.6rem; }
 
         .post-body { padding: 1.2rem; display: grid; gap: 1rem; }
-        .image-wrap { max-width: 510px; margin: 0 auto; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--ink-deep); box-shadow: 0 12px 30px rgba(14,27,33,0.16); }
-        .image-wrap img { display: block; width: 100%; height: auto; }
+        .review-recommendation { display: grid; gap: 0.3rem; padding: 0.75rem 0.85rem; border: 1px solid #b9e8eb; border-radius: 10px; background: var(--brand-soft); }
+        .review-recommendation strong { font-size: 0.88rem; }
+        .review-recommendation small { color: var(--muted); font-size: 0.78rem; }
+        .cover-after-approval { padding: 0.7rem 0.8rem; border: 1px dashed var(--line-strong); border-radius: 10px; color: var(--muted); background: var(--canvas); font-size: 0.82rem; }
         .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
         .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
         .source-ok { color: var(--success); }
@@ -4964,7 +4990,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .options-legend { font-weight: 800; font-size: 0.86rem; padding: 0 0.35rem; }
         .options-list { display: grid; gap: 0.5rem; }
         .option-item {
-            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem; align-items: start;
+            display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; align-items: start;
             border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; cursor: pointer; background: #fff;
         }
         .option-item.is-selected { border-color: var(--brand-deep); background: var(--brand-soft); }
@@ -4973,7 +4999,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .option-head-line { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.78rem; }
         .option-year { font-weight: 800; }
         .option-title { font-weight: 800; font-size: 0.95rem; line-height: 1.3; }
-        .option-thumb img { border-radius: 6px; display: block; }
+        .option-description { color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
         .move-option-btn { align-self: start; margin-top: 0.35rem; padding: 0.3rem 0.65rem; font-size: 0.76rem; font-weight: 700; color: var(--brand-deep); background: #fff; border: 1px solid var(--brand-deep); border-radius: 999px; cursor: pointer; }
         .move-option-btn:hover { background: var(--brand-soft); }
         .empty { color: var(--muted); text-align: center; padding: 2rem 1rem; }
@@ -5064,10 +5090,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 <details class="disclosure">
                     <summary>Como funciona o fluxo de aprovação &amp; sincronização EN</summary>
                     <p style="margin:0; color:var(--muted); font-size:0.86rem;">
-                        1. Revê uma notícia de cada vez: escolhe a opção com maior impacto e consequências claras; notícias portuguesas reconhecíveis podem ser menores, enquanto as internacionais têm de ter grande relevo.<br>
+                        1. Revê uma notícia de cada vez: compara as cinco manchetes e descrições, lê a recomendação e o motivo, e escolhe a opção válida que melhor serve a edição; interesse baixo não é motivo para inventar factos.<br>
                         2. Clica em <strong>✓ Aprovar</strong> (ou pede <strong>↻ Nova imagem</strong> / <strong>✦ Regenerar IA</strong>) e avança para a seguinte com as setas ou deslizando.<br>
                         3. No fim, clica em <strong>💾 Guardar no pending_posts.json</strong> e envia o ficheiro.<br>
-                        4. Todos os slots aprovados em PT geram automaticamente a versão inglesa espelhada (capa EN + título/resumo/artigo EN + CTAs específicas para Instagram e Facebook/Buffer).
+                        4. A revisão não carrega nem processa capas. Depois da aprovação humana, o pregenerator prepara a capa PT selecionada e a versão inglesa espelhada (capa EN + título/resumo/artigo EN + CTAs específicas para Instagram e Facebook/Buffer).
                     </p>
                 </details>
             </div>
@@ -5367,27 +5393,30 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 && String(post.date || "") >= "2026-10-23"
                 && ["approved", "published"].includes(String(statusVal).toLowerCase())
                 && post.human_choice_confirmed !== true;
-            const shadow = post.shadow_recommendation;
-            const shadowMarkup = shadow?.title ? `
-                <div class="meta-row" style="margin-top:0.65rem;">
-                    <span class="pill">Recomendação simulada da IA: ${escapeHtml(shadow.title)} (${escapeHtml(shadow.year || "")})</span>
-                    <span class="pill">Modo sombra · sem aprovação automática</span>
-                    ${post.shadow_critical_error ? `<span class="pill warning">Erro crítico assinalado</span>` : ""}
-                </div>` : "";
+            const shadow = post.shadow_recommendation || {};
+            const recommendationIndex = Number.isInteger(Number(shadow.selected_option))
+                ? Number(shadow.selected_option) : -1;
+            const recommendationOption = (post.options || [])[recommendationIndex] || null;
+            const recommendationTitle = shadow.title || recommendationOption?.title || "Sem recomendação disponível";
+            const recommendationYear = shadow.year || recommendationOption?.year || "";
+            const recommendationReason = shadow.reason
+                || shadow.decision_method
+                || recommendationOption?.independent_editorial_review?.reason
+                || "Não foi possível obter uma recomendação independente; a escolha continua exclusivamente humana.";
+            const shadowMarkup = `
+                <div class="review-recommendation" aria-label="Recomendação e motivo">
+                    <strong>Recomendação editorial: ${escapeHtml(recommendationTitle)}${recommendationYear ? ` · ${escapeHtml(recommendationYear)}` : ""}</strong>
+                    <span>Motivo: ${escapeHtml(recommendationReason)}</span>
+                    <small>Modo sombra · recomendação informativa, sem aprovação automática.${post.shadow_critical_error ? " Erro crítico assinalado." : ""}</small>
+                </div>`;
             const cardClasses = [
                 "post-card",
                 statusVal === "approved" ? "status-approved" : "",
                 ["regenerate", "refresh_image"].includes(post.review_action || "") ? "needs-refresh" : "",
             ].filter(Boolean).join(" ");
 
-            const previewSrc = resolvePreviewSrc(option);
-            const imageMarkup = previewSrc
-                ? `<div class="image-wrap"><img src="${escapeHtml(previewSrc)}" alt="Pré-visualização ${escapeHtml(option?.title || "")}" width="1080" height="1350"></div>`
-                : `<div class="image-wrap"><div style="padding:1.5rem; text-align:center; color:var(--muted); font-size:0.88rem;">Sem imagem renderizada para esta opção.<br><strong style="color:var(--warning);">Guarda com "↻ Pedir nova imagem" e corre o pregenerator.</strong></div></div>`;
-
             const articleUrl = String(option?.article_url || "");
             const hasWayback = articleUrl.toLowerCase().includes("arquivo.pt/wayback/");
-            const bgSourceUrl = String(option?.background_source_url || "");
             const sourceVerifyMarkup = `
                 <div class="source-verify-card">
                     <div class="source-status-line">
@@ -5398,8 +5427,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                     </div>
                     <div class="source-links">
                         ${articleUrl ? `<a class="btn-link" href="${escapeHtml(articleUrl)}" target="_blank" rel="noreferrer">🔗 Ver notícia original ↗</a>` : ""}
-                        ${bgSourceUrl && bgSourceUrl.startsWith("http") ? `<a class="btn-link" href="${escapeHtml(bgSourceUrl)}" target="_blank" rel="noreferrer">🖼️ Fonte da foto ↗</a>` : ""}
-                        ${previewSrc ? `<a class="btn-link" href="${escapeHtml(previewSrc)}" target="_blank" rel="noreferrer">🔍 Abrir capa 4:5 ↗</a>` : ""}
                     </div>
                 </div>
             `;
@@ -5431,7 +5458,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
             const optionsMarkup = (post.options || []).map((opt, optionIndex) => {
                 const isSel = optionIndex === Number(post.selected_option || 0);
-                const optThumbSrc = resolvePreviewSrc(opt);
                 const optLevel = Number(opt?.relevance?.level || 4);
                 const optScore = opt?.relevance?.weighted_score != null ? Number(opt.relevance.weighted_score).toFixed(0) : "";
                 const optWayback = String(opt?.article_url || "").toLowerCase().includes("arquivo.pt/wayback/");
@@ -5449,11 +5475,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                                 ${optWayback ? `<span style="color:var(--success); font-size:0.74rem; font-weight:700;">Arquivo.pt ✓</span>` : ""}
                             </div>
                             <span class="option-title">${escapeHtml(opt.title || "")}</span>
-                            <div>${escapeHtml(opt.summary || opt.overlay_description || "")}</div>
+                            <div class="option-description">${escapeHtml(opt.overlay_description || opt.summary || "")}</div>
                             <button type="button" class="secondary" style="min-height:34px; font-size:0.74rem; margin-top:0.35rem;" data-action="reject-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">Registar rejeição explícita</button>
                             ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
                         </div>
-                        ${optThumbSrc ? `<div class="option-thumb"><img src="${escapeHtml(optThumbSrc)}" alt="" width="56" height="70" loading="lazy"></div>` : `<div></div>`}
                     </label>
                 `;
             }).join("") || `<div class="empty">Sem opções disponíveis neste slot.</div>`;
@@ -5508,7 +5533,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
                     <div class="post-body">
                         ${shadowMarkup}
-                        ${imageMarkup}
+                        <div class="cover-after-approval">Capa omitida nesta revisão. Depois da aprovação humana, o pregenerator prepara a capa PT selecionada e só então sincroniza a versão EN.</div>
                         ${sourceVerifyMarkup}
                         ${option ? `
                             <div class="meta-row">${pills}</div>
@@ -5896,11 +5921,12 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                     recordEditorialEvent(post, "option_selected", { previous_option: previous });
                 }
                 const selected = Array.isArray(post.options) ? post.options[next] : null;
+                const status = String(post.status || "pending").toLowerCase();
                 const hasPreview = Boolean(selected && (selected.image_url || selected.local_image_path));
-                if (next !== previous && !hasPreview) {
+                if (next !== previous && ["approved", "published"].includes(status) && !hasPreview) {
                     post.review_action = "refresh_image";
                     post.status = "pending";
-                    showToast("Opção sem capa renderizada — marcada para pedir nova imagem.");
+                    showToast("Opção aprovada sem capa — marcada para pedir nova imagem.");
                 }
                 markDirty(true);
                 render();
@@ -6086,6 +6112,12 @@ def shadow_recommendation(options, lang="pt"):
     if not reviewed:
         return None
     index, option, review = max(reviewed, key=lambda row: row[2]["interest"])
+    reason = normalize_text(review.get("reason") or review.get("justification") or "")
+    if not reason:
+        reason = (
+            "Maior interesse independente entre as opções válidas; a decisão é uma "
+            "recomendação para a revisão humana, não uma aprovação automática."
+        )
     return {
         "mode": "shadow",
         "algorithm_version": "independent-interest-v2",
@@ -6093,6 +6125,7 @@ def shadow_recommendation(options, lang="pt"):
         "interest": review["interest"],
         "edition": review.get("edition"),
         "decision_method": "avaliação editorial independente das opções da edição",
+        "reason": reason,
         "title": option.get("title", ""),
         "year": str(option.get("year", "")),
         "article_url": option.get("article_url", ""),
@@ -6415,11 +6448,16 @@ def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode="
         if not chosen:
             print(f"[{lang}] {date_str} slot {slot}: nenhuma opcao passou as regras (ronda {round_no + 1}).")
             continue
-        # -1 nao corresponde a nenhuma opcao: nenhuma imagem e renderizada
-        # (so a opcao selecionada tem preview); as novas ficam como as
-        # restantes opcoes nao selecionadas.
+        # A fila de revisão é sempre text-first.  A preparação de capas só
+        # acontece depois de uma aprovação humana, na finalização.
         prepared = prepare_options_for_review(
-            chosen, lang, date_str, matching_news=matching_news, selected_option_index=-1, render_all=True
+            chosen,
+            lang,
+            date_str,
+            matching_news=matching_news,
+            selected_option_index=-1,
+            render_all=False,
+            render_images=False,
         )
         for opt in prepared:
             title = normalize_text(opt.get("title", ""))
@@ -6649,7 +6687,8 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                 date_str,
                 matching_news=matching_news,
                 selected_option_index=selected_option,
-                render_all=True,
+                render_all=False,
+                render_images=False,
             )
             new_post = normalize_pending_post(
                 {
@@ -6714,7 +6753,13 @@ Return idx, equivalent (boolean) and reason. Return false when any factual claim
 
 
 def finalize_approved_editions(posts):
-    """Prepare selected editions and check translations before automatic publication."""
+    """Finalize only human-approved PT editions and prepare their covers.
+
+    Review generation intentionally leaves all cover fields untouched.  This is
+    the first point at which a selected option is allowed to perform visual
+    lookup/render/upload work.  The PT cover must be complete before EN sync is
+    attempted, and an EN pair is never accepted without its own rendered cover.
+    """
     by_id = {post.get("id"): post for post in posts}
     changed = False
     unresolved = []
@@ -6745,14 +6790,52 @@ def finalize_approved_editions(posts):
 
         try:
             generate_option_body_with_ai(option, edition_date=post["date"])
-        except (requests.RequestException, OSError, ValueError, RuntimeError) as exc:
+        except Exception as exc:
             print(f"[Aprovação] {post['id']} pendente ({type(exc).__name__}).")
         persist_pt_progress()
         if len((option.get("body") or "").split()) < 200 or not english_copy_complete(option):
             unresolved.append(post["id"])
             continue
+
+        # A cover is deliberately rendered only after the PT slot has been
+        # approved and its selected copy is complete.  Unselected alternatives
+        # remain text-only in the queue.
+        # Legacy records without a headline cannot produce a meaningful cover;
+        # the normal editorial pipeline always has a title.  Keep the copy
+        # progress intact and let EN sync's structural guard defer such a
+        # malformed record rather than inventing a visual.
+        cover_required = bool(str(option.get("title") or "").strip())
+        has_pt_image = bool(option.get("image_url") or option.get("local_image_path"))
+        has_pt_provenance = bool(option.get("background_source_url") or option.get("local_background_path"))
+        if cover_required and not (has_pt_image and has_pt_provenance):
+            try:
+                prepared = prepare_options_for_review(
+                    [option],
+                    "pt",
+                    str(post.get("date") or ""),
+                    selected_option_index=0,
+                    render_all=True,
+                    render_images=True,
+                )
+            except Exception as exc:
+                print(f"[Aprovação] {post['id']} sem capa PT ({type(exc).__name__}).")
+                unresolved.append(post["id"])
+                continue
+            if len(prepared) != 1:
+                unresolved.append(post["id"])
+                continue
+            candidate["options"][selected] = prepared[0]
+            option = candidate["options"][selected]
+            persist_pt_progress()
+            has_pt_image = bool(option.get("image_url") or option.get("local_image_path"))
+            has_pt_provenance = bool(option.get("background_source_url") or option.get("local_background_path"))
+        if cover_required and not (has_pt_image and has_pt_provenance):
+            print(f"[Aprovação] {post['id']} sem imagem PT atribuída após preparação.")
+            unresolved.append(post["id"])
+            continue
+
         pair = [candidate, clone_options(old)] if old else [candidate]
-        synced = sync_approved_pt_to_en(pair, pool=nvidia_pool)
+        synced = sync_approved_pt_to_en(pair, pool=nvidia_pool, render_images=True)
         persist_pt_progress()
         if not synced:
             unresolved.append(post["id"])

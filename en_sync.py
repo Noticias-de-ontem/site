@@ -393,6 +393,23 @@ def sync_approved_pt_to_en(
         if not options or sel_idx < 0 or sel_idx >= len(options):
             continue
         pt_opt = options[sel_idx]
+        if not isinstance(pt_opt, dict):
+            print(f"[en_sync] {pt_entry.get('id')} com opção PT inválida; par EN adiado.")
+            continue
+
+        # The approved PT option is the boundary between text review and cover
+        # work.  A publication sync that is allowed to render images must only
+        # run after PT has a complete, attributed cover; otherwise leave the
+        # pair pending instead of creating an apparently approved EN record
+        # with a missing visual.
+        if render_images and not (
+                pt_opt.get("image_url") or pt_opt.get("local_image_path")):
+            print(f"[en_sync] {pt_entry.get('id')} sem capa PT aprovada; par EN adiado.")
+            continue
+        if render_images and not (
+                pt_opt.get("background_source_url") or pt_opt.get("local_background_path")):
+            print(f"[en_sync] {pt_entry.get('id')} sem proveniência da capa PT; par EN adiado.")
+            continue
 
         # Normalizar CTAs PT nas opções aprovadas
         pt_year = pt_opt.get("year", "")
@@ -543,6 +560,10 @@ def sync_approved_pt_to_en(
                         local_bg = str(render_details["background_local_path"]).replace("\\", "/")
             except Exception as exc:
                 print(f"[en_sync] ERRO ao renderizar capa EN {en_id}: {exc}")
+
+        if render_images and (not en_image_url or not en_mirror_file.is_file()):
+            print(f"[en_sync] {en_id} sem capa EN renderizada; par adiado.")
+            continue
 
         en_opt = {
             "category": en_category,

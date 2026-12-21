@@ -165,6 +165,7 @@ def audit_day(posts, target, *, project_root=None):
     verified_dates = 0
     images_present = 0
     images_with_provenance = 0
+    images_waiting_for_approval = 0
     source_matches = 0
     source_checks = 0
     clean_text_options = 0
@@ -181,7 +182,12 @@ def audit_day(posts, target, *, project_root=None):
         options = post.get("options") or []
         if len(options) != 5:
             issues.append(f"slot_{slot}_has_{len(options)}_options")
-        for option in options:
+        post_status = str(post.get("status", "pending")).strip().lower()
+        try:
+            selected_index = int(post.get("selected_option", 0) or 0)
+        except (TypeError, ValueError):
+            selected_index = -1
+        for option_index, option in enumerate(options):
             if not isinstance(option, dict):
                 issues.append(f"slot_{slot}_contains_non_object_option")
                 continue
@@ -258,10 +264,21 @@ def audit_day(posts, target, *, project_root=None):
                 verified_dates += 1
             else:
                 issues.append(f"slot_{slot}_option_missing_verified_target_date")
-            if option.get("image_url") or option.get("local_image_path") or option.get("local_background_path"):
+            image_reference = bool(
+                option.get("image_url") or option.get("local_image_path") or option.get("local_background_path")
+            )
+            # Review entries are intentionally text-only.  Once a human has
+            # approved a slot, only its selected option must have a prepared
+            # cover before publication; alternatives remain text candidates.
+            image_required = post_status in {
+                "approved", "published", "in_progress", "incomplete", "manual_attention"
+            } and option_index == selected_index
+            if image_reference:
                 images_present += 1
-            else:
+            elif image_required:
                 issues.append(f"slot_{slot}_option_missing_image_reference")
+            elif post_status == "pending":
+                images_waiting_for_approval += 1
 
             local_image = option.get("local_image_path")
             local_background = option.get("local_background_path")
@@ -269,14 +286,14 @@ def audit_day(posts, target, *, project_root=None):
                 issues.append(f"slot_{slot}_option_local_image_missing")
             if local_background and not _path_exists(local_background, root):
                 issues.append(f"slot_{slot}_option_local_background_missing")
-            if (option.get("image_url") or local_image or local_background):
+            if image_reference:
                 if option.get("background_source_url"):
                     images_with_provenance += 1
                 else:
                     # A published legacy image may predate provenance fields.
                     # It remains visible in the report without failing a new
                     # edition unless it is still pending in the current queue.
-                    if str(post.get("status", "pending")).lower() in {
+                    if (image_required and post_status != "published") or post_status in {
                             "pending", "in_progress", "incomplete", "manual_attention"}:
                         issues.append(f"slot_{slot}_option_missing_image_provenance")
                     else:
@@ -313,7 +330,11 @@ def audit_day(posts, target, *, project_root=None):
         issues.append(f"day_has_{len(entries)}_entries_instead_of_2")
     if len(interest_tiers) == 10 and (interest_tiers.count("high") < 8
                                       or interest_tiers.count("lower_relevance") > 2):
-        issues.append("day_has_insufficient_high_interest_options")
+        # A lower-interest but fully evidenced story is still an honest
+        # candidate when it is the best valid option for the slot.  Keep the
+        # distribution visible without turning it into a fabricated-filler
+        # failure; selection/fact gates remain critical above.
+        warnings.append("day_has_insufficient_high_interest_options")
     for post in entries:
         suggestions = post.get("external_suggestions") or []
         suggestion_keys = {external_suggestion_key(item) for item in suggestions} - {""}
@@ -346,6 +367,7 @@ def audit_day(posts, target, *, project_root=None):
         "options_with_verified_target_date": verified_dates,
         "options_with_image_reference": images_present,
         "options_with_image_provenance": images_with_provenance,
+        "options_waiting_for_approval_image": images_waiting_for_approval,
         "options_with_source_title_match": source_matches,
         "options_with_clean_text": clean_text_options,
         "translation_pairs_checked": translation_pairs_checked,

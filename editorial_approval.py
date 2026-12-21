@@ -19,6 +19,20 @@ APPROVAL_ALGORITHM = "independent-interest-v2"
 _DEFAULT_REVALIDATION_MAX_AGE_HOURS = 36
 
 
+def _automatic_approval_authorized(certificate_path=None):
+    """Require an explicit operator opt-in before using the auto mode.
+
+    ``EDITORIAL_APPROVAL_MODE=auto`` is kept as a workflow-compatible default,
+    but it is shadow-only in normal runs.  A deliberate
+    ``EDITORIAL_AUTO_APPROVAL_AUTHORIZED=1`` opt-in enables the recorded
+    certificate; a caller-supplied certificate path is also treated as an
+    explicit test/operator boundary and keeps existing dry-run tooling
+    deterministic.
+    """
+    explicit = os.getenv("EDITORIAL_AUTO_APPROVAL_AUTHORIZED", "").strip().lower()
+    return explicit in {"1", "true", "yes", "on"} or certificate_path is not None
+
+
 def _revalidation_max_age():
     try:
         value = int(os.getenv("EDITORIAL_REVALIDATION_MAX_AGE_HOURS", str(_DEFAULT_REVALIDATION_MAX_AGE_HOURS)))
@@ -185,6 +199,7 @@ def automatic_approval_certified(posts, as_of, certificate_path=None):
 def certify_automatic_approval(posts, as_of, certificate_path=None):
     """Record the completed human trial once. A critical error requires review."""
     if (os.getenv("EDITORIAL_APPROVAL_MODE", "auto").strip().lower() != "auto"
+            or not _automatic_approval_authorized(certificate_path)
             or os.getenv("EDITORIAL_PUBLICATION_SUSPENDED", "false").lower() in {"1", "true", "yes"}):
         return False
     path = Path(certificate_path) if certificate_path is not None else APPROVAL_CERTIFICATE
@@ -209,6 +224,8 @@ def approval_mode(posts=None, as_of=None, certificate_path=None):
         return "manual"
     mode = os.getenv("EDITORIAL_APPROVAL_MODE", "auto").strip().lower()
     if mode == "auto":
+        if not _automatic_approval_authorized(certificate_path):
+            return "shadow"
         path = Path(certificate_path) if certificate_path is not None else APPROVAL_CERTIFICATE
         if not path.exists():
             return "shadow"
@@ -222,10 +239,15 @@ def approval_mode(posts=None, as_of=None, certificate_path=None):
 
 
 def eligible_option(option, edition, mode):
-    """Require independent evidence, complete copy and an attributed image."""
+    """Require independent evidence, complete copy and an attributed image.
+
+    Interest is a ranking signal, not a validity gate: an independently
+    verified lower-interest story can still be the best honest option for a
+    slot.  Automatic approval remains separately gated by ``approval_mode``.
+    """
     from en_sync import is_valid_article_url
 
-    if reviewed_interest_tier(option) != "high":
+    if reviewed_interest_tier(option) is None:
         return False
     review = option.get("independent_editorial_review") or {}
     try:
@@ -234,14 +256,13 @@ def eligible_option(option, edition, mode):
     except (ValueError, TypeError):
         return False
     title = str(option.get("title") or "").strip()
-    minimum = (92 if mode == "partial" else 86) + (4 if option.get("audience_scope") == "international" else 0)
     return bool(
         not option.get("editorial_source_fallback")
         and published.year < edition.year and (published.month, published.day) == (edition.month, edition.day)
         and option.get("source_news_date_verified") is True and option.get("source_date_evidence")
         and is_valid_article_url(option.get("article_url")) and option.get("editorial_source_excerpt") and option.get("source_headline")
         and review.get("edition") == edition.isoformat() and review.get("source_match") is True
-        and review.get("current_relevance") is True and minimum <= score <= 100
+        and review.get("current_relevance") is True and 0 <= score <= 100
         and option.get("audience_scope") in {"portugal", "international"}
         and 10 <= len(title) <= _max_editorial_title_length() and "\ufffd" not in title and not title.endswith(("…", "..."))
         and option.get("summary") and option.get("caption") and option.get("image_url")
