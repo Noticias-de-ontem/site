@@ -28,7 +28,6 @@ from historical_relevance import default_relevance, normalize_relevance, relevan
 from editorial_selection import (
     SELECTION_CRITERIA_PROMPT,
     classify_story_phase,
-    deduplicate_exact_stories,
     enrich_editorial_signals,
     exact_duplicate_key,
     historical_day_records,
@@ -537,9 +536,9 @@ def get_historical_news_for_date(date_obj, lang):
                 matching.append(item)
         except ValueError:
             continue
-    # Keep every earlier year for the target day/month, but collapse a literal
-    # duplicate that the archive exposes under another publication date.
-    return deduplicate_exact_stories(matching)
+    # Identical headlines in different years can describe separate occurrences.
+    # Dated deduplication happens after source dates have been verified.
+    return matching
 
 
 def load_json(filepath, default=None):
@@ -2221,7 +2220,7 @@ def _triage_all_dated_candidates(dated_items, lang, current_date, *,
         # A literal duplicate may be rediscovered through a different capture
         # or on another calendar date.  Do not let the date component of the
         # archive identity turn it into a second editorial candidate.
-        if exact_key and exact_key in seen_exact:
+        if exact_key and (day, exact_key) in seen_exact:
             continue
         title_key = (day, item.get("duplicate_key") or _fold_search_token(item.get("title")))
         if (url and (day, url) in seen_urls) or (title_key[1] and title_key in seen_titles):
@@ -2230,7 +2229,7 @@ def _triage_all_dated_candidates(dated_items, lang, current_date, *,
             seen_urls.add((day, url))
         seen_titles.add(title_key)
         if exact_key:
-            seen_exact.add(exact_key)
+            seen_exact.add((day, exact_key))
         unique.append(item)
     return triage(
         nvidia_pool, unique, lang, current_date, _edition_profile(current_date, lang),
@@ -2521,14 +2520,15 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     occupied_titles = {_fold_search_token(o["title"]) for o in existing_options if o.get("title")}
     size = batch_size("PREGENERATOR_REVIEW_BATCH_SIZE", 12, 5, 16)
     seen_urls, seen_titles = set(), set()
-    seen_exact = {
-        key for key in (exact_duplicate_key(item) for item in existing_options)
-        if key
-    }
-    seen_exact.update(
-        key for key in (exact_duplicate_key(item) for item in history)
-        if key
-    )
+    # A repeated headline can describe a different annual occurrence. Compare
+    # exact keys only within the verified source date. Published history gets
+    # the factual, cross-year comparison after the finalists are selected.
+    seen_exact = set()
+    for item in existing_options:
+        key = exact_duplicate_key(item)
+        source_day = str(item.get("source_news_date") or item.get("source_published_at") or "")[:10]
+        if key and source_day:
+            seen_exact.add((source_day, key))
     queue, deferred_candidates, audited, drafted = [], [], [], {}
     reconsideration_queue = []
     low_triage_reserve = []
@@ -2565,12 +2565,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             exact_key = exact_duplicate_key(source)
             title = (day, source.get("duplicate_key") or _fold_search_token(title_text))
             if (not url or (day, url) in seen_urls or title in seen_titles
-                    or (exact_key and exact_key in seen_exact)):
+                    or (exact_key and (day, exact_key) in seen_exact)):
                 continue
             seen_urls.add((day, url))
             seen_titles.add(title)
             if exact_key:
-                seen_exact.add(exact_key)
+                seen_exact.add((day, exact_key))
             if canonical_article_url(url) not in occupied_urls:
                 fresh.append(source)
 

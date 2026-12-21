@@ -211,3 +211,13 @@ def test_source_evidence_prefers_relevant_article_text():
     }
     assert p._source_evidence_text(item) == item["summary"]
 
+
+def test_identical_headlines_in_different_years_reach_triage(monkeypatch):
+    first = {"title": "Município aprova orçamento", "year": "2020",
+             "source_published_at": "2020-03-12", "url": "https://example.invalid/a"}
+    second = dict(first, year="2021", source_published_at="2021-03-12",
+                  url="https://example.invalid/b")
+    monkeypatch.setattr(p, "triage", lambda pool, rows, *args, **kwargs: (rows, []))
+    rows, _ = p._triage_all_dated_candidates([first, first, second], "pt", date(2027, 3, 12))
+    assert rows == [first, second]
+
