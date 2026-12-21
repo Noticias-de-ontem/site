@@ -1,4 +1,5 @@
 from scripts.summarize_editorial_progress import render_markdown, summarize_progress
+from scripts.run_isolated_editorial_test import _copy_checkout
 
 
 def test_report_contains_all_options_and_sources_without_changing_posts():
@@ -13,3 +14,14 @@ def test_report_contains_all_options_and_sources_without_changing_posts():
     assert "Segunda notícia" in markdown
     assert "https://example.org/1" in markdown
     assert "selected_option" not in posts[0]
+
+
+def test_isolated_copy_omits_local_databases_logs_and_credentials(tmp_path):
+    source, destination = tmp_path / "source", tmp_path / "sandbox"
+    source.mkdir()
+    for name in (".env", ".env.local", "arquivo_cache.db", "debug.log", "account.session", "app.py"):
+        (source / name).write_text("test", encoding="utf-8")
+    _copy_checkout(source, destination)
+    assert (destination / "app.py").is_file()
+    assert not any((destination / name).exists() for name in
+                   (".env", ".env.local", "arquivo_cache.db", "debug.log", "account.session"))

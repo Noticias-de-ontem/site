@@ -11,6 +11,7 @@ future change that accidentally writes to it is reported as a failure.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
@@ -33,7 +34,10 @@ COPY_IGNORES = {
     "__pycache__", "arquivo_cdxj", "site", "images", "pt", "en",
     "newsletter_previews", "temp_pregen", "editorial_runs_backup",
     "editorial_runs",
+    ".venv", "venv", ".cache", "node_modules",
 }
+LOCAL_ONLY_PATTERNS = (".env*", "*.session", "*.local.*", "*.log", "*.db", "*.db-*",
+                       "*.sqlite", "*.sqlite3", "current_api_status.json")
 
 
 def _sha256(path: Path) -> str:
@@ -62,14 +66,14 @@ def _manifest(root: Path) -> dict[str, str]:
 def _ignore(_directory: str, names: list[str]) -> set[str]:
     ignored = {name for name in names if name in COPY_IGNORES}
     # Local credentials and generated logs are never needed by the generator.
-    ignored.update(name for name in names if name in {".env", "instaloader.session"})
+    ignored.update(name for name in names if any(fnmatch.fnmatch(name, pattern) for pattern in LOCAL_ONLY_PATTERNS))
     return ignored
 
 
 def _copy_checkout(source: Path, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     for child in source.iterdir():
-        if child.name in COPY_IGNORES or child.name in {".env", "instaloader.session"}:
+        if child.name in _ignore(str(source), [child.name]):
             continue
         target = destination / child.name
         if child.is_dir():
