@@ -14847,5 +14847,45 @@
    "reason": "A imagem é uma ilustração genérica de cidade, sem ligação direta à notícia política."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:cae6b9ebe1ad4e443e5197e813ca4659d574d90b64cd6b58546d9c703dc330c0": {
+  "_final": {
+   "subject": "Ilustração genérica de um edifício clássico ou tribunal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representação simbólica de um tribunal, adequada para ilustrar uma decisão judicial."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:f722f8cb0b8ead4259daa72176297f080fcee96a2ce5a64ea0e25857ff56ed75": {
+  "_final": {
+   "subject": "Ilustração genérica de um edifício governamental ou tribunal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representação simbólica de um tribunal ou instituição política, adequada para o contexto judicial da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }

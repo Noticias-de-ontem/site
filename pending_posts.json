@@ -44191,7 +44191,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-22_1-bg.jpg",
         "review_action": "",
         "review_note": "Dois lotes de 10 opcoes de 22 de dezembro verificadas na pagina arquivada do dia. Ele rejeitou o primeiro lote exceto a 10 e escolheu a 1 do segundo. Slot 1: a 10 do primeiro lote (Ventura cartazes 2025). Fundo manual verificado: Palacio de Sao Bento.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -44684,8 +44684,8 @@
                 "highlight_text_en": "remove posters",
                 "caption_narrative_en": "The posters, which had to be removed within 24 hours, read 'Roma people must obey the law'. For each day of delay, the party would have to pay a fine.",
                 "body_en": "The posters, which had to be removed within 24 hours, read 'Roma people must obey the law'. For each day of delay, the party would have to pay a fine.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-22_1.jpg",
-                "image_delete_url": "https://ibb.co/S4zJB3xz/5b0ca0c3900d8f62be0c7f337afb47c2",
+                "image_url": "https://i.ibb.co/7tW1vbzp/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/whWzyYLQ/0fb142d7bbd5bc47a64b89f74503308e",
                 "local_image_path": "images/review/pt/2026-12-22_01_2025_tribunal-ordena-que-ventura-retire-cartazes-sobre-ciganos.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-22_01_2025_tribunal-ordena-que-ventura-retire-cartazes-sobre-ciganos-fundo.jpg",
@@ -45196,7 +45196,14 @@
                 "source_profile": "observador.pt",
                 "score": 50.7
             }
-        ]
+        ],
+        "instagram_id": "18034590740931592",
+        "instagram_url": "https://www.instagram.com/p/DhQ6jAOjVTr/",
+        "published_at": "2026-12-22T20:31:21.502501",
+        "instagram_story_id": "18097554833294693",
+        "facebook_id": "1030669413467151_122143645274824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143645274824703",
+        "facebook_story_id": "1489655773233759"
     },
     {
         "id": "pt_2026-12-22_2",
@@ -65944,7 +65951,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-22_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-22_1",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -66001,15 +66008,22 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-22_1.jpg",
+                "image_url": "https://i.ibb.co/zpHGRDY/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/YmTpkwM/45c1d26c67a9b1c5fbb036d2762c63a8",
                 "local_image_path": "site/images/approved/en_2026-12-22_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-22_01_2025_tribunal-ordena-que-ventura-retire-cartazes-sobre-ciganos-fundo.jpg",
                 "caption_en": "The posters, which had to be removed within 24 hours, read 'Roma people must obey the law'. For each day of delay, the party would have to pay a fine.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics"
             }
-        ]
+        ],
+        "instagram_id": "18085195508756400",
+        "instagram_url": "https://www.instagram.com/p/DhQ6ujdmIyC/",
+        "published_at": "2026-12-22T20:33:05.480684",
+        "instagram_story_id": "18021017246973043",
+        "facebook_id": "1318455601360516_122121395571541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122121395571541219",
+        "facebook_story_id": "4682439262073875"
     },
     {
         "id": "en_2026-12-22_2",
