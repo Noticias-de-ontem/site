@@ -11,8 +11,16 @@ def test_scheduled_action_cannot_be_reported_as_completed():
                                        "Biblioteca encerrou portas")
     assert changes_future_to_completed("Projeto será aprovado", "2020-05-10",
                                        "Projeto foi aprovado")
+    assert changes_future_to_completed("Governo vai encerrar o serviço nacional", "2020-03-12",
+                                       "Governo encerra o serviço nacional")
+    assert changes_future_to_completed("Governo vai decretar a medida", "2020-03-12",
+                                       "Governo decreta a medida")
     assert not changes_future_to_completed("Projeto será aprovado", "2020-05-10",
                                            "Projeto será aprovado")
+    assert not changes_future_to_completed("Governo vai encerrar o serviço nacional", "2020-03-12",
+                                           "Governo vai encerrar o serviço nacional")
+    assert not changes_future_to_completed("Biblioteca fecha portas no dia 31", "2016-12-19",
+                                           "Biblioteca fecha portas no dia 31")
     assert not changes_future_to_completed("Biblioteca fechou no dia 12", "2016-12-19",
                                            "Biblioteca encerrou portas")
 

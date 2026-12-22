@@ -23,7 +23,8 @@ from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
 from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
                                   changes_future_to_completed, EDITORIAL_HEADLINE_MAX_CHARS, meets_relevance_floor,
-                                  reviewed_interest_tier, specific_headline, source_title_matches)
+                                  confirmed_scheduled_action, reviewed_interest_tier, specific_headline,
+                                  source_title_matches)
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION, edition_date, editorial_queue, is_calendar_edition
 from historical_relevance import default_relevance, normalize_relevance, relevance_prompt_rules
@@ -1314,9 +1315,14 @@ def _is_stale_or_non_action_story(option, current_date=None):
     text = _fold_search_token(" ".join(str(option.get(key) or "") for key in ("title", "summary", "overlay_description")))
     year_match = re.search(r"\b(19|20)\d{2}\b", str(option.get("year") or ""))
     old_story = bool(current_date and year_match and int(year_match.group(0)) < current_date.year)
-    future_markers = re.search(r"\b(?:vai|vao|ira|irao|devera|deverao|podera|poderao|marcado|marcada|marcados|marcadas|agendado|agendada|agendados|agendadas|previsto|prevista|previstos|previstas|votara|votarao|votar|votacao|expected|will)\b", title)
+    future_markers = re.search(r"\b(?:vai|vao|ira|irao|devera|deverao|pode|podem|podera|poderao|marcado|marcada|marcados|marcadas|agendado|agendada|agendados|agendadas|previsto|prevista|previstos|previstas|votara|votarao|votar|votacao|expected|will)\b", title)
     pending_actions = re.search(r"\b(?:vot|eleic|referend|acordo|aprova|decis|prazo|extinc|encerr|saida|adhes|ades|transfer|controlo|fronteira|cargo|mandato)\w*\b", title)
-    if old_story and future_markers and pending_actions:
+    source_headline = option.get("_source_headline") or option.get("source_headline") or ""
+    source_context = (option.get("_source_context") or option.get("editorial_source_excerpt")
+                      or option.get("summary") or "")
+    source_supported_schedule = confirmed_scheduled_action(
+        source_headline, source_context, option.get("title") or "")
+    if old_story and future_markers and pending_actions and not source_supported_schedule:
         return True
     statement_only = re.search(
         r"\b(?:critica|criticou|acusa|acusou|diz que|disse que|afirma|afirmou|defende|defendeu|"
@@ -1332,7 +1338,8 @@ def _is_stale_or_non_action_story(option, current_date=None):
     )
     proposed_action = re.search(
         r"\b(?:propoe|propos|sugere|sugeriu|pede|pediu|exige|exigiu|solicita|solicitou|"
-        r"pretende|admite|admitiu|quer|promete|prev[eê]|plano|proposta|chama|convoca|"
+        r"pretende|planeia|planeja|estuda|admite|admitiu|quer|promete|prev[eê]|pode|podem|"
+        r"plano|proposta|chama|convoca|"
         r"convid)\w*\b",
         title,
     )
@@ -1348,8 +1355,24 @@ def _is_stale_or_non_action_story(option, current_date=None):
         r"continua (?:por|sem)|por aplicar|aguarda|pendente|sem regulamentacao)\w*\b",
         text,
     )
-    scheduled_only = re.search(r"\b(?:vai|vao|ira|irao|will)\s+\w+", title)
-    if unrealized_status or ((proposed_action or scheduled_only) and not concluded_action):
+    scheduled_only = re.search(
+        r"\b(?:vai|vao|ira|irao|sera|serao|devera|deverao|pode|podem|podera|poderao|will|"
+        r"fechara|fecharao|encerrara|encerrarao|suspendera|suspenderao|"
+        r"decretara|decretarao|implementara|implementarao)\b",
+        title,
+    )
+    confirmed_schedule = bool(scheduled_only and confirmed_scheduled_action(
+        source_headline, source_context, option.get("title") or "",
+    ))
+    if unrealized_status and not confirmed_schedule:
+        return True
+    if scheduled_only:
+        # A source-supported scheduled action is a concrete beginning or
+        # announcement, not a completed result. Unsupported forecasts and
+        # proposals remain stale/non-action stories.
+        if not confirmed_schedule:
+            return True
+    elif proposed_action:
         return True
     if statement_only and not concrete_action:
         return True

@@ -50,6 +50,45 @@ _RELATIVE_TIME = re.compile(
     r"(?:ano|m[eê]s|semana|dia)\s+(?:seguinte|passad[oa]|pr[oó]xim[oa]))\b", re.I)
 
 
+_SCHEDULED_MARKER = re.compile(
+    r"\b(?:vai|vao|ira|irao|sera|serao|devera|deverao|pode|podem|podera|poderao|will|"
+    r"previsto|prevista|previstos|previstas|marcado|marcada|marcados|marcadas|"
+    r"agendado|agendada|agendados|agendadas|"
+    r"fechara|fecharao|encerrara|encerrarao|suspendera|suspenderao|"
+    r"decretara|decretarao|implementara|implementarao)\b")
+_SCHEDULED_DAY = re.compile(r"\b(?:no |a partir d[oa] |para o )?dia\s+(\d{1,2})\b(?!\s+de\b)")
+_SCHEDULED_ACTION = re.compile(
+    r"\b(?:fech\w*|encerr\w*|suspend\w*|decret\w*|proib\w*|"
+    r"implement\w*|orden\w*|determin\w*|aprov\w*|decid\w*|"
+    r"vot\w*|inaugur\w*|conclu\w*|reabert\w*|evacu\w*|interdit\w*|"
+    r"transfer\w*|regulament\w*|aplic\w*)\b")
+_UNSUPPORTED_SCHEDULE = re.compile(
+    r"\b(?:proposta|propoe|pretende|planeia|planeja|estuda|pede|exige|solicita|"
+    r"sugere|admite|quer|promete|pode|podera|poderia|talvez|possivelmente)\b")
+_CONFIRMED_ACTION = re.compile(
+    r"\b(?:anunci\w*|confirm\w*|decis\w*|decret\w*|determin\w*|"
+    r"orden\w*|aprov\w*|estabelec\w*|ordem|decisao)\b")
+
+
+def _fold_copy_text(value):
+    normalized = unicodedata.normalize("NFKD", str(value or "").casefold())
+    return "".join(char for char in normalized if not unicodedata.combining(char))
+
+
+def _has_scheduled_day(value, source_date):
+    try:
+        published_day = int(str(source_date)[:10].rsplit("-", 1)[-1])
+    except (TypeError, ValueError):
+        return False
+    return any(published_day < int(match.group(1)) <= 31
+               for match in _SCHEDULED_DAY.finditer(_fold_copy_text(value)))
+
+
+def _has_scheduled_marker(value, source_date=""):
+    text = _fold_copy_text(value)
+    return bool(_SCHEDULED_MARKER.search(text) or _has_scheduled_day(text, source_date))
+
+
 def has_relative_time(text):
     """Detect time references that depend on the source's publication date."""
     return bool(_RELATIVE_TIME.search(str(text or "")))
@@ -79,29 +118,65 @@ def meets_relevance_floor(option, tier):
 
 def changes_future_to_completed(source_headline, source_date, *generated_fields):
     """Detect an explicitly scheduled action rewritten as a completed result."""
-    source = str(source_headline or "").casefold()
-    generated = " ".join(str(field or "") for field in generated_fields).casefold()
-    # A future passive contains the same participle as a completed action.
-    generated = re.sub(r"\b(?:será|serão|vai ser|vão ser|deverá ser|deverão ser)\s+\w+", "", generated)
-    scheduled = bool(re.search(r"\b(?:vai|vão|irá|irão|será|serão|previst[oa]s?|agendad[oa]s?|"
-                               r"marcad[oa]s?|deverá|deverão)\b", source))
-    try:
-        from datetime import date
-        published = date.fromisoformat(str(source_date)[:10])
-        day = re.search(r"\b(?:no |a partir do |para o )?dia\s+(\d{1,2})\b(?!\s+de\b)", source)
-        scheduled = scheduled or bool(day and published.day < int(day.group(1)) <= 31)
-    except (TypeError, ValueError):
-        pass
-    if not scheduled:
+    source = _fold_copy_text(source_headline)
+    if not _has_scheduled_marker(source, source_date):
         return False
     actions = (
-        (r"\b(?:fech|encerr)\w*\b", r"\b(?:fechou|fecharam|fechad[oa]s?|encerrou|encerraram|encerrad[oa]s?)\b"),
-        (r"\baprov\w*\b", r"\b(?:aprovou|aprovaram|aprovad[oa]s?)\b"),
-        (r"\b(?:vot|eleger|eleiç)\w*\b", r"\b(?:votou|votaram|votad[oa]s?|elegeu|elegeram|eleit[oa]s?)\b"),
-        (r"\b(?:inaugur|conclu)\w*\b", r"\b(?:inaugurou|inauguraram|inaugurad[oa]s?|concluiu|concluíram|concluíd[oa]s?)\b"),
-        (r"\b(?:pass|entr)\w*\b", r"\b(?:passou|passaram|entrou|entraram)\b"),
+        (r"\b(?:fech|encerr)\w*\b",
+         r"\b(?:fech(?:a|am|ou|aram|ado|ada|ados|adas)|encerr(?:a|am|ou|aram|ado|ada|ados|adas))\b"),
+        (r"\b(?:suspend|decret|proib|implement|orden|determin|decid|limit|reabert|cort|retom)\w*\b",
+         r"\b(?:suspend(?:e|em|eu|eram|ido|ida|idos|idas)|decret(?:a|am|ou|aram|ado|ada|ados|adas)|"
+         r"proib(?:e|em|iu|iram|ido|ida|idos|idas)|implement(?:a|am|ou|aram|ado|ada|ados|adas)|"
+         r"orden(?:a|am|ou|aram|ado|ada|ados|adas)|determin(?:a|am|ou|aram|ado|ada|ados|adas)|"
+         r"decid(?:e|em|iu|iram|ido|ida|idos|idas)|limit(?:a|am|ou|aram|ado|ada|ados|adas)|"
+         r"reabert(?:a|as|o|os)|cort(?:a|am|ou|aram|ado|ada|ados|adas)|"
+         r"retom(?:a|am|ou|aram|ado|ada|ados|adas))\b"),
+        (r"\baprov\w*\b", r"\b(?:aprova(?:m)?|aprovou|aprovaram|aprovad[oa]s?)\b"),
+        (r"\b(?:vot|eleger|eleic)\w*\b",
+         r"\b(?:vota(?:m)?|votou|votaram|votad[oa]s?|elege(?:m)?|elegeu|elegeram|eleit[oa]s?)\b"),
+        (r"\b(?:inaugur|conclu)\w*\b",
+         r"\b(?:inaugura(?:m)?|inaugurou|inauguraram|inaugurad[oa]s?|conclui|concluem|concluiu|conclu[ií]ram|conclu[ií]d[oa]s?)\b"),
+        (r"\b(?:pass|entr)\w*\b", r"\b(?:passa(?:m)?|passou|passaram|entra(?:m)?|entrou|entraram)\b"),
     )
-    return any(re.search(action, source) and re.search(completed, generated) for action, completed in actions)
+    for field in generated_fields:
+        generated = _fold_copy_text(field)
+        # A faithful future/scheduled formulation is not a completed claim.
+        # Evaluate each field independently so a scheduled title cannot hide a
+        # completed assertion in its summary or caption.
+        if _has_scheduled_marker(generated, source_date):
+            continue
+        if any(re.search(action, source) and re.search(completed, generated)
+               for action, completed in actions):
+            return True
+    return False
+
+
+def confirmed_scheduled_action(source_headline, source_context="", title=""):
+    """Return whether a future-form action is source-supported and concrete."""
+    headline = _fold_copy_text(source_headline)
+    context = _fold_copy_text(source_context)
+    display = _fold_copy_text(title)
+    if not display or not _SCHEDULED_MARKER.search(display) or not _SCHEDULED_ACTION.search(display):
+        return False
+    # A proposal, intention, request or possibility is not a confirmed action.
+    if _UNSUPPORTED_SCHEDULE.search(display):
+        return False
+    source = " ".join(part for part in (headline, context) if part)
+    if (not source
+            or re.search(r"\b(?:nao|sem)\s+(?:foi\s+)?confirmad", source)
+            or re.search(r"\b(?:sem|nao)\s+(?:ha\s+|existe\s+|foi\s+tomad[ao]\s+)?decisao\b", source)):
+        return False
+    if _UNSUPPORTED_SCHEDULE.search(source) and not _CONFIRMED_ACTION.search(source):
+        return False
+    if _CONFIRMED_ACTION.search(source):
+        return True
+    # Definitive future auxiliaries state a scheduled action; tentative forms
+    # still require an explicit confirmation in the source.
+    if re.search(r"\b(?:devera|deverao|podera|poderao|previsto|prevista|previstos|previstas)\b", display):
+        return False
+    return bool(re.search(r"\b(?:vai|vao|ira|irao|sera|serao|will|"
+                         r"fechara|fecharao|encerrara|encerrarao|suspendera|suspenderao|"
+                         r"decretara|decretarao|implementara|implementarao)\b", display))
 
 
 def has_editorial_metadata_artifact(value):

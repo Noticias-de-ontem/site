@@ -1,11 +1,52 @@
 import unittest
+from datetime import date
 
 import pregenerator
 
 
 class SharedSourcePassagesTest(unittest.TestCase):
+    def test_confirmed_scheduled_action_remains_eligible_as_an_announcement(self):
+        option = {
+            "title": "Governo vai encerrar o serviço nacional",
+            "year": "2020",
+            "_source_headline": "Governo vai encerrar o serviço nacional",
+            "_source_context": "O Governo confirmou a decisão e anunciou a medida para segunda-feira.",
+        }
+        self.assertFalse(pregenerator._is_stale_or_non_action_story(option, date(2027, 3, 12)))
+
+    def test_unsupported_scheduled_proposal_remains_excluded(self):
+        option = {
+            "title": "Governo pretende encerrar o serviço nacional",
+            "year": "2020",
+            "_source_headline": "Governo pretende encerrar o serviço nacional",
+            "_source_context": "O Governo estuda uma proposta sem decisão confirmada.",
+        }
+        self.assertTrue(pregenerator._is_stale_or_non_action_story(option, date(2027, 3, 12)))
+
+    def test_present_tense_rewrite_of_scheduled_action_is_rejected(self):
+        option = {
+            "title": "Governo encerra o serviço nacional",
+            "year": "2020",
+            "_source_headline": "Governo vai encerrar o serviço nacional",
+            "_source_context": "O Governo confirmou a decisão e anunciou a medida para segunda-feira.",
+            "source_news_date": "2020-03-12",
+        }
+        supported, reason = pregenerator._source_supports_generated_headline(option)
+        self.assertFalse(supported)
+        self.assertIn("scheduled", reason)
+
+    def test_faithful_scheduled_headline_remains_supported(self):
+        option = {
+            "title": "Governo vai encerrar o serviço nacional",
+            "year": "2020",
+            "_source_headline": "Governo vai encerrar o serviço nacional",
+            "_source_context": "O Governo confirmou a decisão e anunciou a medida para segunda-feira.",
+            "source_news_date": "2020-03-12",
+        }
+        supported, reason = pregenerator._source_supports_generated_headline(option)
+        self.assertTrue(supported, reason)
+
     def test_historical_election_opening_without_result_is_excluded(self):
-        from datetime import date
         self.assertTrue(pregenerator._is_stale_or_non_action_story(
             dict(title="Eleições internas começam com militantes inscritos", year="2020"),
             date(2026, 12, 15)))
