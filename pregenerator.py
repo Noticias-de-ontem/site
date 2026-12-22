@@ -1475,7 +1475,7 @@ def _historical_duplicate_payload(item, *, edition_date=""):
         "summary": fields["summary"][:900],
         "source_url": fields["source_url"][:500],
         "source_date": fields["source_news_date"][:10],
-        "source_date_status": "missing" if not fields["source_news_date"] else "verified",
+        "source_date_status": "missing" if not fields["source_news_date"] else "recorded",
         "edition_date": str(date_value or "")[:10],
         "year": str(item.get("year") or "")[:4],
         "story_phase": item.get("story_phase") or "",
