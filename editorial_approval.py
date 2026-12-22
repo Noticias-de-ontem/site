@@ -279,8 +279,16 @@ def _recommended_option(post, options, edition, mode):
     recommendation = post.get("shadow_recommendation")
     if not isinstance(recommendation, dict):
         return None, "shadow_recommendation_missing"
+    # A persisted recommendation is only an automatic-approval input when it
+    # explicitly declares the shadow comparison contract.  ``algorithm_version``
+    # alone describes the independent-interest review and is not proof that the
+    # current comparative selector made this choice.
+    if recommendation.get("mode") != "shadow":
+        return None, "shadow_recommendation_mode_mismatch"
     if recommendation.get("algorithm_version") != APPROVAL_ALGORITHM:
         return None, "shadow_recommendation_algorithm_mismatch"
+    if recommendation.get("comparison_algorithm_version") != "comparative-selection-v2":
+        return None, "shadow_recommendation_comparison_algorithm_mismatch"
     if recommendation.get("edition") != edition.isoformat():
         return None, "shadow_recommendation_edition_mismatch"
     index = recommendation.get("selected_option")
@@ -289,13 +297,28 @@ def _recommended_option(post, options, edition, mode):
     option = options[index]
     if not isinstance(option, dict):
         return None, "shadow_recommendation_option_invalid"
-    recommendation_url = _article_identity(recommendation.get("article_url"))
-    option_url = _article_identity(option.get("article_url"))
-    if not recommendation_url or recommendation_url != option_url:
-        return None, "shadow_recommendation_url_mismatch"
-    recommendation_title = str(recommendation.get("title") or "").strip().casefold()
-    if recommendation_title and recommendation_title != str(option.get("title") or "").strip().casefold():
-        return None, "shadow_recommendation_title_mismatch"
+    try:
+        from scripts.audit_editorial_day import shadow_recommendation_issue
+        shared_issue = shadow_recommendation_issue(recommendation, options, edition)
+    except (ImportError, AttributeError, TypeError, ValueError):
+        # A missing validator is a safety failure, never a reason to trust a
+        # persisted recommendation by falling back to local heuristics.
+        return None, "shadow_recommendation_validator_unavailable"
+    if shared_issue:
+        if shared_issue == "invalid_comparative_evidence":
+            if (recommendation.get("article_url") != option.get("article_url")
+                    or not _article_identity(recommendation.get("article_url"))):
+                return None, "shadow_recommendation_url_mismatch"
+            if recommendation.get("title") != option.get("title"):
+                return None, "shadow_recommendation_title_mismatch"
+            return None, "shadow_recommendation_evidence_invalid"
+        issue_map = {
+            "outdated_comparative_recommendation": "shadow_recommendation_comparison_algorithm_mismatch",
+            "invalid_comparative_option": "shadow_recommendation_index_invalid",
+            "invalid_comparative_scope": "shadow_recommendation_scope_invalid",
+            "missing_comparative_recommendation": "shadow_recommendation_missing",
+        }
+        return None, issue_map.get(shared_issue, "shadow_recommendation_invalid")
     if not eligible_option(option, edition, mode):
         return None, "shadow_recommendation_option_ineligible"
     return (index, option), ""

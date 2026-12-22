@@ -65,7 +65,10 @@ def _pending_posts(with_images=False):
                 "title": "",
                 "year": "2021",
                 "reason": "Fonte independente e interesse duradouro.",
+                "factual_justification": "Facto documentado na fonte selecionada.",
                 "algorithm_version": APPROVAL_ALGORITHM,
+                "comparison_algorithm_version": "comparative-selection-v2",
+                "mode": "shadow",
                 "edition": "2026-12-15",
                 "article_url": "",
             },
@@ -199,6 +202,23 @@ def test_invalid_saved_recommendation_stays_pending_without_refresh():
         choices = approval_plan(posts, date(2026, 12, 15), "partial", refresh)
     assert choices == []
     assert posts[0]["automatic_revalidation_error"] == "shadow_recommendation_url_mismatch"
+
+
+def test_legacy_or_non_shadow_recommendation_cannot_auto_approve():
+    for field, value, expected in (
+            ("mode", "manual", "shadow_recommendation_mode_mismatch"),
+            ("comparison_algorithm_version", "comparative-selection-v1",
+             "shadow_recommendation_comparison_algorithm_mismatch"),
+            ("algorithm_version", "independent-interest-v1", "shadow_recommendation_algorithm_mismatch"),
+            ("factual_justification", "", "shadow_recommendation_evidence_invalid")):
+        posts = _pending_posts()
+        posts[0]["shadow_recommendation"][field] = value
+        refresh = lambda *_args: (_ for _ in ()).throw(AssertionError("refresh must not run"))
+        with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}, clear=False), \
+                patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+            choices = approval_plan(posts, date(2026, 12, 15), "partial", refresh)
+        assert choices == []
+        assert posts[0]["automatic_revalidation_error"] == expected
 
 
 def test_conflicting_refresh_indices_are_not_treated_as_approval():

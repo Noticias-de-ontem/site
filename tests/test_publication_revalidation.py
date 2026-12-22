@@ -44,12 +44,14 @@ def add_recommendation(post, index=0):
     post["shadow_recommendation"] = {
         "mode": "shadow",
         "algorithm_version": "independent-interest-v2",
+        "comparison_algorithm_version": "comparative-selection-v2",
         "selected_option": index,
         "edition": post["date"],
         "title": option["title"],
         "year": option.get("year", ""),
         "article_url": option["article_url"],
         "reason": "Comparação independente.",
+        "factual_justification": "Facto documentado na fonte selecionada.",
     }
     return post
 
