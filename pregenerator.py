@@ -2686,7 +2686,15 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         primary = list(primary) + list(untriaged)
         untriaged = []
 
+    group_size = min(24, batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120))
+    triage_lots_done = 0
+    triage_lots_total = (len(primary) + group_size - 1) // group_size
+
     def evaluate_batch(batch):
+        nonlocal triage_lots_done
+        triage_lots_done += 1
+        print(f"[Triagem] A avaliar lote {triage_lots_done}/{triage_lots_total} "
+              f"({len(batch)} fontes). As decisões válidas em cache são reutilizadas.", flush=True)
         # The triage output contains the original source fields, sorted by score.
         # Let the shortlist match by dated source identity, never URL alone.
         scored, deferred = (_triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)
@@ -2696,7 +2704,6 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         count_lanes(scored)
         return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
-    group_size = min(24, batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120))
     queue, deferred_candidates = rank_verified_candidates(
         primary, evaluate_batch, batch_size=group_size, per_batch=6, limit=100,
         propagate_errors=True, global_order=True)
