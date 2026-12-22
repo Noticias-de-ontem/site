@@ -118,6 +118,41 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(unresolved, [0])
         self.assertEqual(timed_out, [0])
 
+    def test_cpu_timeout_splits_only_the_unresolved_batch_and_keeps_cache_progress(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.state = {"events": []}
+                self.calls = []
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.calls.append(len(rows))
+                if len(self.calls) == 2:
+                    self.state["events"].append({"stage": stage, "model": "cpu:test",
+                                                 "result": "record_timeout"})
+                    raise ProviderFailure("record_timeout")
+                self.state["events"].append({"stage": stage, "model": "cpu:test", "result": "ok"})
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
+
+        runner = Runtime()
+        records = [{"name": str(i)} for i in range(8)]
+        cached_files = 0
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "triage", date(2026, 12, 16), "pt", "test",
+                             records, lambda row: row.get("score") == 4, 4)
+            cached_files = len(list(Path("temp_pregen/editorial_batches").rglob("*.json")))
+
+        self.assertEqual(runner.calls, [4, 4, 2, 2])
+        self.assertEqual([row["idx"] for row in rows], list(range(8)))
+        self.assertEqual(cached_files, 8)
+
     def test_cpu_audit_batches_and_falls_back_to_single_rows(self):
         from editorial_runtime import ProviderFailure
 

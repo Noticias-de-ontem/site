@@ -147,10 +147,38 @@ def _translation_pair(posts, post):
                  if isinstance(candidate, dict) and candidate.get("id") == wanted), None)
 
 
-def _comparison_issue(post, target):
-    """Check that a current edition has a usable comparative recommendation."""
-    recommendation = post.get("shadow_recommendation")
-    options = post.get("options")
+def has_verified_target_date(option, target):
+    """Return whether an option carries explicit, target-matching date proof.
+
+    A boolean flag alone is not evidence: the source date must be parseable,
+    earlier than the requested edition, and fall on the same calendar day.  If
+    the option also records a year, that value must agree with the source date.
+    Missing metadata is left missing; this helper never derives or fills it.
+    """
+    if not isinstance(option, dict) or not hasattr(target, "year"):
+        return False
+    if (option.get("source_news_date_verified") is not True
+            or not str(option.get("source_date_evidence") or "").strip()):
+        return False
+    try:
+        published = date.fromisoformat(str(option.get("source_news_date") or "")[:10])
+    except (TypeError, ValueError):
+        return False
+    if (published.year >= target.year
+            or (published.month, published.day) != (target.month, target.day)):
+        return False
+    recorded_year = str(option.get("year") or "").strip()
+    return not recorded_year or recorded_year == str(published.year)
+
+
+def shadow_recommendation_issue(recommendation, options, target):
+    """Return a deterministic issue for a persisted shadow recommendation.
+
+    ``comparison_slots`` and ``compared_options`` were added after the first
+    comparative-selection rollout.  They are validated when present, while
+    older records remain readable as long as their original identity/evidence
+    fields still match the selected option.
+    """
     if not isinstance(recommendation, dict) or not isinstance(options, list):
         return "missing_comparative_recommendation"
     if (recommendation.get("edition") != target.isoformat()
@@ -160,12 +188,52 @@ def _comparison_issue(post, target):
     if type(index) is not int or not 0 <= index < len(options) or not isinstance(options[index], dict):
         return "invalid_comparative_option"
     option = options[index]
-    if (not option.get("article_url") or recommendation.get("article_url") != option.get("article_url")
+    if (not is_valid_article_url(option.get("article_url"))
+            or recommendation.get("article_url") != option.get("article_url")
             or recommendation.get("title") != option.get("title")
             or not str(recommendation.get("reason") or "").strip()
             or not str(recommendation.get("factual_justification") or "").strip()):
         return "invalid_comparative_evidence"
+
+    compared = recommendation.get("compared_options")
+    compared_slots = None
+    if compared is not None:
+        if not isinstance(compared, list) or not compared:
+            return "invalid_comparative_scope"
+        compared_slots = []
+        for item in compared:
+            if not isinstance(item, dict) or type(item.get("slot")) is not int:
+                return "invalid_comparative_scope"
+            compared_slots.append(item["slot"])
+        if len(set(compared_slots)) != len(compared_slots):
+            return "invalid_comparative_scope"
+
+    declared_slots = recommendation.get("comparison_slots")
+    if declared_slots is not None:
+        if (not isinstance(declared_slots, list)
+                or any(type(slot) is not int for slot in declared_slots)
+                or not declared_slots
+                or len(set(declared_slots)) != len(declared_slots)):
+            return "invalid_comparative_scope"
+        declared_slots = sorted(declared_slots)
+        if compared_slots is not None and sorted(set(compared_slots)) != declared_slots:
+            return "invalid_comparative_scope"
+
+    declared_scope = str(recommendation.get("comparison_scope") or "").strip()
+    if declared_scope and not declared_slots:
+        return "invalid_comparative_scope"
+    if declared_scope and declared_slots:
+        expected_scope = "single_slot" if len(declared_slots) == 1 else "two_slots" if declared_slots == [1, 2] else "multi_slot"
+        if declared_scope != expected_scope:
+            return "invalid_comparative_scope"
     return None
+
+
+def _comparison_issue(post, target):
+    """Check that a current edition has a usable comparative recommendation."""
+    return shadow_recommendation_issue(
+        post.get("shadow_recommendation"), post.get("options"), target,
+    )
 
 
 def audit_day(posts, target, *, project_root=None):
@@ -195,7 +263,11 @@ def audit_day(posts, target, *, project_root=None):
     translation_pairs_matching = 0
     root = Path(project_root or Path.cwd())
     for post in entries:
-        slot = int(post.get("slot", 0) or 0)
+        try:
+            slot = int(post.get("slot", 0) or 0)
+        except (TypeError, ValueError):
+            slot = 0
+            issues.append("invalid_slot_number")
         by_slot[slot].append(post)
         if (str(post.get("status", "pending")).lower() == "pending"
                 and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION):
@@ -278,18 +350,19 @@ def audit_day(posts, target, *, project_root=None):
             year = str(option.get("year") or "").strip()
             story_key = ("url", url, year) if url else ("title", title.casefold(), year)
             unique_stories.add(story_key)
-            source_day = str(option.get("source_news_date") or "")[:10]
-            try:
-                published = date.fromisoformat(source_day)
-                valid_day = (published.year < target.year and published.year == int(year)
-                             and (published.month, published.day) == (target.month, target.day))
-            except (TypeError, ValueError):
-                valid_day = False
-            if (valid_day and option.get("source_news_date_verified") is True
-                    and bool(option.get("source_date_evidence"))):
+            valid_day = has_verified_target_date(option, target)
+            if valid_day:
                 verified_dates += 1
             else:
-                issues.append(f"slot_{slot}_option_missing_verified_target_date")
+                marker = f"slot_{slot}_option_missing_verified_target_date"
+                # New pending editions must prove every candidate date.  A
+                # published/approved legacy row may predate these fields; keep
+                # it visible as an explicit warning instead of invalidating a
+                # previously published edition or inventing a date.
+                if post_status == "pending":
+                    issues.append(marker)
+                else:
+                    warnings.append(marker)
             image_reference = bool(
                 option.get("image_url") or option.get("local_image_path") or option.get("local_background_path")
             )

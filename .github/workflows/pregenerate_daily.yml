@@ -268,7 +268,7 @@ jobs:
           EDITORIAL_PRODUCTION: "1"
           EDITORIAL_RUN_SECONDS: "7200"
           EDITORIAL_ATTEMPT_SECONDS: "18000"
-          EDITORIAL_ATTEMPT_MAX_WAVES: "12"
+          EDITORIAL_ATTEMPT_MAX_WAVES: "16"
           EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "900"
           EDITORIAL_CPU_FALLBACK: "1"
           EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
@@ -292,8 +292,11 @@ jobs:
           export ARQUIVO_CAPTURE_HF_CACHE="${HF_HOME:-$HOME/.cache/huggingface}/hub"
           if [[ "$CONTEXT_ONLY" == "true" ]]; then
             python -u scripts/refresh_editorial_context.py --date "${{ steps.date.outputs.value }}" --apply
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-            echo 'status=ready' >> "$GITHUB_OUTPUT"
+            # Context refresh changes suggestions on existing drafts; it does
+            # not generate or verify the two-slot edition and must never open
+            # the ready/audit/publication path.
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo 'status=pending' >> "$GITHUB_OUTPUT"
           else
             args=()
             if [[ "$REGENERATE_PENDING" == 'true' ]]; then args+=(--regenerate-pending); fi

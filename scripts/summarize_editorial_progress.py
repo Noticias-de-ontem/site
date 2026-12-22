@@ -111,6 +111,45 @@ def _option_summary(option: Mapping[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+def _recommendation_issue(post: Mapping[str, Any], target: date | None) -> str | None:
+    """Use the audit's persisted-recommendation validator without mutation."""
+    if target is None:
+        return "missing_target_date"
+    try:
+        from audit_editorial_day import shadow_recommendation_issue
+    except ModuleNotFoundError:  # Imported as ``scripts.summarize...`` in tests.
+        from scripts.audit_editorial_day import shadow_recommendation_issue
+    return shadow_recommendation_issue(
+        post.get("shadow_recommendation"), post.get("options"), target,
+    )
+
+
+def _target_date(value: date | str | None) -> date | None:
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value or ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _has_verified_target_date(option: Mapping[str, Any], target: date | None) -> bool:
+    if target is None:
+        return False
+    try:
+        from audit_editorial_day import has_verified_target_date
+    except ModuleNotFoundError:  # Imported as ``scripts.summarize...`` in tests.
+        from scripts.audit_editorial_day import has_verified_target_date
+    return has_verified_target_date(option, target)
+
+
+def _slot_number(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def summarize_progress(
     posts: list[Any],
     target: date | str | None,
@@ -124,7 +163,8 @@ def summarize_progress(
     accepts a normal queue.  Non-PT and non-target entries are ignored.
     """
 
-    target_text = target.isoformat() if isinstance(target, date) else str(target or "")
+    target_date = _target_date(target)
+    target_text = target_date.isoformat() if target_date else str(target or "")
     entries = [
         post for post in posts
         if isinstance(post, Mapping)
@@ -136,12 +176,20 @@ def summarize_progress(
     verified_dates = 0
     source_urls = 0
     recommendations = 0
-    for post in sorted(entries, key=lambda item: (int(item.get("slot", 0) or 0), str(item.get("id") or ""))):
+    valid_recommendations = 0
+    recommendation_issues: list[str] = []
+    for post in sorted(
+        entries,
+        key=lambda item: (_slot_number(item.get("slot"))
+                          if _slot_number(item.get("slot")) is not None else 99,
+                          str(item.get("id") or "")),
+    ):
         options = post.get("options") if isinstance(post.get("options"), list) else []
         option_count += len(options)
         verified_dates += sum(
             1 for option in options
-            if isinstance(option, Mapping) and option.get("source_news_date_verified") is True
+            if isinstance(option, Mapping)
+            and _has_verified_target_date(option, target_date)
         )
         source_urls += sum(
             1 for option in options
@@ -150,6 +198,13 @@ def summarize_progress(
         recommendation = post.get("shadow_recommendation")
         if isinstance(recommendation, Mapping) and str(recommendation.get("title") or "").strip():
             recommendations += 1
+        recommendation_issue = _recommendation_issue(post, target_date)
+        if recommendation_issue is None:
+            valid_recommendations += 1
+        else:
+            recommendation_issues.append(
+                f"slot_{post.get('slot')}_{recommendation_issue}"
+            )
         selected_index, selected = _safe_selected(post)
         slots.append({
             "slot": post.get("slot"),
@@ -167,6 +222,8 @@ def summarize_progress(
             if isinstance(recommendation, Mapping) else "",
             "recommendation_fact": str(recommendation.get("factual_justification") or "").strip()
             if isinstance(recommendation, Mapping) else "",
+            "recommendation_valid": recommendation_issue is None,
+            "recommendation_issue": recommendation_issue,
             "external_suggestions": len(post.get("external_suggestions") or [])
             if isinstance(post.get("external_suggestions"), list) else 0,
         })
@@ -174,6 +231,21 @@ def summarize_progress(
     complete_slots = sum(1 for item in slots if item["options"] >= 5)
     derived_state = state if isinstance(state, Mapping) else {}
     status = classify_status(derived_state, workflow_status=workflow_status)
+    slot_numbers = []
+    for post in entries:
+        slot_numbers.append(_slot_number(post.get("slot")))
+    target_slots_complete = (
+        len(entries) == 2 and all(slot is not None for slot in slot_numbers)
+        and sorted(slot_numbers) == [1, 2]
+    )
+    recommendation_integrity = target_slots_complete and valid_recommendations == 2
+    integrity_note = ""
+    if status == "ready" and not recommendation_integrity:
+        status = "pending"
+        if not target_slots_complete:
+            integrity_note = "O estado pronto foi rebaixado: a edição não contém exatamente os dois slots da data-alvo."
+        else:
+            integrity_note = "O estado pronto foi rebaixado: faltam recomendações comparativas válidas nos dois slots."
     ready_slots = (len(slots) if status == "ready" else
                    sum(1 for item in slots if item["status"] in {"ready", "approved", "published"}))
     report = {
@@ -198,6 +270,8 @@ def summarize_progress(
             "verified_target_dates": verified_dates,
             "source_urls": source_urls,
             "recommendations": recommendations,
+            "valid_recommendations": valid_recommendations,
+            "recommendation_integrity": recommendation_integrity,
         },
         "slots": slots,
         "notes": [
@@ -205,6 +279,12 @@ def summarize_progress(
             "As escolhas indicadas são a opção guardada e a recomendação independente, quando existem.",
         ],
     }
+    if recommendation_issues:
+        report["notes"].append(
+            "Recomendações inválidas: " + ", ".join(sorted(set(recommendation_issues))) + "."
+        )
+    if integrity_note:
+        report["notes"].append(integrity_note)
     return report
 
 
@@ -223,7 +303,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         f"{progress.get('options_total', 0)}/{progress.get('options_expected', 10)} opções; "
         f"{progress.get('verified_target_dates', 0)} datas verificadas",
         f"- Cobertura: {progress.get('source_urls', 0)} opções com fonte e "
-        f"{progress.get('recommendations', 0)} recomendações",
+        f"{progress.get('valid_recommendations', progress.get('recommendations', 0))} recomendações válidas",
         "",
         "### Escolhas e recomendações",
         "",

@@ -145,3 +145,30 @@ def test_shadow_comparison_failure_is_pending_without_local_fallback(tmp_path, m
     monkeypatch.setattr(p.nvidia_pool, "chat_json", unavailable)
     assert p.compare_shadow_recommendations(options, date(2027, 3, 13)) is None
     assert p.shadow_recommendation(options[1]) is None
+
+
+def test_single_slot_shadow_comparison_does_not_claim_two_slots(tmp_path, monkeypatch):
+    import json
+    import pregenerator as p
+
+    monkeypatch.chdir(tmp_path)
+    options = {1: [{"title": f"Opção {idx}", "summary": "Facto documentado pela fonte."}
+                   for idx in range(5)]}
+
+    monkeypatch.setattr(
+        p.nvidia_pool, "chat_json",
+        lambda prompt, **kwargs: json.dumps({
+            "recommendations": [{
+                "slot": 1, "selected_option": 0,
+                "reason": "A ocorrência tem consequência clara face às alternativas.",
+                "fact": "A fonte documenta a consequência factual.",
+            }],
+        }),
+    )
+    result = p.compare_shadow_recommendations(options, date(2027, 3, 14))
+    recommendation = result[1]
+    assert recommendation["comparison_slots"] == [1]
+    assert recommendation["comparison_scope"] == "single_slot"
+    assert "dois slots" not in recommendation["decision_method"]
+    assert "dois slots" not in recommendation["comparison_summary"]
+    assert {row["slot"] for row in recommendation["compared_options"]} == {1}

@@ -128,6 +128,7 @@ jobs:
                 while IFS= read -r conflict; do
                   case "$conflict" in
                     pending_posts.json) kind=queue ;;
+                    published_history.json) kind=history ;;
                     editorial_runs/provider_budget.json) kind=budget ;;
                     *) resolved=false; break ;;
                   esac
@@ -136,6 +137,9 @@ jobs:
                   git show ":3:$conflict" > "$RUNNER_TEMP/merge-generated.json"
                   if [[ "$kind" == queue ]]; then
                     python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                  elif [[ "$kind" == history ]]; then
+                    python scripts/merge_published_history.py --base "$RUNNER_TEMP/merge-base.json" \
                       --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
                   else
                     python scripts/merge_editorial_state.py --kind budget --base "$RUNNER_TEMP/merge-base.json" \

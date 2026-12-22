@@ -300,6 +300,17 @@ def batch_size(setting, default, lo, hi):
         return default
 
 
+def _last_runtime_model(day):
+    """Return the model recorded for the most recent runtime request."""
+    try:
+        from editorial_runtime import get_runtime
+        events = get_runtime(day).state.get("events", [])
+        event = events[-1] if events else {}
+        return str(event.get("model", ""))
+    except (AttributeError, IndexError, TypeError, KeyError):
+        return ""
+
+
 def _digest(obj):
     return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True,
                                      separators=(",", ":")).encode()).hexdigest()
@@ -402,6 +413,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     last_provider_failure = None
     cpu_split = False
     cpu_single = False
+    cpu_split_size = None
     for attempt in range(3):
         if not missing:
             break
@@ -413,7 +425,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             step = 1
         elif cpu_split:
             from editorial_cpu import max_items
-            step = 1 if cpu_single else max_items(stage)
+            step = 1 if cpu_single else min(max_items(stage), cpu_split_size or max_items(stage))
         elif not attempt:
             step = size
         elif stage == "triage":
@@ -484,7 +496,40 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
                     cpu_split = retry_split = True
-                    print(f"[{stage}] A dividir o lote para a alternativa CPU.")
+                    from editorial_cpu import max_items
+                    # The runtime rejects an oversized CPU request before it
+                    # spends a request slot.  Keep the next wave bounded even
+                    # when the caller's remote batch is much larger.
+                    cpu_split_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
+                    print(f"[{stage}] Lote de {len(ids)} excede a alternativa CPU; "
+                          f"a dividir em grupos de {cpu_split_size}.")
+                    continue
+                cpu_model = (isinstance(cause, ProviderFailure)
+                             and (cause.kind == "record_timeout" or
+                                  _last_runtime_model(date).startswith("cpu:")))
+                if (cpu_model and len(ids) > 1 and cause.kind in {
+                        "temporary", "invalid_json", "record_timeout"}):
+                    # A CPU timeout is a batch-level failure, not a reason to
+                    # discard the entire lot.  Preserve any rows already
+                    # cached and halve only the unresolved group on the next
+                    # attempt.  If the batch cannot shrink further, use
+                    # single rows so one pathological source does not block
+                    # its siblings.
+                    from editorial_cpu import max_items
+                    next_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
+                    if cpu_split_size is not None and next_size >= cpu_split_size:
+                        cpu_single = True
+                    else:
+                        cpu_split_size = next_size
+                    cpu_split = retry_split = True
+                    last_provider_failure = cause
+                    label = "timeout" if cause.kind == "record_timeout" else cause.kind
+                    target = "registos individuais" if cpu_single else f"grupos de {next_size}"
+                    print(f"[{stage}] CPU {label} no lote de {len(ids)}; "
+                          f"a preservar decisões guardadas e a recuperar em {target}.")
+                    # Keep evaluating sibling groups in this attempt.  Only
+                    # the failed ids remain unresolved and are retried with
+                    # the smaller step on the next attempt.
                     continue
                 if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {
                         "temporary", "invalid_json", "record_timeout"}:
@@ -530,7 +575,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
-                    cpu_split = cpu_single = retry_split = True
+                    from editorial_cpu import max_items
+                    cpu_split = retry_split = True
+                    cpu_split_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
+                    print(f"[{stage}] CPU devolveu apenas {len(accepted)}/{len(ids)} decisões; "
+                          f"a recuperar o restante em grupos de {cpu_split_size}.")
             for local, row in accepted.items():
                 idx = ids[local]
                 results[idx] = dict(row, idx=idx)
@@ -614,6 +663,7 @@ def triage(pool, dated, lang, date, profile, *, group_limit=LOCAL_TRIAGE_BATCH,
            if isinstance(a.get("_semantic_similarity"), (int, float)) else {}),
     } for a in selected]
     instruction = f"""{profile}
+Target edition date: {date.isoformat()}. Use this requested calendar day and month for the historical edition, not the execution date.
 Rank each article for this edition in Portugal. The day and month apply to original publication.
 Return an integer triage score from 1 to 5 and a short reason in {lang} (up to eight words).
 

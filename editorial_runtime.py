@@ -414,6 +414,11 @@ class EditorialRuntime:
                 if provider == "cpu":
                     from editorial_cpu import FINISH_RESERVE_SECONDS, max_items, prompt_item_count, seconds_remaining
                     if stage not in {"suggestions", "draft_article"} and prompt_item_count(prompt) > max_items(stage):
+                        # This is a routing decision, not an inference failure:
+                        # the caller will split the unresolved records and
+                        # retry them without charging a CPU request slot.
+                        skipped(entry, "split_required")
+                        self.save()
                         raise ProviderFailure("split_required")
                     limited = self._cpu_run_limit_failure(stage, entry)
                     if limited is not None:

@@ -93,6 +93,21 @@ def test_cpu_requires_smaller_batches_without_charging(tmp_path, monkeypatch):
     assert runner.shared.get("cpu_requests", 0) == 0
 
 
+def test_cpu_triage_rejects_the_legacy_24_record_batch_before_inference(tmp_path, monkeypatch):
+    import editorial_cpu as cpu
+    monkeypatch.setattr(cpu, "enabled", lambda: True)
+    monkeypatch.setattr(cpu, "seconds_remaining", lambda: None)
+    monkeypatch.setitem(runtime.CONFIG["models"], "triage", [])
+    runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    prompt = "instructions\n" + json.dumps([{"idx": i} for i in range(24)])
+    with pytest.raises(runtime.ProviderFailure) as failure:
+        runner.request("triage", prompt, Pool(),
+                       lambda *args: pytest.fail("Oversized CPU request"), retry_transient=False)
+    assert failure.value.kind == "split_required"
+    assert runner.shared.get("cpu_requests", 0) == 0
+    assert runner.state["routing_skips"]["triage"]["cpu:" + cpu.MODEL]["split_required"] == 1
+
+
 def test_suggestions_use_free_cpu_and_anniversary_audit_can_wait_for_it(tmp_path, monkeypatch):
     import editorial_cpu as cpu
     monkeypatch.setattr(cpu, "enabled", lambda: True)

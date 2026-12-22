@@ -148,6 +148,15 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertIn("slot_1_published_image_provenance_unknown", report["warnings"])
 
+    def test_missing_source_date_is_a_warning_for_published_legacy_data(self):
+        posts = _posts(status="published", bad={1: {
+            "source_news_date": "", "source_news_date_verified": False,
+            "source_date_evidence": "",
+        }})
+        report = audit_day(posts, self.target)
+        self.assertTrue(report["complete"])
+        self.assertIn("slot_1_option_missing_verified_target_date", report["warnings"])
+
     def test_context_without_evidence_is_reported_for_review(self):
         posts = _posts()
         posts[0]["status"] = "published"

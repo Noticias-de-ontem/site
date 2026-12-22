@@ -2316,6 +2316,43 @@ def mark_items_as_published(lang, items_to_mark):
     print(f"[{lang}] Noticia(s) marcadas como 'published'.")
 
 
+def persist_published_history_record(post, option, *, lang, edition_date, slot,
+                                     platform, result, published_at=None):
+    """Persist one confirmed social publication in the durable history ledger.
+
+    This is intentionally called only after the platform reports success.  The
+    helper keeps publication-history failures visible without turning an
+    already successful external post into a second send attempt.  The next
+    workflow run can reconcile the queue/ledger and the cleanup command also
+    performs a queue migration before deleting old rows.
+    """
+
+    from published_history import append_published_record, make_publication_record
+
+    try:
+        published_at = published_at or datetime.now().isoformat()
+        record = make_publication_record(
+            post or {"id": f"{lang}_{edition_date}_{slot}", "lang": lang,
+                     "date": edition_date, "slot": slot},
+            option or {},
+            locale=lang,
+            edition_date=edition_date,
+            slot=slot,
+            platform=platform,
+            result=result,
+            published_at=published_at,
+        )
+        saved = append_published_record(record)
+        print(f"[{lang}] Histórico durável atualizado para {saved.get('identity', '?')}.")
+        return saved
+    except Exception as exc:
+        # The platform post has already succeeded.  Keep the queue update and
+        # expose the ledger problem for the workflow log instead of silently
+        # losing the failure or attempting a duplicate social publication.
+        print(f"[{lang}] ERRO ao guardar histórico durável: {type(exc).__name__}: {exc}")
+        return None
+
+
 def is_within_posting_hours(lang):
     """Verifica se o momento atual (hora de Portugal Europe/Lisbon) esta dentro das janelas,
     com 60 minutos de tolerancia apos o fim de cada janela (ate 14:30 e 22:30):
@@ -3280,6 +3317,15 @@ def main():
                     "platform_post_url": post_url_str,
                     "published_at": datetime.now().isoformat(),
                 })
+
+                # The queue is a working file and may be pruned later.  Keep
+                # the selected source/display metadata in the append-only
+                # history immediately after the feed confirms success.
+                persist_published_history_record(
+                    approved_entry, option,
+                    lang=lang, edition_date=local_date_str, slot=pslot,
+                    platform=pname, result=publish_result,
+                )
 
                 mark_items_as_published(lang, historical_news_of_chosen_day)
 

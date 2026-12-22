@@ -189,6 +189,35 @@ def exact_duplicate_key(record: Mapping[str, Any] | None) -> str:
     return ""
 
 
+def same_published_source(candidate: Mapping[str, Any], published: Mapping[str, Any]) -> bool:
+    """Recognize the same documented source without conflating recurring events.
+
+    A shared URL alone is insufficient because publishers reuse and update pages.
+    Different source dates or headlines are left to the factual comparison.
+    """
+    from archive_news_index import canonical_article_url
+
+    def identity(item):
+        url = str(item.get("original_article_url") or item.get("source_url")
+                  or item.get("article_url") or item.get("canonical_url") or item.get("url") or "").strip()
+        url = re.sub(r"^https?://(?:www\.)?arquivo\.pt/(?:noFrame/)?(?:replay|wayback)/\d{14}(?:[a-z_]+)?/",
+                     "", url, flags=re.I)
+        day = str(item.get("source_news_date") or item.get("source_published_at")
+                  or item.get("source_date") or "")[:10]
+        headline = normalize_title_key(item.get("_source_headline") or item.get("source_headline") or "")
+        if not url.startswith(("http://", "https://")) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            return None
+        try:
+            date.fromisoformat(day)
+            return canonical_article_url(url), day, headline
+        except ValueError:
+            return None
+
+    left, right = identity(candidate), identity(published)
+    return bool(left and right and left[0] == right[0] and left[1] == right[1]
+                and left[2] and left[2] == right[2])
+
+
 def deduplicate_exact_stories(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Keep the first record for each exact story, across all dates.
 
@@ -380,6 +409,6 @@ __all__ = [
     "deduplicate_exact_stories", "editorial_signals", "enrich_editorial_signals",
     "exact_duplicate_key", "fold_text", "historical_day_records",
     "historical_source_fields",
-    "is_saturated_by_three_posts", "normalize_title_key", "real_recent_publications",
+    "is_saturated_by_three_posts", "normalize_title_key", "real_recent_publications", "same_published_source",
     "story_tokens",
 ]

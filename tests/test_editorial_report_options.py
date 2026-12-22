@@ -47,6 +47,71 @@ def test_comparison_requires_matching_option_and_evidence():
     assert _comparison_issue(post, target) == "missing_comparative_recommendation"
 
 
+def test_ready_report_requires_both_slots_and_valid_recommendations():
+    posts = [{"date": "2027-03-12", "lang": "pt", "slot": 1,
+              "options": [{"title": "Opção", "article_url": "https://example.org/1"}],
+              "shadow_recommendation": None}]
+    report = summarize_progress(
+        posts, date(2027, 3, 12), {"status": "ready", "audit": {"complete": True}},
+        workflow_status="ready",
+    )
+    assert report["status"] == "pending"
+    assert report["progress"]["recommendation_integrity"] is False
+    assert report["progress"]["valid_recommendations"] == 0
+
+
+def test_progress_date_count_requires_matching_source_date_evidence():
+    posts = [{"date": "2027-03-12", "lang": "pt", "slot": 1,
+              "options": [{
+                  "title": "Opção", "source_news_date": "2020-03-13",
+                  "year": "2020", "source_news_date_verified": True,
+                  "source_date_evidence": "metadata disponível",
+              }]}]
+    report = summarize_progress(posts, date(2027, 3, 12))
+    assert report["progress"]["verified_target_dates"] == 0
+
+
+def test_missing_recommendation_retry_compares_all_pending_slots(monkeypatch):
+    import pregenerator as p
+    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
+
+    target = date(2027, 3, 12)
+    posts = [
+        {"date": target.isoformat(), "lang": "pt", "slot": 1, "status": "pending",
+         "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+         "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
+         "options": [{"title": "Slot 1", "article_url": "https://example.org/1"}],
+         "shadow_recommendation": None},
+        {"date": target.isoformat(), "lang": "pt", "slot": 2, "status": "pending",
+         "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+         "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
+         "options": [{"title": "Slot 2", "article_url": "https://example.org/2"}],
+         "shadow_recommendation": {
+             "edition": target.isoformat(), "comparison_algorithm_version": "comparative-selection-v2",
+             "selected_option": 0, "title": "Slot 2", "article_url": "https://example.org/2",
+             "reason": "Razão editorial", "factual_justification": "Facto documentado",
+         }},
+    ]
+    seen = []
+
+    def compare(slot_options, current_date, lang):
+        seen.append(sorted(slot_options))
+        return {
+            slot: {"edition": current_date.isoformat(),
+                   "comparison_algorithm_version": "comparative-selection-v2",
+                   "selected_option": 0, "title": options[0]["title"],
+                   "article_url": options[0]["article_url"],
+                   "reason": "Razão editorial", "factual_justification": "Facto documentado"}
+            for slot, options in slot_options.items()
+        }
+
+    monkeypatch.setattr(p, "compare_shadow_recommendations", compare)
+    assert p.retry_pending_shadow_recommendations(posts, target)
+    assert seen == [[1, 2]]
+    assert posts[0]["shadow_recommendation"]["title"] == "Slot 1"
+    assert posts[1]["shadow_recommendation"]["title"] == "Slot 2"
+
+
 def test_cpu_can_compare_both_slots_with_structured_output():
     assert max_items("shadow_comparison") >= 10
     assert output_tokens("shadow_comparison") >= 512
