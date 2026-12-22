@@ -1,0 +1,59 @@
+name: Audit editorial result cache
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: "Data da edição em cache (YYYY-MM-DD)"
+        required: true
+        type: string
+      result_cache_key:
+        description: "Chave exata da cache editorial-isolated-v2 a ler"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+
+      - name: Restore editorial result cache without saving
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
+            ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
+          key: ${{ inputs.result_cache_key }}
+
+      - name: Require an exact cache hit
+        if: steps.restore.outputs.cache-hit != 'true'
+        run: |
+          echo "A chave indicada não existe como cache exata." >&2
+          exit 1
+
+      - name: Summarize cache without source text
+        env:
+          TARGET_DATE: ${{ inputs.target_date }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: >-
+          python scripts/audit_editorial_cache.py
+          --target-date "$TARGET_DATE"
+          --root "$RUNNER_TEMP/editorial-isolated-sandbox"
+          --report "$RUNNER_TEMP/editorial-cache-audit.json"
+
+      - name: Upload aggregate report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: editorial-cache-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/editorial-cache-audit.json
+          if-no-files-found: error
