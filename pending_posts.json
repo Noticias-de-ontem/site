@@ -45759,8 +45759,8 @@
                 "highlight_text_en": "dissolving Parliament",
                 "caption_narrative_en": "The Civil House of the President of the Republic had announced the intention to dissolve Parliament. The decree was signed, opening the way to early elections.",
                 "body_en": "The Civil House of the President of the Republic had announced the intention to dissolve Parliament. The decree was signed, opening the way to early elections.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-22_2.jpg",
-                "image_delete_url": "https://ibb.co/4nrmJfXW/0ff560264e7fe8f8516587c43412e3ae",
+                "image_url": "https://i.ibb.co/845LfDnY/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/M5VxtDyB/d97ea327ee82b8f6e45a4d343f00181c",
                 "local_image_path": "images/review/pt/2026-12-22_01_2004_presidente-da-republica-assina-decreto-de-dissolucao-do-parlamento.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-22_01_2004_presidente-da-republica-assina-decreto-de-dissolucao-do-parlamento-fundo.jpg",
@@ -46221,7 +46221,9 @@
                 "source_profile": "observador.pt",
                 "score": 50.7
             }
-        ]
+        ],
+        "instagram_attempted": true,
+        "facebook_attempted": true
     },
     {
         "id": "pt_2026-12-23_1",
@@ -66093,14 +66095,16 @@
                 "publication_revalidated_at": "",
                 "source_profile": "publico.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-22_2.jpg",
+                "image_url": "https://i.ibb.co/nN5Cn0Js/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/Xrv834RZ/c6aa0897eeac9d1881f0e1bbe057a1ff",
                 "local_image_path": "site/images/approved/en_2026-12-22_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-22_01_2004_presidente-da-republica-assina-decreto-de-dissolucao-do-parlamento-fundo.jpg",
                 "caption_en": "The Civil House of the President of the Republic had announced the intention to dissolve Parliament. The decree was signed, opening the way to early elections.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2004.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Politics"
             }
-        ]
+        ],
+        "instagram_attempted": true,
+        "facebook_attempted": true
     }
 ]

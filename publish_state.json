@@ -7,7 +7,7 @@
             "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
             "evening_story_posted": false,
             "last_post_time": "2026-12-22T20:30:00.655966+00:00"
@@ -16,7 +16,7 @@
             "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
             "evening_story_posted": false,
             "last_post_time": "2026-12-22T20:30:00.655966+00:00"
@@ -30,7 +30,7 @@
             "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
             "evening_story_posted": false,
             "last_post_time": "2026-12-22T20:31:34.489585+00:00"
@@ -39,7 +39,7 @@
             "morning_posted": true,
             "evening_posted": false,
             "morning_attempted": true,
-            "evening_attempted": false,
+            "evening_attempted": true,
             "morning_story_posted": true,
             "evening_story_posted": false,
             "last_post_time": "2026-12-22T20:31:34.489585+00:00"
