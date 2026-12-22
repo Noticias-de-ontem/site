@@ -43,7 +43,7 @@ def test_cpu_schema_matches_editorial_validators():
     historical_row = historical["properties"]["items"]["items"]
     comparison = historical_row["properties"]["comparisons"]["items"]
     assert cpu.max_items("historical_dedup") == 1
-    assert cpu.output_tokens("historical_dedup") == 2048
+    assert cpu.output_tokens("historical_dedup") == 384
     assert historical_row["properties"]["comparisons"]["maxItems"] == 10
     assert comparison["properties"]["matches"]["maxItems"] == 24
     selection = cpu.response_schema("global_selection", 14)["properties"]["selected"]
@@ -123,7 +123,7 @@ def test_cpu_prompt_batch_limits():
     assert cpu.max_items("suggestions_context") == 3
     assert cpu.max_items("anniversary_audit") == 2
     assert cpu.output_tokens("triage") == 128
-    assert cpu.output_tokens("historical_dedup") == 2048
+    assert cpu.output_tokens("historical_dedup") == 384
     assert cpu.output_tokens("analysis") == 768
     assert cpu.output_tokens("audit") == 256
     assert cpu.output_tokens("draft_article") == 3072

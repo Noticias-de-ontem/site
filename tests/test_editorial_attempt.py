@@ -410,6 +410,27 @@ def test_repeated_provider_outage_without_decisions_suspends(tmp_path):
     assert datetime.fromisoformat(state["retry_after"]) >= _fixed_now() + timedelta(minutes=15)
 
 
+def test_incomplete_validation_without_provider_marker_stops_after_two_waves(tmp_path):
+    calls, waits = [], []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        _write_state(tmp_path, status="recovery_pending", stage="historical_dedup", error="invalid_json",
+                     retry_after=(_fixed_now() + timedelta(seconds=60)).isoformat())
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: str(len(calls)),
+        now=_fixed_now, monotonic=lambda: 0.0, sleep=waits.append,
+        overall_seconds=1000, cooldown_limit=120, wave_limit=8,
+    )
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 75
+    assert len(calls) == 2
+    assert waits == [60]
+    assert "without new validated editorial decisions" in state["reason"]
+
+
 def test_new_validated_decision_resets_provider_stall_counter(tmp_path):
     calls = []
 

@@ -413,6 +413,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         # Audit changes must not invalidate the much larger triage and analysis caches.
         from editorial_cpu import CPU_AUDIT_PROMPT_VERSION
         cpu_prompt_version = str(CPU_AUDIT_PROMPT_VERSION)
+    elif stage == "historical_dedup":
+        from editorial_cpu import CPU_HISTORY_PROMPT_VERSION
+        cpu_prompt_version = str(CPU_HISTORY_PROMPT_VERSION)
     def cache_identity(text):
         parts = [4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, text, provider,
                  _cache_pool_models(pool), os.getenv("NVIDIA_MODEL"),

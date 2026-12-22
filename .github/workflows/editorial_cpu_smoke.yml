@@ -23,6 +23,11 @@ on:
         required: false
         default: false
         type: boolean
+      historical:
+        description: "Medir também a comparação histórica"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -53,6 +58,7 @@ jobs:
           RECORDS: ${{ inputs.records }}
           ANALYSIS: ${{ inputs.analysis }}
           AUDIT: ${{ inputs.audit }}
+          HISTORICAL: ${{ inputs.historical }}
         run: |
           args=(--target-date "$TARGET_DATE" --records "$RECORDS")
           if [[ "$ANALYSIS" == "true" ]]; then
@@ -60,6 +66,9 @@ jobs:
           fi
           if [[ "$AUDIT" == "true" ]]; then
             args+=(--audit)
+          fi
+          if [[ "$HISTORICAL" == "true" ]]; then
+            args+=(--historical)
           fi
           python scripts/smoke_editorial_cpu.py "${args[@]}"
 

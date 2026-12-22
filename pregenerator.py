@@ -1529,8 +1529,8 @@ def _filter_historical_duplicates(options, current_date, lang, history):
         return candidates
     from editorial_runtime import ProviderFailure
 
-    finalist_group_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_GROUP", 8, 4, 10)
-    chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 16, 8, 24)
+    finalist_group_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_GROUP", 2, 1, 2)
+    chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 8, 8, 24)
     records = []
     for finalist_offset in range(0, len(candidates), finalist_group_size):
         finalist_group = candidates[finalist_offset:finalist_offset + finalist_group_size]
@@ -1633,6 +1633,11 @@ true), and a concise factual reason. A complete reason is required for every fin
 
     if len(rows) != len(records) or unresolved:
         print("[Histórico] Comparação incompleta; os finalistas ficam por selecionar.")
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" or os.getenv("EDITORIAL_PRODUCTION") == "1":
+            from editorial_runtime import get_runtime
+            failure = get_runtime(current_date).state.get("deferred_provider_failure") or {}
+            if failure.get("stage") == "historical_dedup" and failure.get("kind"):
+                raise ProviderFailure(failure["kind"], failure.get("retry_seconds", 0))
         raise ProviderFailure("invalid_json")
 
     blocked = set()

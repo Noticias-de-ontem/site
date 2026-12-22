@@ -973,8 +973,14 @@ def run_attempt(
         # editorial decision. Repeated outages should leave the next scheduled
         # recovery to retry rather than rescan the entire archive indefinitely.
         deferred = _runtime_json(root, day).get("deferred_provider_failure") or {}
-        provider_block = (isinstance(deferred, dict) and deferred.get("kind") == error
-                          and error in {"temporary", "rate_limit", "invalid_json", "model_unavailable", "record_timeout", "record_invalid"})
+        recoverable_provider_errors = {"temporary", "rate_limit", "invalid_json", "model_unavailable",
+                                       "record_timeout", "record_invalid"}
+        # A caller may detect incomplete validation after the provider has
+        # returned, without recording a deferred failure. Retrying an identical
+        # invalid result repeatedly cannot advance the editorial decision cache.
+        provider_block = (error in recoverable_provider_errors and
+                          ((isinstance(deferred, dict) and deferred.get("kind") == error)
+                           or error == "invalid_json"))
         if provider_block:
             stalled_provider_waves = (stalled_provider_waves + 1
                                       if decisions_before == decisions_after else 0)

@@ -167,9 +167,9 @@ def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatc
     assert result == candidates
     assert len(calls) == 1
     records = calls[0]["records"]
-    assert len(records) == 16  # ceil(25 / 8) * ceil(50 / 16)
-    assert all(len(record["finalists"]) <= 8 for record in records)
-    assert all(len(record["published_history"]) <= 16 for record in records)
+    assert len(records) == 91  # ceil(25 / 2) * ceil(50 / 8)
+    assert all(len(record["finalists"]) <= 2 for record in records)
+    assert all(len(record["published_history"]) <= 8 for record in records)
 
 
 def test_provider_timeout_is_recoverable_without_local_fallback(monkeypatch):

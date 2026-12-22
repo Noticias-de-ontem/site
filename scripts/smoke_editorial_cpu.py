@@ -118,6 +118,45 @@ def _audit_prompt(target_date: str) -> str:
     return instructions + "\n" + json.dumps([row], ensure_ascii=False, separators=(",", ":"))
 
 
+def _historical_prompt(target_date: str) -> str:
+    """Exercise a bounded comparison of synthetic published records."""
+    facts = [
+        ("Observatório conclui mapa celeste", "A equipa concluiu a primeira versão do mapa celeste."),
+        ("Museu abre nova galeria", "O museu abriu uma galeria dedicada ao património industrial."),
+        ("Universidade inaugura laboratório", "A universidade inaugurou um laboratório de materiais."),
+        ("Porto recebe navio de investigação", "Um navio de investigação chegou ao porto para uma campanha."),
+        ("Biblioteca disponibiliza coleção digital", "A biblioteca disponibilizou uma coleção digital de manuscritos."),
+        ("Arquivo recupera fotografias antigas", "O arquivo recuperou uma coleção de fotografias do século passado."),
+        ("Município termina restauro do mercado", "O município concluiu o restauro do mercado municipal."),
+        ("Centro publica levantamento geológico", "O centro publicou um levantamento geológico regional."),
+    ]
+
+    def evidence(pair, index):
+        return {"headline": pair[0], "summary": pair[1], "source_date": "2020-01-15",
+                "headline_kind": "source", "story_phase": "outcome", "history_idx": index}
+
+    row = {
+        "idx": 0,
+        "finalists": [{"candidate_idx": i, "record": evidence(pair, i)}
+                      for i, pair in enumerate(facts[:2])],
+        "published_history": [evidence(pair, i + 20) for i, pair in enumerate([facts[0], *facts[2:], facts[3]])],
+    }
+    return f"Target edition date: {target_date}.\n" + json.dumps([row], ensure_ascii=False, separators=(",", ":"))
+
+
+def _validate_historical(raw: str) -> dict[str, object]:
+    data = json.loads(raw)
+    rows = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or len(rows) != 1:
+        raise ValueError("historical comparison did not return one row")
+    comparisons = rows[0].get("comparisons")
+    if not isinstance(comparisons, list) or [item.get("candidate_idx") for item in comparisons] != [0, 1]:
+        raise ValueError("historical comparison did not cover both finalists")
+    if 20 not in comparisons[0]["matches"] or comparisons[1]["matches"]:
+        raise ValueError("historical comparison did not distinguish the synthetic facts")
+    return {"candidates": len(comparisons), "matching_records": len(comparisons[0]["matches"])}
+
+
 def _validate_triage(raw: str, count: int) -> dict[str, object]:
     data = json.loads(raw)
     items = data.get("items") if isinstance(data, dict) else None
@@ -181,6 +220,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--analysis", action="store_true")
     parser.add_argument("--audit", action="store_true",
                         help="Measure one independent source-audit record")
+    parser.add_argument("--historical", action="store_true",
+                        help="Measure a bounded historical comparison")
     parser.add_argument("--timeout-seconds", type=int, default=900)
     parser.add_argument("--report", type=Path,
                         default=Path(os.environ.get("RUNNER_TEMP", ".")) / "editorial-cpu-smoke.json")
@@ -197,18 +238,22 @@ def main(argv: list[str] | None = None) -> int:
     triage_prompt = _triage_prompt(args.target_date, args.records)
     analysis_prompt = _analysis_prompt(args.target_date) if args.analysis else None
     audit_prompt = _audit_prompt(args.target_date) if args.audit else None
+    historical_prompt = _historical_prompt(args.target_date) if args.historical else None
     if args.dry_run:
         editorial_cpu.prompt_item_count(triage_prompt)
         if analysis_prompt:
             editorial_cpu.prompt_item_count(analysis_prompt)
         if audit_prompt:
             editorial_cpu.prompt_item_count(audit_prompt)
+        if historical_prompt:
+            editorial_cpu.compact_historical_prompt(historical_prompt)
         _write_report(args.report, {
             "status": "dry_run",
             "target_date": args.target_date,
             "records": args.records,
             "analysis_requested": bool(args.analysis),
             "audit_requested": bool(args.audit),
+            "historical_requested": bool(args.historical),
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
         return 0
@@ -221,6 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         "records": args.records,
         "analysis_requested": bool(args.analysis),
         "audit_requested": bool(args.audit),
+        "historical_requested": bool(args.historical),
         "model": editorial_cpu.MODEL,
         "prompt_version": editorial_cpu.CPU_EDITORIAL_PROMPT_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -245,6 +291,13 @@ def main(argv: list[str] | None = None) -> int:
             report["audit"] = {
                 "elapsed_seconds": round(time.monotonic() - audit_started, 3),
                 **_validate_audit(audit_result),
+            }
+        if historical_prompt:
+            history_started = time.monotonic()
+            history_result = editorial_cpu.ask(historical_prompt, stage="historical_dedup")
+            report["historical"] = {
+                "elapsed_seconds": round(time.monotonic() - history_started, 3),
+                **_validate_historical(history_result),
             }
         report["status"] = "ok"
         return_code = 0
