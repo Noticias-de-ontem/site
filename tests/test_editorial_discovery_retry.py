@@ -38,9 +38,9 @@ def test_snapshot_directory_is_durable_between_attempts(tmp_path, monkeypatch):
 
 def test_only_provider_retries_reuse_discovery():
     state = dict(date=str(DAY), status="recovery_pending", error="temporary")
-    for kind in ("temporary", "rate_limit", "budget_exhausted", "model_unavailable", "invalid_json", "daily_quota"):
+    for kind in ("temporary", "rate_limit", "budget_exhausted", "model_unavailable", "invalid_json", "daily_quota", "deadline"):
         assert can_reuse_discovery(dict(state, error=kind), DAY)
-    for kind in ("deadline", "insufficient_verified_candidates", "quality_audit_failed"):
+    for kind in ("insufficient_verified_candidates", "quality_audit_failed"):
         assert not can_reuse_discovery(dict(state, error=kind), DAY)
     assert not can_reuse_discovery(dict(state, archive_retry=True), DAY)
     assert not can_reuse_discovery(dict(state, status="in_progress"), DAY)

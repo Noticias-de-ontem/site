@@ -34,10 +34,10 @@ def write_json(path, value):
 
 
 def can_reuse_discovery(previous, day):
-    """A provider retry can reuse discovery. A source shortage needs a new scan."""
+    """A timed-out or provider retry may reuse a completed, validated snapshot."""
     return (previous.get("status") == "recovery_pending"
             and previous.get("date") == str(day)
-            and previous.get("error") in RECOVERABLE_ERRORS - {"deadline", "insufficient_verified_candidates"}
+            and previous.get("error") in RECOVERABLE_ERRORS - {"insufficient_verified_candidates"}
             and not previous.get("archive_retry"))
 
 
