@@ -13,7 +13,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 # Direct script execution places only ``scripts/`` on ``sys.path``.
@@ -21,6 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import editorial_cpu
+
+
+def _configured_profile() -> str:
+    return (ROOT / "perfil_editorial_pt.txt").read_text(encoding="utf-8").strip()
 
 
 def _records(count: int) -> list[dict[str, object]]:
@@ -46,6 +50,7 @@ def _triage_prompt(target_date: str, count: int) -> str:
     rows = _records(count)
     instructions = (
         f"Target edition date: {target_date}.\n"
+        f"{_configured_profile()}\n"
         "Avalia cada registo para uma edição histórica em português. Usa a data "
         "original da notícia, considera consequências públicas documentadas e "
         "mantém os registos ambíguos disponíveis. Devolve apenas JSON."
@@ -67,6 +72,7 @@ def _analysis_prompt(target_date: str) -> str:
     }
     instructions = (
         f"Target edition date: {target_date}.\n"
+        f"{_configured_profile()}\n"
         "Analisa a evidência da fonte para uma edição histórica em português. "
         "Devolve apenas o esquema JSON pedido pelo programa e não inventes factos."
     )
@@ -111,7 +117,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not 1 <= args.records <= 8:
         parser.error("--records must be between 1 and 8")
-    if not args.target_date or len(args.target_date) != 10:
+    try:
+        if date.fromisoformat(args.target_date).isoformat() != args.target_date:
+            raise ValueError
+    except ValueError:
         parser.error("--target-date must use YYYY-MM-DD")
 
     triage_prompt = _triage_prompt(args.target_date, args.records)

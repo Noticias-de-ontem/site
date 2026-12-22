@@ -25,12 +25,10 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       EDITORIAL_CPU_FALLBACK: "1"
       EDITORIAL_REPOSITORY_VISIBILITY: public
-      GITHUB_ACTIONS: "true"
-      RUNNER_ENVIRONMENT: github-hosted
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Checkout branch
@@ -44,16 +42,14 @@ jobs:
       - name: Install smoke dependency
         run: python -m pip install --disable-pip-version-check "requests==2.34.2"
 
-      - name: Restore pinned CPU model and server
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/editorial-cpu
-          key: editorial-cpu-llama-b13411-${{ runner.os }}-0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef
-
       - name: Run bounded CPU smoke
+        env:
+          TARGET_DATE: ${{ inputs.target_date }}
+          RECORDS: ${{ inputs.records }}
+          ANALYSIS: ${{ inputs.analysis }}
         run: |
-          args=(--target-date "${{ inputs.target_date }}" --records "${{ inputs.records }}")
-          if [[ "${{ inputs.analysis }}" == "true" ]]; then
+          args=(--target-date "$TARGET_DATE" --records "$RECORDS")
+          if [[ "$ANALYSIS" == "true" ]]; then
             args+=(--analysis)
           fi
           python scripts/smoke_editorial_cpu.py "${args[@]}"
