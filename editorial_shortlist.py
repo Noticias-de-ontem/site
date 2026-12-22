@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -128,6 +129,39 @@ def _sort_key(record: Mapping[str, Any], position: int) -> tuple[int, str, int]:
     return (-int(record.get("_triage_score", 0)), _identity(record), position)
 
 
+def _local_editorial_score(record: Mapping[str, Any]) -> float:
+    """Return a local editorial score when one is present on a record.
+
+    Local ranking is an input-side hint and has appeared under a few names as
+    the triage pipeline evolved.  Missing or malformed hints deliberately
+    compare as zero; they must never make an otherwise valid triage decision
+    invalid or receive a fabricated triage score.
+    """
+
+    values = (
+        record.get("local_editorial_score"),
+        record.get("_local_editorial_score"),
+        record.get("local_score"),
+        record.get("editorial_local_score"),
+    )
+    rank = record.get("_local_editorial_rank")
+    if isinstance(rank, Mapping):
+        values += (rank.get("score"),)
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if math.isfinite(float(value)):
+            return float(value)
+    return 0.0
+
+
+def _global_sort_key(record: Mapping[str, Any], position: int) -> tuple[int, float, str, int]:
+    """Sort valid decisions by triage, local editorial hint, then identity."""
+
+    return (-int(record.get("_triage_score", 0)), -_local_editorial_score(record),
+            _identity(record), position)
+
+
 def _pick_batch(scored: Sequence[tuple[int, Mapping[str, Any]]], per_batch: int) -> list[tuple[int, Mapping[str, Any]]]:
     """Keep the best rows plus one lower-ranked bucket when available."""
 
@@ -167,6 +201,7 @@ def rank_verified_candidates(
     per_batch: int = 6,
     limit: int = 100,
     propagate_errors: bool = False,
+    global_order: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return ``(shortlist, reserve)`` for already date-verified records.
 
@@ -175,9 +210,13 @@ def rank_verified_candidates(
     Up to ``per_batch`` rows are retained from each lot, with the final place
     reserved for a different source/category/decade bucket when possible.
     Lot winners are then globally sorted by score and stable source identity,
-    and at most ``limit`` are returned in the shortlist.  All other unique
-    records, including rows from failed or incomplete evaluator calls, remain
-    in the reserve in their original order.  A reserve record is never given a
+    and at most ``limit`` are returned in the shortlist.  Set
+    ``global_order=True`` to let every valid evaluated row compete globally;
+    in that mode triage score is primary, ``local_editorial_score`` (or the
+    equivalent local-rank hint on the record) is the tie-breaker, and stable
+    source identity is the final ordering key.  All other unique records,
+    including rows from failed or incomplete evaluator calls, remain in the
+    reserve in their original order.  A reserve record is never given a
     fabricated score or editorial reason.
     """
 
@@ -187,6 +226,8 @@ def rank_verified_candidates(
         raise ValueError("per_batch must be a positive integer")
     if not isinstance(limit, int) or isinstance(limit, bool) or limit < 0:
         raise ValueError("limit must be a non-negative integer")
+    if not isinstance(global_order, bool):
+        raise ValueError("global_order must be a boolean")
 
     original_rows = [dict(row) for row in candidates if isinstance(row, Mapping)]
     unique_inputs = _unique_originals(original_rows)
@@ -222,17 +263,24 @@ def rank_verified_candidates(
                 continue
             key = _identity(original)
             previous = batch_scored.get(key)
-            if previous is None or _sort_key(merged, original_index) < _sort_key(previous[1], previous[0]):
+            sort_key = _global_sort_key if global_order else _sort_key
+            if previous is None or sort_key(merged, original_index) < sort_key(previous[1], previous[0]):
                 batch_scored[key] = (original_index, merged)
-        winners = _pick_batch(list(batch_scored.values()), per_batch)
-        winner_keys.update(_identity(row) for _, row in winners)
+        winners = _pick_batch(list(batch_scored.values()), per_batch) if not global_order else []
+        if not global_order:
+            winner_keys.update(_identity(row) for _, row in winners)
         for position, row in batch_scored.values():
             key = _identity(row)
             previous = evaluated_best.get(key)
-            if previous is None or _sort_key(row, position) < _sort_key(previous[1], previous[0]):
+            if previous is None or sort_key(row, position) < sort_key(previous[1], previous[0]):
                 evaluated_best[key] = (position, row)
 
-    ranked = sorted((evaluated_best[key] for key in winner_keys), key=lambda pair: _sort_key(pair[1], pair[0]))
+    if global_order:
+        ranked = sorted(evaluated_best.values(),
+                        key=lambda pair: _global_sort_key(pair[1], pair[0]))
+    else:
+        ranked = sorted((evaluated_best[key] for key in winner_keys),
+                        key=lambda pair: _sort_key(pair[1], pair[0]))
     shortlist = [dict(row) for _, row in ranked[:limit]]
     selected_keys = {_identity(row) for row in shortlist}
     reserve: list[dict[str, Any]] = []

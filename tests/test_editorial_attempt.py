@@ -1,6 +1,8 @@
 import json
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
+
 from scripts import run_editorial_attempt
 
 
@@ -270,7 +272,8 @@ def test_cpu_wave_cap_can_continue_when_remote_failure_was_reported(tmp_path, mo
     assert len(calls) == 2
 
 
-def test_archive_outage_is_retried_after_its_replay_cooldown(tmp_path):
+@pytest.mark.parametrize("outcome", ["http_503", "http_404"])
+def test_archive_outage_is_retried_after_its_replay_cooldown(tmp_path, outcome):
     import sqlite3
 
     archive = tmp_path / "arquivo_cdxj/archive_news_metadata.sqlite"
@@ -278,7 +281,7 @@ def test_archive_outage_is_retried_after_its_replay_cooldown(tmp_path):
     retry = _fixed_now() + timedelta(hours=1)
     with sqlite3.connect(archive) as db:
         db.execute("CREATE TABLE replay_attempts (key TEXT, outcome TEXT, retry_after INTEGER)")
-        db.execute("INSERT INTO replay_attempts VALUES (?, ?, ?)", ("key", "http_503", int(retry.timestamp())))
+        db.execute("INSERT INTO replay_attempts VALUES (?, ?, ?)", ("key", outcome, int(retry.timestamp())))
 
     def wave(_day, **_kwargs):
         _write_state(tmp_path, status="recovery_pending", error="insufficient_verified_candidates")

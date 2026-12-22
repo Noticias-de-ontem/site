@@ -465,7 +465,7 @@ def _has_provider_quota_block(root: Path, day: date, now: Callable[[], datetime]
 def _archive_retry_at(root: Path, now: Callable[[], datetime]) -> Optional[datetime]:
     """Find a pending transient archive replay before declaring no progress."""
     transient = (
-        "http_408", "http_429", "http_500", "http_502", "http_503", "http_504",
+        "http_404", "http_408", "http_429", "http_500", "http_502", "http_503", "http_504",
         "ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "SSLError",
         "ProxyError", "ChunkedEncodingError", "publisher_unavailable",
     )

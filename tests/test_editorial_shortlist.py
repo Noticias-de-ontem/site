@@ -78,6 +78,75 @@ def test_per_batch_keeps_a_novel_bucket_for_exploration():
     assert any(row["category"] == "public-impact" for row in shortlist)
 
 
+def test_global_ranking_allows_rows_outside_per_batch_slice_to_compete():
+    candidates = make_candidates(4)
+    scores = {0: 5, 1: 4, 2: 3, 3: 1}
+
+    def evaluate(rows):
+        return [dict(row, _triage_score=scores[int(row["year"]) - 2000],
+                     _triage_reason="reason") for row in rows]
+
+    shortlist, reserve = rank_verified_candidates(
+        candidates, evaluate, batch_size=2, per_batch=1, limit=2,
+        global_order=True,
+    )
+
+    assert [row["article_url"] for row in shortlist] == [
+        "https://example.test/0", "https://example.test/1",
+    ]
+    assert {row["article_url"] for row in reserve} == {
+        "https://example.test/2", "https://example.test/3",
+    }
+
+
+def test_global_ranking_uses_local_editorial_score_for_triage_ties():
+    candidates = make_candidates(3)
+    candidates[0]["local_editorial_score"] = 1
+    candidates[1]["_local_editorial_rank"] = {"score": 9}
+    candidates[2]["local_editorial_score"] = 4
+
+    def evaluate(rows):
+        return [dict(row, _triage_score=4, _triage_reason="reason") for row in rows]
+
+    shortlist, _ = rank_verified_candidates(
+        candidates, evaluate, batch_size=3, per_batch=1, limit=3,
+        global_order=True,
+    )
+
+    assert [row["article_url"] for row in shortlist] == [
+        "https://example.test/1", "https://example.test/2", "https://example.test/0",
+    ]
+
+
+def test_global_ranking_keeps_all_scored_and_unresolved_records_in_reserve():
+    candidates = make_candidates(5)
+
+    def evaluate(rows):
+        decisions = {
+            "https://example.test/0": 5,
+            "https://example.test/1": 4,
+            "https://example.test/3": 3,
+        }
+        return [dict(row, _triage_score=decisions[row["article_url"]],
+                     _triage_reason="reason")
+                for row in rows if row["article_url"] in decisions]
+
+    shortlist, reserve = rank_verified_candidates(
+        candidates, evaluate, batch_size=2, per_batch=1, limit=1,
+        global_order=True,
+    )
+
+    assert [row["article_url"] for row in shortlist] == ["https://example.test/0"]
+    assert {row["article_url"] for row in reserve} == {
+        "https://example.test/1", "https://example.test/2",
+        "https://example.test/3", "https://example.test/4",
+    }
+    assert next(row for row in reserve if row["article_url"].endswith("/1"))["_triage_score"] == 4
+    assert next(row for row in reserve if row["article_url"].endswith("/3"))["_triage_score"] == 3
+    assert all("_triage_score" not in row for row in reserve
+               if row["article_url"] in {"https://example.test/2", "https://example.test/4"})
+
+
 def test_limits_are_explicit_and_zero_limit_preserves_everything():
     candidates = make_candidates(3)
 

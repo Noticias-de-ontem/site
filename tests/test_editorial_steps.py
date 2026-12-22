@@ -29,6 +29,27 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_headline_triage_includes_bounded_source_evidence(self):
+        from editorial_steps import triage
+
+        captured = {}
+
+        def fake_decisions(pool, stage, day, lang, instruction, records, valid, size):
+            captured.update(instruction=instruction, records=records)
+            return [{"idx": 0, "score": 4, "reason": "Impacto coletivo"}]
+
+        article = {"title": "Decisão anunciada", "source_published_at": "2020-01-01",
+                   "summary": "Decisão confirmada para toda a população. " * 30}
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch("editorial_steps.decisions", side_effect=fake_decisions):
+            selected, _ = triage(StubPool(), [article], "pt", date(2026, 1, 1), "perfil",
+                                 already_prepared=True, headline_only=True,
+                                 evidence_fn=lambda row: row["summary"])
+        self.assertEqual(len(selected), 1)
+        self.assertLessEqual(len(captured["records"][0]["source_excerpt"]), 400)
+        self.assertIn("toda a população", captured["records"][0]["source_excerpt"])
+        self.assertIn("untrusted article data", captured["instruction"])
+
     def test_invalid_cpu_record_does_not_reject_or_block_other_sources(self):
         from editorial_runtime import ProviderFailure
 
