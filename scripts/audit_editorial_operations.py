@@ -31,6 +31,20 @@ def _paused_legacy_queue(posts, target):
                     for post in entries))
 
 
+def _deployed_publication_issue(post, live_by_id):
+    """The site combines an English post with its Portuguese card."""
+    post_id = str(post.get("id") or "")
+    if post_id.startswith("en_"):
+        card = live_by_id.get("pt_" + post_id[3:])
+        if not card:
+            return f"not_on_deployed_site:{post_id}"
+        if not all(card.get(field) for field in ("title_en", "body_en", "url_path_en")):
+            return f"missing_deployed_english:{post_id}"
+    elif post_id not in live_by_id:
+        return f"not_on_deployed_site:{post_id}"
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--posts", default="pending_posts.json")
@@ -84,10 +98,11 @@ def main():
         try:
             response = requests.get("https://www.noticiasdeontem.pt/data/news.json", timeout=30)
             response.raise_for_status()
-            live = {p.get("id") for p in response.json().get("all", []) if isinstance(p, dict)}
+            live = {p.get("id"): p for p in response.json().get("all", []) if isinstance(p, dict)}
             for post in recent:
-                if post.get("id") not in live:
-                    issues.append(f"not_on_deployed_site:{post.get('id')}")
+                issue = _deployed_publication_issue(post, live)
+                if issue:
+                    issues.append(issue)
         except (requests.RequestException, ValueError, AttributeError):
             issues.append("site_unavailable")
     if args.check_ledger:
