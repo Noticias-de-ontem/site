@@ -115,8 +115,8 @@ def main(argv: list[str] | None = None) -> int:
                         default=Path(os.environ.get("RUNNER_TEMP", ".")) / "editorial-cpu-smoke.json")
     parser.add_argument("--dry-run", action="store_true", help="Validate prompt construction without starting llama.cpp")
     args = parser.parse_args(argv)
-    if not 1 <= args.records <= 8:
-        parser.error("--records must be between 1 and 8")
+    if not 1 <= args.records <= 24:
+        parser.error("--records must be between 1 and 24")
     try:
         if date.fromisoformat(args.target_date).isoformat() != args.target_date:
             raise ValueError

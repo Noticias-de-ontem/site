@@ -9,7 +9,7 @@ on:
         default: "2027-01-15"
         type: string
       records:
-        description: "Número de registos de triagem, entre 1 e 8"
+        description: "Número de registos de triagem, entre 1 e 24"
         required: false
         default: 8
         type: number
