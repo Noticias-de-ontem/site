@@ -553,16 +553,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             step = min(12 if attempt == 1 else 6, max(1, size // 2))
         else:
             step = 1 if independent or attempt == 2 else max(1, size // 4)
-        batch_queue = []
-        if cpu_recovery_used and cpu_split:
-            # CPU failures are queued as smaller groups immediately below. A
-            # queue keeps a failed sibling from changing the size of all other
-            # siblings and lets 8 -> 4 -> 2 -> 1 happen in one bounded pass.
-            batch_queue.extend(missing[start:start + step]
-                               for start in range(0, len(missing), step))
-        else:
-            batch_queue.extend(missing[start:start + step]
-                               for start in range(0, len(missing), step))
+        # Failed CPU groups can be split immediately without repeating siblings.
+        batch_queue = [missing[start:start + step] for start in range(0, len(missing), step)]
 
         while batch_queue:
             ids = batch_queue.pop(0)
@@ -672,9 +664,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     target = "registos individuais" if cpu_single else f"grupos de {next_size}"
                     print(f"[{stage}] CPU {label} no lote de {len(ids)}; "
                           f"a preservar decisões guardadas e a recuperar em {target}.")
-                    # Keep evaluating sibling groups in this attempt.  Only
-                    # the failed ids remain unresolved and are retried with
-                    # the smaller step on the next attempt.
+                    # Process the failed group before continuing to its siblings.
                     continue
                 if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {
                         "temporary", "invalid_json", "record_timeout"}:

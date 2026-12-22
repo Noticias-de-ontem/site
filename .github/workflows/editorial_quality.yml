@@ -20,7 +20,8 @@ jobs:
       - name: Audit queue and publication
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/audit_editorial_operations.py --check-site --check-ledger --strict > quality.json
+          EDITORIAL_GENERATION_PAUSED: ${{ vars.EDITORIAL_GENERATION_PAUSED || vars.EDITORIAL_GENERATION_SUSPENDED || 'false' }}
+        run: python scripts/audit_editorial_operations.py --check-site --check-ledger --strict --respect-generation-pause > quality.json
       - name: Preserve audit report
         if: always()
         uses: actions/upload-artifact@v7

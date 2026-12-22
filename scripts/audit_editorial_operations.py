@@ -4,15 +4,31 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from audit_editorial_day import audit_day
+try:
+    from audit_editorial_day import audit_day
+except ModuleNotFoundError:
+    from scripts.audit_editorial_day import audit_day
+from editorial_calendar import EDITORIAL_PIPELINE_VERSION, is_calendar_edition
 from publication_ledger import BRANCH, PublicationLedger
+from scripts.select_editorial_day import generation_paused
+
+
+def _paused_legacy_queue(posts, target):
+    """Identify a complete pair of unapproved legacy drafts awaiting regeneration."""
+    entries = [post for post in posts if isinstance(post, dict)
+               and post.get("lang", "pt") == "pt" and post.get("date") == target.isoformat()
+               and is_calendar_edition(post)]
+    return (len(entries) == 2 and {post.get("slot") for post in entries} == {1, 2}
+            and all(post.get("status") == "pending"
+                    and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
+                    for post in entries))
 
 
 def main():
@@ -21,23 +37,34 @@ def main():
     parser.add_argument("--check-site", action="store_true")
     parser.add_argument("--check-ledger", action="store_true")
     parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--respect-generation-pause", action="store_true")
     args = parser.parse_args()
     today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     posts = json.loads(Path(args.posts).read_text(encoding="utf-8"))
-    issues, days = [], []
+    issues, days, deferred = [], [], []
+    paused = args.respect_generation_pause and generation_paused(datetime.now(ZoneInfo("UTC")))
     for offset in range(3):
         target = today + timedelta(days=offset)
         result = audit_day(posts, target)
         days.append(result)
         if not result["complete"]:
-            issues.append(f"incomplete_edition:{target}")
+            issue = f"incomplete_edition:{target}"
+            if paused and _paused_legacy_queue(posts, target):
+                deferred.append(issue)
+            else:
+                issues.append(issue)
     state_path = Path(args.posts).with_name("pregeneration_state.json")
     if state_path.is_file():
         state = json.loads(state_path.read_text(encoding="utf-8"))
         retries = (state.get("pt") or {}).get("incomplete_review_dates") or {}
         for day, entry in retries.items():
             if isinstance(entry, dict) and entry.get("status") == "manual_attention" and day >= str(today):
-                issues.append(f"review_repeatedly_incomplete:{day}")
+                issue = f"review_repeatedly_incomplete:{day}"
+                try:
+                    legacy_paused = paused and _paused_legacy_queue(posts, date.fromisoformat(day))
+                except ValueError:
+                    legacy_paused = False
+                (deferred if legacy_paused else issues).append(issue)
     recent = [p for p in posts if isinstance(p, dict) and p.get("status") == "published"
               and str(today - timedelta(days=2)) <= str(p.get("date", "")) <= str(today)]
     for post in recent:
@@ -79,7 +106,8 @@ def main():
                         issues.append(f"unreconciled_publication:{record.get('key')}")
         except (requests.RequestException, RuntimeError, ValueError, KeyError):
             issues.append("ledger_unavailable")
-    print(json.dumps({"date": str(today), "days": days, "issues": sorted(set(issues))}, ensure_ascii=False, indent=2))
+    print(json.dumps({"date": str(today), "days": days, "issues": sorted(set(issues)),
+                      "deferred_issues": sorted(set(deferred))}, ensure_ascii=False, indent=2))
     if args.strict and issues:
         raise SystemExit(1)
 
