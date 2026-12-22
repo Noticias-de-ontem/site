@@ -168,7 +168,7 @@ def compact_triage_prompt(prompt):
     headline because it can disambiguate an otherwise underspecified title.
     """
     try:
-        source_instructions, records_text = prompt.rsplit("\n", 1)
+        instructions, records_text = prompt.rsplit("\n", 1)
         records = json.loads(records_text)
     except (TypeError, ValueError):
         return prompt
@@ -325,7 +325,7 @@ def compact_analysis_prompt(prompt):
     hints and redundant output instructions.
     """
     try:
-        instructions, records_text = prompt.rsplit("\n", 1)
+        source_instructions, records_text = prompt.rsplit("\n", 1)
         records = json.loads(records_text)
     except (TypeError, ValueError, IndexError):
         return prompt

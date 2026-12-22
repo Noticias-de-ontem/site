@@ -27,7 +27,7 @@
   "max_gemini_hydrogen_requests_per_day": 48,
   "max_gemma_requests_per_day": 200,
   "max_gemma_model_requests_per_day": 100,
-  "max_cpu_requests_per_day": 400,
+  "max_cpu_requests_per_day": 1000,
   "max_cpu_requests_per_run": 64,
   "max_cpu_bulk_requests_per_run": 40,
   "max_cpu_triage_requests_per_run": 24,
