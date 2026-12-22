@@ -193,6 +193,21 @@ def test_cpu_triage_prompt_keeps_target_date_and_editorial_intent_without_exampl
     assert "source-supported events" in sent
 
 
+def test_cpu_compact_prompts_preserve_only_the_configured_profile(tmp_path):
+    import json
+
+    profile = "Privilegia consequências públicas concretas e documentadas."
+    (tmp_path / "perfil_editorial_pt.txt").write_text(profile, encoding="utf-8")
+    with patch.object(cpu, "__file__", str(tmp_path / "editorial_cpu.py")):
+        instructions = "Target edition date: 2027-03-12.\n" + profile + "\nOther instructions."
+        prompt = instructions + "\n" + json.dumps([{"idx": 0, "headline": "Título"}])
+        triage = cpu.compact_triage_prompt(prompt)
+        analysis = cpu.compact_analysis_prompt(prompt)
+        assert profile in triage and profile in analysis
+        assert "Other instructions." not in triage and "Other instructions." not in analysis
+        assert profile not in cpu._compact_triage_instructions("Unrelated instructions")
+
+
 @pytest.mark.parametrize("scores", [[5], [5, 0, 4], [5, True, 4]])
 def test_cpu_triage_rejects_incomplete_or_invalid_scores(scores):
     import json
