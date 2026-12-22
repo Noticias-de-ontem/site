@@ -421,6 +421,129 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(pool.calls, 1)
 
+    def test_triage_cache_reuses_stable_source_identity_across_metadata_and_order_changes(self):
+        class Pool:
+            models = ["test"]
+
+            def __init__(self):
+                self.calls = []
+
+            def chat_json(self, prompt, timeout):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.calls.append(rows)
+                return json.dumps({"items": [
+                    {"idx": row["idx"], "score": 4, "reason": row["headline"]}
+                    for row in rows
+                ]})
+
+        pool = Pool()
+        first = [
+            {"headline": "A", "published": "2020-01-01", "source_excerpt": "old A",
+             "lead": "old lead A", "_cache_identity": {"source_url": "https://example.test/a",
+                                                            "title": "A", "published": "2020-01-01"}},
+            {"headline": "B", "published": "2020-01-02", "source_excerpt": "old B",
+             "lead": "old lead B", "_cache_identity": {"source_url": "https://example.test/b",
+                                                            "title": "B", "published": "2020-01-02"}},
+        ]
+        second = [
+            dict(first[1], source_excerpt="refreshed B", lead="new lead B", source="new source"),
+            dict(first[0], source_excerpt="refreshed A", lead="new lead A", source="new source"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            first_rows = decisions(pool, "triage", date(2026, 12, 16), "pt", "rank",
+                                   first, lambda row: row.get("score") == 4, 10)
+            second_rows = decisions(pool, "triage", date(2026, 12, 16), "pt", "rank",
+                                    second, lambda row: row.get("score") == 4, 10)
+
+        self.assertEqual(len(pool.calls), 1)
+        self.assertEqual([row["reason"] for row in first_rows], ["A", "B"])
+        self.assertEqual([row["reason"] for row in second_rows], ["B", "A"])
+        self.assertTrue(all(not key.startswith("_cache_") for key in pool.calls[0][0]))
+
+    def test_triage_cache_rejects_changed_identity_prompt_and_cpu_prompt_version(self):
+        class Pool:
+            models = ["test"]
+
+            def __init__(self):
+                self.calls = 0
+
+            def chat_json(self, prompt, timeout):
+                self.calls += 1
+                rows = json.loads(prompt.splitlines()[-1])
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4, "reason": "ok"}
+                                             for row in rows]})
+
+        pool = Pool()
+        record = {"headline": "A", "published": "2020-01-01", "source_excerpt": "evidence",
+                  "_cache_identity": {"source_url": "https://example.test/a", "title": "A",
+                                       "published": "2020-01-01"}}
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, {"EDITORIAL_RUNTIME_ENABLED": "0", "EDITORIAL_PRODUCTION": "0"}), \
+             patch("editorial_cpu.CPU_EDITORIAL_PROMPT_VERSION", "v1", create=True):
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "rank", [record],
+                      lambda row: row.get("score") == 4, 10)
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "rank",
+                      [dict(record, headline="A revised")], lambda row: row.get("score") == 4, 10)
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "rank",
+                      [dict(record, published="2020-01-02")], lambda row: row.get("score") == 4, 10)
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "rank",
+                      [dict(record, _cache_identity={"source_url": "https://example.test/other",
+                                                     "title": "A", "published": "2020-01-01"})],
+                      lambda row: row.get("score") == 4, 10)
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "changed rules", [record],
+                      lambda row: row.get("score") == 4, 10)
+            with patch("editorial_cpu.CPU_EDITORIAL_PROMPT_VERSION", "v2", create=True):
+                decisions(pool, "triage", date(2026, 12, 16), "pt", "rank", [record],
+                          lambda row: row.get("score") == 4, 10)
+
+        self.assertEqual(pool.calls, 6)
+
+    def test_production_rejects_a_non_production_triage_cache(self):
+        class Pool:
+            models = ["test"]
+
+            def __init__(self):
+                self.calls = 0
+
+            def chat_json(self, prompt, timeout):
+                self.calls += 1
+                rows = json.loads(prompt.splitlines()[-1])
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4, "reason": "remote"}
+                                             for row in rows]})
+
+        class Runtime:
+            def __init__(self):
+                self.calls = 0
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                self.calls += 1
+                rows = json.loads(prompt.splitlines()[-1])
+                self.state["events"].append({"stage": stage, "model": "gemini:gemma-4-26b-a4b-it"})
+                return json.dumps({"items": [{"idx": row["idx"], "score": 5, "reason": "production"}
+                                             for row in rows]})
+
+        pool, runner = Pool(), Runtime()
+        record = {"headline": "A", "published": "2020-01-01", "source_excerpt": "evidence",
+                  "_cache_identity": {"source_url": "https://example.test/a", "title": "A",
+                                       "published": "2020-01-01"}}
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, {"EDITORIAL_RUNTIME_ENABLED": "0", "EDITORIAL_PRODUCTION": "0"}), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "rank", [record],
+                      lambda row: row.get("score") in {4, 5}, 10)
+            with patch.dict(os.environ, {"EDITORIAL_PRODUCTION": "1"}):
+                rows = decisions(pool, "triage", date(2026, 12, 16), "pt", "rank", [record],
+                                 lambda row: row.get("score") in {4, 5}, 10)
+
+        self.assertEqual(pool.calls, 1)
+        self.assertEqual(runner.calls, 1)
+        self.assertEqual(rows[0]["score"], 5)
+        self.assertEqual(rows[0]["_model"], "gemini:gemma-4-26b-a4b-it")
+
     def test_analysis_cache_survives_batch_year_changes_and_migrates_old_rows(self):
         class Pool:
             models = ["test"]
