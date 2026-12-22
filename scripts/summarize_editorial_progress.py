@@ -76,7 +76,7 @@ def classify_status(state: Mapping[str, Any] | None, *, workflow_status: str = "
         return "pending"
     error = _normal_status(state.get("error"))
     recoverable = {
-        "temporary", "record_timeout", "rate_limit", "daily_quota",
+        "temporary", "record_timeout", "record_invalid", "rate_limit", "daily_quota",
         "budget_exhausted", "invalid_json", "model_unavailable", "deadline",
         "insufficient_verified_candidates", "interrupted", "no_progress",
     }

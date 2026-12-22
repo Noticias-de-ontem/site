@@ -73,6 +73,12 @@ def test_exhausted_provider_does_not_repeat_the_archive_scan(tmp_path, monkeypat
     assert state["error"] == "temporary"
 
 
+def test_invalid_cpu_record_is_recoverable_and_reuses_discovery():
+    day = date(2026, 12, 15)
+    state = {"status": "recovery_pending", "date": str(day), "error": "record_invalid"}
+    assert generate_editorial_day.can_reuse_discovery(state, day)
+
+
 def test_incomplete_discovery_with_successful_api_calls_runs_only_once(tmp_path, monkeypatch):
     setup_runner(tmp_path, monkeypatch)
     monkeypatch.setattr(editorial_runtime, "get_runtime",

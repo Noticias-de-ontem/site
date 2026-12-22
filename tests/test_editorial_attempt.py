@@ -23,6 +23,14 @@ def _fixed_now():
     return datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
 
 
+def test_invalid_cpu_record_is_a_recoverable_failure():
+    from scripts.generate_editorial_day import RECOVERABLE_ERRORS
+    from scripts.summarize_editorial_progress import classify_status
+
+    assert "record_invalid" in RECOVERABLE_ERRORS & run_editorial_attempt.RECOVERABLE_ERRORS
+    assert classify_status({"status": "recovery_pending", "error": "record_invalid"}) == "pending"
+
+
 def test_collects_multiple_waves_until_ready(tmp_path):
     calls = []
     progress = [0]
