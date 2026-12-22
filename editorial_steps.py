@@ -409,11 +409,15 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         except (ImportError, AttributeError):
             CPU_EDITORIAL_PROMPT_VERSION = "unversioned"
         cpu_prompt_version = str(CPU_EDITORIAL_PROMPT_VERSION)
+    elif stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
+        # Audit changes must not invalidate the much larger triage and analysis caches.
+        from editorial_cpu import CPU_AUDIT_PROMPT_VERSION
+        cpu_prompt_version = str(CPU_AUDIT_PROMPT_VERSION)
     def cache_identity(text):
         parts = [4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, text, provider,
                  _cache_pool_models(pool), os.getenv("NVIDIA_MODEL"),
                  os.getenv("EDITORIAL_GEMINI_MODELS"), secondary]
-        if stage in {"triage", "analysis"}:
+        if cpu_prompt_version:
             parts.append(cpu_prompt_version)
         return _digest(parts)
     identity = cache_identity(_analysis_cache_instruction(instruction) if stage == "analysis" else instruction)

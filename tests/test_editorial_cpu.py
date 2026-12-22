@@ -118,14 +118,14 @@ def test_cpu_prompt_batch_limits():
     assert cpu.max_items("historical_dedup") == 1
     assert cpu.max_items("triage") == 8
     assert cpu.max_items("analysis") == 1
-    assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 2
+    assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 1
     assert cpu.max_items("audit_single") == 1
     assert cpu.max_items("suggestions_context") == 3
     assert cpu.max_items("anniversary_audit") == 2
     assert cpu.output_tokens("triage") == 128
     assert cpu.output_tokens("historical_dedup") == 2048
     assert cpu.output_tokens("analysis") == 768
-    assert cpu.output_tokens("audit") == 768
+    assert cpu.output_tokens("audit") == 256
     assert cpu.output_tokens("draft_article") == 3072
 
 
