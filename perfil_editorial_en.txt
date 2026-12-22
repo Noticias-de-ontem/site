@@ -22,7 +22,7 @@ When a participant no longer holds the office associated with the event, verify 
 
 Do not present a stage of a process that has already ended as imminent. An isolated vote, announcement, or decision in a completed process is not enough when it brings no new information, continuing consequences, substantive controversy, or later development. Always distinguish what was open at the time of the story from what remains open in the publication context.
 
-Do not choose as the main story a measure described only as delayed, awaiting implementation, awaited, or dependent on future steps. For historical news, require that the action was completed or that the source proves a lasting consequence. Do not turn the original expectation into a claim that an outcome occurred.
+Do not choose as the main story a measure described only as delayed, awaiting implementation, awaited, or dependent on uncertain future steps. An official decision with a defined action, scope, and timing can have independent historical interest through its collective consequences. When the source documents an announcement, present it as an announcement and avoid claiming implementation has already occurred.
 
 Assess each occurrence by what the source documents: concrete action, scale, public consequence, duration, and evidence. No format or category gains priority or is excluded merely for being frequent, local, temporary, institutional, or private; require a verifiable effect or an independent significance. An international story requires a much greater impact than a Portuguese story.
 
