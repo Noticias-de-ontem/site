@@ -208,6 +208,21 @@ def test_cpu_compact_prompts_preserve_only_the_configured_profile(tmp_path):
         assert profile not in cpu._compact_triage_instructions("Unrelated instructions")
 
 
+def test_cpu_profile_keeps_opening_instructions_without_copying_repeated_detail(tmp_path):
+    profile = ("Primeira instrução. Contexto completo.\n\n"
+               "Segunda instrução. Contexto também completo.\n\n"
+               "Terceira instrução adicional. Detalhe adicional extenso.\n\n"
+               "Quarta instrução editável. Detalhe repetido.")
+    (tmp_path / "perfil_editorial_pt.txt").write_text(profile, encoding="utf-8")
+    with patch.object(cpu, "__file__", str(tmp_path / "editorial_cpu.py")):
+        compact = cpu._trusted_editorial_profile(profile)
+    assert "Contexto completo." in compact
+    assert "Contexto também completo." in compact
+    assert "Quarta instrução editável." in compact
+    assert "Terceira instrução adicional." not in compact
+    assert "Detalhe adicional extenso." not in compact
+
+
 @pytest.mark.parametrize("scores", [[5], [5, 0, 4], [5, True, 4]])
 def test_cpu_triage_rejects_incomplete_or_invalid_scores(scores):
     import json

@@ -3,6 +3,7 @@
 import atexit
 import hashlib
 import json
+import math
 import os
 import re
 import socket
@@ -19,7 +20,7 @@ MODEL_SHA256 = "0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef
 ARCHIVE_URL = "https://github.com/ggml-org/llama.cpp/releases/download/b13411/llama-b13411-bin-ubuntu-x64.tar.gz"
 ARCHIVE_SHA256 = "8e847516eed1f63fdb10921594470212d9c62cedcbeda764b3d0e4914c559dd9"
 MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
-CPU_EDITORIAL_PROMPT_VERSION = 2
+CPU_EDITORIAL_PROMPT_VERSION = 3
 _process = None
 _endpoint = None
 _started = None
@@ -113,11 +114,11 @@ def _triage_target_date(instructions):
 
 
 def _trusted_editorial_profile(instructions):
-    """Keep the configured profile when the caller supplied it in full.
+    """Extract a short, editable profile for the CPU fallback.
 
-    Compact CPU prompts discard arbitrary surrounding instructions and source
-    text. The checked-in profile is the editorial configuration shared with
-    remote models, including any subsequent user edits.
+    The opening priorities and the passages on relevance, unconfirmed actions
+    and announced decisions are most useful in the first CPU pass. Remote
+    providers still receive the complete profile, which remains in the cache key.
     """
     for language in ("pt", "en"):
         try:
@@ -126,7 +127,19 @@ def _trusted_editorial_profile(instructions):
         except OSError:
             continue
         if profile and profile in str(instructions or ""):
-            return "\nEDITORIAL PROFILE:\n" + profile + "\n"
+            paragraphs = re.split(r"\n\s*\n", profile)
+            compact = []
+            # Keep the canonical profile's core priorities without making the
+            # CPU repeatedly prefill its many overlapping explanations.
+            for index in (0, 1, 3, 6, 13):
+                if index >= len(paragraphs):
+                    continue
+                paragraph = paragraphs[index].strip()
+                if index in (3, 6):
+                    paragraph = re.split(r"(?<=[.!?])\s+", paragraph, maxsplit=1)[0]
+                if paragraph and len("\n".join([*compact, paragraph])) <= 1600:
+                    compact.append(paragraph)
+            return "\nEDITORIAL PROFILE:\n" + "\n".join(compact) + "\n"
     return ""
 
 
@@ -203,8 +216,7 @@ def compact_triage_prompt(prompt):
         # with the existing triage prompt, while accepting only finite numbers.
         for key in ("local_editorial_score", "semantic_match"):
             value = record.get(key)
-            if (type(value) in (int, float) and value == value
-                    and value not in (float("inf"), float("-inf"))):
+            if type(value) is int or (type(value) is float and math.isfinite(value)):
                 row[key] = value
         compact.append(row)
     return _compact_triage_instructions(instructions) + "\n" + json.dumps(
