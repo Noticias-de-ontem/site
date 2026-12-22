@@ -68,6 +68,15 @@ _UNSUPPORTED_SCHEDULE = re.compile(
 _CONFIRMED_ACTION = re.compile(
     r"\b(?:anunci\w*|confirm\w*|decis\w*|decret\w*|determin\w*|"
     r"orden\w*|aprov\w*|estabelec\w*|ordem|decisao)\b")
+_SCHEDULE_ACTION_FAMILIES = (
+    r"\b(?:fech|encerr)\w*\b", r"\b(?:suspend|suspens)\w*\b",
+    r"\bdecret\w*\b", r"\bproib\w*\b", r"\bimplement\w*\b",
+    r"\b(?:orden|ordem)\w*\b", r"\bdetermin\w*\b", r"\baprov\w*\b",
+    r"\b(?:decid|decis)\w*\b", r"\bvot\w*\b", r"\binaugur\w*\b",
+    r"\bconclu\w*\b", r"\breabert\w*\b", r"\bevacu\w*\b",
+    r"\binterdit\w*\b", r"\btransfer\w*\b", r"\bregulament\w*\b",
+    r"\baplic\w*\b",
+)
 
 
 def _fold_copy_text(value):
@@ -166,10 +175,16 @@ def confirmed_scheduled_action(source_headline, source_context="", title=""):
             or re.search(r"\b(?:nao|sem)\s+(?:foi\s+)?confirmad", source)
             or re.search(r"\b(?:sem|nao)\s+(?:ha\s+|existe\s+|foi\s+tomad[ao]\s+)?decisao\b", source)):
         return False
+    # A confirmation of an unrelated action cannot support the proposed title.
+    if not any(re.search(action, source) and re.search(action, display)
+               for action in _SCHEDULE_ACTION_FAMILIES):
+        return False
     if _UNSUPPORTED_SCHEDULE.search(source) and not _CONFIRMED_ACTION.search(source):
         return False
     if _CONFIRMED_ACTION.search(source):
         return True
+    if not _SCHEDULED_MARKER.search(source):
+        return False
     # Definitive future auxiliaries state a scheduled action; tentative forms
     # still require an explicit confirmation in the source.
     if re.search(r"\b(?:devera|deverao|podera|poderao|previsto|prevista|previstos|previstas)\b", display):

@@ -80,3 +80,9 @@ class SharedSourcePassagesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+def test_scheduled_action_requires_matching_source_action():
+    from editorial_copy_rules import confirmed_scheduled_action
+
+    assert confirmed_scheduled_action("Autoridade anuncia encerramento", "", "Serviços vão fechar")
+    assert not confirmed_scheduled_action("Autoridade anuncia novas medidas", "", "Serviços vão fechar")
+    assert not confirmed_scheduled_action("Autoridade estuda o encerramento", "", "Serviços vão fechar")
