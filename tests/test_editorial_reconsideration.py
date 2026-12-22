@@ -12,6 +12,40 @@ from scripts.next_review_date import next_review_date
 
 
 class ReconsiderationTests(unittest.TestCase):
+    def test_source_evidence_prefers_matching_article_over_generic_context(self):
+        item = {"title": "Assembleia aprova alteração das pensões",
+                "global_context": "Informação geral sobre o país e os seus serviços.",
+                "summary": "A Assembleia aprovou a alteração das pensões para os trabalhadores."}
+        self.assertEqual(p._source_evidence_text(item), item["summary"])
+
+    def test_source_evidence_does_not_use_unmatched_page_navigation(self):
+        self.assertEqual(p._source_evidence_text({"title": "Alteração das pensões",
+                                                 "global_context": "Menu principal e informação geral."}), "")
+
+    def test_provider_outage_stops_scanning_after_the_current_analysis(self):
+        day = date(2026, 12, 17)
+        articles = [dict(title=f"Notícia {i}", url=f"https://example.org/{i}") for i in range(50)]
+        class Runtime:
+            state = {}
+
+        def analyse(*args):
+            Runtime.state["deferred_provider_failure"] = {
+                "stage": "analysis", "kind": "daily_quota", "retry_seconds": 3600}
+            return []
+
+        with tempfile.TemporaryDirectory() as work, chdir(work), \
+             patch.dict("os.environ", EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=Runtime()), \
+             patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+             patch.object(p, "_source_publication_date_matches", return_value="2020-12-17"), \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch, *a, **kw: (
+                 [dict(row, _triage_score=4, _triage_reason="Verificada") for row in batch], [])), \
+             patch.object(p, "_analyse_sources", side_effect=analyse) as analysis:
+            self.assertEqual(p.rank_all_stories_for_day(articles, "pt", current_date=day), [])
+            self.assertEqual(analysis.call_count, 1)
+            metrics = Path("temp_pregen/editorial_batches") / str(day) / "selection_metrics.json"
+            self.assertFalse(json.loads(metrics.read_text(encoding="utf-8"))["complete"])
+
     def test_review_rejects_wrong_edition_without_rejecting_historical_years(self):
         day = date(2026, 12, 19)
         self.assertTrue(p._wrong_edition_reference("Relevante para o leitor português em 2024.", day))

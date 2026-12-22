@@ -9,6 +9,7 @@ import re
 import socket
 import time
 import unicodedata
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -298,7 +299,8 @@ def _source_evidence_text(item):
 
     headline_words = words(headline)
     candidates = []
-    for key in ("enriched_context", "source_excerpt", "global_context", "ai_summary", "summary", "caption", "raw_caption"):
+    for priority, key in enumerate(("enriched_context", "source_excerpt", "summary", "ai_summary",
+                                    "global_context", "caption", "raw_caption")):
         value = normalize_text(item.get(key, ""))
         if not value:
             continue
@@ -306,11 +308,19 @@ def _source_evidence_text(item):
         if re.search(r"\b(?:login|log in|sign in|inicie sess[aã]o|iniciar sess[aã]o|"
                      r"aceitar cookies|accept cookies|ative o javascript|enable javascript)\b", opening):
             continue
-        candidates.append(value)
-    for value in candidates:
-        if headline_words & words(value[:1200]):
-            return value
-    return candidates[0] if candidates else ""
+        overlap = headline_words & words(value[:1200])
+        # A page can contain unrelated navigation or account text. Prefer
+        # evidence that mentions several distinctive headline words, using
+        # the source field order to break ties.
+        candidates.append((len(overlap), -priority, key, value))
+    if not candidates:
+        return ""
+    best = max(candidates, key=lambda row: row[:2])
+    if best[0]:
+        return best[3]
+    # A short article summary or extracted excerpt can use different words
+    # from its headline. Unmatched page context is too ambiguous to trust.
+    return next((value for _, _, key, value in candidates if key in {"enriched_context", "source_excerpt", "summary"}), "")
 
 
 def build_editorial_context(item):
@@ -1690,8 +1700,10 @@ Apply the editorial criteria consistently without treating prior story titles as
     if unresolved_sources is not None:
         unresolved_sources.extend(batch[i] for i in unresolved_indices if i not in timed_out_indices)
     candidates = []
+    outcomes = Counter()
     for row in rows:
         if not row["eligible"]:
+            outcomes["rejeitada_pela_analise"] += 1
             continue
         article = batch[row["idx"]]
         source, capture, original_url = _article_archive_reference(article)
@@ -1728,9 +1740,19 @@ Apply the editorial criteria consistently without treating prior story titles as
                       semantic_vector_model=article.get("semantic_vector_model", ""),
                       semantic_vector_dim=article.get("semantic_vector_dim", 0),
                       semantic_vector_encoding=article.get("semantic_vector_encoding", ""))
-        if (_eligible_for_independent_review(option) and option["source_news_date"] and is_valid_article_url(source)
-                and not _history_collides(option, history, date)):
+        if not option["source_news_date"]:
+            outcomes["data"] += 1
+        elif not is_valid_article_url(source):
+            outcomes["url"] += 1
+        elif not _eligible_for_independent_review(option):
+            outcomes["interesse_preliminar"] += 1
+        elif _history_collides(option, history, date):
+            outcomes["historico"] += 1
+        else:
             candidates.append(option)
+            outcomes["para_auditoria"] += 1
+    if outcomes:
+        print(f"[Análise] {dict(outcomes)}")
     return sorted(candidates, key=lambda a: (-a["audience_interest_score"], -a["relevance"]["weighted_score"]))
 
 
@@ -1817,6 +1839,7 @@ thresholds. Reject routine updates and unsupported claims."""
                      batch_size("PREGENERATOR_FINAL_AUDIT_BATCH_SIZE", 4, 1, 5), independent=True,
                      allow_unresolved=True, defer_provider_failure=True)
     accepted = []
+    outcomes = Counter()
     for row in rows:
         option = options[row["idx"]]
         evidence = records[row["idx"]]
@@ -1826,6 +1849,7 @@ thresholds. Reject routine updates and unsupported claims."""
                             [dict(evidence, uncertainty=row["reason"])], valid, 1,
                             independent=True, allow_unresolved=True, defer_provider_failure=True)
             if not row:
+                outcomes["incerta"] += 1
                 continue
             row = row[0]
         if not reconsider:
@@ -1840,9 +1864,9 @@ thresholds. Reject routine updates and unsupported claims."""
         except (TypeError, ValueError, KeyError):
             continue
         independently_scored = dict(option, audience_interest_score=decision_interest)
-        if (row["verdict"] == "accept" and row["source_match"] and row["current_relevance"]
-                and (_is_high_quality_candidate(independently_scored)
-                     or (reconsider and _safe_lower_interest(independently_scored)))):
+        high = _is_high_quality_candidate(independently_scored)
+        lower = reconsider and _safe_lower_interest(independently_scored)
+        if (row["verdict"] == "accept" and row["source_match"] and row["current_relevance"] and (high or lower)):
             option["editorial_tier"] = "lower_relevance" if _safe_lower_interest(independently_scored) else "high"
             option["current_relevance_rationale"] = row["reason"]
             score = row.get("independent_interest")
@@ -1860,8 +1884,21 @@ thresholds. Reject routine updates and unsupported claims."""
                         and row["_model"].split(":", 1)[0] == option["editorial_analysis_model"].split(":", 1)[0]),
                 }
             accepted.append(option)
+            outcomes["aceite"] += 1
         else:
-            print(f"[Revisão] {str(option.get('title') or '')[:60]} — {row['reason']}")
+            failed = []
+            if row["verdict"] != "accept":
+                failed.append("veredicto_" + row["verdict"])
+            if not row["source_match"]:
+                failed.append("fonte")
+            if not row["current_relevance"]:
+                failed.append("relevancia")
+            if not high and not lower:
+                failed.append("pontuacao")
+            outcomes.update(failed)
+            print(f"[Revisão rejeitada: {', '.join(failed)}] {str(option.get('title') or '')[:60]} — {row['reason']}")
+    if outcomes:
+        print(f"[Auditoria] {dict(outcomes)}")
     return accepted
 
 
@@ -2636,6 +2673,17 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
     while True:
         report(False)
+        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
+            from editorial_runtime import get_runtime
+            deferred = get_runtime(current_date).state.get("deferred_provider_failure", {})
+            if (deferred.get("stage") in {"analysis", "audit", "audit_single", "audit_reconsider",
+                                          "audit_reconsider_single"}
+                    and not deferred.get("source_local")):
+                # Valid decisions are already cached. Do not scan the remaining
+                # archive against a provider that has just become unavailable.
+                print(f"[Seleção] {deferred.get('stage')} suspensa por indisponibilidade do fornecedor. "
+                      "A próxima execução retoma as decisões guardadas.")
+                return []
         # Revisit disagreements while there is still capacity for writing and
         # suggestions. Waiting for the entire archive can exhaust the free budget.
         if (reconsideration_queue and reviewed_count >= next_reconsider_at

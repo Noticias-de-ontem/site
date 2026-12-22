@@ -378,7 +378,7 @@ class EditorialRuntime:
         # outage. Preserve the most useful recovery reason across providers.
         priority = {"no_available_provider": 0, "budget_exhausted": 1, "model_unavailable": 2,
                     "daily_quota": 3, "credentials": 4, "invalid_request": 4,
-                    "temporary": 5, "rate_limit": 5, "invalid_json": 5, "record_timeout": 6}
+                    "temporary": 5, "rate_limit": 5, "invalid_json": 5, "record_timeout": 6, "record_invalid": 6}
         max_wait = 150 if cpu_enabled() and stage in {"anniversary_audit", "anniversary_reconsider"} else 60
         attempts = CONFIG["attempts"] if max_attempts is None else max(1, min(CONFIG["attempts"], int(max_attempts)))
         for attempt in range(attempts):
@@ -547,6 +547,7 @@ class EditorialRuntime:
                 except (ValueError, KeyError, TypeError):
                     last = ProviderFailure("invalid_json")
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600, "record_timeout": 0,
+                         "record_invalid": 0,
                          "budget_exhausted": 86400, "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
                 if last.kind == "daily_quota" and provider == "gemini":
                     delay = gemini_daily_reset_seconds(self.clock())
@@ -590,7 +591,7 @@ class EditorialRuntime:
             last = max(failures, key=lambda failure: (priority.get(failure.kind, 0), -failure.retry_at),
                        default=ProviderFailure("no_available_provider"))
             short_rate_limit = last.kind == "rate_limit" and last.retry_at <= 60
-            if (last.kind == "record_timeout" or (not retry_transient and not short_rate_limit)
+            if (last.kind in {"record_timeout", "record_invalid"} or (not retry_transient and not short_rate_limit)
                     or attempt + 1 >= attempts or not retry_times):
                 break
             wait = max(0, min(retry_times) - self.clock())
@@ -604,9 +605,14 @@ class EditorialRuntime:
     @staticmethod
     def _send(provider, model, prompt, pool, *, stage=None, image_data=None):
         if provider == "cpu":
-            from editorial_cpu import CPUUnavailable, ask
+            from editorial_cpu import CPUInvalidResponse, CPUUnavailable, ask
             try:
                 return ask(prompt, stage=stage)
+            except CPUInvalidResponse as exc:
+                kind = ("record_invalid" if stage in {"analysis", "audit", "audit_single", "audit_reconsider",
+                                                     "audit_reconsider_single", "anniversary_audit",
+                                                     "anniversary_reconsider", "suggestions_context"} else "invalid_json")
+                raise ProviderFailure(kind) from exc
             except CPUUnavailable as exc:
                 if str(exc) == "timeout":
                     raise ProviderFailure("record_timeout") from exc

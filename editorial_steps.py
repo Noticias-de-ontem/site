@@ -16,7 +16,9 @@ from editorial_runtime import CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS
 # change. The snapshot is used exclusively to retain existing cache paths.
 _CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
 CPU_RECORD_TIMEOUT_COOLDOWN = 3600
-CPU_RECORD_TIMEOUT_STAGES = {"analysis", "anniversary_audit", "anniversary_reconsider", "suggestions_context"}
+CPU_RECORD_INVALID_COOLDOWN = 600
+CPU_RECORD_TIMEOUT_STAGES = {"analysis", "audit", "audit_single", "audit_reconsider", "audit_reconsider_single",
+                             "anniversary_audit", "anniversary_reconsider", "suggestions_context"}
 
 
 def production_cache_allowed(row):
@@ -303,6 +305,13 @@ def _digest(obj):
                                      separators=(",", ":")).encode()).hexdigest()
 
 
+def _analysis_cache_instruction(instruction):
+    # This list describes the current batch, not the rules for any source.
+    # Each record already carries its own publication year. A different
+    # grouping on a retry must not invalidate previously checked sources.
+    return re.sub(r"\s*Years represented in this analysis batch: [^\n.]*\.", "", instruction)
+
+
 def unique_rows(payload, expected, valid):
     # Some models return the requested rows as a bare JSON array. The same
     # index, uniqueness and editorial validators still apply to every row.
@@ -322,11 +331,14 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                        or os.getenv("EDITORIAL_PRODUCTION") == "1")
     provider = os.getenv("EDITORIAL_AI_PROVIDER", "nvidia").lower()
     secondary = independent and provider == "nvidia" and bool(os.getenv("GEMINI_API_KEY"))
-    identity = _digest([4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, instruction, provider,
+    def cache_identity(text):
+        return _digest([4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, text, provider,
                         _cache_pool_models(pool), os.getenv("NVIDIA_MODEL"),
                         os.getenv("EDITORIAL_GEMINI_MODELS"), secondary])
+    identity = cache_identity(_analysis_cache_instruction(instruction) if stage == "analysis" else instruction)
     root = Path("temp_pregen/editorial_batches") / date.isoformat() / stage / identity[:24]
     root.mkdir(parents=True, exist_ok=True)
+    old_root = root.parent / cache_identity(instruction)[:24]
     results, paths = {}, {}
     for idx, record in enumerate(records):
         # Ranking hints vary with the size and ordering of a discovery wave.
@@ -340,7 +352,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         legacy = root / (_digest(record) + ".json")
         paths[idx] = path
         try:
-            row = json.loads((path if path.exists() else legacy).read_text(encoding="utf-8"))
+            candidates = (path, legacy, old_root / path.name, old_root / legacy.name)
+            cached = next((candidate for candidate in candidates if candidate.exists()), path)
+            row = json.loads(cached.read_text(encoding="utf-8"))
             migrated_cpu = False
             if isinstance(row, dict):
                 from editorial_cpu import MODEL as CPU_MODEL, SERVER_MODEL, enabled as cpu_enabled
@@ -352,17 +366,18 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             if (isinstance(row, dict) and production_cache_allowed(row) and valid(row)
                     and (record_valid is None or record_valid(row, record))):
                 results[idx] = dict(row, idx=idx)
-                if migrated_cpu or (path != legacy and not path.exists()):
+                if migrated_cpu or cached != path:
                     path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
         except (OSError, ValueError, TypeError):
             continue
     missing = [i for i in range(len(records)) if i not in results]
     skipped, cooling = set(), {}
-    def defer_cpu_timeout(seconds):
+    def defer_cpu_record(seconds, kind="record_timeout"):
         if runtime_enabled:
             from editorial_runtime import get_runtime
             get_runtime(date).state["deferred_provider_failure"] = {
-                "kind": "record_timeout", "retry_seconds": max(1, seconds), "stage": stage}
+                "kind": kind, "retry_seconds": max(1, seconds), "stage": stage,
+                "source_local": True}
 
     if stage in CPU_RECORD_TIMEOUT_STAGES and allow_unresolved:
         for i in missing:
@@ -447,24 +462,25 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 cause = provider_failure_in_chain(exc)
                 if ids[0] in cooling and isinstance(cause, ProviderFailure):
                     skipped.update(ids)
-                    defer_cpu_timeout(cooling[ids[0]] - time.time())
+                    defer_cpu_record(cooling[ids[0]] - time.time())
                     if timed_out_indices is not None:
                         timed_out_indices.extend(ids)
                     continue
                 if (stage in CPU_RECORD_TIMEOUT_STAGES and allow_unresolved and len(ids) == 1
-                        and isinstance(cause, ProviderFailure) and cause.kind == "record_timeout"):
+                        and isinstance(cause, ProviderFailure) and cause.kind in {"record_timeout", "record_invalid"}):
                     # The CPU server was stopped. Keep this source eligible for
                     # a later run while evaluating the remaining sources now.
                     skipped.update(ids)
-                    defer_cpu_timeout(CPU_RECORD_TIMEOUT_COOLDOWN)
+                    cooldown = CPU_RECORD_TIMEOUT_COOLDOWN if cause.kind == "record_timeout" else CPU_RECORD_INVALID_COOLDOWN
+                    defer_cpu_record(cooldown, cause.kind)
                     try:
                         paths[ids[0]].with_suffix(".timeout").write_text(
-                            str(time.time() + CPU_RECORD_TIMEOUT_COOLDOWN), encoding="utf-8")
+                            str(time.time() + cooldown), encoding="utf-8")
                     except OSError:
                         pass
                     if timed_out_indices is not None:
                         timed_out_indices.extend(ids)
-                    print(f"[{stage}] Tempo excedido neste registo. A continuar os restantes.")
+                    print(f"[{stage}] Registo {cause.kind}. A continuar os restantes.")
                     continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
                     cpu_split = retry_split = True

@@ -29,6 +29,36 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_invalid_cpu_record_does_not_reject_or_block_other_sources(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                row = json.loads(prompt.splitlines()[-1])[0]
+                if row["name"] == "invalid":
+                    raise ProviderFailure("record_invalid")
+                self.state["events"].append({"model": "cpu:test"})
+                return '{"items":[{"idx":0,"score":4}]}'
+
+        runner, unresolved, skipped = Runtime(), [], []
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "analysis", date(2026, 12, 20), "pt", "test",
+                             [{"name": "invalid"}, {"name": "valid"}], lambda row: row.get("score") == 4,
+                             1, allow_unresolved=True, unresolved_indices=unresolved,
+                             timed_out_indices=skipped, defer_provider_failure=True)
+        self.assertEqual([row["idx"] for row in rows], [1])
+        self.assertEqual(unresolved, [0])
+        self.assertEqual(skipped, [0])
+        self.assertEqual(runner.state["deferred_provider_failure"]["kind"], "record_invalid")
+        self.assertTrue(runner.state["deferred_provider_failure"]["source_local"])
+
     def test_cpu_analysis_timeout_defers_only_that_source(self):
         from editorial_runtime import ProviderFailure
 
@@ -334,6 +364,33 @@ class EditorialStepsTests(unittest.TestCase):
             rows = decisions(*args, [changed], lambda r: r.get("score") == 4, 1)
         self.assertEqual(len(rows), 1)
         self.assertEqual(pool.calls, 1)
+
+    def test_analysis_cache_survives_batch_year_changes_and_migrates_old_rows(self):
+        class Pool:
+            models = ["test"]
+
+            def __init__(self):
+                self.calls = 0
+
+            def chat_json(self, prompt, timeout):
+                self.calls += 1
+                return '{"items":[{"idx":0,"score":4}]}'
+
+        pool = Pool()
+        record = [{"headline": "A", "excerpt": "Source", "publication_year": 2020}]
+        valid = lambda row: row.get("score") == 4
+        def run(instruction):
+            return decisions(pool, "analysis", date(2026, 12, 16), "pt", instruction, record, valid, 1)
+
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            # Simulate the cache written before the batch-year normalization.
+            with patch("editorial_steps._analysis_cache_instruction", side_effect=lambda text: text):
+                run("Rules. Years represented in this analysis batch: 2020, 2021.\nFeedback.")
+            self.assertEqual(len(run("Rules. Years represented in this analysis batch: 2020, 2021.\nFeedback.")), 1)
+            self.assertEqual(len(run("Rules. Years represented in this analysis batch: 2020, 2022.\nFeedback.")), 1)
+            self.assertEqual(pool.calls, 1)
+            run("Different rules. Years represented in this analysis batch: 2020, 2022.\nFeedback.")
+        self.assertEqual(pool.calls, 2)
 
     def test_duplicates_bad_ids_and_omissions_are_never_valid(self):
         rows = [{"idx": 0}, {"idx": 0}, {"idx": 2}, {"idx": True}, {"idx": 5}, {"idx": "1"}]

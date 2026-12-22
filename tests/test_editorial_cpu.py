@@ -60,13 +60,14 @@ def test_cpu_schema_matches_editorial_validators():
     analysis = cpu.response_schema("analysis", 2)["properties"]["items"]
     assert analysis["minItems"] == analysis["maxItems"] == 2
     rejected, accepted = analysis["items"]["anyOf"]
-    assert rejected["properties"]["eligible"]["enum"] == [False]
+    assert rejected["properties"]["e"]["enum"] == [False]
     fields = accepted["properties"]
-    assert fields["idx"]["maximum"] == 1
-    assert fields["eligible"]["type"] == "boolean"
-    assert fields["audience_interest_score"]["maximum"] == 100
-    assert "justification" in fields["relevance"]["properties"]
-    assert fields["fact"]["maxLength"] == 260
+    assert fields["i"]["maximum"] == 1
+    assert fields["e"]["type"] == "boolean"
+    assert fields["a"]["maximum"] == 100
+    assert fields["q"]["minItems"] == fields["q"]["maxItems"] == 3
+    assert fields["v"]["minItems"] == fields["v"]["maxItems"] == 7
+    assert fields["f"]["maxLength"] == 260
     audit = cpu.response_schema("audit_single", 1)["properties"]["items"]["items"]
     assert audit["properties"]["verdict"]["enum"] == ["accept", "reject", "uncertain"]
     assert audit["properties"]["source_match"]["type"] == "boolean"
@@ -98,6 +99,19 @@ def test_cpu_timeout_stops_server_and_is_recoverable():
     stop.assert_called_once()
 
 
+def test_cpu_invalid_record_is_distinguished_from_an_unavailable_server():
+    from editorial_runtime import EditorialRuntime, ProviderFailure
+
+    with patch.object(cpu, "ask", side_effect=cpu.CPUInvalidResponse("incomplete")), \
+            pytest.raises(ProviderFailure) as failure:
+        EditorialRuntime._send("cpu", cpu.MODEL, "prompt", None, stage="analysis")
+    assert failure.value.kind == "record_invalid"
+    with patch.object(cpu, "ask", side_effect=cpu.CPUUnavailable("server")), \
+            pytest.raises(ProviderFailure) as failure:
+        EditorialRuntime._send("cpu", cpu.MODEL, "prompt", None, stage="analysis")
+    assert failure.value.kind == "model_unavailable"
+
+
 def test_cpu_prompt_batch_limits():
     assert cpu.prompt_item_count('instructions\n[{"idx":0},{"idx":1}]') == 2
     assert cpu.prompt_item_count("instructions") == 0
@@ -110,7 +124,7 @@ def test_cpu_prompt_batch_limits():
     assert cpu.max_items("anniversary_audit") == 2
     assert cpu.output_tokens("triage") == 192
     assert cpu.output_tokens("historical_dedup") == 2048
-    assert cpu.output_tokens("analysis") == 1024
+    assert cpu.output_tokens("analysis") == 768
     assert cpu.output_tokens("audit") == 768
     assert cpu.output_tokens("draft_article") == 3072
 
@@ -140,6 +154,71 @@ def test_cpu_triage_rejects_incomplete_or_invalid_scores(scores):
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", return_value=response), pytest.raises(cpu.CPUUnavailable):
         cpu.ask('Instructions\n[{"idx":0},{"idx":1},{"idx":2}]', stage="triage")
+
+
+def test_cpu_analysis_compacts_evidence_and_expands_quality_fields():
+    import json
+    from unittest.mock import Mock
+
+    records = [
+        {"idx": 0, "publication_year": 1989, "years_before_edition": 38,
+         "headline": "Mudança institucional", "excerpt": "A fonte documenta a mudança.",
+         "source": "Arquivo", "topics": ["instituições"], "names": ["Pessoa"],
+         "institutions": ["Instituição"], "from_triage": "ranking hint",
+         "initial_score": 5, "local_score": 99, "selection_lane": "strong",
+         "selection_signals": {"unsupported": True}},
+        {"idx": 1, "publication_year": 2001, "years_before_edition": 26,
+         "headline": "Episódio rotineiro", "excerpt": "A fonte descreve um ato menor."},
+    ]
+    response = Mock()
+    response.json.return_value = {"choices": [{"message": {"content": json.dumps({"items": [
+        {"i": 0, "e": True, "c": "POLÍTICA", "s": "portugal", "a": 78,
+         "r": "A mudança teve impacto público documentado.",
+         "f": "A fonte documenta a mudança.", "k": "", "p": "outcome",
+         "q": [80, 55, 20], "v": [75, 70, 65, 60, 55, 50, 45],
+         "j": "Mudou uma prática institucional com efeitos documentados."},
+        {"i": 1, "e": False, "r": "A fonte documenta apenas um ato menor."},
+    ]}, ensure_ascii=False)}}]}
+    prompt = ("Long editorial profile and ranking hint\n" * 100
+              + json.dumps(records, ensure_ascii=False))
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", return_value=response) as post:
+        rows = json.loads(cpu.ask(prompt, stage="analysis"))["items"]
+
+    accepted, rejected = rows
+    assert accepted["idx"] == 0 and accepted["eligible"] is True
+    assert accepted["fact"] == "A fonte documenta a mudança."
+    assert accepted["story_phase"] == "outcome"
+    assert accepted["collective_impact_score"] == 80
+    assert accepted["factual_surprise_score"] == 55
+    assert accepted["nostalgia_score"] == 20
+    assert accepted["relevance"]["impacto_historico"] == 75
+    assert rejected == {"idx": 1, "eligible": False,
+                        "reason": "A fonte documenta apenas um ato menor."}
+    sent = post.call_args.kwargs["json"]["messages"][0]["content"]
+    assert "A fonte documenta a mudança." in sent
+    assert "ranking hint" not in sent
+    assert "selection_signals" not in sent
+    assert len(sent) < len(prompt)
+    fields = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]
+    assert "v" in fields["properties"]["items"]["items"]["anyOf"][1]["properties"]
+
+
+def test_cpu_analysis_rejects_incomplete_compact_response_without_defaults():
+    import json
+    from unittest.mock import Mock
+
+    response = Mock()
+    response.json.return_value = {"choices": [{"message": {"content": json.dumps({"items": [
+        {"i": 0, "e": True, "c": "POLÍTICA", "s": "portugal", "a": 78,
+         "r": "Razão", "f": "Facto", "k": "", "p": "outcome",
+         "q": [80, 55, 20], "v": [75, 70, 65, 60, 55, 50, 45]},
+    ]})}}]}
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", return_value=response), pytest.raises(cpu.CPUUnavailable):
+        cpu.ask('Instructions\n[{"idx":0}]', stage="analysis")
 
 
 def test_cpu_suggestion_prompt_preserves_verified_original_indices():
