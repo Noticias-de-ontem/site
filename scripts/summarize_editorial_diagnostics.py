@@ -6,6 +6,24 @@ from collections import Counter
 from pathlib import Path
 
 
+def summarize_cache(root, day):
+    """Count saved decisions by stage and model without exposing source text."""
+    base = Path(root) / str(day)
+    counts = Counter()
+    for path in base.glob("*/*/*.json"):
+        if len(path.stem) != 64 or any(char not in "0123456789abcdef" for char in path.stem):
+            continue
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            counts[(path.parent.parent.name, "unreadable")] += 1
+            continue
+        model = row.get("_model", "unspecified") if isinstance(row, dict) else "invalid"
+        counts[(path.parent.parent.name, str(model))] += 1
+    return [{"stage": stage, "model": model, "count": count}
+            for (stage, model), count in sorted(counts.items())]
+
+
 def summarize(path, budget_path=None):
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -50,8 +68,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime", type=Path)
     parser.add_argument("--budget", type=Path)
+    parser.add_argument("--cache-root", type=Path)
+    parser.add_argument("--date")
     args = parser.parse_args()
-    print(json.dumps(summarize(args.runtime, args.budget), ensure_ascii=False, indent=2))
+    result = summarize(args.runtime, args.budget)
+    if args.cache_root and args.date:
+        result["saved_decisions"] = summarize_cache(args.cache_root, args.date)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

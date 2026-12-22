@@ -3,7 +3,7 @@ import json
 import pytest
 
 import editorial_runtime as runtime
-from scripts.summarize_editorial_diagnostics import summarize
+from scripts.summarize_editorial_diagnostics import summarize, summarize_cache
 
 
 def test_diagnostics_only_exposes_aggregate_provider_outcomes(tmp_path):
@@ -51,3 +51,16 @@ def test_diagnostics_reports_only_allowed_budget_counters(tmp_path):
     result = summarize(runtime_path, budget_path)
     assert result["shared_budget"] == {"cpu_requests": 378, "cloudflare_neurons_reserved": 9639}
     assert "secret" not in str(result)
+
+
+def test_cache_diagnostics_count_decisions_without_exposing_source_text(tmp_path):
+    stage = tmp_path / "2027-03-12" / "triage" / "identity"
+    stage.mkdir(parents=True)
+    (stage / ("a" * 64 + ".json")).write_text(
+        '{"_model":"cpu:model","reason":"private article"}', encoding="utf-8")
+    (stage / ("b" * 64 + ".json")).write_text("invalid", encoding="utf-8")
+    (stage / "other.json").write_text('{"_model":"ignored"}', encoding="utf-8")
+    result = summarize_cache(tmp_path, "2027-03-12")
+    assert result == [{"stage": "triage", "model": "cpu:model", "count": 1},
+                      {"stage": "triage", "model": "unreadable", "count": 1}]
+    assert "private article" not in str(result)
