@@ -14887,5 +14887,45 @@
    "reason": "Representação simbólica de um tribunal ou instituição política, adequada para o contexto judicial da notícia."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:daf396062c524e8ade627ffa0093d8990bd0e2b0cc1acd3f0dc7883e2b7dfb10": {
+  "_final": {
+   "subject": "Ilustração estilizada de skyline de cidade com edifícios",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.35
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica de cidade, sem ligação direta ao ato político de dissolução."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e188cdebb30a10649bd47a73c3f8d120132ee26abb57ded542714da61476f1fb": {
+  "_final": {
+   "subject": "Ilustração gráfica estilizada de uma linha de horizonte urbana (skyline)",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica de cidade e não possui contexto político ou institucional relevante."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
