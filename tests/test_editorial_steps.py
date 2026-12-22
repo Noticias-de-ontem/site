@@ -498,6 +498,31 @@ class EditorialStepsTests(unittest.TestCase):
 
         self.assertEqual(pool.calls, 6)
 
+    def test_triage_cache_falls_back_to_full_evidence_when_identity_is_incomplete(self):
+        class Pool:
+            models = ["test"]
+
+            def __init__(self):
+                self.calls = 0
+
+            def chat_json(self, prompt, timeout):
+                self.calls += 1
+                rows = json.loads(prompt.splitlines()[-1])
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4, "reason": "ok"}
+                                             for row in rows]})
+
+        pool = Pool()
+        first = {"headline": "A", "published": "2020-01-01", "source_excerpt": "old",
+                 "_cache_identity": {"title": "A", "published": "2020-01-01"}}
+        changed = dict(first, source_excerpt="different source evidence")
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "rank", [first],
+                      lambda row: row.get("score") == 4, 10)
+            decisions(pool, "triage", date(2026, 12, 16), "pt", "rank", [changed],
+                      lambda row: row.get("score") == 4, 10)
+
+        self.assertEqual(pool.calls, 2)
+
     def test_production_rejects_a_non_production_triage_cache(self):
         class Pool:
             models = ["test"]

@@ -359,7 +359,10 @@ def _triage_cache_identity(record):
                        "verified_publication_date", "_cache_verified_publication_date"),
                       ("verified_publication_date", "source_published_at", "source_news_date",
                        "published", "publication_date", "date"))
-    if not any((source_url, title, published)):
+    # A partial identity is not safe: two records can share a headline or a
+    # date while referring to different source pages.  Let the caller fall
+    # back to the complete evidence hash in that case.
+    if not all((source_url, title, published)):
         return None
     return {"version": 2, "source_url": source_url, "title": title, "published": published}
 
@@ -407,9 +410,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             CPU_EDITORIAL_PROMPT_VERSION = "unversioned"
         cpu_prompt_version = str(CPU_EDITORIAL_PROMPT_VERSION)
     def cache_identity(text):
-        return _digest([4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, text, provider,
-                        _cache_pool_models(pool), os.getenv("NVIDIA_MODEL"),
-                        os.getenv("EDITORIAL_GEMINI_MODELS"), secondary, cpu_prompt_version])
+        parts = [4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, text, provider,
+                 _cache_pool_models(pool), os.getenv("NVIDIA_MODEL"),
+                 os.getenv("EDITORIAL_GEMINI_MODELS"), secondary]
+        if stage in {"triage", "analysis"}:
+            parts.append(cpu_prompt_version)
+        return _digest(parts)
     identity = cache_identity(_analysis_cache_instruction(instruction) if stage == "analysis" else instruction)
     root = Path("temp_pregen/editorial_batches") / date.isoformat() / stage / identity[:24]
     root.mkdir(parents=True, exist_ok=True)
@@ -423,8 +429,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                           if stage == "triage" else
                           {"from_triage", "initial_score", "local_score", "selection_lane"}
                           if stage == "analysis" else set())
-        stable = {k: v for k, v in record.items()
-                  if k not in ranking_fields and not str(k).startswith("_cache_")}
+        stable = {k: v for k, v in record.items() if k not in ranking_fields}
         source_identity = _triage_cache_identity(record) if stage == "triage" else None
         cache_key = (["triage-source-v2", source_identity] if source_identity is not None
                      else stable)
