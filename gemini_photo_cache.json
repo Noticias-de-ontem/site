@@ -14767,5 +14767,85 @@
    "reason": "A foto mostra o Capitólio dos EUA, não a Embaixada de Portugal em Kiev."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:9cf3d02713fe5394e19202cdb511e293c58a33ef2893d7a15d5655072367a9b4": {
+  "_final": {
+   "subject": "Ilustração genérica de silhueta de cidade com arco",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.5
+   ],
+   "cover_focus": [
+    0.5,
+    0.5
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica e abstrata sem qualquer relação com o crime ou desporto."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:9a8ca072020871842f8a733890e4fa38133bd1fa03f934528513315a99729a57": {
+  "_final": {
+   "subject": "Ilustração abstrata de silhueta de cidade com arco",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração abstrata sem ligação direta ao incidente de violência mencionado."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:6cb445468e2d53ab7815b5a7ef1944f035888d731847b4aaf74900b3079bf74f": {
+  "_final": {
+   "subject": "Ilustração de skyline urbana simplificada com edifícios",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "Imagem genérica de prédios não possui ligação direta com a notícia parlamentar ou política."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:7c5601a464e18805a5b2dd823ccd376a4decb97b8d1e98d8a9ff4290bd8012a1": {
+  "_final": {
+   "subject": "Ilustração minimalista de uma silhueta de skyline urbana",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica de cidade, sem ligação direta à notícia política."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
