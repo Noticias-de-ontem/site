@@ -18,6 +18,11 @@ on:
         required: false
         default: false
         type: boolean
+      audit:
+        description: "Medir também uma auditoria independente"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -47,10 +52,14 @@ jobs:
           TARGET_DATE: ${{ inputs.target_date }}
           RECORDS: ${{ inputs.records }}
           ANALYSIS: ${{ inputs.analysis }}
+          AUDIT: ${{ inputs.audit }}
         run: |
           args=(--target-date "$TARGET_DATE" --records "$RECORDS")
           if [[ "$ANALYSIS" == "true" ]]; then
             args+=(--analysis)
+          fi
+          if [[ "$AUDIT" == "true" ]]; then
+            args+=(--audit)
           fi
           python scripts/smoke_editorial_cpu.py "${args[@]}"
 

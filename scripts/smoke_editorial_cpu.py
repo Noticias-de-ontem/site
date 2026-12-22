@@ -3,7 +3,8 @@
 This script is intended for a manually dispatched GitHub Actions run.  It
 starts the same pinned llama.cpp server used by production fallback routing,
 submits a small synthetic triage batch, and optionally submits one compact
-source-analysis record.  It never calls a remote editorial provider.
+source-analysis record or one independent audit record.  It never calls a
+remote editorial provider.
 """
 
 from __future__ import annotations
@@ -24,7 +25,14 @@ import editorial_cpu
 
 
 def _configured_profile() -> str:
-    return (ROOT / "perfil_editorial_pt.txt").read_text(encoding="utf-8").strip()
+    candidates = [ROOT / "perfil_editorial_pt.txt"]
+    module_root = Path(editorial_cpu.__file__).resolve().parent
+    if module_root not in candidates:
+        candidates.append(module_root / "perfil_editorial_pt.txt")
+    for path in candidates:
+        if path.exists():
+            return path.read_text(encoding="utf-8").strip()
+    raise FileNotFoundError("perfil_editorial_pt.txt não encontrado")
 
 
 def _records(count: int) -> list[dict[str, object]]:
@@ -79,6 +87,37 @@ def _analysis_prompt(target_date: str) -> str:
     return instructions + "\n" + json.dumps([row], ensure_ascii=False, separators=(",", ":"))
 
 
+def _audit_prompt(target_date: str) -> str:
+    """Build one neutral, source-grounded record for the audit stage.
+
+    The row mirrors the evidence contract used by the independent editorial
+    audit.  It deliberately describes a generic public decision so the smoke
+    test verifies the response shape without rewarding a real event.
+    """
+    row = {
+        "idx": 0,
+        "source": "Arquivo histórico com título, data e contexto editorial verificáveis.",
+        "excerpt": "A fonte oficial documenta uma decisão pública com alcance nacional.",
+        "fact": "A decisão pública foi documentada pela fonte indicada.",
+        "publication_year": 2024,
+        "years_before_edition": 3,
+        "risk": "",
+        "domain": "sociedade",
+        "story_phase": "outcome",
+        "collective_impact_score": 72,
+        "factual_surprise_score": 55,
+        "nostalgia_score": 20,
+    }
+    instructions = (
+        f"Target edition date: {target_date}.\n"
+        f"{_configured_profile()}\n"
+        "Audita esta evidência de forma independente para uma edição histórica "
+        "em português. Compara exclusivamente a fonte com o facto proposto, "
+        "devolve o esquema JSON pedido pelo programa e não inventes informação."
+    )
+    return instructions + "\n" + json.dumps([row], ensure_ascii=False, separators=(",", ":"))
+
+
 def _validate_triage(raw: str, count: int) -> dict[str, object]:
     data = json.loads(raw)
     items = data.get("items") if isinstance(data, dict) else None
@@ -100,6 +139,36 @@ def _validate_analysis(raw: str) -> dict[str, object]:
     return {"items": len(items), "eligible": items[0].get("eligible")}
 
 
+def _validate_audit(raw: str) -> dict[str, object]:
+    """Validate the expanded independent-audit result, not just its JSON shape."""
+    data = json.loads(raw)
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or len(items) != 1:
+        raise ValueError("audit did not return one complete item")
+    item = items[0]
+    required = {"idx", "verdict", "source_match", "current_relevance",
+                "independent_interest", "reason"}
+    if not isinstance(item, dict) or not required.issubset(item):
+        raise ValueError("audit item is missing required fields")
+    if type(item["idx"]) is not int or item["idx"] != 0:
+        raise ValueError("audit item has no valid index")
+    if item["verdict"] not in {"accept", "reject", "uncertain"}:
+        raise ValueError("audit item has an invalid verdict")
+    if type(item["source_match"]) is not bool or type(item["current_relevance"]) is not bool:
+        raise ValueError("audit boolean fields are invalid")
+    if type(item["independent_interest"]) is not int or not 0 <= item["independent_interest"] <= 100:
+        raise ValueError("audit interest is invalid")
+    if not isinstance(item["reason"], str) or not item["reason"].strip():
+        raise ValueError("audit reason is empty")
+    return {
+        "items": len(items),
+        "verdict": item["verdict"],
+        "source_match": item["source_match"],
+        "current_relevance": item["current_relevance"],
+        "independent_interest": item["independent_interest"],
+    }
+
+
 def _write_report(path: Path, report: dict[str, object]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -110,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target-date", default="2027-01-15")
     parser.add_argument("--records", type=int, default=8)
     parser.add_argument("--analysis", action="store_true")
+    parser.add_argument("--audit", action="store_true",
+                        help="Measure one independent source-audit record")
     parser.add_argument("--timeout-seconds", type=int, default=900)
     parser.add_argument("--report", type=Path,
                         default=Path(os.environ.get("RUNNER_TEMP", ".")) / "editorial-cpu-smoke.json")
@@ -125,15 +196,19 @@ def main(argv: list[str] | None = None) -> int:
 
     triage_prompt = _triage_prompt(args.target_date, args.records)
     analysis_prompt = _analysis_prompt(args.target_date) if args.analysis else None
+    audit_prompt = _audit_prompt(args.target_date) if args.audit else None
     if args.dry_run:
         editorial_cpu.prompt_item_count(triage_prompt)
         if analysis_prompt:
             editorial_cpu.prompt_item_count(analysis_prompt)
+        if audit_prompt:
+            editorial_cpu.prompt_item_count(audit_prompt)
         _write_report(args.report, {
             "status": "dry_run",
             "target_date": args.target_date,
             "records": args.records,
             "analysis_requested": bool(args.analysis),
+            "audit_requested": bool(args.audit),
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
         return 0
@@ -145,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         "target_date": args.target_date,
         "records": args.records,
         "analysis_requested": bool(args.analysis),
+        "audit_requested": bool(args.audit),
         "model": editorial_cpu.MODEL,
         "prompt_version": editorial_cpu.CPU_EDITORIAL_PROMPT_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -162,6 +238,13 @@ def main(argv: list[str] | None = None) -> int:
             report["analysis"] = {
                 "elapsed_seconds": round(time.monotonic() - analysis_started, 3),
                 **_validate_analysis(analysis_result),
+            }
+        if audit_prompt:
+            audit_started = time.monotonic()
+            audit_result = editorial_cpu.ask(audit_prompt, stage="audit")
+            report["audit"] = {
+                "elapsed_seconds": round(time.monotonic() - audit_started, 3),
+                **_validate_audit(audit_result),
             }
         report["status"] = "ok"
         return_code = 0
