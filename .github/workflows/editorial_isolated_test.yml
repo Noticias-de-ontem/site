@@ -17,6 +17,11 @@ on:
         required: false
         default: ""
         type: string
+      attempt_seconds:
+        description: "Orçamento máximo desta tentativa (600–18000 segundos)"
+        required: false
+        default: 18000
+        type: number
 
 permissions:
   contents: read
@@ -50,7 +55,7 @@ jobs:
       ARQUIVO_SEMANTIC_THREADS: "2"
       ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
       EDITORIAL_RUN_SECONDS: "7200"
-      EDITORIAL_ATTEMPT_SECONDS: "18000"
+      EDITORIAL_ATTEMPT_SECONDS: ${{ inputs.attempt_seconds }}
       EDITORIAL_ATTEMPT_MAX_WAVES: "16"
       EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "900"
       PYTHONUNBUFFERED: "1"
@@ -72,6 +77,17 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install -r requirements-archive-storage.txt
           python -m pip install -r requirements-archive-semantic.txt
+
+      - name: Validate isolated attempt budget
+        shell: bash
+        run: |
+          case "$EDITORIAL_ATTEMPT_SECONDS" in
+            ''|*[!0-9]*) echo 'attempt_seconds tem de ser um inteiro.' >&2; exit 1 ;;
+          esac
+          if (( EDITORIAL_ATTEMPT_SECONDS < 600 || EDITORIAL_ATTEMPT_SECONDS > 18000 )); then
+            echo 'attempt_seconds tem de estar entre 600 e 18000 segundos.' >&2
+            exit 1
+          fi
 
       - name: Restore pinned headline encoder
         uses: actions/cache@v6
@@ -96,9 +112,21 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            ${{ inputs.reuse_cache_key }}
             editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
             editorial-isolated-v2-${{ inputs.target_date }}-
+
+      - name: Restore isolated discovery snapshot and target state
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+          key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
             ${{ inputs.reuse_cache_key }}
+            editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
+            editorial-discovery-v1-${{ inputs.target_date }}-
 
       - name: Restore shared isolated quota accounting
         uses: actions/cache/restore@v6
@@ -143,7 +171,7 @@ jobs:
           fi
 
       - name: Save isolated editorial result cache
-        if: always()
+        if: always() && inputs.preflight_only != true
         uses: actions/cache/save@v6
         with:
           path: |
@@ -153,12 +181,23 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Save isolated discovery snapshot and target state
+        if: always() && inputs.preflight_only != true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+          key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Summarize provider outcomes without source text
         if: always()
         run: |
           python scripts/summarize_editorial_diagnostics.py \
             "$RUNNER_TEMP/editorial-isolated-sandbox/temp_pregen/editorial_runtime/$EDITORIAL_ISOLATED_TARGET_DATE.json" \
             --budget "$RUNNER_TEMP/editorial-isolated-sandbox/editorial_runs/provider_budget.json" \
+            --cache-root "$RUNNER_TEMP/editorial-isolated-sandbox/temp_pregen/editorial_batches" \
+            --date "$EDITORIAL_ISOLATED_TARGET_DATE" \
             > "$RUNNER_TEMP/editorial-provider-diagnostics.json"
 
       - name: Save shared isolated quota accounting

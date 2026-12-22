@@ -213,14 +213,68 @@ def test_cpu_budget_with_progress_starts_a_fresh_wave(tmp_path, monkeypatch):
 
 
 def test_recorded_cpu_budget_wait_is_rechecked_against_current_limit(tmp_path, monkeypatch):
+    from editorial_runtime import CONFIG
+
     monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
     monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
     budget = tmp_path / "shared.json"
     state = {"status": "recovery_pending", "error": "budget_exhausted"}
-    budget.write_text(json.dumps({"cpu_requests": 300}), encoding="utf-8")
+    limit = int(CONFIG["max_cpu_requests_per_day"])
+    budget.write_text(json.dumps({"cpu_requests": max(0, limit - 1)}), encoding="utf-8")
     assert run_editorial_attempt._can_bypass_recorded_retry(state, "same", "same", root=tmp_path, day=DAY)
-    budget.write_text(json.dumps({"cpu_requests": 400}), encoding="utf-8")
+    budget.write_text(json.dumps({"cpu_requests": limit + 1}), encoding="utf-8")
     assert not run_editorial_attempt._can_bypass_recorded_retry(state, "same", "same", root=tmp_path, day=DAY)
+
+
+def test_cpu_fallback_stops_after_two_waves_without_editorial_decisions(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_daily_headroom", lambda _root: True)
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_wave_limited", lambda *args, **kwargs: True)
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        _write_state(
+            tmp_path,
+            status="recovery_pending",
+            error="budget_exhausted",
+            retry_after=(_fixed_now() + timedelta(hours=1)).isoformat(),
+        )
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=wave,
+        fingerprint_fn=lambda *args: "archive-progress",
+        now=_fixed_now,
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+        wave_limit=5,
+    )
+    assert code == 75
+    assert len(calls) == 2
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert state["multi_wave"]["cpu_no_progress_waves"] == 2
+    assert "two waves" in state["reason"]
+
+
+def test_recorded_cpu_no_progress_guard_blocks_immediate_retry(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    (tmp_path / "shared.json").write_text(json.dumps({"cpu_requests": 0}), encoding="utf-8")
+    decision_fingerprint = run_editorial_attempt._decision_cache_fingerprint(tmp_path, DAY)
+    state = {
+        "status": "recovery_pending",
+        "error": "budget_exhausted",
+        "multi_wave": {
+            "decision_cache_fingerprint": decision_fingerprint,
+            "cpu_no_progress_waves": 2,
+        },
+    }
+    assert not run_editorial_attempt._can_bypass_recorded_retry(
+        state, "archive-a", "archive-b", root=tmp_path, day=DAY
+    )
 
 
 def test_temporary_outage_can_wait_even_if_another_provider_is_quota_limited(tmp_path, monkeypatch):

@@ -5,26 +5,35 @@ import pytest
 
 import pregenerator as p
 from scripts import run_editorial_attempt as attempt
+from scripts import run_isolated_editorial_test as isolated_test
 from scripts.generate_editorial_day import can_reuse_discovery
 
 
 DAY = date(2026, 12, 21)
 
 
-def test_snapshot_is_private_to_one_attempt(monkeypatch):
+def test_snapshot_directory_is_durable_between_attempts(tmp_path, monkeypatch):
     seen = []
+    monkeypatch.setattr(attempt, "ROOT", tmp_path)
 
     def run(day, *, wave_runner, regenerate_pending):
         directory = Path(wave_runner.keywords["discovery_dir"])
-        assert directory.is_dir() and not list(directory.iterdir())
+        assert directory == tmp_path / "temp_pregen" / "editorial_discovery" / str(DAY)
+        if seen:
+            assert (directory / "previous.json").is_file()
+            assert not (directory / "abandoned.json.gz.tmp").exists()
+        else:
+            assert directory.is_dir() and not list(directory.iterdir())
         (directory / "previous.json").write_text("[]")
+        (directory / "abandoned.json.gz.tmp").write_text("partial")
         seen.append(directory)
         return 75
 
     monkeypatch.setattr(attempt, "run_attempt", run)
     for _ in range(2):
         assert attempt.main(["--date", str(DAY)]) == 75
-        assert not seen[-1].exists()
+        assert seen[-1].exists()
+    assert seen[0] == seen[1]
 
 
 def test_only_provider_retries_reuse_discovery():
@@ -67,6 +76,55 @@ def test_reuse_all_batches_and_check_dates_again(tmp_path, monkeypatch):
     assert len(calls) == 4
 
 
+def test_snapshot_identity_change_invalidates_cached_discovery(tmp_path, monkeypatch):
+    calls = []
+
+    def discover(day, lang, mode):
+        calls.append(day)
+        yield [{"title": f"version-{len(calls)}", "year": "2001",
+                "source_published_at": f"2001-12-{19 + len(calls)}"}]
+
+    monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
+    monkeypatch.setenv("ARQUIVO_DISCOVERY_ARCHIVE_ID", "archive-a")
+    monkeypatch.setattr(p, "_discover_edition_batches", discover)
+    first = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
+    snapshot = next(tmp_path.glob("*.json.gz"))
+    assert DAY.isoformat() in snapshot.name
+    assert len(snapshot.name.removesuffix(".json.gz").split("-")[-1]) == 64
+
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
+    assert [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch] == first
+    assert len(calls) == 1
+
+    monkeypatch.setenv("ARQUIVO_DISCOVERY_ARCHIVE_ID", "archive-b")
+    changed = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
+    assert changed[0]["title"] == "version-2"
+    assert len(calls) == 2
+    assert len(list(tmp_path.glob("*.json.gz"))) == 1
+
+
+def test_snapshot_requires_completed_metadata(tmp_path, monkeypatch):
+    calls = []
+
+    def discover(day, lang, mode):
+        calls.append(day)
+        yield [{"title": "fresh", "year": "2001", "source_published_at": "2001-12-21"}]
+
+    monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
+    monkeypatch.setattr(p, "_discover_edition_batches", discover)
+    list(p._edition_batches(DAY, "pt", "arquivo-first"))
+    path = next(tmp_path.glob("*.json.gz"))
+    import gzip
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write('{"schema":2,"completed":false,"edition":"2026-12-21","rows":[]}')
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
+    rows = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
+    assert rows[0]["title"] == "fresh"
+    assert len(calls) == 2
+
+
 def test_interrupted_search_never_replaces_discovery_with_partial_results(tmp_path, monkeypatch):
     def interrupted(*args):
         yield [{"title": "Primeiro lote"}]
@@ -77,3 +135,24 @@ def test_interrupted_search_never_replaces_discovery_with_partial_results(tmp_pa
     with pytest.raises(RuntimeError, match="archive error"):
         list(p._edition_batches(DAY, "pt", "arquivo-first"))
     assert not list(tmp_path.iterdir())
+
+
+def test_isolated_checkout_keeps_restored_discovery_and_target_state(tmp_path):
+    source = tmp_path / "source"
+    destination = tmp_path / "destination"
+    source.mkdir()
+    (source / "pending_posts.json").write_text("[]", encoding="utf-8")
+    (source / "temp_pregen").mkdir()
+    (source / "temp_pregen" / "source-only").write_text("old", encoding="utf-8")
+    (destination / "temp_pregen" / "editorial_discovery" / str(DAY)).mkdir(parents=True)
+    restored = destination / "temp_pregen" / "editorial_discovery" / str(DAY) / "snapshot.json.gz"
+    restored.write_text("restored", encoding="utf-8")
+    (destination / "editorial_runs").mkdir(parents=True)
+    state = destination / "editorial_runs" / f"{DAY.isoformat()}.json"
+    state.write_text('{"status":"recovery_pending"}', encoding="utf-8")
+
+    isolated_test._copy_checkout(source, destination)
+
+    assert restored.read_text(encoding="utf-8") == "restored"
+    assert state.read_text(encoding="utf-8") == '{"status":"recovery_pending"}'
+    assert not (destination / "temp_pregen" / "source-only").exists()

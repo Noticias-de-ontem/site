@@ -228,6 +228,18 @@ jobs:
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
 
+      - name: Restore durable editorial discovery snapshot
+        if: steps.date.outputs.value != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            temp_pregen/editorial_discovery/
+            editorial_runs/${{ steps.date.outputs.value }}.json
+          key: editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-
+            editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-
+
       - name: Restore verified archive articles and embeddings from Hugging Face
         id: restore
         if: steps.date.outputs.value != ''
@@ -363,6 +375,7 @@ jobs:
             ${{ runner.temp }}/editorial-progress.md
             temp_pregen/editorial_batches/
             temp_pregen/editorial_runtime/${{ steps.date.outputs.value }}.json
+            temp_pregen/editorial_discovery/
           if-no-files-found: ignore
 
       - name: Save pinned E5 model cache
@@ -401,6 +414,15 @@ jobs:
             temp_pregen/editorial_runtime/
             gemini_photo_cache.json
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save durable editorial discovery snapshot
+        if: always() && steps.date.outputs.value != ''
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            temp_pregen/editorial_discovery/
+            editorial_runs/${{ steps.date.outputs.value }}.json
+          key: editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save review queue
         if: always() && steps.date.outputs.value != ''

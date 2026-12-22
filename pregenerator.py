@@ -7,6 +7,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import time
 import unicodedata
 from collections import Counter
@@ -2898,39 +2899,218 @@ def _edition_batches(current_date, lang, mode):
         yield from _discover_edition_batches(current_date, lang, mode)
         return
 
-    # This file lives only for the parent attempt. Keep the entire discovery
-    # in order, before any scoring, exclusions for occupied slots or shortlists.
-    # The normal title, date and duplicate checks still run on every wave.
+    # Keep one canonical, completed discovery per date/configuration.  The
+    # directory is supplied by run_editorial_attempt under
+    # ``temp_pregen/editorial_discovery/<date>`` and is intentionally retained
+    # by the workflow cache between recovery jobs.  Discovery is kept in order,
+    # before any scoring, exclusions for occupied slots or shortlists; the
+    # normal title, date and duplicate checks still run on every wave.
     import gzip
     import zlib
-    path = Path(directory) / f"{current_date.isoformat()}.json.gz"
-    if os.getenv("EDITORIAL_REUSE_DISCOVERY") == "1" and path.is_file():
+    directory_path = Path(directory)
+    directory_path.mkdir(parents=True, exist_ok=True)
+    identity = discovery_snapshot_identity(current_date, lang, mode)
+    path = directory_path / f"{current_date.isoformat()}-{identity}.json.gz"
+
+    # A killed process can leave a gzip temporary behind. Never treat one as a
+    # snapshot and remove it before the next scan. Completed snapshots from a
+    # different identity are retained until a replacement is published: they
+    # are never eligible for reuse, and retaining the last known-good file
+    # protects a recovery if the replacement scan is interrupted.
+    try:
+        for candidate in directory_path.iterdir():
+            if not candidate.is_file():
+                continue
+            if candidate.name.endswith((".tmp", ".part")):
+                candidate.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+    reuse_requested = os.getenv("EDITORIAL_REUSE_DISCOVERY") == "1"
+    invalid_snapshot = False
+    if reuse_requested and path.is_file():
         try:
             with gzip.open(path, "rt", encoding="utf-8") as handle:
                 cached = json.load(handle)
-            if (isinstance(cached, dict) and cached.get("edition") == current_date.isoformat()
-                    and isinstance(cached.get("rows"), list) and cached["rows"]
+            if (isinstance(cached, dict)
+                    and cached.get("schema") == DISCOVERY_SNAPSHOT_SCHEMA
+                    and cached.get("completed") is True
+                    and cached.get("edition") == current_date.isoformat()
+                    and cached.get("lang") == lang
+                    and cached.get("mode") == mode
+                    and cached.get("identity") == identity
+                    and isinstance(cached.get("rows"), list)
                     and all(isinstance(item, dict) for item in cached["rows"])):
                 print(f"[Arquivo.pt] A retomar a triagem de {len(cached['rows'])} registos da mesma execução.")
                 yield cached["rows"]
                 return
+            invalid_snapshot = True
         except (OSError, EOFError, ValueError, zlib.error):
-            print("[Arquivo.pt] Cópia temporária ilegível. A repetir a pesquisa.")
+            print("[Arquivo.pt] Snapshot de descoberta ilegível. A repetir a pesquisa.")
+            invalid_snapshot = True
 
-    path.unlink(missing_ok=True)
+    if invalid_snapshot:
+        path.unlink(missing_ok=True)
     rows = []
     for batch in _discover_edition_batches(current_date, lang, mode):
         rows.extend(batch)
         yield batch
-    # An interrupted iterator never publishes a partial discovery.
-    if rows:
-        tmp = path.with_suffix(".tmp")
+    # The code below runs only after the source iterator is exhausted.  An
+    # exception, cancellation, or process kill therefore cannot publish a
+    # partial discovery.  ``completed`` is explicit so a hand-written or old
+    # cache file cannot become authoritative merely because it has rows.
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
+            json.dump({
+                "schema": DISCOVERY_SNAPSHOT_SCHEMA,
+                "completed": True,
+                "edition": current_date.isoformat(),
+                "lang": lang,
+                "mode": mode,
+                "identity": identity,
+                "rows": rows,
+            }, handle, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, path)
+        # Once the new canonical snapshot is safely visible, discard stale
+        # identities so the Actions cache does not grow across config changes.
+        for candidate in directory_path.glob("*.json.gz"):
+            if candidate != path:
+                try:
+                    candidate.unlink(missing_ok=True)
+                except OSError:
+                    pass
+    except (OSError, TypeError, ValueError) as exc:
+        print(f"[Arquivo.pt] Pesquisa sem snapshot ({type(exc).__name__}).")
+    finally:
         try:
-            with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
-                json.dump({"edition": current_date.isoformat(), "rows": rows}, handle, ensure_ascii=False)
-            tmp.replace(path)
-        except (OSError, TypeError, ValueError) as exc:
-            print(f"[Arquivo.pt] Pesquisa sem cópia temporária ({type(exc).__name__}).")
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+DISCOVERY_SNAPSHOT_SCHEMA = 2
+_DISCOVERY_IDENTITY_ENV = (
+    "ARQUIVO_DISCOVERY_ARCHIVE_ID",
+    "ARQUIVO_NEWS_HF_REPO",
+    "ARQUIVO_NEWS_HF_REVISION",
+    "ARQUIVO_CAPTURE_HF_REPO",
+    "ARQUIVO_CAPTURE_HF_REVISION",
+    "ARQUIVO_CAPTURE_HINTS_REVISION",
+    "ARQUIVO_SEARCH_YEAR_START",
+    "ARQUIVO_SEARCH_YEAR_END",
+    "ARQUIVO_SOURCE_DOMAINS",
+    "ARQUIVO_SEARCH_TERMS",
+    "ARQUIVO_REVIEW_BATCH_SIZE",
+    "ARQUIVO_REPLAY_MAX_PER_EDITION",
+    "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS",
+    "ARQUIVO_DISCOVERY_CONFIG_VERSION",
+)
+_DISCOVERY_IDENTITY_DEFAULTS = {
+    "ARQUIVO_NEWS_HF_REPO": "MaNmAxImO/arquivo-pt-news-index",
+    "ARQUIVO_NEWS_HF_REVISION": "main",
+    "ARQUIVO_CAPTURE_HF_REPO": "MaNmAxImO/arquivo-pt-capture-index",
+    "ARQUIVO_CAPTURE_HF_REVISION": "main",
+    "ARQUIVO_CAPTURE_HINTS_REVISION": "main",
+    "ARQUIVO_SEARCH_YEAR_START": "1996",
+    "ARQUIVO_SOURCE_DOMAINS": "",
+    "ARQUIVO_SEARCH_TERMS": "",
+    "ARQUIVO_REPLAY_MAX_PER_EDITION": "12000",
+    "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "5400",
+    "ARQUIVO_DISCOVERY_CONFIG_VERSION": "1",
+}
+
+
+def _stable_archive_schema(path):
+    """Return a mutation-resistant identity for the local archive index.
+
+    The metadata database is deliberately mutable: replaying a page can add a
+    verified fact while the same discovery is still in progress.  Hashing the
+    whole SQLite file would consequently invalidate the canonical snapshot on
+    every recovery.  Its schema and user version, together with the configured
+    public dataset revisions below, identify the archive *configuration*
+    without including retry bookkeeping or appended rows.
+    """
+
+    path = Path(path)
+    if not path.is_file():
+        return {"name": path.name, "present": False}
+    result = {"name": path.name, "present": True}
+    try:
+        with sqlite3.connect(str(path), timeout=1) as connection:
+            result["user_version"] = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            rows = connection.execute(
+                "SELECT type,name,sql FROM sqlite_master "
+                "WHERE type IN ('table','index','view') ORDER BY type,name"
+            ).fetchall()
+        result["schema"] = hashlib.sha256(
+            json.dumps(rows, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8")
+        ).hexdigest()
+    except (OSError, sqlite3.Error, TypeError, ValueError):
+        # A missing/locked index is still part of the identity.  Discovery may
+        # fall back to CDXJ/live sources, but the fallback must not reuse a
+        # snapshot made with a readable metadata index.
+        result["schema"] = "unavailable"
+    return result
+
+
+def discovery_snapshot_identity(current_date, lang="pt", mode="arquivo-first"):
+    """Return the canonical archive/config identity for one discovery date.
+
+    Callers may provide ``ARQUIVO_DISCOVERY_ARCHIVE_ID`` when the verified
+    archive is pinned externally (for example to a dataset manifest).  The
+    fallback includes stable dataset revisions, search configuration, and the
+    local metadata schema, but excludes mutable replay rows and absolute runner
+    paths so a restored Actions cache remains reusable.
+    """
+
+    mode = normalize_source_mode(mode)
+    cdxj_root = Path(os.environ.get("ARQUIVO_CDXJ_DIR", "arquivo_cdxj"))
+    metadata_path = Path(os.environ.get(
+        "ARQUIVO_NEWS_METADATA_DB",
+        str(cdxj_root / "archive_news_metadata.sqlite"),
+    ))
+    # This top-level manifest is refreshed before a generation job. Do not
+    # derive the identity from mutable replay/checkpoint files below the CDXJ
+    # root: discovery itself may append those while validating candidates.
+    state_candidates = (Path("arquivo_cdxj_state.json"),)
+    archive_state = None
+    for candidate in state_candidates:
+        if candidate.is_file():
+            try:
+                archive_state = hashlib.sha256(candidate.read_bytes()).hexdigest()
+            except OSError:
+                archive_state = "unavailable"
+            break
+    config = {
+        name: os.environ.get(name, _DISCOVERY_IDENTITY_DEFAULTS.get(name, ""))
+        for name in _DISCOVERY_IDENTITY_ENV
+    }
+    config["ARQUIVO_SEARCH_YEAR_END"] = os.environ.get(
+        "ARQUIVO_SEARCH_YEAR_END", str(datetime.now().year)
+    )
+    # The batch-size fallback is part of the effective configuration even when
+    # only the legacy variable is set.
+    config["ARQUIVO_REVIEW_BATCH_SIZE"] = os.environ.get(
+        "ARQUIVO_REVIEW_BATCH_SIZE", os.environ.get("ARQUIVO_REVIEW_CANDIDATES", str(ARQUIVO_REVIEW_BATCH_SIZE))
+    )
+    payload = {
+        "schema": DISCOVERY_SNAPSHOT_SCHEMA,
+        "edition": str(current_date),
+        "lang": lang,
+        "mode": mode,
+        "archive_id": os.environ.get("ARQUIVO_DISCOVERY_ARCHIVE_ID", ""),
+        "metadata": _stable_archive_schema(metadata_path),
+        "archive_state": archive_state,
+        "config": config,
+    }
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+# Private alias for callers/tests that prefer the naming used by the snapshot
+# implementation itself.
+_discovery_snapshot_identity = discovery_snapshot_identity
 
 
 def _discover_edition_batches(current_date, lang, mode):

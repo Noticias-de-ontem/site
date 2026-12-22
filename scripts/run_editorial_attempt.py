@@ -21,7 +21,6 @@ import os
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -128,6 +127,20 @@ def _generator_seconds() -> int:
 
 def _state_path(root: Path, day: date) -> Path:
     return root / "editorial_runs" / f"{day.isoformat()}.json"
+
+
+def _discovery_path(root: Path, day: date) -> Path:
+    """Return the durable per-edition discovery directory."""
+
+    directory = Path(root) / "temp_pregen" / "editorial_discovery" / day.isoformat()
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        for path in directory.iterdir():
+            if path.is_file() and path.name.endswith((".tmp", ".part")):
+                path.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return directory
 
 
 def _load_json(path: Path, default: Any = None) -> Any:
@@ -513,6 +526,8 @@ def _write_recovery(
     wave: int,
     fingerprint: str,
     reason: str = "",
+    decision_fingerprint: Optional[str] = None,
+    cpu_no_progress_waves: Optional[int] = None,
 ) -> dict[str, Any]:
     updated = dict(state)
     updated["status"] = "recovery_pending"
@@ -524,6 +539,10 @@ def _write_recovery(
         "progress_fingerprint": fingerprint,
         "last_error": error,
     })
+    if decision_fingerprint is not None:
+        metadata["decision_cache_fingerprint"] = decision_fingerprint
+    if cpu_no_progress_waves is not None:
+        metadata["cpu_no_progress_waves"] = max(0, int(cpu_no_progress_waves))
     if reason:
         metadata["stop_reason"] = reason
         updated["reason"] = reason
@@ -664,15 +683,40 @@ def _can_bypass_recorded_retry(
     day: date,
 ) -> bool:
     error = _state_error(state)
-    if error == "insufficient_verified_candidates" and before != current:
-        return True
+    metadata = state.get("multi_wave") if isinstance(state, Mapping) else {}
+    metadata = metadata if isinstance(metadata, Mapping) else {}
+    recorded_decisions = str(metadata.get("decision_cache_fingerprint") or "")
+    current_decisions = _decision_cache_fingerprint(root, day)
+    decisions_changed = bool(recorded_decisions) and current_decisions != recorded_decisions
+    if error == "insufficient_verified_candidates":
+        # Archive replay rows and retry timestamps are useful progress, but do
+        # not justify bypassing a scheduled wait. Only a new validated
+        # editorial decision can restart a source-shortage recovery.
+        return decisions_changed
     # A previous run may have recorded the old daily CPU guard before its
     # limit changed. The hosted CPU fallback can resume when it has headroom.
     if error == "budget_exhausted" and _cpu_fallback_enabled() and _cpu_daily_headroom(root):
+        try:
+            no_progress_waves = int(metadata.get("cpu_no_progress_waves", 0) or 0)
+        except (TypeError, ValueError):
+            no_progress_waves = 0
+        # New state records the decision fingerprint and stops after two
+        # CPU waves that only touched archive/provider bookkeeping. Legacy
+        # state has no marker and receives one compatibility retry.
+        if recorded_decisions and not decisions_changed and no_progress_waves >= 2:
+            return False
         return True
     # A CPU run limit is per-process, not a daily quota.  Starting a fresh
     # wave is safe as long as the shared CPU allowance still has headroom.
-    return _cpu_wave_limited(root, day, state) and _cpu_daily_headroom(root)
+    if _cpu_wave_limited(root, day, state) and _cpu_daily_headroom(root):
+        try:
+            no_progress_waves = int(metadata.get("cpu_no_progress_waves", 0) or 0)
+        except (TypeError, ValueError):
+            no_progress_waves = 0
+        if recorded_decisions and not decisions_changed and no_progress_waves >= 2:
+            return False
+        return True
+    return False
 
 
 def run_attempt(
@@ -723,8 +767,20 @@ def run_attempt(
     wait_limit = int(cooldown_limit if cooldown_limit is not None else max_wait_seconds())
     wait_limit = max(0, wait_limit)
     deadline = monotonic() + total_seconds
-    runner = wave_runner or invoke_generator
-    prior_total = int((state.get("multi_wave") or {}).get("waves_total", 0) or 0)
+    runner = wave_runner or partial(
+        invoke_generator,
+        discovery_dir=str(_discovery_path(root, day)),
+    )
+    initial_metadata = state.get("multi_wave") if isinstance(state.get("multi_wave"), Mapping) else {}
+    prior_total = int(initial_metadata.get("waves_total", 0) or 0)
+    initial_decisions = _decision_cache_fingerprint(root, day)
+    recorded_decisions = str(initial_metadata.get("decision_cache_fingerprint") or "")
+    try:
+        cpu_no_progress_waves = int(initial_metadata.get("cpu_no_progress_waves", 0) or 0)
+    except (TypeError, ValueError):
+        cpu_no_progress_waves = 0
+    if not recorded_decisions or recorded_decisions != initial_decisions:
+        cpu_no_progress_waves = 0
     stalled_provider_waves = 0
 
     for local_wave in range(1, limit + 1):
@@ -791,6 +847,8 @@ def run_attempt(
         if not isinstance(after_state, dict):
             after_state = {}
         after = fingerprint_fn(root, day)
+        decisions_after = _decision_cache_fingerprint(root, day)
+        decision_progress = decisions_before != decisions_after
         progress = before != after
         total_wave = prior_total + local_wave
         print(f"[Editorial] Ronda {local_wave} terminou com código {result.returncode}; "
@@ -804,6 +862,8 @@ def run_attempt(
                 "progress_fingerprint": after,
                 "progress": progress,
                 "cpu_event_count": _runtime_event_count(root, day),
+                "decision_cache_fingerprint": decisions_after,
+                "cpu_no_progress_waves": 0 if decision_progress else cpu_no_progress_waves,
             })
             after_state["multi_wave"] = metadata
             _write_json(state_path, after_state)
@@ -916,11 +976,34 @@ def run_attempt(
         provider_block = (isinstance(deferred, dict) and deferred.get("kind") == error
                           and error in {"temporary", "rate_limit", "invalid_json", "model_unavailable", "record_timeout", "record_invalid"})
         if provider_block:
-            decisions_after = _decision_cache_fingerprint(root, day)
             stalled_provider_waves = (stalled_provider_waves + 1
                                       if decisions_before == decisions_after else 0)
         else:
             stalled_provider_waves = 0
+        # A CPU fallback can be restarted after its per-process run limit, but
+        # two waves that only replay archive rows or update provider counters
+        # must yield to the scheduler. Persist the decision fingerprint so a
+        # fresh workflow invocation cannot reset this guard.
+        cpu_wave = cpu_limit or (
+            error == "budget_exhausted" and _cpu_fallback_enabled() and _cpu_daily_headroom(root)
+        )
+        if cpu_wave:
+            if decision_progress:
+                cpu_no_progress_waves = 0
+            else:
+                cpu_no_progress_waves += 1
+        if cpu_wave and cpu_no_progress_waves >= 2:
+            minimum_retry = now() + timedelta(minutes=15)
+            child_retry = _aware(after_state.get("retry_after"))
+            retry_at = max(minimum_retry, child_retry) if child_retry else minimum_retry
+            _write_recovery(
+                after_state, state_path, error=error, retry_after=retry_at.isoformat(),
+                wave=local_wave, fingerprint=after,
+                reason="CPU fallback made two waves without new validated editorial decisions",
+                decision_fingerprint=decisions_after,
+                cpu_no_progress_waves=cpu_no_progress_waves,
+            )
+            return RETRY_EXIT_CODE
         if stalled_provider_waves >= 2:
             minimum_retry = now() + timedelta(minutes=15)
             child_retry = _aware(after_state.get("retry_after"))
@@ -929,12 +1012,14 @@ def run_attempt(
                 after_state, state_path, error=error, retry_after=retry_at.isoformat(),
                 wave=local_wave, fingerprint=after,
                 reason="provider unavailable in two waves without new validated editorial decisions",
+                decision_fingerprint=decisions_after,
+                cpu_no_progress_waves=cpu_no_progress_waves,
             )
             return RETRY_EXIT_CODE
         immediate = (
             (error == "insufficient_verified_candidates" and progress)
             or (cpu_limit and _cpu_daily_headroom(root))
-            or (error == "budget_exhausted" and progress and _cpu_daily_headroom(root)
+            or (error == "budget_exhausted" and _cpu_daily_headroom(root)
                 and _cpu_fallback_enabled())
             or (error == "deadline" and progress)
         )
@@ -972,6 +1057,8 @@ def run_attempt(
             "progress_fingerprint": after,
             "progress": progress,
             "cpu_event_count": _runtime_event_count(root, day),
+            "decision_cache_fingerprint": decisions_after,
+            "cpu_no_progress_waves": cpu_no_progress_waves,
         })
         after_state["multi_wave"] = metadata
         _write_json(state_path, after_state)
@@ -1000,10 +1087,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--date", required=True, type=date.fromisoformat)
     parser.add_argument("--regenerate-pending", action="store_true")
     args = parser.parse_args(argv)
-    # One private snapshot per attempt, never restored by Actions on a later run.
-    with tempfile.TemporaryDirectory(prefix="editorial-discovery-") as directory:
-        return run_attempt(args.date, regenerate_pending=args.regenerate_pending,
-                           wave_runner=partial(invoke_generator, discovery_dir=directory))
+    # Keep one canonical snapshot per edition under temp_pregen. The workflow
+    # cache restores this directory on a later recovery, while pregenerator
+    # validates the archive/config identity before reusing its completed file.
+    directory = _discovery_path(ROOT, args.date)
+    return run_attempt(
+        args.date,
+        regenerate_pending=args.regenerate_pending,
+        wave_runner=partial(invoke_generator, discovery_dir=str(directory)),
+    )
 
 
 if __name__ == "__main__":
