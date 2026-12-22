@@ -69,6 +69,50 @@ def test_paraphrase_of_same_event_is_removed(monkeypatch):
     assert calls[0]["records"][0]["published_history"][0]["source_date"] == "1980-03-12"
 
 
+def test_legacy_display_title_summary_history_is_included_without_source_date():
+    legacy = {
+        "post_id": "legacy-published-1",
+        "published": True,
+        "status": "published",
+        "display_title": "Revolta militar desafia o poder no Porto",
+        "summary": "Levantamento militar eclode no Porto contra o regime instalado.",
+        "source_url": "https://arquivo.pt/wayback/20210316144356/https://example.invalid/story",
+        "source_news_date": "",
+        "date": "2026-10-31",
+    }
+
+    usable = p._published_history_for_semantic_dedup([legacy])
+    assert usable == [legacy]
+    payload = p._historical_duplicate_payload(usable[0], edition_date="2027-03-12")
+    assert payload["headline"] == legacy["display_title"]
+    assert payload["headline_kind"] == "display"
+    assert payload["evidence_type"] == "legacy_display_title_summary"
+    assert payload["source_date"] == ""
+    assert payload["source_date_status"] == "missing"
+
+
+def test_legacy_history_reaches_provider_with_uncertainty_instructions(monkeypatch):
+    calls = _provider(monkeypatch, lambda record: (False, False))
+    legacy = {
+        "post_id": "legacy-published-2",
+        "published": True,
+        "status": "published",
+        "display_title": "Primeira emissão experimental de rádio realizada em Portugal",
+        "summary": "Início das transmissões regulares marca o nascimento da rádio no país.",
+        "source_url": "https://example.invalid/radio",
+        "source_news_date": "",
+    }
+
+    candidate = _candidate(title="Rádio inicia transmissões regulares em Portugal")
+    assert p._filter_historical_duplicates(
+        [candidate], date(2027, 3, 12), "pt", [legacy]
+    ) == [candidate]
+    history_payload = calls[0]["records"][0]["published_history"][0]
+    assert history_payload["evidence_type"] == "legacy_display_title_summary"
+    assert history_payload["source_date"] == ""
+    assert "never infer a missing source date" in calls[0]["prompt"]
+
+
 def test_distinct_update_remains_eligible(monkeypatch):
     _provider(monkeypatch, lambda record: (True, False))
     candidate = _candidate(summary="A nova fase altera o resultado documentado.")
