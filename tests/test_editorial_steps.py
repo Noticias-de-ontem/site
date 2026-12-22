@@ -1,5 +1,6 @@
 import json
 import os
+from collections import Counter
 from types import SimpleNamespace
 import nvidia_client as nv
 import tempfile
@@ -153,6 +154,87 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual([row["idx"] for row in rows], list(range(8)))
         self.assertEqual(cached_files, 8)
 
+    def test_cpu_timeout_in_multiple_sibling_batches_keeps_the_next_split_size(self):
+        """Two failed siblings must produce one smaller recovery wave.
+
+        A mutable split size used to switch to single rows when the second
+        sibling timed out.  That made a large discovery wave spend the next
+        attempt on unnecessarily expensive individual requests.
+        """
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.sizes = []
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.sizes.append(len(rows))
+                if len(rows) == 4:
+                    self.state["events"].append({"stage": stage, "model": "cpu:test",
+                                                 "result": "record_timeout"})
+                    raise ProviderFailure("record_timeout")
+                self.state["events"].append({"stage": stage, "model": "cpu:test", "result": "ok"})
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
+
+        runner = Runtime()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "triage", date(2026, 12, 16), "pt", "test",
+                             [{"name": str(i)} for i in range(8)],
+                             lambda row: row.get("score") == 4, 4)
+
+        self.assertEqual(runner.sizes, [4, 2, 2, 4, 2, 2])
+        self.assertEqual([row["idx"] for row in rows], list(range(8)))
+
+    def test_cpu_recovery_reaches_singletons_after_initial_oversized_rejection(self):
+        """A failed branch is split through every bounded CPU recovery level."""
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.sizes = []
+                self.names = []
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                rows = json.loads(prompt.splitlines()[-1])
+                names = [int(row["name"]) for row in rows]
+                self.sizes.append(len(rows))
+                # The first branch is deliberately slow at every batch size.
+                # Its sibling records remain successful and are never queued
+                # again after validation.
+                branch = 0 in names
+                if len(rows) == 24:
+                    raise ProviderFailure("split_required")
+                self.names.extend(names)
+                if branch and len(rows) > 1:
+                    self.state["events"].append({"stage": stage, "model": "cpu:test",
+                                                 "result": "record_timeout"})
+                    raise ProviderFailure("record_timeout")
+                self.state["events"].append({"stage": stage, "model": "cpu:test", "result": "ok"})
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
+
+        runner = Runtime()
+        records = [{"name": str(i)} for i in range(24)]
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "triage", date(2026, 12, 16), "pt", "test",
+                             records, lambda row: row.get("score") == 4, 24)
+
+        self.assertEqual(runner.sizes, [24, 8, 4, 2, 1, 1, 2, 4, 8, 8])
+        self.assertEqual([row["idx"] for row in rows], list(range(24)))
+        self.assertLessEqual(max(Counter(runner.names).values()), 4)
+
     def test_cpu_audit_batches_and_falls_back_to_single_rows(self):
         from editorial_runtime import ProviderFailure
 
@@ -175,7 +257,8 @@ class EditorialStepsTests(unittest.TestCase):
                 self.state["events"].append({"model": "cpu:test"})
                 return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
 
-        for fail_pair, expected in ((False, [4, 2, 2]), (True, [4, 2, 1, 1, 1, 1])):
+        for fail_pair, expected in ((False, [4, 2, 2]),
+                                    (True, [4, 2, 1, 1, 2, 1, 1])):
             runner = Runtime(fail_pair)
             with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
                  patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \

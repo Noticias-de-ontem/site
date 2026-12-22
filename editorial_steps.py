@@ -525,6 +525,16 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     cpu_split = False
     cpu_single = False
     cpu_split_size = None
+    cpu_recovery_used = False
+
+    def split_cpu_group(ids, width=None):
+        """Return bounded CPU recovery groups without duplicating record IDs."""
+        if len(ids) <= 1:
+            return []
+        if width is None:
+            width = max(1, len(ids) // 2)
+        return [ids[start:start + width] for start in range(0, len(ids), width)]
+
     for attempt in range(3):
         if not missing:
             break
@@ -543,8 +553,19 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             step = min(12 if attempt == 1 else 6, max(1, size // 2))
         else:
             step = 1 if independent or attempt == 2 else max(1, size // 4)
-        for start in range(0, len(missing), step):
-            ids = missing[start:start + step]
+        batch_queue = []
+        if cpu_recovery_used and cpu_split:
+            # CPU failures are queued as smaller groups immediately below. A
+            # queue keeps a failed sibling from changing the size of all other
+            # siblings and lets 8 -> 4 -> 2 -> 1 happen in one bounded pass.
+            batch_queue.extend(missing[start:start + step]
+                               for start in range(0, len(missing), step))
+        else:
+            batch_queue.extend(missing[start:start + step]
+                               for start in range(0, len(missing), step))
+
+        while batch_queue:
+            ids = batch_queue.pop(0)
             data = [dict(_cache_record_payload(records[i]), idx=j) for j, i in enumerate(ids)]
             format_hint = ("\nReturn idx and verdict for every item. Use verdict keep, correct or reject. "
                            "Include all four text fields when verdict is correct." if stage == "proofread" else "")
@@ -606,17 +627,23 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     print(f"[{stage}] Registo {cause.kind}. A continuar os restantes.")
                     continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
-                    cpu_split = retry_split = True
+                    cpu_split = retry_split = cpu_recovery_used = True
                     from editorial_cpu import max_items
                     # The runtime rejects an oversized CPU request before it
                     # spends a request slot.  Keep the next wave bounded even
                     # when the caller's remote batch is much larger.
                     cpu_split_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
+                    # Preserve the provider's maximum batch size on the first
+                    # recovery wave. Subsequent CPU failures split their own
+                    # failed group in half and are put at the front of the
+                    # queue, so successful siblings are never repeated.
+                    batch_queue[0:0] = split_cpu_group(ids, max_items(stage))
                     print(f"[{stage}] Lote de {len(ids)} excede a alternativa CPU; "
                           f"a dividir em grupos de {cpu_split_size}.")
                     continue
                 cpu_model = (isinstance(cause, ProviderFailure)
                              and (cause.kind == "record_timeout" or
+                                  (cpu_recovery_used and cpu_split) or
                                   _last_runtime_model(date).startswith("cpu:")))
                 if (cpu_model and len(ids) > 1 and cause.kind in {
                         "temporary", "invalid_json", "record_timeout"}):
@@ -628,11 +655,18 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # its siblings.
                     from editorial_cpu import max_items
                     next_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
-                    if cpu_split_size is not None and next_size >= cpu_split_size:
-                        cpu_single = True
-                    else:
+                    # The failed group is only one part of this attempt.  Keep
+                    # the smallest split requested by any failed group for the
+                    # next attempt, rather than switching all remaining rows
+                    # to singles after a second sibling fails.  The previous
+                    # comparison used the mutable global size and made the
+                    # second 8-row timeout force every row into singles,
+                    # skipping the intended 4-row recovery wave.
+                    if cpu_split_size is None or next_size < cpu_split_size:
                         cpu_split_size = next_size
-                    cpu_split = retry_split = True
+                    cpu_single = cpu_split_size == 1
+                    cpu_split = retry_split = cpu_recovery_used = True
+                    batch_queue[0:0] = split_cpu_group(ids)
                     last_provider_failure = cause
                     label = "timeout" if cause.kind == "record_timeout" else cause.kind
                     target = "registos individuais" if cpu_single else f"grupos de {next_size}"
@@ -687,8 +721,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
                     from editorial_cpu import max_items
-                    cpu_split = retry_split = True
+                    cpu_split = retry_split = cpu_recovery_used = True
                     cpu_split_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
+                    unresolved_ids = [ids[local] for local in range(len(ids))
+                                      if local not in accepted]
+                    batch_queue[0:0] = split_cpu_group(unresolved_ids)
                     print(f"[{stage}] CPU devolveu apenas {len(accepted)}/{len(ids)} decisões; "
                           f"a recuperar o restante em grupos de {cpu_split_size}.")
             for local, row in accepted.items():
@@ -704,6 +741,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 os.replace(tmp.name, paths[idx])
         missing = [i for i in missing if i not in results and i not in skipped]
         if provider_failed:
+            break
+        if cpu_recovery_used and missing:
+            # The CPU queue has already exhausted every split level for these
+            # records. Do not start a second outer pass with the same singleton
+            # requests. Validated siblings remain durable in the cache and the
+            # unresolved records are retried by a later workflow when allowed.
             break
         if len(missing) > 10 and attempt == 1 and not retry_split:
             break
