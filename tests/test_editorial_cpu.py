@@ -79,6 +79,9 @@ def test_cpu_schema_matches_editorial_validators():
     triage = cpu.response_schema("triage", 24)["properties"]["scores"]
     assert triage["minItems"] == triage["maxItems"] == 24
     assert triage["items"] == {"type": "integer", "minimum": 1, "maximum": 5}
+    priority = cpu.response_schema("triage_priority", 8)["properties"]["scores"]
+    assert priority["minItems"] == priority["maxItems"] == 8
+    assert priority["items"] == {"type": "integer", "minimum": 0, "maximum": 100}
     for stage in ("draft", "draft_repair", "proofread", "headline_audit",
                   "anniversary_audit", "anniversary_reconsider", "suggestions_context",
                   "conditional_audit", "translation_audit"):
@@ -120,12 +123,14 @@ def test_cpu_prompt_batch_limits():
     assert cpu.prompt_item_count("instructions") == 0
     assert cpu.max_items("historical_dedup") == 4
     assert cpu.max_items("triage") == 8
-    assert cpu.max_items("analysis") == 1
+    assert cpu.max_items("triage_priority") == 8
+    assert cpu.max_items("analysis") == 2
     assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 1
     assert cpu.max_items("audit_single") == 1
     assert cpu.max_items("suggestions_context") == 3
     assert cpu.max_items("anniversary_audit") == 2
     assert cpu.output_tokens("triage") == 128
+    assert cpu.output_tokens("triage_priority") == 128
     assert cpu.output_tokens("historical_dedup") == 384
     assert cpu.output_tokens("analysis") == 768
     assert cpu.output_tokens("audit") == 256
@@ -144,6 +149,49 @@ def test_cpu_triage_scores_every_source_in_order_without_generated_explanations(
         rows = json.loads(cpu.ask('Instructions\n[{"idx":0},{"idx":1},{"idx":2}]', stage="triage"))["items"]
     assert [(row["idx"], row["score"]) for row in rows] == [(0, 5), (1, 2), (2, 4)]
     assert all(row["reason"] for row in rows)
+
+
+def test_cpu_triage_priority_scores_every_source_in_order_with_compact_evidence():
+    import json
+    from unittest.mock import Mock
+
+    records = [
+        {"idx": 7, "published": "2020-12-21", "headline": "Título ambíguo",
+         "source_excerpt": "Escopo documentado. " + "x" * 500,
+         "discarded_context": "z" * 5000},
+        {"idx": 9, "headline": "Outro título", "source_excerpt": "Contexto próprio."},
+    ]
+    response = Mock()
+    response.json.return_value = {"choices": [{"message": {"content": '{"scores":[0,100]}'}}]}
+    prompt = "TARGET EDITION DATE: 2027-03-12. Preserve editorial intent.\n" + json.dumps(
+        records, ensure_ascii=False)
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", return_value=response) as post:
+        rows = json.loads(cpu.ask(prompt, stage="triage_priority"))["items"]
+
+    sent = post.call_args.kwargs["json"]["messages"][0]["content"]
+    compact_rows = json.loads(sent.rsplit("\n", 1)[-1])
+    assert [(row["idx"], row["priority_score"]) for row in rows] == [(0, 0), (1, 100)]
+    assert compact_rows[0]["source_excerpt"].endswith("x" * 20)
+    assert "discarded_context" not in sent and "z" * 100 not in sent
+    assert "0 to 100" in sent and "1 to 5" not in sent
+    schema = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["scores"]["items"] == {
+        "type": "integer", "minimum": 0, "maximum": 100}
+
+
+@pytest.mark.parametrize("scores", [[0], [0, -1], [0, 101], [0, True]])
+def test_cpu_triage_priority_rejects_incomplete_or_invalid_scores(scores):
+    import json
+    from unittest.mock import Mock
+
+    response = Mock()
+    response.json.return_value = {"choices": [{"message": {"content": json.dumps({"scores": scores})}}]}
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", return_value=response), pytest.raises(cpu.CPUInvalidResponse):
+        cpu.ask('Instructions\n[{"idx":0},{"idx":1}]', stage="triage_priority")
 
 
 def test_cpu_triage_retains_bounded_source_excerpt_as_untrusted_data():
@@ -302,6 +350,18 @@ def test_cpu_analysis_rejects_incomplete_compact_response_without_defaults():
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", return_value=response), pytest.raises(cpu.CPUUnavailable):
         cpu.ask('Instructions\n[{"idx":0}]', stage="analysis")
+
+
+@pytest.mark.parametrize("items", [
+    [{"i": 0, "e": False, "r": "Primeiro motivo."}],
+    [{"i": 0, "e": False, "r": "Primeiro motivo."},
+     {"i": 0, "e": False, "r": "Duplicado."}],
+])
+def test_cpu_analysis_batch_rejects_missing_or_duplicate_rows(items):
+    import json
+
+    with pytest.raises(cpu.CPUInvalidResponse):
+        cpu._expand_analysis_response(json.dumps({"items": items}), 2)
 
 
 def test_cpu_suggestion_prompt_preserves_verified_original_indices():
