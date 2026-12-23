@@ -2719,7 +2719,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             print(f"[Seleção] Métricas indisponíveis ({type(exc).__name__}).")
     report(False)  # Clear any prior completion before discovery can fail.
     from editorial_shortlist import rank_verified_candidates
-    from editorial_steps import plan_headline_lots
+    from editorial_steps import _trace_isolated_decisions, plan_headline_lots, refine_triage_priority
     from editorial_runtime import ProviderFailure
     fresh = []
     for wave in chain((news_items,), further_batches, discovery_batches):
@@ -2776,7 +2776,19 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     if (len(queue) + len(deferred_candidates) != len(primary)
             or any(not item.get("_triage_reason") for item in deferred_candidates)):
         raise ProviderFailure("invalid_json")
-    deferred_candidates.sort(key=lambda item: -item["_triage_score"])
+    # Compare every strong first-pass result before the first deep-analysis
+    # wave. A coarse score alone cannot resolve ties across the entire archive.
+    ordered = refine_triage_priority(nvidia_pool, queue + deferred_candidates, lang, current_date,
+                                    _edition_profile(current_date, lang), evidence_fn=_source_evidence_text)
+    if (os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
+            and os.getenv("EDITORIAL_DIAGNOSTIC_TRACE_QUERY")):
+        _trace_isolated_decisions("priority_queue", current_date,
+            [{"headline": item.get("title", "")} for item in ordered],
+            {i: {"rank": i + 1, "triage_score": item.get("_triage_score"),
+                 "priority_score": item.get("_editorial_priority_score"),
+                 "selection_status": "finalist" if i < 100 else "reserve"}
+             for i, item in enumerate(ordered)})
+    queue, deferred_candidates = ordered[:100], ordered[100:]
     report(False)
     print(f"[Seleção] {len(fresh)} fontes verificadas, {len(queue)} finalistas, "
           f"{len(deferred_candidates)} triadas em reserva e {len(untriaged)} por triagem detalhada.")

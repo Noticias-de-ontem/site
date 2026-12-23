@@ -28,7 +28,7 @@ def recorded_gemma_day(budget, now=None):
 
 
 CLOUDFLARE_OUTPUT_LIMITS = {
-    "triage": (256, 112), "analysis": (512, 850),
+    "triage": (256, 112), "triage_priority": (128, 24), "analysis": (512, 850),
     "audit": (384, 240), "audit_single": (384, 240),
     "audit_reconsider": (384, 240), "audit_reconsider_single": (384, 240),
     "proofread": (512, 650), "draft": (512, 650), "draft_repair": (512, 650),

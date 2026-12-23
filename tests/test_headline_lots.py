@@ -2,6 +2,8 @@ from datetime import date
 
 import pytest
 
+pytestmark = pytest.mark.usefixtures("mock_editorial_priority")
+
 import editorial_steps as steps
 import pregenerator as p
 from editorial_runtime import ProviderFailure

@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("mock_editorial_priority")
+
 from datetime import date
 import json
 import pregenerator as p

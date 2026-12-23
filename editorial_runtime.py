@@ -319,9 +319,9 @@ class EditorialRuntime:
         stage_limit = self._cpu_run_limit(stage_key, bulk_limit)
         if self.run_cpu_requests >= limit:
             reason = "total"
-        elif stage in {"triage", "analysis"} and self.run_cpu_bulk_requests >= bulk_limit:
+        elif stage in {"triage", "triage_priority", "analysis"} and self.run_cpu_bulk_requests >= bulk_limit:
             reason = "bulk"
-        elif stage in {"triage", "analysis"} and self.run_cpu_stage_requests[stage] >= stage_limit:
+        elif stage in {"triage", "triage_priority", "analysis"} and self.run_cpu_stage_requests[stage] >= stage_limit:
             reason = stage
         else:
             return None
@@ -334,7 +334,7 @@ class EditorialRuntime:
                 only_provider=None, exclude_providers=(), extra_input_tokens=0, max_attempts=None):
         role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage or stage == "shadow_comparison" else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
-                else "triage" if stage == "triage" else "analysis")
+                else "triage" if stage in {"triage", "triage_priority"} else "analysis")
         limits = stage_limits(CONFIG, role, os.getenv("EDITORIAL_PRODUCTION") == "1")
         self.state["current_stage"] = role
         preferred = os.getenv("EDITORIAL_AI_PROVIDER", "").lower()
@@ -500,7 +500,7 @@ class EditorialRuntime:
                     self.state["cpu_requests"] = self.state.get("cpu_requests", 0) + 1
                     self.shared["cpu_requests"] = self.shared.get("cpu_requests", 0) + 1
                     self.run_cpu_requests += 1
-                    if stage in {"triage", "analysis"}:
+                    if stage in {"triage", "triage_priority", "analysis"}:
                         self.run_cpu_bulk_requests += 1
                         self.run_cpu_stage_requests[stage] += 1
                 elif provider == "cloudflare":

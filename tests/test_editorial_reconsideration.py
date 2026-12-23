@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("mock_editorial_priority")
+
 import unittest
 import json
 import tempfile
