@@ -11,6 +11,17 @@ from editorial_selection import (
 )
 
 
+def test_shadow_comparison_rejects_a_reason_cut_at_the_old_limit():
+    import pregenerator as p
+
+    row = {"slot": 1, "selected_option": 0, "reason": "palavra " * 37 + "cortado",
+           "fact": "A fonte confirma o facto documentado."}
+    row["reason"] = row["reason"].ljust(300, "x")
+    assert not p._valid_shadow_comparison({"recommendations": [row]}, {1: [{}]})
+    row["reason"] = "A ocorrência tem maior alcance público documentado."
+    assert p._valid_shadow_comparison({"recommendations": [row]}, {1: [{}]})
+
+
 def test_exact_duplicates_are_removed_even_when_archive_dates_differ():
     rows = [
         {"title": "Decisão concreta com impacto público", "source_published_at": "2020-03-12"},

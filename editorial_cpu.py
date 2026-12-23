@@ -624,8 +624,8 @@ def compact_shadow_prompt(prompt):
             "type": "object", "additionalProperties": False,
             "properties": {
                 "selected_option": {"type": "integer", "enum": sorted(valid)},
-                "reason": {"type": "string", "minLength": 20, "maxLength": 300},
-                "fact": {"type": "string", "minLength": 12, "maxLength": 250},
+                "reason": {"type": "string", "minLength": 20, "maxLength": 500},
+                "fact": {"type": "string", "minLength": 12, "maxLength": 350},
             },
             "required": ["selected_option", "reason", "fact"],
         }
@@ -848,7 +848,7 @@ def response_schema(stage, count, coverage_count=None):
     if stage == "shadow_comparison" and 1 <= count <= 10:
         recommendation = obj({"slot": {"type": "integer", "minimum": 1, "maximum": 2},
                               "selected_option": {"type": "integer", "minimum": 0, "maximum": 4},
-                              "reason": bounded_text(300), "fact": bounded_text(250)})
+                              "reason": bounded_text(500), "fact": bounded_text(350)})
         return obj({"recommendations": {"type": "array", "minItems": 1, "maxItems": 2,
                                         "items": recommendation}})
     if stage == "audit_metadata_repair" and count == 1:
