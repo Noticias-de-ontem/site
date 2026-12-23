@@ -21,7 +21,8 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
-from editorial_copy_rules import (has_editorial_metadata_artifact, has_incomplete_copy, has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
+from editorial_copy_rules import (has_editorial_metadata_artifact, has_incomplete_copy, has_relative_time,
+                                  has_truncated_headline, has_unfinished_sentence, headline_summary_share_subject, hidden_pending_review_ids,
                                   changes_future_to_completed, EDITORIAL_HEADLINE_MAX_CHARS, meets_relevance_floor,
                                   confirmed_scheduled_action, reviewed_interest_tier, specific_headline,
                                   source_title_matches)
@@ -1092,9 +1093,13 @@ MAX_EDITORIAL_TITLE_LENGTH = EDITORIAL_HEADLINE_MAX_CHARS
 MAX_OVERLAY_DESCRIPTION_LENGTH = 110
 
 
-def _fit_overlay_description(title, description):
-    """Use the complete headline when a visual description cannot fit."""
+def _fit_overlay_description(title, description, summary=None):
+    """Use complete short copy when available, without clipping sentences."""
     if len(description) > MAX_OVERLAY_DESCRIPTION_LENGTH and len(title) <= MAX_EDITORIAL_TITLE_LENGTH:
+        if summary is not None:
+            if len(summary) <= MAX_OVERLAY_DESCRIPTION_LENGTH and not has_unfinished_sentence(summary):
+                return summary
+            return description  # The draft must be rewritten to fit.
         return title
     return description
 
@@ -1102,7 +1107,7 @@ def _fit_overlay_description(title, description):
 def _is_valid_option_title(title):
     text = normalize_text(clean_headline_text(title))
     # Completeness is checked separately from the visual length limit.
-    if not text or len(text) > MAX_EDITORIAL_TITLE_LENGTH or has_relative_time(text):
+    if not text or has_truncated_headline(text) or has_relative_time(text):
         return False
     words = text.split()
     if any(len(word.strip("“”\"'.,;:!?()[]{}")) == 1 and word.lower().strip("“”\"'.,;:!?()[]{}") not in {"a", "e", "o", "à", "á", "é", "ó"} for word in words):
@@ -2133,7 +2138,7 @@ the evidence cannot support a faithful post.
         draft["networks"] = normalize_networks(row.get("networks"), draft["category"], draft["relevance"]["level"])
         draft = _use_documented_office_in_headline(draft)
         draft = _restore_supported_source_headline(draft, option, lang, date)
-        draft["overlay_description"] = _fit_overlay_description(draft["title"], draft["overlay_description"])
+        draft["overlay_description"] = _fit_overlay_description(draft["title"], draft["overlay_description"], draft["summary"])
         failures = []
         if not _is_valid_option_title(draft["title"]) or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH:
             failures.append("título incompleto")
@@ -2144,7 +2149,9 @@ the evidence cannot support a faithful post.
         if any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
                or has_relative_time(draft[k]) for k in fields):
             failures.append("texto truncado ou referência temporal")
-        if any(has_incomplete_copy(draft[k]) for k in ("summary", "overlay_description", "caption")):
+        if (any(has_unfinished_sentence(draft[k]) for k in ("summary", "caption"))
+                or (draft["overlay_description"] != draft["title"]
+                    and has_unfinished_sentence(draft["overlay_description"]))):
             failures.append("frase incompleta")
         if len(draft["overlay_description"]) > MAX_OVERLAY_DESCRIPTION_LENGTH:
             failures.append("descrição visual demasiado longa")

@@ -23,7 +23,8 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION, is_calendar_edition
-from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject,
+from editorial_copy_rules import (has_relative_time, has_truncated_headline,
+                                 has_unfinished_sentence, headline_summary_share_subject,
                                  changes_future_to_completed,
                                  external_suggestion_key, has_editorial_metadata_artifact,
                                  headline_exceeds_limit, headline_needs_concision,
@@ -303,7 +304,7 @@ def audit_day(posts, target, *, project_root=None):
             if not title:
                 issues.append(f"slot_{slot}_has_empty_title")
             else:
-                if _TRUNCATED_TITLE_RE.search(title):
+                if _TRUNCATED_TITLE_RE.search(title) or has_truncated_headline(title):
                     issues.append(f"slot_{slot}_has_truncated_title")
                 if headline_exceeds_limit(title):
                     issues.append(f"slot_{slot}_has_title_over_70_characters")
@@ -337,7 +338,9 @@ def audit_day(posts, target, *, project_root=None):
                 if any(_has_text_artifact(value) for value in generated_text):
                     issues.append(f"slot_{slot}_has_text_encoding_or_truncation_artifact")
                 elif str(post.get("status", "pending")).lower() == "pending" and any(
-                        has_incomplete_copy(option.get(field)) for field in ("summary", "caption", "overlay_description")):
+                        has_unfinished_sentence(option.get(field))
+                        for field in ("summary", "caption", "overlay_description")
+                        if field != "overlay_description" or option.get(field) != title):
                     issues.append(f"slot_{slot}_has_incomplete_copy")
                 elif str(post.get("status", "pending")).lower() == "pending" and any(
                         has_relative_time(option.get(field)) for field in _TEXT_FIELDS):

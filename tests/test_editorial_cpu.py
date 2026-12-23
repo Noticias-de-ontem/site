@@ -72,7 +72,10 @@ def test_cpu_schema_matches_editorial_validators():
     assert audit["properties"]["verdict"]["enum"] == ["accept", "reject", "uncertain"]
     assert audit["properties"]["source_match"]["type"] == "boolean"
     draft = cpu.response_schema("draft", 1)["properties"]["items"]["items"]["properties"]
-    assert draft["title"]["maxLength"] == 70
+    # The generation grammar leaves room to finish. Display limits are checked
+    # after generation so a forced boundary cannot produce a partial headline.
+    assert draft["title"]["maxLength"] > 70
+    assert draft["overlay_description"]["maxLength"] > 110
     triage = cpu.response_schema("triage", 24)["properties"]["scores"]
     assert triage["minItems"] == triage["maxItems"] == 24
     assert triage["items"] == {"type": "integer", "minimum": 1, "maximum": 5}

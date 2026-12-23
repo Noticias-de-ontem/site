@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from scripts.summarize_shadow_approval import summarize
 from editorial_calendar import is_calendar_edition
-from editorial_copy_rules import (has_incomplete_copy, has_relative_time,
+from editorial_copy_rules import (has_incomplete_copy, has_relative_time, has_truncated_headline, has_unfinished_sentence,
                                  reviewed_interest_tier, specific_headline)
 
 
@@ -109,12 +109,12 @@ def publication_revalidation_status(option, edition, *, now=None, checked_at=Non
             or review.get("current_relevance") is not True):
         return False, "independent relevance review is missing or negative"
     title = str(option.get("title") or "").strip()
-    if not 10 <= len(title) <= _max_editorial_title_length() or "\ufffd" in title or title.endswith(("…", "...")):
+    if not 10 <= len(title) <= _max_editorial_title_length() or "\ufffd" in title or has_truncated_headline(title):
         return False, "headline is incomplete"
     if not option.get("summary") or not option.get("caption"):
         return False, "copy is incomplete"
     if (not specific_headline(title) or has_incomplete_copy(title)
-            or any(has_incomplete_copy(option.get(key)) or has_relative_time(option.get(key))
+            or any(has_unfinished_sentence(option.get(key)) or has_relative_time(option.get(key))
                    for key in ("summary", "caption"))
             or has_relative_time(title)):
         return False, "copy is incomplete or lacks a historical context"

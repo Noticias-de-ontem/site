@@ -240,6 +240,22 @@ def has_incomplete_copy(value):
                 or text.count('"') % 2 or text.count("«") != text.count("»"))
 
 
+def has_unfinished_sentence(value):
+    """Detect generated prose that stops before its sentence terminator."""
+    text = str(value or "").split("\n\nEste post", 1)[0].strip()
+    return (has_incomplete_copy(text)
+            or not re.search(r'[.!?][”»\"\')\]]*$', text)
+            or text.endswith(("...", "…")))
+
+
+def has_truncated_headline(value):
+    """Flag headlines at the generation boundary or ending in a fragment."""
+    text = str(value or "").strip()
+    return (not text or len(text) >= EDITORIAL_HEADLINE_MAX_CHARS
+            or text.endswith(("...", "…"))
+            or bool(re.search(r"\s(?:a partir|para (?:um|uma|novo|nova|novos|novas))$", text, re.I)))
+
+
 def specific_headline(title):
     text = str(title or "")
     folded = "".join(c for c in unicodedata.normalize("NFKD", text.lower())
@@ -312,13 +328,16 @@ def needs_quality_refresh(post):
     suggestion_keys = {external_suggestion_key(item) for item in suggestions} - {""}
     return (len(options) != 5 or len(suggestions) != 3 or len(suggestion_keys) != 3
             or any(not isinstance(option, dict) or not specific_headline(option.get("title"))
+                   or has_truncated_headline(option.get("title"))
                    or headline_exceeds_limit(option.get("title"))
                    or changes_future_to_completed(option.get("source_headline"), option.get("source_news_date"),
                                                   *(option.get(key) for key in ("title", "summary", "caption")))
                    or has_editorial_metadata_artifact((option.get("relevance") or {}).get("justification"))
                    or has_editorial_metadata_artifact((option.get("independent_editorial_review") or {}).get("reason"))
                    or any(has_relative_time(option.get(key)) for key in ("title", "summary", "caption", "overlay_description"))
-                   or any(has_incomplete_copy(option.get(key)) for key in ("summary", "caption", "overlay_description"))
+                   or any(has_unfinished_sentence(option.get(key)) for key in ("summary", "caption"))
+                   or (option.get("overlay_description") != option.get("title")
+                       and has_unfinished_sentence(option.get("overlay_description")))
                    or not is_valid_article_url(option.get("article_url"))
                    or (not headline_summary_share_subject(option.get("title"), option.get("summary"))
                        and option.get("headline_fact_alignment_verified") is not True)

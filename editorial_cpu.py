@@ -868,8 +868,10 @@ def response_schema(stage, count, coverage_count=None):
             "comparisons": {"type": "array", "minItems": 1, "maxItems": 10, "items": comparison},
         })
         return obj({"items": {"type": "array", "minItems": 1, "maxItems": 1, "items": row}})
-    copy_fields = {"title": bounded_text(EDITORIAL_HEADLINE_MAX_CHARS), "overlay_description": bounded_text(110),
-                   "summary": bounded_text(300), "caption": bounded_text(700)}
+    # Allow a complete sentence to finish before application-level validation.
+    # A grammar bound at the display limit can force a cut-off word or clause.
+    copy_fields = {"title": bounded_text(EDITORIAL_HEADLINE_MAX_CHARS + 40), "overlay_description": bounded_text(180),
+                   "summary": bounded_text(400), "caption": bounded_text(800)}
     if stage == "draft_article":
         return obj({"body": text})
     if stage == "suggestions":

@@ -1,4 +1,14 @@
-from editorial_copy_rules import has_incomplete_copy, headline_summary_share_subject
+from editorial_copy_rules import (has_incomplete_copy, has_truncated_headline, has_unfinished_sentence,
+                                 headline_summary_share_subject)
+
+
+def test_generated_copy_must_finish_before_the_display_boundary():
+    assert has_unfinished_sentence("O serviço mantém os balcões em funcionamento até")
+    assert has_unfinished_sentence("O serviço mantém os balcões em funcionamento")
+    assert not has_unfinished_sentence("O serviço mantém os balcões em funcionamento.")
+    assert has_truncated_headline("A nova medida entra em vigor a partir")
+    assert has_truncated_headline("x" * 70)
+    assert not has_truncated_headline("Serviço anuncia nova medida")
 
 
 def test_incomplete_sentences_and_caption_footer():
