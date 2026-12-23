@@ -204,16 +204,30 @@ def run_isolated(
                 restore_ok = False
         if preflight_only:
             check = None
+            diagnostics = None
             if restore_ok:
                 check = _run([
                     sys.executable, str(sandbox / "scripts" / "verify_editorial_index.py"), target.isoformat(),
                 ], cwd=sandbox, env=env)
+                query = os.getenv("INPUT_DIAGNOSTIC_QUERY", "")
+                if query:
+                    result = subprocess.run([
+                        sys.executable, str(sandbox / "scripts" / "inspect_editorial_sources.py"),
+                        "--edition", target.isoformat(), "--source-date", os.getenv("INPUT_DIAGNOSTIC_SOURCE_DATE", ""),
+                        "--query", query,
+                    ], cwd=sandbox, env=env, text=True, capture_output=True)
+                    if result.returncode == 0:
+                        diagnostics = json.loads(result.stdout)
+                    else:
+                        diagnostics = {"error": _safe_tail(result.stderr, env)}
             ok = restore_ok and check is not None and check.returncode == 0 and before == _manifest(source_root)
             report = {"target_date": target.isoformat(), "status": "preflight" if ok else "failure",
                       "isolated": True, "source_checkout_unchanged": before == _manifest(source_root),
                       "hf_restore_ok": hf_restore_ok, "index_check_ok": bool(check and check.returncode == 0),
                       "discovery_cache_ok": (discovery_check.returncode == 0 if discovery_check else None),
                       "provider_calls": 0}
+            if diagnostics is not None:
+                report["source_diagnostics"] = diagnostics
             if not restore_ok or (check and check.returncode != 0):
                 failed = discovery_check if discovery_check and discovery_check.returncode else restore if not restore_ok else check
                 report["error_tail"] = _safe_tail(failed.stderr, env)

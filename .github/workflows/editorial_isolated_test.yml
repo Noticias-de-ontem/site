@@ -22,6 +22,16 @@ on:
         required: false
         default: ""
         type: string
+      diagnostic_query:
+        description: "Pesquisa opcional em títulos para pré-verificação sem IA"
+        required: false
+        default: ""
+        type: string
+      diagnostic_source_date:
+        description: "Data da fonte a inspecionar na pré-verificação"
+        required: false
+        default: ""
+        type: string
       attempt_seconds:
         description: "Orçamento máximo desta tentativa (600–18000 segundos)"
         required: false
@@ -151,6 +161,8 @@ jobs:
         env:
           INPUT_REUSE_DISCOVERY_KEY: ${{ inputs.reuse_discovery_key }}
           RESTORED_DISCOVERY_KEY: ${{ steps.discovery_cache.outputs.cache-matched-key }}
+          INPUT_DIAGNOSTIC_QUERY: ${{ inputs.diagnostic_query }}
+          INPUT_DIAGNOSTIC_SOURCE_DATE: ${{ inputs.diagnostic_source_date }}
         run: |
           set +e
           extra=()
