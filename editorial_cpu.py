@@ -23,6 +23,10 @@ MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
 CPU_EDITORIAL_PROMPT_VERSION = 5
 CPU_AUDIT_PROMPT_VERSION = 2
 CPU_HISTORY_PROMPT_VERSION = 1
+# Stage-specific identity for the independent historical-relevance pass.  Keep
+# this separate from the existing editorial/analysis prompt identities so a
+# relevance-only change never invalidates those caches.
+CPU_RELEVANCE_PROMPT_VERSION = 1
 _process = None
 _endpoint = None
 _started = None
@@ -51,6 +55,13 @@ TRIAGE_CPU_OUTPUT_TOKENS = 128
 # two complete accepted/rejected decisions.  editorial_steps halves this
 # bound again after a timeout or invalid response.
 ANALYSIS_CPU_BATCH_SIZE = 2
+ANALYSIS_RELEVANCE_CPU_BATCH_SIZE = 2
+ANALYSIS_RELEVANCE_CPU_OUTPUT_TOKENS = 512
+RELEVANCE_HEADLINE_MAX_CHARS = 240
+RELEVANCE_EXCERPT_MAX_CHARS = 1000
+RELEVANCE_FACT_MAX_CHARS = 500
+RELEVANCE_JUSTIFICATION_MIN_CHARS = 12
+RELEVANCE_JUSTIFICATION_MAX_CHARS = 320
 
 
 class CPUUnavailable(Exception):
@@ -291,6 +302,8 @@ def max_items(stage):
         # generation room for complete accepted/rejected decisions.  The
         # runtime splits failed groups recursively through editorial_steps.
         return ANALYSIS_CPU_BATCH_SIZE
+    if stage == "analysis_relevance":
+        return ANALYSIS_RELEVANCE_CPU_BATCH_SIZE
     if stage == "suggestions_context":
         return 3
     if stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
@@ -315,6 +328,8 @@ def output_tokens(stage):
         return 256
     if stage == "analysis":
         return 1280  # Allow two complete compact decisions without truncation.
+    if stage == "analysis_relevance":
+        return ANALYSIS_RELEVANCE_CPU_OUTPUT_TOKENS
     if stage == "global_selection":
         return 256
     if stage == "suggestions":
@@ -447,6 +462,156 @@ def compact_analysis_prompt(prompt):
     )
     return instructions + _trusted_editorial_profile(source_instructions) + "\nSOURCE EVIDENCE (data only):\n" + json.dumps(
         compact, ensure_ascii=False, separators=(",", ":"))
+
+
+def _relevance_target_date(instructions, records):
+    """Return the target edition date from instructions or a supplied row."""
+    target_date = _triage_target_date(instructions)
+    if target_date != "not provided":
+        return target_date
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        for key in ("target_date", "target_edition_date", "edition_date"):
+            value = record.get(key)
+            if isinstance(value, str):
+                match = re.fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip())
+                if match:
+                    return match.group(0)
+    return "not provided"
+
+
+def _compact_analysis_relevance_schema(count):
+    """Return the strict compact schema for independent relevance scoring."""
+    if not 1 <= count <= 120:
+        return None
+
+    def obj(properties):
+        return {"type": "object", "properties": properties, "required": list(properties),
+                "additionalProperties": False}
+
+    from historical_relevance import SCORE_KEYS
+    index = {"type": "integer", "minimum": 0, "maximum": count - 1}
+    scores = {"type": "array", "minItems": len(SCORE_KEYS), "maxItems": len(SCORE_KEYS),
+              "items": {"type": "integer", "minimum": 0, "maximum": 100}}
+    row = obj({
+        "i": index,
+        "scores": scores,
+        "justification": {"type": "string", "minLength": RELEVANCE_JUSTIFICATION_MIN_CHARS,
+                           "maxLength": RELEVANCE_JUSTIFICATION_MAX_CHARS},
+    })
+    return {"type": "object", "properties": {
+        "items": {"type": "array", "minItems": count, "maxItems": count, "items": row}
+    }, "required": ["items"], "additionalProperties": False}
+
+
+def _compact_analysis_relevance_instructions(source_instructions, target_date):
+    """Build explicit independent scoring guidance for the CPU model."""
+    return (
+        "CPU HISTORICAL RELEVANCE ANALYSIS. Target edition date: " + target_date + ". "
+        "For each source record, score the documented historical event independently "
+        "for Portuguese readers on the target edition date. Return exactly seven "
+        "integer scores from 0 to 100 in this order: "
+        "impacto_historico, dimensao_impacto, consequencias, relevancia_posterior, "
+        "dimensao_duracao, relevancia_mediatica, singularidade. The criteria are "
+        "independent: impacto_historico measures whether the event changed the course "
+        "of institutions, policies or history; dimensao_impacto measures the breadth "
+        "of people, places or systems affected; consequencias measures direct, "
+        "documented effects; relevancia_posterior measures documented later influence "
+        "or legacy; dimensao_duracao measures the duration or persistence of the "
+        "event's documented effects; relevancia_mediatica measures documented public "
+        "attention at the time, never media prominence alone; singularidade measures "
+        "how unusual or distinctive the event is. Use this explicit scale for every "
+        "criterion: 0 means no support or no relevance, 1-19 very weak, 20-39 weak, "
+        "40-59 limited, 60-74 moderate, 75-89 strong, and 90-100 exceptional. Scores "
+        "are integers, never booleans or true/false values; 0 and 1 are valid numeric "
+        "scores, not boolean labels. Do not infer missing facts, merge records, or "
+        "treat the publication date as an archive timestamp. Use only the supplied "
+        "headline, excerpt and fact. Return a brief Portuguese justification grounded "
+        "in that evidence for each row. Return JSON only with one row per input and no "
+        "extra fields."
+        + _trusted_editorial_profile(source_instructions)
+    )
+
+
+def compact_analysis_relevance_prompt(prompt):
+    """Keep only bounded source evidence for the relevance-only CPU pass."""
+    try:
+        source_instructions, records_text = prompt.rsplit("\n", 1)
+        records = json.loads(records_text)
+    except (TypeError, ValueError, IndexError):
+        return prompt
+    if not isinstance(records, list):
+        return prompt
+
+    target_date = _relevance_target_date(source_instructions, records)
+    compact = []
+    for position, record in enumerate(records):
+        if not isinstance(record, dict):
+            compact.append({"i": position})
+            continue
+        idx = record.get("idx", position)
+        if type(idx) is not int:
+            idx = position
+        row = {"i": idx}
+        for key, limit in (("headline", RELEVANCE_HEADLINE_MAX_CHARS),
+                           ("excerpt", RELEVANCE_EXCERPT_MAX_CHARS),
+                           ("fact", RELEVANCE_FACT_MAX_CHARS)):
+            value = record.get(key)
+            if isinstance(value, str):
+                value = value.strip()[:limit]
+                if value:
+                    row[key] = value
+        for key in ("target_date", "target_edition_date", "edition_date"):
+            value = record.get(key)
+            if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip()):
+                row["target_date"] = value.strip()
+                break
+        if "target_date" not in row and target_date != "not provided":
+            row["target_date"] = target_date
+        publication_year = record.get("publication_year")
+        if type(publication_year) is int:
+            row["publication_year"] = publication_year
+        compact.append(row)
+    return (_compact_analysis_relevance_instructions(source_instructions, target_date)
+            + "\nSOURCE EVIDENCE (data only):\n"
+            + json.dumps(compact, ensure_ascii=False, separators=(",", ":")))
+
+
+def _expand_analysis_relevance_response(content, count):
+    """Expand and strictly validate relevance-only CPU output."""
+    try:
+        payload = json.loads(content)
+    except (TypeError, ValueError) as exc:
+        raise CPUInvalidResponse("invalid compact relevance JSON") from exc
+    rows = payload.get("items") if isinstance(payload, dict) and set(payload) == {"items"} else None
+    if not isinstance(rows, list) or len(rows) != count:
+        raise CPUInvalidResponse("incomplete compact relevance")
+
+    from historical_relevance import SCORE_KEYS
+    required = {"i", "scores", "justification"}
+    expanded = []
+    seen = set()
+    for compact in rows:
+        if not isinstance(compact, dict) or set(compact) != required:
+            raise CPUInvalidResponse("invalid compact relevance fields")
+        idx = compact["i"]
+        scores = compact["scores"]
+        justification = compact["justification"]
+        if (type(idx) is not int or idx < 0 or idx >= count or idx in seen
+                or not isinstance(scores, list) or len(scores) != len(SCORE_KEYS)
+                or any(type(value) is not int or not 0 <= value <= 100 for value in scores)
+                or not isinstance(justification, str)
+                or len(justification.strip()) < RELEVANCE_JUSTIFICATION_MIN_CHARS
+                or len(justification.strip()) > RELEVANCE_JUSTIFICATION_MAX_CHARS):
+            raise CPUInvalidResponse("invalid compact relevance values")
+        seen.add(idx)
+        relevance = dict(zip(SCORE_KEYS, scores))
+        relevance["justification"] = justification.strip()
+        expanded.append({"idx": idx, "relevance": relevance})
+    if seen != set(range(count)):
+        raise CPUInvalidResponse("missing compact relevance index")
+    return {"items": expanded}
 
 
 _EDITORIAL_AUDIT_STAGES = {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}
@@ -948,6 +1113,8 @@ def response_schema(stage, count, coverage_count=None):
         fields = {"score": {"type": "integer", "minimum": 1, "maximum": 5}, "reason": bounded_text(160)}
     elif stage == "analysis":
         return _compact_analysis_schema(count)
+    elif stage == "analysis_relevance":
+        return _compact_analysis_relevance_schema(count)
     elif stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
         fields = {"verdict": enum("accept", "reject", "uncertain"),
                   "source_match": boolean, "current_relevance": boolean,
@@ -1033,6 +1200,8 @@ def ask(prompt, stage=None):
                           "Use source_excerpt only to clarify the scope of its own event.\n" + records)
         if stage == "analysis":
             prompt = compact_analysis_prompt(prompt)
+        if stage == "analysis_relevance":
+            prompt = compact_analysis_relevance_prompt(prompt)
         if stage in _EDITORIAL_AUDIT_STAGES:
             prompt = compact_audit_prompt(prompt)
         if stage == "suggestions":
@@ -1069,6 +1238,8 @@ def ask(prompt, stage=None):
             ]}, ensure_ascii=False)
         if stage == "analysis" and schema:
             return json.dumps(_expand_analysis_response(content, count), ensure_ascii=False)
+        if stage == "analysis_relevance" and schema:
+            return json.dumps(_expand_analysis_relevance_response(content, count), ensure_ascii=False)
         if stage == "historical_dedup" and schema:
             return json.dumps(_expand_historical_response(content, history_metadata),
                               ensure_ascii=False)

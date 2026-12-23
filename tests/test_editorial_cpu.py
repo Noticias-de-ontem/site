@@ -82,6 +82,15 @@ def test_cpu_schema_matches_editorial_validators():
     priority = cpu.response_schema("triage_priority", 8)["properties"]["scores"]
     assert priority["minItems"] == priority["maxItems"] == 8
     assert priority["items"] == {"type": "integer", "minimum": 0, "maximum": 100}
+    relevance = cpu.response_schema("analysis_relevance", 2)
+    relevance_rows = relevance["properties"]["items"]
+    relevance_fields = relevance_rows["items"]["properties"]
+    assert relevance_rows["minItems"] == relevance_rows["maxItems"] == 2
+    assert relevance_fields["scores"]["minItems"] == relevance_fields["scores"]["maxItems"] == 7
+    assert relevance_fields["scores"]["items"] == {
+        "type": "integer", "minimum": 0, "maximum": 100}
+    assert relevance_fields["justification"]["minLength"] == cpu.RELEVANCE_JUSTIFICATION_MIN_CHARS
+    assert set(relevance_rows["items"]["required"]) == {"i", "scores", "justification"}
     for stage in ("draft", "draft_repair", "proofread", "headline_audit",
                   "anniversary_audit", "anniversary_reconsider", "suggestions_context",
                   "conditional_audit", "translation_audit"):
@@ -125,6 +134,7 @@ def test_cpu_prompt_batch_limits():
     assert cpu.max_items("triage") == 8
     assert cpu.max_items("triage_priority") == 8
     assert cpu.max_items("analysis") == 2
+    assert cpu.max_items("analysis_relevance") == 2
     assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 1
     assert cpu.max_items("audit_single") == 1
     assert cpu.max_items("suggestions_context") == 3
@@ -133,8 +143,16 @@ def test_cpu_prompt_batch_limits():
     assert cpu.output_tokens("triage_priority") == 128
     assert cpu.output_tokens("historical_dedup") == 384
     assert cpu.output_tokens("analysis") == 1280
+    assert cpu.output_tokens("analysis_relevance") == cpu.ANALYSIS_RELEVANCE_CPU_OUTPUT_TOKENS
     assert cpu.output_tokens("audit") == 256
     assert cpu.output_tokens("draft_article") == 3072
+
+
+def test_cpu_relevance_prompt_version_is_stage_specific():
+    assert cpu.CPU_RELEVANCE_PROMPT_VERSION == 1
+    assert cpu.CPU_EDITORIAL_PROMPT_VERSION == 5
+    assert cpu.CPU_AUDIT_PROMPT_VERSION == 2
+    assert cpu.CPU_HISTORY_PROMPT_VERSION == 1
 
 
 def test_cpu_triage_scores_every_source_in_order_without_generated_explanations():
@@ -362,6 +380,93 @@ def test_cpu_analysis_batch_rejects_missing_or_duplicate_rows(items):
 
     with pytest.raises(cpu.CPUInvalidResponse):
         cpu._expand_analysis_response(json.dumps({"items": items}), 2)
+
+
+def test_cpu_analysis_relevance_expands_scores_in_score_key_order_and_keeps_evidence():
+    import json
+    from unittest.mock import Mock
+
+    from historical_relevance import SCORE_KEYS
+
+    records = [
+        {"idx": 0, "headline": "Mudança institucional", "excerpt": "Fonte documenta a mudança.",
+         "fact": "A decisão alterou uma instituição.", "publication_year": 1989,
+         "ignored": "não deve seguir para o CPU"},
+        {"idx": 1, "headline": "Consequência pública", "excerpt": "Efeito documentado.",
+         "fact": "A medida afetou a população.", "publication_year": 2001},
+    ]
+    model_rows = [
+        {"i": 0, "scores": [91, 82, 73, 64, 55, 46, 37],
+         "justification": "A fonte documenta mudança institucional e impacto público."},
+        {"i": 1, "scores": [11, 22, 33, 44, 55, 66, 77],
+         "justification": "O facto documentado mostra consequência pública limitada."},
+    ]
+    response = Mock()
+    response.json.return_value = {"choices": [{"message": {
+        "content": json.dumps({"items": model_rows}, ensure_ascii=False)}}]}
+    prompt = ("Target edition date: 2027-03-12. Long irrelevant instructions.\n"
+              + json.dumps(records, ensure_ascii=False))
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", return_value=response) as post:
+        result = json.loads(cpu.ask(prompt, stage="analysis_relevance"))
+
+    rows = result["items"]
+    assert [row["idx"] for row in rows] == [0, 1]
+    assert list(rows[0]["relevance"]) == [*SCORE_KEYS, "justification"]
+    assert [rows[0]["relevance"][key] for key in SCORE_KEYS] == model_rows[0]["scores"]
+    assert rows[0]["relevance"]["justification"] == model_rows[0]["justification"]
+    sent = post.call_args.kwargs["json"]["messages"][0]["content"]
+    assert "Target edition date: 2027-03-12" in sent
+    assert "impacto_historico" in sent and "relevancia_mediatica" in sent
+    assert "Scores are integers, never booleans" in sent
+    assert "Mudança institucional" in sent and "A decisão alterou uma instituição." in sent
+    assert "ignored" not in sent and "Long irrelevant instructions" not in sent
+    compact_rows = json.loads(sent.rsplit("\n", 1)[-1])
+    assert compact_rows[0]["publication_year"] == 1989
+    assert compact_rows[0]["target_date"] == "2027-03-12"
+    schema = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["items"]["items"]["properties"]["scores"]["items"] == {
+        "type": "integer", "minimum": 0, "maximum": 100}
+
+
+@pytest.mark.parametrize("items", [
+    [{"i": 0, "scores": [10] * 6, "justification": "Justificação suficiente."},
+     {"i": 1, "scores": [10] * 7, "justification": "Justificação suficiente."}],
+    [{"i": 0, "scores": [True] + [10] * 6, "justification": "Justificação suficiente."},
+     {"i": 1, "scores": [10] * 7, "justification": "Justificação suficiente."}],
+    [{"i": 0, "scores": [10, 10, 10, 10, 10, 10, 101],
+      "justification": "Justificação suficiente."},
+     {"i": 1, "scores": [10] * 7, "justification": "Justificação suficiente."}],
+    [{"i": 0, "scores": [10] * 7, "justification": "curto"},
+     {"i": 1, "scores": [10] * 7, "justification": "Justificação suficiente."}],
+    [{"i": 0, "scores": [10] * 7, "justification": "Justificação suficiente.", "extra": True},
+     {"i": 1, "scores": [10] * 7, "justification": "Justificação suficiente."}],
+])
+def test_cpu_analysis_relevance_rejects_invalid_or_incomplete_rows(items):
+    import json
+
+    with pytest.raises(cpu.CPUInvalidResponse):
+        cpu._expand_analysis_relevance_response(json.dumps({"items": items}), 2)
+
+
+def test_cpu_analysis_relevance_rejects_extra_top_level_fields():
+    import json
+
+    row = {"i": 0, "scores": [10] * 7, "justification": "Justificação suficiente."}
+    with pytest.raises(cpu.CPUInvalidResponse):
+        cpu._expand_analysis_relevance_response(json.dumps({"items": [row], "extra": True}), 1)
+
+
+def test_cpu_analysis_relevance_uses_row_target_date_when_instruction_omits_it():
+    import json
+
+    prompt = json.dumps([{"idx": 0, "headline": "Título", "excerpt": "Fonte.",
+                          "fact": "Facto.", "publication_year": 1980,
+                          "target_date": "2027-03-12"}], ensure_ascii=False)
+    compact = cpu.compact_analysis_relevance_prompt("General instruction\n" + prompt)
+    assert "Target edition date: 2027-03-12" in compact
+    assert json.loads(compact.rsplit("\n", 1)[-1])[0]["target_date"] == "2027-03-12"
 
 
 def test_cpu_suggestion_prompt_preserves_verified_original_indices():
