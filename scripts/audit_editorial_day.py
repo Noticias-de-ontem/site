@@ -259,6 +259,7 @@ def audit_day(posts, target, *, project_root=None):
     by_slot = defaultdict(list)
     issues = []
     warnings = []
+    metadata_artifacts = []
     unique_stories = set()
     verified_dates = 0
     images_present = 0
@@ -324,9 +325,12 @@ def audit_day(posts, target, *, project_root=None):
                 relevance = option.get("relevance") if isinstance(option.get("relevance"), dict) else {}
                 review = option.get("independent_editorial_review") if isinstance(
                     option.get("independent_editorial_review"), dict) else {}
-                if (has_editorial_metadata_artifact(relevance.get("justification"))
-                        or has_editorial_metadata_artifact(review.get("reason"))):
+                artifact_fields = [name for name, value in (("relevance.justification", relevance.get("justification")),
+                                                           ("independent_editorial_review.reason", review.get("reason")))
+                                   if has_editorial_metadata_artifact(value)]
+                if artifact_fields:
                     issues.append(f"slot_{slot}_has_editorial_metadata_artifact")
+                    metadata_artifacts.append({"slot": slot, "option": option_index, "fields": artifact_fields})
                 if changes_future_to_completed(option.get("source_headline"), option.get("source_news_date"),
                                                *(option.get(key) for key in ("title", "summary", "caption", "overlay_description"))):
                     issues.append(f"slot_{slot}_changes_scheduled_action_to_completed")
@@ -483,6 +487,7 @@ def audit_day(posts, target, *, project_root=None):
         "complete": not issues,
         "issues": sorted(set(issues)),
         "warnings": sorted(set(warnings)),
+        "metadata_artifacts": metadata_artifacts,
     }
 
 

@@ -21,7 +21,7 @@ import requests
 from archive_storage import load_posts_for_date
 from archive_news_index import canonical_article_url
 from editorial_steps import batch_size, decisions, triage
-from editorial_copy_rules import (has_incomplete_copy, has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
+from editorial_copy_rules import (has_editorial_metadata_artifact, has_incomplete_copy, has_relative_time, headline_summary_share_subject, hidden_pending_review_ids,
                                   changes_future_to_completed, EDITORIAL_HEADLINE_MAX_CHARS, meets_relevance_floor,
                                   confirmed_scheduled_action, reviewed_interest_tier, specific_headline,
                                   source_title_matches)
@@ -1755,6 +1755,8 @@ Apply the editorial criteria consistently without treating prior story titles as
             _has_text(r, "category", "fact") and r.get("audience_scope") in ("portugal", "international")
             and type(r.get("audience_interest_score")) is int and 0 <= r["audience_interest_score"] <= 100
             and isinstance(r.get("relevance"), dict) and normalize_relevance(r["relevance"]) is not None
+            and (lang != "pt" or not has_editorial_metadata_artifact(
+                normalize_relevance(r["relevance"]).get("justification")))
         )
 
     unresolved_indices, timed_out_indices = [], []
@@ -1895,6 +1897,8 @@ thresholds. Reject routine updates and unsupported claims."""
         row.setdefault("edition", current_date.isoformat())
         return (row.get("edition") == current_date.isoformat()
                 and row.get("verdict") in ("accept", "reject", "uncertain") and _has_text(row, "reason")
+                and (lang != "pt" or row.get("verdict") != "accept"
+                     or not has_editorial_metadata_artifact(row["reason"]))
                 and not _wrong_edition_reference(row["reason"], current_date)
                 and not re.search(r"(?:data de publicaç[ãa]o|ano da (?:notícia|fonte)).{0,85}(?:futur[ao]|posterior|excede)|"
                                   r"ano posterior [àa] data editorial", row["reason"], re.I)

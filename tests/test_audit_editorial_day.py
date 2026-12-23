@@ -120,6 +120,7 @@ class AuditEditorialDayTests(unittest.TestCase):
         report = audit_day(posts, self.target)
         self.assertIn("slot_1_has_title_over_70_characters", report["issues"])
         self.assertIn("slot_1_has_editorial_metadata_artifact", report["issues"])
+        self.assertIn({"slot": 1, "option": 0, "fields": ["relevance.justification"]}, report["metadata_artifacts"])
 
     def test_suggestions_can_be_shared_by_slots_but_must_be_distinct_within_a_day(self):
         posts = _posts()

@@ -261,6 +261,8 @@ def summarize_progress(
             if isinstance(derived_state.get("audit"), Mapping) else False,
             "audit_issues": list((derived_state.get("audit") or {}).get("issues") or [])
             if isinstance(derived_state.get("audit"), Mapping) else [],
+            "metadata_artifacts": list((derived_state.get("audit") or {}).get("metadata_artifacts") or [])
+            if isinstance(derived_state.get("audit"), Mapping) else [],
         },
         "progress": {
             "slots_found": len(slots),
