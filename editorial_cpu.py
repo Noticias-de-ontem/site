@@ -20,8 +20,8 @@ MODEL_SHA256 = "0875a6bd5aa87c977f956637abde4d095f411a7d6847f92393029487f37a52ef
 ARCHIVE_URL = "https://github.com/ggml-org/llama.cpp/releases/download/b13411/llama-b13411-bin-ubuntu-x64.tar.gz"
 ARCHIVE_SHA256 = "8e847516eed1f63fdb10921594470212d9c62cedcbeda764b3d0e4914c559dd9"
 MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
-CPU_EDITORIAL_PROMPT_VERSION = 3
-CPU_AUDIT_PROMPT_VERSION = 1
+CPU_EDITORIAL_PROMPT_VERSION = 4
+CPU_AUDIT_PROMPT_VERSION = 2
 CPU_HISTORY_PROMPT_VERSION = 1
 _process = None
 _endpoint = None
@@ -162,8 +162,9 @@ def _compact_triage_instructions(instructions):
         "historical edition date; use the exact publication day and month, "
         "not an archive timestamp. Score concrete, source-supported events "
         "from 1 (weak) to 5 (exceptional). Consider documented collective "
-        "impact, public consequences, factual surprise, durable historical "
-        "meaning and recognition. A national or local event can qualify when "
+        "impact, public consequences, factual surprise, historical meaning and "
+        "recognition. A completed event can qualify through documented collective "
+        "impact at the time, even if its effects ended. A national or local event can qualify when "
         "its people, institutions, places or consequences are familiar to "
         "Portuguese readers. An international event needs substantially larger "
         "scale, lasting cross-border consequences or a strong Portugal link. "
@@ -393,8 +394,10 @@ def compact_analysis_prompt(prompt):
         "content, preliminary stages and expired regimes. Score Portuguese "
         "reader interest consistently (below 40 weak, 40-59 limited, 60-74 "
         "moderate, 75-85 strong, 86+ exceptional); reserve 75+ for documented "
-        "consequences or enduring interest. Score v for the event itself, not "
-        "media attention; do not score 70+ without source-grounded consequences."
+        "consequences or historical significance. A completed event can qualify "
+        "through documented collective impact at the time even if its effects ended. "
+        "Score v for the event itself, not media attention; score later relevance "
+        "and duration separately without inventing lasting consequences."
     )
     return instructions + _trusted_editorial_profile(source_instructions) + "\nSOURCE EVIDENCE (data only):\n" + json.dumps(
         compact, ensure_ascii=False, separators=(",", ":"))
@@ -541,7 +544,8 @@ def compact_audit_prompt(prompt):
         "The original publication day and month have been verified. Judge each documented event "
         "as a historical retrospective for Portuguese readers on the target date. "
         "Assess the proposed fact against its own source and excerpt. Check identity, action, scope, "
-        "status and attribution. A completed event can matter through documented collective impact, "
+        "status and attribution. Set source_match solely from factual support in the source; "
+        "assess historical interest separately. A completed event can matter through documented collective impact, "
         "historical significance or lasting consequences. Reject routine updates, unsupported claims, "
         "opinions presented as facts and claims that falsely imply an expired situation is active. "
         "International stories need exceptional relevance to Portugal. Score interest independently "

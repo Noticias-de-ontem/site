@@ -19,8 +19,10 @@ def test_trace_matches_folded_headlines_without_changing_decisions(tmp_path, mon
     monkeypatch.setenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE", "1")
     results = {0: {"idx": 0, "score": 4}, 1: {"idx": 1, "score": 2}}
     _trace_isolated_decisions("triage", date(2027, 3, 12),
-                              [{"headline": "Notícia pública"}, {"headline": "Outro título"}], results)
+                              [{"headline": "Notícia pública", "excerpt": "Prova da fonte."},
+                               {"headline": "Outro título"}], results)
     path = tmp_path / "editorial_runs/2027-03-12-isolated-trace.jsonl"
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    assert rows == [{"stage": "triage", "headline": "Notícia pública", "decision": {"score": 4}}]
+    assert rows == [{"stage": "triage", "headline": "Notícia pública", "evidence": {"excerpt": "Prova da fonte."},
+                     "decision": {"score": 4}}]
     assert results[0] == {"idx": 0, "score": 4}

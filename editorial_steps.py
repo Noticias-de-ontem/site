@@ -86,7 +86,9 @@ def _trace_isolated_decisions(stage, date, records, results):
         if not headline:
             continue
         result = results.get(idx, {})
-        rows.append({"stage": stage, "headline": headline,
+        evidence = {key: str(record[key])[:2400] for key in ("excerpt", "source_excerpt", "lead", "fact")
+                    if record.get(key)}
+        rows.append({"stage": stage, "headline": headline, "evidence": evidence,
                      "decision": {key: value for key, value in result.items()
                                   if key not in {"idx", "_model", "_cache_identity"}}})
     if rows:

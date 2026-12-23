@@ -1860,6 +1860,8 @@ verdict (accept, reject or uncertain), source_match (boolean), current_relevance
 independent_interest (integer 0 to 100 for the Portuguese audience), story_phase (beginning,
 continuation, outcome or standalone), collective_impact_score, factual_surprise_score,
 nostalgia_score (integers 0 to 100), and reason in Portuguese.
+Evaluate source_match solely on whether the proposed fact is supported by the source.
+Evaluate historical interest separately; lack of current effects does not make the source inaccurate.
 Use the target edition date for any reference to the current audience. Keep the reason concise.
 Do not invent connections to Portugal, consequences, motivations or public reactions. State the
 specific documented impact and distinguish it from any possible inference.
@@ -2069,8 +2071,9 @@ Copy the action, scope and legal status accurately. Never make an expired propos
 For institutional acts by former officeholders use the office or institution as the subject.
 Avoid weekdays and relative time expressions. Include a year when needed to distinguish a past
 event from the source publication date. Never add unsupported numbers. When a source revisits a
-one-off event, identify the documented development and its actual historical context. Reject a
-recap that offers no distinct, significant development for the edition's audience.
+one-off event, identify the documented occurrence and its actual historical context. Its collective
+impact at the time can be significant without a later development. Reject purely formal or
+routine recaps that lack independent historical interest for the edition's audience.
 Do not copy a truncated title.
 Name the subject explicitly and describe the concrete action. Replace vague roles and figurative
 headlines with the documented action and its object. For institutional acts, use the office when

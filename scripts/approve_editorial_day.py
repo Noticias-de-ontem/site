@@ -31,7 +31,8 @@ def refresh(options, edition, *, detailed=False):
                         or option.get("editorial_analysis_model", "")})
     prompt = f"""Independently recheck each historical article for the edition on day {edition.day} of month {edition.month}.
 Use only its evidence. Verify the proposed headline and summary against the source, including
-actor, status, scope and numbers. Reject expired decisions, unsupported claims, opinion, routine
+actor, status, scope and numbers. Reject claims that falsely present expired decisions as active,
+unsupported claims, opinion, routine
 events and weak interest for Portugal. International events need exceptional relevance. A past
 event can merit attention through documented historical importance, collective impact at the time
 or lasting consequences. Publication dates have already been checked and precede the edition.
