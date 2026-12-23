@@ -47,6 +47,16 @@ def test_only_provider_retries_reuse_discovery():
     assert not can_reuse_discovery(state, DAY.replace(day=22))
 
 
+def test_failed_shadow_comparison_can_reuse_validated_discovery():
+    state = dict(date=str(DAY), status="attention_required", error="quality_audit_failed",
+                 stage="shadow_comparison")
+    assert can_reuse_discovery(state, DAY)
+    assert can_reuse_discovery(dict(state, status="recovery_pending"), DAY)
+    assert not can_reuse_discovery(dict(state, stage="analysis"), DAY)
+    assert not can_reuse_discovery(dict(state, archive_retry=True), DAY)
+    assert not can_reuse_discovery(state, DAY.replace(day=22))
+
+
 def test_reuse_all_batches_and_check_dates_again(tmp_path, monkeypatch):
     calls = []
 

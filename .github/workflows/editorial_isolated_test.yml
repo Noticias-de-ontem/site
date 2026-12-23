@@ -17,6 +17,11 @@ on:
         required: false
         default: ""
         type: string
+      reuse_discovery_key:
+        description: "Chave opcional da pesquisa de arquivo a reutilizar"
+        required: false
+        default: ""
+        type: string
       attempt_seconds:
         description: "Orçamento máximo desta tentativa (600–18000 segundos)"
         required: false
@@ -124,6 +129,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
           key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            ${{ inputs.reuse_discovery_key }}
             ${{ inputs.reuse_cache_key }}
             editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
             editorial-discovery-v1-${{ inputs.target_date }}-

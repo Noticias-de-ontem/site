@@ -34,7 +34,14 @@ def write_json(path, value):
 
 
 def can_reuse_discovery(previous, day):
-    """A timed-out or provider retry may reuse a completed, validated snapshot."""
+    """Reuse a completed snapshot when retrying a provider or shadow comparison."""
+    if (previous.get("date") == str(day) and not previous.get("archive_retry")
+            and previous.get("error") == "quality_audit_failed"
+            and previous.get("stage") == "shadow_comparison"
+            and previous.get("status") in {"recovery_pending", "attention_required"}):
+        # The discovery loader still checks the snapshot identity and completion.
+        # A failed comparison does not invalidate the underlying source search.
+        return True
     return (previous.get("status") == "recovery_pending"
             and previous.get("date") == str(day)
             and previous.get("error") in RECOVERABLE_ERRORS - {"insufficient_verified_candidates"}
