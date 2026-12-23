@@ -431,8 +431,8 @@ class EditorialFlowTests(unittest.TestCase):
              "title": f"Fonte {i}"}
             for i in range(2)
         ]
-        row = {"idx": 1, "title": "Manchete da fonte 1", "overlay_description": "Descrição factual",
-               "summary": "Resumo factual", "caption": "Legenda factual", "image_theme": "tema",
+        row = {"idx": 1, "title": "Manchete da fonte 1", "overlay_description": "Descrição factual.",
+               "summary": "Resumo factual.", "caption": "Legenda factual.", "image_theme": "tema",
                "highlight_text": "fonte 1", "layout_preference": "template_1",
                "conditional_trigger": "", "breaking_candidate": False, "networks": []}
         with patch.object(p, "decisions", side_effect=[[row], [{"idx": 0, "verdict": "keep"}]]), \
