@@ -320,11 +320,23 @@ def _source_evidence_text(item):
     if not candidates:
         return ""
     best = max(candidates, key=lambda row: row[:2])
-    if best[0]:
-        return best[3]
-    # A short article summary or extracted excerpt can use different words
-    # from its headline. Unmatched page context is too ambiguous to trust.
-    return next((value for _, _, key, value in candidates if key in {"enriched_context", "source_excerpt", "summary"}), "")
+    # A short article summary can use different words from its headline.
+    # Unmatched page context is too ambiguous to trust.
+    if not best[0]:
+        return next((value for _, _, key, value in candidates
+                     if key in {"enriched_context", "source_excerpt", "summary"}), "")
+    evidence = best[3]
+    # A short summary and the article body can contain complementary facts.
+    # Add only clearly related article fields, never generic page navigation.
+    for overlap, _, key, value in sorted(candidates, reverse=True):
+        if key == best[2] or key not in {"enriched_context", "source_excerpt", "summary", "global_context"}:
+            continue
+        if overlap < 2 or len(words(value) - words(evidence)) < 4:
+            continue
+        addition = value.replace(evidence, "", 1).strip() if evidence in value else value
+        if addition and addition not in evidence:
+            evidence = (evidence + "\n" + addition)[:6500]
+    return evidence
 
 
 def build_editorial_context(item):

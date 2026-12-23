@@ -256,6 +256,15 @@ def test_source_evidence_prefers_relevant_article_text():
     assert p._source_evidence_text(item) == item["summary"]
 
 
+def test_source_evidence_keeps_complementary_article_context():
+    item = {"title": "Município inaugura biblioteca municipal",
+            "summary": "O município inaugurou a biblioteca municipal.",
+            "global_context": "A biblioteca municipal disponibiliza novas salas de leitura para os moradores da região."}
+    evidence = p._source_evidence_text(item)
+    assert item["summary"] in evidence
+    assert item["global_context"] in evidence
+
+
 def test_identical_headlines_in_different_years_reach_triage(monkeypatch):
     first = {"title": "Município aprova orçamento", "year": "2020",
              "source_published_at": "2020-03-12", "url": "https://example.invalid/a"}
