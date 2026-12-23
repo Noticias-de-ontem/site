@@ -17,7 +17,7 @@ from editorial_runtime import CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS
 _CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
 CPU_RECORD_TIMEOUT_COOLDOWN = 3600
 CPU_RECORD_INVALID_COOLDOWN = 600
-CPU_RECORD_TIMEOUT_STAGES = {"analysis", "historical_dedup", "audit", "audit_single", "audit_reconsider", "audit_reconsider_single", "audit_metadata_repair",
+CPU_RECORD_TIMEOUT_STAGES = {"analysis", "analysis_relevance", "historical_dedup", "audit", "audit_single", "audit_reconsider", "audit_reconsider_single", "audit_metadata_repair",
                              "anniversary_audit", "anniversary_reconsider", "suggestions_context"}
 
 
