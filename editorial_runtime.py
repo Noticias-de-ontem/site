@@ -621,7 +621,7 @@ class EditorialRuntime:
             try:
                 return ask(prompt, stage=stage)
             except CPUInvalidResponse as exc:
-                kind = ("record_invalid" if stage in {"analysis", "historical_dedup", "audit", "audit_single", "audit_reconsider",
+                kind = ("record_invalid" if stage in {"analysis", "historical_dedup", "shadow_comparison", "audit", "audit_single", "audit_reconsider",
                                                      "audit_reconsider_single", "anniversary_audit",
                                                      "anniversary_reconsider", "suggestions_context"} else "invalid_json")
                 raise ProviderFailure(kind) from exc

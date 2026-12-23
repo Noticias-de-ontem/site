@@ -598,6 +598,63 @@ def _expand_audit_response(content, count):
     return {"items": expanded}
 
 
+def compact_shadow_prompt(prompt):
+    """Keep the evidence while requiring one decision for each supplied slot."""
+    try:
+        instructions, raw = prompt.rsplit("\n", 1)
+        records = json.loads(raw)
+        if not isinstance(records, list) or not records:
+            raise ValueError
+        indices = {}
+        for record in records:
+            slot, idx = record["slot"], record["idx"]
+            if type(slot) is not int or slot not in (1, 2) or type(idx) is not int or not 0 <= idx <= 4:
+                raise ValueError
+            indices.setdefault(slot, set()).add(idx)
+        if sum(map(len, indices.values())) != len(records):
+            raise ValueError
+    except (ValueError, TypeError, KeyError) as exc:
+        raise CPUInvalidResponse("invalid shadow evidence") from exc
+    instructions = instructions.split("Return JSON only in this schema:", 1)[0]
+    fields = {}
+    for slot, valid in sorted(indices.items()):
+        fields[f"slot_{slot}"] = {
+            "type": "object", "additionalProperties": False,
+            "properties": {
+                "selected_option": {"type": "integer", "enum": sorted(valid)},
+                "reason": {"type": "string", "minLength": 20, "maxLength": 300},
+                "fact": {"type": "string", "minLength": 12, "maxLength": 250},
+            },
+            "required": ["selected_option", "reason", "fact"],
+        }
+    schema = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
+    contract = ("Return only a JSON object with exactly these keys: " + ", ".join(fields) + ". "
+                "For each key return selected_option (the supplied idx for that slot), reason "
+                "(at least 20 characters explaining the comparison), and fact (at least 12 "
+                "characters grounded in the source). Write reason and fact in Portuguese.\n")
+    return instructions + "\n" + contract + raw, schema, indices
+
+
+def _expand_shadow_response(content, indices):
+    """Convert the fixed-slot response to the provider-independent contract."""
+    try:
+        data = json.loads(content)
+        if not isinstance(data, dict) or set(data) != {f"slot_{slot}" for slot in indices}:
+            raise ValueError
+        rows = []
+        for slot, valid in sorted(indices.items()):
+            row = data[f"slot_{slot}"]
+            if (not isinstance(row, dict) or set(row) != {"selected_option", "reason", "fact"}
+                    or type(row["selected_option"]) is not int or row["selected_option"] not in valid
+                    or not isinstance(row["reason"], str) or len(row["reason"].strip()) < 20
+                    or not isinstance(row["fact"], str) or len(row["fact"].strip()) < 12):
+                raise ValueError
+            rows.append({"slot": slot, **row})
+        return {"recommendations": rows}
+    except (ValueError, TypeError, KeyError) as exc:
+        raise CPUInvalidResponse("invalid shadow comparison") from exc
+
+
 def _expand_analysis_response(content, count):
     """Expand a compact model response into the row validated downstream.
 
@@ -886,9 +943,12 @@ def ask(prompt, stage=None):
             if not coverage_count:
                 raise CPUUnavailable("missing coverage evidence")
         history_metadata = None
+        shadow_indices = None
         if stage == "historical_dedup":
             prompt, history_metadata = compact_historical_prompt(prompt)
             schema = _compact_historical_schema(history_metadata)
+        elif stage == "shadow_comparison":
+            prompt, schema, shadow_indices = compact_shadow_prompt(prompt)
         elif stage in _EDITORIAL_AUDIT_STAGES:
             schema = _compact_audit_schema(count)
         else:
@@ -936,6 +996,8 @@ def ask(prompt, stage=None):
         if stage == "historical_dedup" and schema:
             return json.dumps(_expand_historical_response(content, history_metadata),
                               ensure_ascii=False)
+        if stage == "shadow_comparison":
+            return json.dumps(_expand_shadow_response(content, shadow_indices), ensure_ascii=False)
         if stage in _EDITORIAL_AUDIT_STAGES and schema:
             return json.dumps(_expand_audit_response(content, count), ensure_ascii=False)
         if stage in {"draft", "draft_repair"}:

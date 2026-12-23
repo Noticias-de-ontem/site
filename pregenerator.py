@@ -6733,16 +6733,27 @@ def compare_shadow_recommendations(slot_options_map, current_date, lang="pt"):
         payload = None
     if not _valid_shadow_comparison(payload, normalized):
         try:
-            if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" or os.getenv("EDITORIAL_PRODUCTION") == "1":
-                from editorial_runtime import get_runtime
-                raw = get_runtime(current_date).request(
-                    "shadow_comparison", prompt, nvidia_pool, retry_transient=False, max_attempts=1,
-                )
-            else:
-                raw = nvidia_pool.chat_json(prompt, timeout=180)
-            payload = json.loads(raw) if isinstance(raw, str) else raw
-            if not _valid_shadow_comparison(payload, normalized):
-                raise ValueError("resposta comparativa incompleta")
+            from editorial_runtime import ProviderFailure, get_runtime
+            use_runtime = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
+                           or os.getenv("EDITORIAL_PRODUCTION") == "1")
+            for attempt in range(2):
+                # The correction stays before the final JSON evidence line.
+                request_prompt = (prompt if attempt == 0 else prompt.rsplit("\n", 1)[0]
+                                  + "\nReturn a complete decision for every supplied slot. Use each slot once, "
+                                    "a valid option index, a reason of at least 20 characters and a factual "
+                                    "justification of at least 12 characters.\n" + prompt.rsplit("\n", 1)[1])
+                try:
+                    raw = (get_runtime(current_date).request("shadow_comparison", request_prompt, nvidia_pool,
+                                                             retry_transient=False, max_attempts=1)
+                           if use_runtime else nvidia_pool.chat_json(request_prompt, timeout=180))
+                    payload = json.loads(raw) if isinstance(raw, str) else raw
+                    if not _valid_shadow_comparison(payload, normalized):
+                        raise ValueError("resposta comparativa incompleta")
+                    break
+                except (ValueError, TypeError, ProviderFailure) as exc:
+                    if attempt or (isinstance(exc, ProviderFailure) and exc.kind not in {
+                            "record_invalid", "invalid_json"}):
+                        raise
         except Exception as exc:
             print(f"[Recomendação] Comparação dos slots pendente ({type(exc).__name__}).")
             return None

@@ -147,6 +147,29 @@ def test_shadow_comparison_failure_is_pending_without_local_fallback(tmp_path, m
     assert p.shadow_recommendation(options[1]) is None
 
 
+def test_shadow_comparison_retries_incomplete_decision_once(tmp_path, monkeypatch):
+    import json
+    import pregenerator as p
+
+    monkeypatch.chdir(tmp_path)
+    options = {slot: [{"title": f"Documento {slot}-{idx}", "summary": "Facto documentado pela fonte."}
+                     for idx in range(5)] for slot in (1, 2)}
+    calls = []
+
+    def provider(prompt, **kwargs):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return json.dumps({"recommendations": [{"slot": 1, "selected_option": 0}]})
+        return json.dumps({"recommendations": [
+            {"slot": slot, "selected_option": 2, "reason": "A consequência documentada é mais ampla.",
+             "fact": "A fonte confirma a decisão pública."} for slot in (1, 2)]})
+
+    monkeypatch.setattr(p.nvidia_pool, "chat_json", provider)
+    result = p.compare_shadow_recommendations(options, date(2027, 3, 12))
+    assert len(calls) == 2 and result[1]["selected_option"] == 2
+    assert "Documento 2-4" in calls[1]
+
+
 def test_single_slot_shadow_comparison_does_not_claim_two_slots(tmp_path, monkeypatch):
     import json
     import pregenerator as p

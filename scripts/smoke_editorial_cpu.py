@@ -145,6 +145,29 @@ def _historical_prompt(target_date: str) -> str:
     return f"Target edition date: {target_date}.\n" + json.dumps([row, second], ensure_ascii=False, separators=(",", ":"))
 
 
+def _shadow_prompt(target_date: str) -> str:
+    records = [{"slot": slot, "idx": idx, "headline": f"Instituição {slot}-{idx} anuncia decisão pública",
+                "fact": "A decisão documentada altera um serviço utilizado por várias pessoas.",
+                "source_excerpt": "A instituição confirmou a medida e explicou o seu alcance.",
+                "year": str(2000 + idx), "story_phase": "outcome"}
+               for slot in (1, 2) for idx in range(5)]
+    return (f"Target edition date: {target_date}. Compare the documented consequences for Portuguese readers. "
+            "Return JSON only in this schema: original format.\n"
+            + json.dumps(records, ensure_ascii=False, separators=(",", ":")))
+
+
+def _validate_shadow(raw: str) -> dict[str, object]:
+    rows = json.loads(raw).get("recommendations")
+    if not isinstance(rows, list) or [row.get("slot") for row in rows] != [1, 2]:
+        raise ValueError("shadow comparison did not cover both slots")
+    for row in rows:
+        if (type(row.get("selected_option")) is not int or not 0 <= row["selected_option"] < 5
+                or not isinstance(row.get("reason"), str) or len(row["reason"].strip()) < 20
+                or not isinstance(row.get("fact"), str) or len(row["fact"].strip()) < 12):
+            raise ValueError("invalid shadow recommendation")
+    return {"slots": len(rows), "selected_options": [row["selected_option"] for row in rows]}
+
+
 def _validate_historical(raw: str) -> dict[str, object]:
     data = json.loads(raw)
     rows = data.get("items") if isinstance(data, dict) else None
@@ -224,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="Measure one independent source-audit record")
     parser.add_argument("--historical", action="store_true",
                         help="Measure a bounded historical comparison")
+    parser.add_argument("--shadow", action="store_true", help="Measure comparison of both slots")
     parser.add_argument("--timeout-seconds", type=int, default=900)
     parser.add_argument("--report", type=Path,
                         default=Path(os.environ.get("RUNNER_TEMP", ".")) / "editorial-cpu-smoke.json")
@@ -241,6 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     analysis_prompt = _analysis_prompt(args.target_date) if args.analysis else None
     audit_prompt = _audit_prompt(args.target_date) if args.audit else None
     historical_prompt = _historical_prompt(args.target_date) if args.historical else None
+    shadow_prompt = _shadow_prompt(args.target_date) if args.shadow else None
     if args.dry_run:
         editorial_cpu.prompt_item_count(triage_prompt)
         if analysis_prompt:
@@ -249,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
             editorial_cpu.prompt_item_count(audit_prompt)
         if historical_prompt:
             editorial_cpu.compact_historical_prompt(historical_prompt)
+        if shadow_prompt:
+            editorial_cpu.compact_shadow_prompt(shadow_prompt)
         _write_report(args.report, {
             "status": "dry_run",
             "target_date": args.target_date,
@@ -256,6 +283,7 @@ def main(argv: list[str] | None = None) -> int:
             "analysis_requested": bool(args.analysis),
             "audit_requested": bool(args.audit),
             "historical_requested": bool(args.historical),
+            "shadow_requested": bool(args.shadow),
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
         return 0
@@ -269,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:
         "analysis_requested": bool(args.analysis),
         "audit_requested": bool(args.audit),
         "historical_requested": bool(args.historical),
+        "shadow_requested": bool(args.shadow),
         "model": editorial_cpu.MODEL,
         "prompt_version": editorial_cpu.CPU_EDITORIAL_PROMPT_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -301,6 +330,11 @@ def main(argv: list[str] | None = None) -> int:
                 "elapsed_seconds": round(time.monotonic() - history_started, 3),
                 **_validate_historical(history_result),
             }
+        if shadow_prompt:
+            shadow_started = time.monotonic()
+            shadow_result = editorial_cpu.ask(shadow_prompt, stage="shadow_comparison")
+            report["shadow"] = {"elapsed_seconds": round(time.monotonic() - shadow_started, 3),
+                                **_validate_shadow(shadow_result)}
         report["status"] = "ok"
         return_code = 0
     except Exception as exc:  # noqa: BLE001 - report the bounded smoke failure
