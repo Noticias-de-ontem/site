@@ -155,7 +155,7 @@ def _validate_historical(raw: str) -> dict[str, object]:
         if not isinstance(comparisons, list) or [item.get("candidate_idx") for item in comparisons] != [0, 1]:
             raise ValueError("historical comparison did not cover both finalists")
         if 20 not in comparisons[0]["matches"] or comparisons[1]["matches"]:
-            raise ValueError("historical comparison did not distinguish the synthetic facts")
+            raise ValueError(f"historical comparison did not distinguish the synthetic facts: {comparisons!r}")
     return {"groups": len(rows), "candidates_per_group": 2}
 
 
