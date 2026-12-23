@@ -168,6 +168,25 @@ def _validate_shadow(raw: str) -> dict[str, object]:
     return {"slots": len(rows), "selected_options": [row["selected_option"] for row in rows]}
 
 
+def _metadata_prompt(target_date: str) -> str:
+    row = {"idx": 0, "field": "relevance", "source": "Instituição anuncia medida pública",
+           "excerpt": "A decisão altera um serviço utilizado por várias pessoas.",
+           "fact": "A instituição confirmou a medida e explicou o seu alcance.", "score": 75}
+    return (f"Target edition date: {target_date}. Rewrite the specified editorial rationale in concise "
+            "Portuguese using Latin script. Use only the source and documented fact. Return idx and reason.\n"
+            + json.dumps([row], ensure_ascii=False, separators=(",", ":")))
+
+
+def _validate_metadata(raw: str) -> dict[str, object]:
+    from editorial_copy_rules import has_editorial_metadata_artifact
+    rows = json.loads(raw).get("items")
+    if (not isinstance(rows, list) or len(rows) != 1 or rows[0].get("idx") != 0
+            or not isinstance(rows[0].get("reason"), str) or len(rows[0]["reason"].strip()) < 12
+            or has_editorial_metadata_artifact(rows[0]["reason"])):
+        raise ValueError("invalid metadata rationale")
+    return {"valid": True}
+
+
 def _validate_historical(raw: str) -> dict[str, object]:
     data = json.loads(raw)
     rows = data.get("items") if isinstance(data, dict) else None
@@ -248,6 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--historical", action="store_true",
                         help="Measure a bounded historical comparison")
     parser.add_argument("--shadow", action="store_true", help="Measure comparison of both slots")
+    parser.add_argument("--metadata", action="store_true", help="Measure selected-rationale repair")
     parser.add_argument("--timeout-seconds", type=int, default=900)
     parser.add_argument("--report", type=Path,
                         default=Path(os.environ.get("RUNNER_TEMP", ".")) / "editorial-cpu-smoke.json")
@@ -266,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
     audit_prompt = _audit_prompt(args.target_date) if args.audit else None
     historical_prompt = _historical_prompt(args.target_date) if args.historical else None
     shadow_prompt = _shadow_prompt(args.target_date) if args.shadow else None
+    metadata_prompt = _metadata_prompt(args.target_date) if args.metadata else None
     if args.dry_run:
         editorial_cpu.prompt_item_count(triage_prompt)
         if analysis_prompt:
@@ -276,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
             editorial_cpu.compact_historical_prompt(historical_prompt)
         if shadow_prompt:
             editorial_cpu.compact_shadow_prompt(shadow_prompt)
+        if metadata_prompt:
+            editorial_cpu.prompt_item_count(metadata_prompt)
         _write_report(args.report, {
             "status": "dry_run",
             "target_date": args.target_date,
@@ -335,6 +358,11 @@ def main(argv: list[str] | None = None) -> int:
             shadow_result = editorial_cpu.ask(shadow_prompt, stage="shadow_comparison")
             report["shadow"] = {"elapsed_seconds": round(time.monotonic() - shadow_started, 3),
                                 **_validate_shadow(shadow_result)}
+        if metadata_prompt:
+            metadata_started = time.monotonic()
+            metadata_result = editorial_cpu.ask(metadata_prompt, stage="audit_metadata_repair")
+            report["metadata"] = {"elapsed_seconds": round(time.monotonic() - metadata_started, 3),
+                                  **_validate_metadata(metadata_result)}
         report["status"] = "ok"
         return_code = 0
     except Exception as exc:  # noqa: BLE001 - report the bounded smoke failure
