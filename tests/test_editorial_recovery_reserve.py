@@ -99,7 +99,7 @@ def test_decisions_resume_in_small_batches_for_cpu(tmp_path, monkeypatch):
     monkeypatch.setattr(runtime, "get_runtime", lambda *args: runner)
     rows = decisions(None, "analysis", date(2026, 12, 17), "pt", "Review",
                      [{"title": str(i)} for i in range(4)], lambda row: row.get("ok") is True, 4)
-    assert len(rows) == 4 and calls == [4, 1, 1, 1, 1]
+    assert len(rows) == 4 and calls == [4, 2, 1, 1, 2, 1, 1]
 
 
 def test_selection_continues_to_find_a_reviewed_suggestion_reserve(monkeypatch):
