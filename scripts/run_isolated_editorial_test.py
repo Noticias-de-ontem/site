@@ -240,6 +240,16 @@ def run_isolated(
             posts = []
         if not isinstance(posts, list):
             posts = []
+        draft_only = False
+        draft_path = sandbox / "editorial_runs" / f"{target.isoformat()}-isolated-draft.json"
+        if draft_path.is_file() and (generation is None or generation.returncode != 0):
+            try:
+                draft_posts = json.loads(draft_path.read_text(encoding="utf-8"))
+                if isinstance(draft_posts, list):
+                    posts = draft_posts
+                    draft_only = True
+            except (OSError, ValueError):
+                pass
 
         if not restore_ok:
             state = {"status": "failure", "error": ("discovery_cache_invalid" if discovery_check
@@ -258,6 +268,7 @@ def run_isolated(
         report = summarize_progress(posts, target, state, workflow_status=workflow_status)
         report.update({
             "isolated": True,
+            "draft_only": draft_only,
             "source_checkout_unchanged": True,
             "hf_restore": {"returncode": restore.returncode, "ok": hf_restore_ok},
             "generation": {

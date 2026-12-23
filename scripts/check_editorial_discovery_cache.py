@@ -6,6 +6,7 @@ import json
 import sys
 from datetime import date
 from pathlib import Path
+from collections import Counter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -35,6 +36,31 @@ def check_snapshot(root, day, identity, schema):
         return {"valid": False, "error": type(exc).__name__}
 
 
+def cache_artifact_counts(root, day):
+    """Count cached rationale fields needing repair without invoking a model."""
+    from editorial_copy_rules import has_editorial_metadata_artifact
+    counts = Counter()
+    base = root / "temp_pregen" / "editorial_batches" / str(day)
+    for stage in ("analysis", "audit", "audit_single", "audit_reconsider", "audit_reconsider_single"):
+        for path in (base / stage).glob("*/*.json"):
+            try:
+                row = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(row, dict):
+                    continue
+                if stage == "analysis":
+                    relevance = row.get("relevance") or {}
+                    bad = row.get("eligible") is True and has_editorial_metadata_artifact(
+                        relevance.get("justification") or relevance.get("justificacao"))
+                else:
+                    bad = row.get("verdict") == "accept" and has_editorial_metadata_artifact(row.get("reason"))
+                counts[f"{stage}_total"] += 1
+                if bad:
+                    counts[f"{stage}_corrupted"] += 1
+            except (OSError, ValueError, TypeError, AttributeError):
+                continue
+    return dict(counts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("date", type=date.fromisoformat)
@@ -42,7 +68,8 @@ def main():
     from pregenerator import DISCOVERY_SNAPSHOT_SCHEMA, discovery_snapshot_identity
     identity = discovery_snapshot_identity(day, "pt", "arquivo-first")
     result = check_snapshot(Path.cwd(), day, identity, DISCOVERY_SNAPSHOT_SCHEMA)
-    print(json.dumps({"date": str(day), **result}, ensure_ascii=False))
+    print(json.dumps({"date": str(day), **result, "cache_artifacts": cache_artifact_counts(Path.cwd(), day)},
+                     ensure_ascii=False))
     if not result["valid"]:
         print("A pesquisa restaurada não pode ser reutilizada com segurança.", file=sys.stderr)
     return 0 if result["valid"] else 1

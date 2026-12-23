@@ -201,6 +201,10 @@ def main():
                     report["retained_previous_queue"] = True
                 if not report["complete"]:
                     print(f"[Auditoria] Problemas da edição: {report.get('issues', [])}", flush=True)
+                    if os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1":
+                        # Keep failed test drafts available for diagnosis without
+                        # changing the real queue or treating them as approved.
+                        write_json(ROOT / "editorial_runs" / f"{day}-isolated-draft.json", posts)
                     events = runtime.state.get("events", [])[event_start:]
                     last_result = events[-1].get("result", "") if events else ""
                     deferred = runtime.state.get("deferred_provider_failure", {})
