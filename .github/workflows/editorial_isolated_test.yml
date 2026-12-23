@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: editorial-isolated-test-${{ github.ref }}
+  group: editorial-isolated-test-${{ github.ref }}-${{ inputs.preflight_only }}
   cancel-in-progress: false
 
 jobs:
@@ -122,6 +122,7 @@ jobs:
             editorial-isolated-v2-${{ inputs.target_date }}-
 
       - name: Restore isolated discovery snapshot and target state
+        id: discovery_cache
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -147,6 +148,9 @@ jobs:
       - name: Restore HF index and generate in sandbox
         id: isolated
         shell: bash
+        env:
+          INPUT_REUSE_DISCOVERY_KEY: ${{ inputs.reuse_discovery_key }}
+          RESTORED_DISCOVERY_KEY: ${{ steps.discovery_cache.outputs.cache-matched-key }}
         run: |
           set +e
           extra=()

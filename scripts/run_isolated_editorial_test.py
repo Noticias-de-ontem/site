@@ -185,7 +185,23 @@ def run_isolated(
             "--restore-dataset", "--restore-day", target.strftime("%m-%d"),
             "--skip-embeddings",
         ], cwd=sandbox, env=env)
-        restore_ok = restore.returncode == 0
+        hf_restore_ok = restore.returncode == 0
+        restore_ok = hf_restore_ok
+        # An explicitly requested snapshot must be the one restored, and its
+        # identity and state must be reusable before any model calls begin.
+        discovery_check = None
+        requested_discovery = os.getenv("INPUT_REUSE_DISCOVERY_KEY", "")
+        if restore_ok and requested_discovery:
+            matched_discovery = os.getenv("RESTORED_DISCOVERY_KEY", "")
+            if matched_discovery != requested_discovery:
+                discovery_check = subprocess.CompletedProcess([], 1, "", "requested discovery cache was not restored")
+            else:
+                discovery_check = _run([
+                    sys.executable, str(sandbox / "scripts" / "check_editorial_discovery_cache.py"),
+                    target.isoformat(),
+                ], cwd=sandbox, env=env)
+            if discovery_check.returncode != 0:
+                restore_ok = False
         if preflight_only:
             check = None
             if restore_ok:
@@ -195,10 +211,11 @@ def run_isolated(
             ok = restore_ok and check is not None and check.returncode == 0 and before == _manifest(source_root)
             report = {"target_date": target.isoformat(), "status": "preflight" if ok else "failure",
                       "isolated": True, "source_checkout_unchanged": before == _manifest(source_root),
-                      "hf_restore_ok": restore_ok, "index_check_ok": bool(check and check.returncode == 0),
+                      "hf_restore_ok": hf_restore_ok, "index_check_ok": bool(check and check.returncode == 0),
+                      "discovery_cache_ok": (discovery_check.returncode == 0 if discovery_check else None),
                       "provider_calls": 0}
             if not restore_ok or (check and check.returncode != 0):
-                failed = restore if not restore_ok else check
+                failed = discovery_check if discovery_check and discovery_check.returncode else restore if not restore_ok else check
                 report["error_tail"] = _safe_tail(failed.stderr, env)
             _write_report(report_path, report, "## Pré-verificação editorial\n\n"
                           f"- Data `{target.isoformat()}`\n- Estado `{'validado' if ok else 'falha'}`\n"
@@ -225,7 +242,8 @@ def run_isolated(
             posts = []
 
         if not restore_ok:
-            state = {"status": "failure", "error": "hf_restore_failed"}
+            state = {"status": "failure", "error": ("discovery_cache_invalid" if discovery_check
+                      and discovery_check.returncode else "hf_restore_failed")}
             workflow_status = "failure"
         elif generation is None or generation.returncode not in {0, 75}:
             workflow_status = "failure"
@@ -241,7 +259,7 @@ def run_isolated(
         report.update({
             "isolated": True,
             "source_checkout_unchanged": True,
-            "hf_restore": {"returncode": restore.returncode, "ok": restore_ok},
+            "hf_restore": {"returncode": restore.returncode, "ok": hf_restore_ok},
             "generation": {
                 "returncode": generation.returncode if generation else None,
                 "ok": bool(generation and generation.returncode == 0),
@@ -250,6 +268,10 @@ def run_isolated(
         })
         if not restore_ok and restore.stderr:
             report["hf_restore"]["error_tail"] = _safe_tail(restore.stderr, env)
+        if discovery_check is not None:
+            report["discovery_cache"] = {"ok": discovery_check.returncode == 0}
+            if discovery_check.returncode:
+                report["discovery_cache"]["error_tail"] = _safe_tail(discovery_check.stderr, env)
         if generation is not None and generation.stderr:
             report["generation"]["error_tail"] = _safe_tail(generation.stderr, env)
         markdown = render_markdown(report)
