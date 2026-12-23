@@ -265,6 +265,8 @@ def output_tokens(stage):
         return TRIAGE_CPU_OUTPUT_TOKENS
     if stage == "shadow_comparison":
         return 1024
+    if stage == "audit_metadata_repair":
+        return 256
     if stage == "analysis":
         return 768
     if stage == "global_selection":
@@ -849,6 +851,10 @@ def response_schema(stage, count, coverage_count=None):
                               "reason": bounded_text(300), "fact": bounded_text(250)})
         return obj({"recommendations": {"type": "array", "minItems": 1, "maxItems": 2,
                                         "items": recommendation}})
+    if stage == "audit_metadata_repair" and count == 1:
+        row = obj({"idx": {"type": "integer", "minimum": 0, "maximum": 0},
+                   "reason": {"type": "string", "minLength": 12, "maxLength": 250}})
+        return obj({"items": {"type": "array", "minItems": 1, "maxItems": 1, "items": row}})
     if stage == "historical_dedup" and count == 1:
         comparison = obj({
             "candidate_idx": {"type": "integer", "minimum": 0, "maximum": 9},

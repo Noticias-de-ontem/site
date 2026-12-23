@@ -1755,8 +1755,6 @@ Apply the editorial criteria consistently without treating prior story titles as
             _has_text(r, "category", "fact") and r.get("audience_scope") in ("portugal", "international")
             and type(r.get("audience_interest_score")) is int and 0 <= r["audience_interest_score"] <= 100
             and isinstance(r.get("relevance"), dict) and normalize_relevance(r["relevance"]) is not None
-            and (lang != "pt" or not has_editorial_metadata_artifact(
-                normalize_relevance(r["relevance"]).get("justification")))
         )
 
     unresolved_indices, timed_out_indices = [], []
@@ -1897,8 +1895,6 @@ thresholds. Reject routine updates and unsupported claims."""
         row.setdefault("edition", current_date.isoformat())
         return (row.get("edition") == current_date.isoformat()
                 and row.get("verdict") in ("accept", "reject", "uncertain") and _has_text(row, "reason")
-                and (lang != "pt" or row.get("verdict") != "accept"
-                     or not has_editorial_metadata_artifact(row["reason"]))
                 and not _wrong_edition_reference(row["reason"], current_date)
                 and not re.search(r"(?:data de publicaç[ãa]o|ano da (?:notícia|fonte)).{0,85}(?:futur[ao]|posterior|excede)|"
                                   r"ano posterior [àa] data editorial", row["reason"], re.I)
@@ -2613,6 +2609,45 @@ Return JSON only with a selected array of exactly ten distinct integer idx value
     return _choose_global_editorial_candidates(finalists, current_date, lang)
 
 
+def repair_selected_metadata(options, lang, current_date):
+    """Repair only damaged rationale text after selection, preserving the review scores."""
+    if lang != "pt":
+        return True
+    tasks = []
+    for option in options:
+        for field, key in (("relevance", "justification"), ("independent_editorial_review", "reason")):
+            value = option.get(field)
+            if isinstance(value, dict) and has_editorial_metadata_artifact(value.get(key)):
+                tasks.append((option, field, key))
+    if not tasks:
+        return True
+    instruction = ("Rewrite the specified damaged editorial rationale in concise Portuguese using Latin script. "
+                   "Use only the supplied source and documented fact. Preserve the purpose of the rationale. "
+                   "Do not change the editorial decision or add unsupported facts. Return idx and reason.")
+    repairs = []
+    for option, field, key in tasks:
+        evidence = [{"field": field, "source": option.get("source_headline") or option.get("_source_headline", ""),
+                     "excerpt": (option.get("editorial_source_excerpt") or option.get("_source_context", ""))[:2400],
+                     "fact": option.get("summary", ""), "score": (option.get(field) or {}).get(
+                         "weighted_score" if field == "relevance" else "interest")}]
+
+        def valid(row):
+            return (_has_text(row, "reason") and len(row["reason"].strip()) >= 12
+                    and not has_editorial_metadata_artifact(row["reason"]))
+
+        rows = decisions(nvidia_pool, "audit_metadata_repair", current_date, lang, instruction, evidence,
+                         valid, 1, allow_unresolved=True, defer_provider_failure=True)
+        if not rows:
+            print("[Redação] Aguardar reparação de uma justificação editorial.")
+            return False
+        repairs.append((option, field, key, rows[0]["reason"].strip()))
+    for option, field, key, reason in repairs:
+        option[field][key] = reason
+        if field == "independent_editorial_review":
+            option["current_relevance_rationale"] = reason
+    return True
+
+
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None,
                              allow_partial_pool=False, *, further_batches=(), discovery_batches=(),
                              existing_options=(), suggestion_reserve=None, suggestion_results=None):
@@ -2906,6 +2941,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     reconsider_next()
                     continue
                 if exhausted and len(chosen) == 10:
+                    if not repair_selected_metadata(chosen, lang, current_date):
+                        report(False)
+                        return []
                     if suggestion_reserve is not None:
                         suggestion_reserve.extend(reserve)
                     if suggestion_results is not None:
@@ -2931,6 +2969,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             continue
         pending = [o for o in chosen if o["article_url"] not in drafted]
         if not pending:
+            if not repair_selected_metadata(chosen, lang, current_date):
+                report(False)
+                return []
             if suggestion_reserve is not None:
                 suggestion_reserve.extend(reserve)
             if suggestion_results is not None:
