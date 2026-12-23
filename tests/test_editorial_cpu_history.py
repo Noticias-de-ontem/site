@@ -23,8 +23,7 @@ def _record():
 def test_cpu_history_preserves_evidence_and_maps_all_matches():
     response = Mock()
     response.json.return_value = {"choices": [{"message": {"content": json.dumps({"items": [
-        {"i": 0, "m": [0], "r": "O facto central coincide com a primeira fonte."},
-        {"i": 1, "m": [], "r": "A informação central é diferente."},
+        {"i": 0, "c": [{"i": 0, "m": [0]}, {"i": 1, "m": []}]},
     ]})}}]}
     prompt = "Long instructions.\n" + json.dumps([_record()])
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
@@ -34,8 +33,8 @@ def test_cpu_history_preserves_evidence_and_maps_all_matches():
     payload = post.call_args.kwargs["json"]
     sent = payload["messages"][0]["content"]
     wire = json.loads(sent.rsplit("\n", 1)[-1])
-    assert len(wire["finalists"]) == len(wire["published"]) == 2
-    assert wire["published"][0]["s"] == "Primeiro facto."
+    assert len(wire[0]["c"]) == len(wire[0]["h"]) == 2
+    assert wire[0]["h"][0]["s"] == "Primeiro facto."
     assert "source_url" not in sent and "Long instructions." not in sent
     assert payload["max_tokens"] == 384
     first, second = result["items"][0]["comparisons"]
@@ -45,11 +44,28 @@ def test_cpu_history_preserves_evidence_and_maps_all_matches():
 
 @pytest.mark.parametrize("matches", [[2], [0, 0], [True], [-1]])
 def test_cpu_history_rejects_invalid_indices(matches):
-    rows = [{"i": 0, "m": matches, "r": "Comparação factual suficiente."}]
+    rows = [{"i": 0, "c": [{"i": 0, "m": matches}]}]
     with pytest.raises(cpu.CPUInvalidResponse):
-        cpu._expand_historical_response(json.dumps({"items": rows}), [15, 27], 1)
+        cpu._expand_historical_response(json.dumps({"items": rows}), [([15, 27], 1)])
 
 
 def test_cpu_history_rejects_missing_candidate():
     with pytest.raises(cpu.CPUInvalidResponse):
-        cpu._expand_historical_response('{"items":[]}', [15], 1)
+        cpu._expand_historical_response('{"items":[]}', [([15], 1)])
+
+
+def test_cpu_history_batches_groups_without_mixing_indices():
+    first = _record()
+    second = _record()
+    second["published_history"][0]["history_idx"] = 88
+    prompt = "Instructions.\n" + json.dumps([first, second])
+    compact, metadata = cpu.compact_historical_prompt(prompt)
+    assert len(json.loads(compact.rsplit("\n", 1)[-1])) == 2
+    result = cpu._expand_historical_response(json.dumps({"items": [
+        {"i": 1, "c": [{"i": 0, "m": [0]}, {"i": 1, "m": []}]},
+        {"i": 0, "c": [{"i": 0, "m": []}, {"i": 1, "m": [1]}]},
+    ]}), metadata)["items"]
+    assert result[0]["comparisons"][1]["matches"] == [27]
+    assert result[1]["comparisons"][0]["matches"] == [88]
+    with pytest.raises(cpu.CPUInvalidResponse):
+        cpu._expand_historical_response('{"items":[{"i":0,"c":[{"i":0,"m":[]}]}]}', metadata)

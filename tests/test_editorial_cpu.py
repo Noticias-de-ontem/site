@@ -42,7 +42,7 @@ def test_cpu_schema_matches_editorial_validators():
     historical = cpu.response_schema("historical_dedup", 1)
     historical_row = historical["properties"]["items"]["items"]
     comparison = historical_row["properties"]["comparisons"]["items"]
-    assert cpu.max_items("historical_dedup") == 1
+    assert cpu.max_items("historical_dedup") == 4
     assert cpu.output_tokens("historical_dedup") == 384
     assert historical_row["properties"]["comparisons"]["maxItems"] == 10
     assert comparison["properties"]["matches"]["maxItems"] == 24
@@ -115,7 +115,7 @@ def test_cpu_invalid_record_is_distinguished_from_an_unavailable_server():
 def test_cpu_prompt_batch_limits():
     assert cpu.prompt_item_count('instructions\n[{"idx":0},{"idx":1}]') == 2
     assert cpu.prompt_item_count("instructions") == 0
-    assert cpu.max_items("historical_dedup") == 1
+    assert cpu.max_items("historical_dedup") == 4
     assert cpu.max_items("triage") == 8
     assert cpu.max_items("analysis") == 1
     assert cpu.max_items("audit") == cpu.max_items("audit_reconsider") == 1

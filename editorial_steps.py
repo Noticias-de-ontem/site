@@ -17,7 +17,7 @@ from editorial_runtime import CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS
 _CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
 CPU_RECORD_TIMEOUT_COOLDOWN = 3600
 CPU_RECORD_INVALID_COOLDOWN = 600
-CPU_RECORD_TIMEOUT_STAGES = {"analysis", "audit", "audit_single", "audit_reconsider", "audit_reconsider_single",
+CPU_RECORD_TIMEOUT_STAGES = {"analysis", "historical_dedup", "audit", "audit_single", "audit_reconsider", "audit_reconsider_single",
                              "anniversary_audit", "anniversary_reconsider", "suggestions_context"}
 
 
@@ -636,7 +636,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # recovery wave. Subsequent CPU failures split their own
                     # failed group in half and are put at the front of the
                     # queue, so successful siblings are never repeated.
-                    batch_queue[0:0] = split_cpu_group(ids, max_items(stage))
+                    batch_queue[0:0] = split_cpu_group(ids, cpu_split_size)
                     print(f"[{stage}] Lote de {len(ids)} excede a alternativa CPU; "
                           f"a dividir em grupos de {cpu_split_size}.")
                     continue
@@ -645,7 +645,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                                   (cpu_recovery_used and cpu_split) or
                                   _last_runtime_model(date).startswith("cpu:")))
                 if (cpu_model and len(ids) > 1 and cause.kind in {
-                        "temporary", "invalid_json", "record_timeout"}):
+                        "temporary", "invalid_json", "record_timeout", "record_invalid"}):
                     # A CPU timeout is a batch-level failure, not a reason to
                     # discard the entire lot.  Preserve any rows already
                     # cached and halve only the unresolved group on the next
@@ -674,7 +674,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # Process the failed group before continuing to its siblings.
                     continue
                 if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {
-                        "temporary", "invalid_json", "record_timeout"}:
+                        "temporary", "invalid_json", "record_timeout", "record_invalid"}:
                     # A CPU batch can time out even when individual rows fit.
                     # Preserve completed rows and retry the remainder singly.
                     cpu_single = retry_split = True

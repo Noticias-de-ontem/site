@@ -264,6 +264,34 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(rows), 4)
         self.assertEqual(runner.sizes, [4, 1, 1, 1, 1])
 
+    def test_cpu_historical_oversize_group_splits_without_repeating_itself(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.sizes = []
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.sizes.append(len(rows))
+                if len(rows) > 1:
+                    raise ProviderFailure("split_required")
+                self.state["events"].append({"model": "cpu:test"})
+                return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
+
+        runner = Runtime()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "historical_dedup", date(2026, 12, 16), "pt", "test",
+                             [{"name": str(i)} for i in range(2)], lambda row: row.get("score") == 4, 2)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(runner.sizes, [2, 1, 1])
+
     def test_bare_arrays_still_require_valid_unique_rows(self):
         rows = [{"idx": 0, "score": 4}, {"idx": 1, "score": 4},
                 {"idx": 1, "score": 2}, {"idx": 2, "score": 0}, "invalid"]

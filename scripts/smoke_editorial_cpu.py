@@ -141,20 +141,22 @@ def _historical_prompt(target_date: str) -> str:
                       for i, pair in enumerate(facts[:2])],
         "published_history": [evidence(pair, i + 20) for i, pair in enumerate([facts[0], *facts[2:], facts[3]])],
     }
-    return f"Target edition date: {target_date}.\n" + json.dumps([row], ensure_ascii=False, separators=(",", ":"))
+    second = dict(row, idx=1, published_history=list(reversed(row["published_history"])))
+    return f"Target edition date: {target_date}.\n" + json.dumps([row, second], ensure_ascii=False, separators=(",", ":"))
 
 
 def _validate_historical(raw: str) -> dict[str, object]:
     data = json.loads(raw)
     rows = data.get("items") if isinstance(data, dict) else None
-    if not isinstance(rows, list) or len(rows) != 1:
-        raise ValueError("historical comparison did not return one row")
-    comparisons = rows[0].get("comparisons")
-    if not isinstance(comparisons, list) or [item.get("candidate_idx") for item in comparisons] != [0, 1]:
-        raise ValueError("historical comparison did not cover both finalists")
-    if 20 not in comparisons[0]["matches"] or comparisons[1]["matches"]:
-        raise ValueError("historical comparison did not distinguish the synthetic facts")
-    return {"candidates": len(comparisons), "matching_records": len(comparisons[0]["matches"])}
+    if not isinstance(rows, list) or len(rows) != 2:
+        raise ValueError("historical comparison did not return both groups")
+    for row in rows:
+        comparisons = row.get("comparisons")
+        if not isinstance(comparisons, list) or [item.get("candidate_idx") for item in comparisons] != [0, 1]:
+            raise ValueError("historical comparison did not cover both finalists")
+        if 20 not in comparisons[0]["matches"] or comparisons[1]["matches"]:
+            raise ValueError("historical comparison did not distinguish the synthetic facts")
+    return {"groups": len(rows), "candidates_per_group": 2}
 
 
 def _validate_triage(raw: str, count: int) -> dict[str, object]:

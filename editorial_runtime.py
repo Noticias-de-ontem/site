@@ -420,6 +420,13 @@ class EditorialRuntime:
                         skipped(entry, "split_required")
                         self.save()
                         raise ProviderFailure("split_required")
+                    if stage == "historical_dedup" and prompt_item_count(prompt) > 1:
+                        from editorial_cpu import compact_historical_prompt
+                        compact, _ = compact_historical_prompt(prompt)
+                        if len(compact.encode("utf-8")) > 32000:
+                            skipped(entry, "split_required")
+                            self.save()
+                            raise ProviderFailure("split_required")
                     limited = self._cpu_run_limit_failure(stage, entry)
                     if limited is not None:
                         skipped(entry, limited.kind)
@@ -614,7 +621,7 @@ class EditorialRuntime:
             try:
                 return ask(prompt, stage=stage)
             except CPUInvalidResponse as exc:
-                kind = ("record_invalid" if stage in {"analysis", "audit", "audit_single", "audit_reconsider",
+                kind = ("record_invalid" if stage in {"analysis", "historical_dedup", "audit", "audit_single", "audit_reconsider",
                                                      "audit_reconsider_single", "anniversary_audit",
                                                      "anniversary_reconsider", "suggestions_context"} else "invalid_json")
                 raise ProviderFailure(kind) from exc

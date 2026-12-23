@@ -1619,7 +1619,7 @@ true), and a concise factual reason. A complete reason is required for every fin
             prompt,
             records,
             valid,
-            batch_size("PREGENERATOR_HISTORICAL_DEDUP_BATCH_SIZE", 1, 1, 4),
+            batch_size("PREGENERATOR_HISTORICAL_DEDUP_BATCH_SIZE", 4, 1, 4),
             allow_unresolved=True,
             unresolved_indices=unresolved,
             defer_provider_failure=True,
