@@ -520,6 +520,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             # never reach logs, even when a cache file is malformed or stale.
             cache_rejection_counts.update(cache_rejections)
     missing = [i for i in range(len(records)) if i not in results]
+    if missing and os.getenv("EDITORIAL_DIAGNOSTIC_CACHE_ONLY") == "1":
+        raise RuntimeError(f"{stage}: {len(missing)} decisões ausentes no diagnóstico sem IA.")
     skipped, cooling = set(), {}
     def defer_cpu_record(seconds, kind="record_timeout"):
         if runtime_enabled:

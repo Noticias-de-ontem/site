@@ -205,6 +205,7 @@ def run_isolated(
         if preflight_only:
             check = None
             diagnostics = None
+            rank_diagnostics = None
             if restore_ok:
                 check = _run([
                     sys.executable, str(sandbox / "scripts" / "verify_editorial_index.py"), target.isoformat(),
@@ -220,6 +221,18 @@ def run_isolated(
                         diagnostics = json.loads(result.stdout)
                     else:
                         diagnostics = {"error": _safe_tail(result.stderr, env)}
+                if os.getenv("INPUT_DIAGNOSTIC_RANK", "").lower() == "true":
+                    requested_cache = os.getenv("INPUT_REUSE_CACHE_KEY", "")
+                    if not requested_cache or os.getenv("RESTORED_EDITORIAL_KEY", "") != requested_cache:
+                        rank_diagnostics = {"error": "A cache editorial pedida não foi restaurada."}
+                    else:
+                        diagnostic_env = dict(env, EDITORIAL_DIAGNOSTIC_CACHE_ONLY="1")
+                        result = subprocess.run([
+                            sys.executable, str(sandbox / "scripts" / "inspect_editorial_rank.py"),
+                            "--edition", target.isoformat(), "--query", query,
+                        ], cwd=sandbox, env=diagnostic_env, text=True, capture_output=True)
+                        rank_diagnostics = (json.loads(result.stdout) if result.returncode == 0
+                                            else {"error": _safe_tail(result.stderr, env)})
             ok = restore_ok and check is not None and check.returncode == 0 and before == _manifest(source_root)
             report = {"target_date": target.isoformat(), "status": "preflight" if ok else "failure",
                       "isolated": True, "source_checkout_unchanged": before == _manifest(source_root),
@@ -228,6 +241,8 @@ def run_isolated(
                       "provider_calls": 0}
             if diagnostics is not None:
                 report["source_diagnostics"] = diagnostics
+            if rank_diagnostics is not None:
+                report["rank_diagnostics"] = rank_diagnostics
             if not restore_ok or (check and check.returncode != 0):
                 failed = discovery_check if discovery_check and discovery_check.returncode else restore if not restore_ok else check
                 report["error_tail"] = _safe_tail(failed.stderr, env)

@@ -1,7 +1,9 @@
 import json
 from datetime import date
 
-from editorial_steps import _trace_isolated_decisions
+import pytest
+
+from editorial_steps import _trace_isolated_decisions, decisions
 
 
 def test_trace_requires_isolated_mode(tmp_path, monkeypatch):
@@ -26,3 +28,11 @@ def test_trace_matches_folded_headlines_without_changing_decisions(tmp_path, mon
     assert rows == [{"stage": "triage", "headline": "Notícia pública", "evidence": {"excerpt": "Prova da fonte."},
                      "decision": {"score": 4}}]
     assert results[0] == {"idx": 0, "score": 4}
+
+
+def test_cache_only_diagnostic_never_calls_a_provider(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("EDITORIAL_DIAGNOSTIC_CACHE_ONLY", "1")
+    with pytest.raises(RuntimeError, match="decisões ausentes"):
+        decisions(None, "triage", date(2029, 1, 2), "pt", "Regras", [{"headline": "Título"}],
+                  lambda row: True, 1)

@@ -32,6 +32,11 @@ on:
         required: false
         default: ""
         type: string
+      diagnostic_rank:
+        description: "Inspecionar a posição na triagem guardada, sem chamar IA"
+        required: false
+        default: false
+        type: boolean
       trace_query:
         description: "Trecho de título para rastrear decisões apenas neste teste isolado"
         required: false
@@ -123,6 +128,7 @@ jobs:
         continue-on-error: true
 
       - name: Restore isolated editorial result cache
+        id: editorial_cache
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -168,6 +174,9 @@ jobs:
           RESTORED_DISCOVERY_KEY: ${{ steps.discovery_cache.outputs.cache-matched-key }}
           INPUT_DIAGNOSTIC_QUERY: ${{ inputs.diagnostic_query }}
           INPUT_DIAGNOSTIC_SOURCE_DATE: ${{ inputs.diagnostic_source_date }}
+          INPUT_DIAGNOSTIC_RANK: ${{ inputs.diagnostic_rank }}
+          INPUT_REUSE_CACHE_KEY: ${{ inputs.reuse_cache_key }}
+          RESTORED_EDITORIAL_KEY: ${{ steps.editorial_cache.outputs.cache-matched-key }}
           EDITORIAL_DIAGNOSTIC_TRACE_QUERY: ${{ inputs.trace_query }}
         run: |
           set +e
