@@ -22,6 +22,7 @@ def inspect_rank(day, query):
     import archive_semantic_rank
     import pregenerator as p
     from editorial_shortlist import rank_verified_candidates
+    from editorial_steps import plan_headline_lots
 
     identity = p.discovery_snapshot_identity(day, "pt", "arquivo-first")
     snapshot = Path("temp_pregen/editorial_discovery") / day.isoformat() / f"{day}-{identity}.json.gz"
@@ -50,8 +51,8 @@ def inspect_rank(day, query):
         raise RuntimeError("A cache semântica não está disponível; não foi recalculada.")
 
     with patch.object(archive_semantic_rank, "annotate_candidates", no_semantic_rebuild):
-        primary, reserve, prepared = p.plan_headline_lots(fresh, p._edition_profile(day, "pt"), day)
-    if reserve:
+        primary, reserve, prepared = plan_headline_lots(fresh, p._edition_profile(day, "pt"), day)
+    if prepared and reserve:
         primary = list(primary) + list(reserve)
 
     def evaluate(batch):
@@ -60,10 +61,14 @@ def inspect_rank(day, query):
             raise RuntimeError("A triagem em cache está incompleta.")
         return [{k: v for k, v in item.items() if k != "idx"} for item in scored]
 
-    ranked, _ = rank_verified_candidates(primary, evaluate, batch_size=24, per_batch=6,
-                                         limit=len(primary), propagate_errors=True, global_order=True)
+    ranked, remaining = rank_verified_candidates(primary, evaluate, batch_size=24, per_batch=6,
+                                                 limit=100, propagate_errors=True, global_order=True)
+    remaining.sort(key=lambda item: -item["_triage_score"])
+    ranked.extend(remaining)
     needle = p._fold_search_token(query)
-    matches = [{"rank": index + 1, "title": item.get("title"), "triage_score": item.get("_triage_score"),
+    matches = [{"rank": index + 1, "title": item.get("title"),
+                "url": item.get("canonical_url") or item.get("url"),
+                "source_date": item.get("source_published_at"), "triage_score": item.get("_triage_score"),
                 "local_score": (item.get("_local_editorial_rank") or {}).get("score")}
                for index, item in enumerate(ranked)
                if needle in p._fold_search_token(item.get("title"))]
