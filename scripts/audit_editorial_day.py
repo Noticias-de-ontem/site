@@ -171,7 +171,7 @@ def has_verified_target_date(option, target):
     return not recorded_year or recorded_year == str(published.year)
 
 
-def shadow_recommendation_issue(recommendation, options, target):
+def shadow_recommendation_issue(recommendation, options, target, *, slot=None):
     """Return a deterministic issue for a persisted shadow recommendation.
 
     ``comparison_slots`` and ``compared_options`` were added after the first
@@ -200,13 +200,22 @@ def shadow_recommendation_issue(recommendation, options, target):
     if compared is not None:
         if not isinstance(compared, list) or not compared:
             return "invalid_comparative_scope"
-        compared_slots = []
+        compared_indices = {}
         for item in compared:
-            if not isinstance(item, dict) or type(item.get("slot")) is not int:
+            if (not isinstance(item, dict) or type(item.get("slot")) is not int
+                    or type(item.get("selected_option")) is not int
+                    or item["slot"] not in (1, 2) or not 0 <= item["selected_option"] < 5):
                 return "invalid_comparative_scope"
-            compared_slots.append(item["slot"])
-        if len(set(compared_slots)) != len(compared_slots):
+            indices = compared_indices.setdefault(item["slot"], set())
+            if item["selected_option"] in indices:
+                return "invalid_comparative_scope"
+            indices.add(item["selected_option"])
+        if any(indices != set(range(len(indices))) for indices in compared_indices.values()):
             return "invalid_comparative_scope"
+        if slot is not None and (slot not in compared_indices
+                                 or compared_indices[slot] != set(range(len(options)))):
+            return "invalid_comparative_scope"
+        compared_slots = list(compared_indices)
 
     declared_slots = recommendation.get("comparison_slots")
     if declared_slots is not None:
@@ -232,7 +241,7 @@ def shadow_recommendation_issue(recommendation, options, target):
 def _comparison_issue(post, target):
     """Check that a current edition has a usable comparative recommendation."""
     return shadow_recommendation_issue(
-        post.get("shadow_recommendation"), post.get("options"), target,
+        post.get("shadow_recommendation"), post.get("options"), target, slot=post.get("slot"),
     )
 
 

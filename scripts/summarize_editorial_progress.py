@@ -120,7 +120,7 @@ def _recommendation_issue(post: Mapping[str, Any], target: date | None) -> str |
     except ModuleNotFoundError:  # Imported as ``scripts.summarize...`` in tests.
         from scripts.audit_editorial_day import shadow_recommendation_issue
     return shadow_recommendation_issue(
-        post.get("shadow_recommendation"), post.get("options"), target,
+        post.get("shadow_recommendation"), post.get("options"), target, slot=post.get("slot"),
     )
 
 
@@ -259,6 +259,8 @@ def summarize_progress(
             "retry_after": derived_state.get("retry_after"),
             "audit_complete": (derived_state.get("audit") or {}).get("complete") is True
             if isinstance(derived_state.get("audit"), Mapping) else False,
+            "audit_issues": list((derived_state.get("audit") or {}).get("issues") or [])
+            if isinstance(derived_state.get("audit"), Mapping) else [],
         },
         "progress": {
             "slots_found": len(slots),

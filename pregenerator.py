@@ -6836,7 +6836,7 @@ def retry_pending_shadow_recommendations(pending_posts, current_date, lang="pt")
         candidates[slot] = post
         if (post.get("shadow_recommendation_pending") is True
                 or shadow_recommendation_issue(
-                    post.get("shadow_recommendation"), post.get("options"), current_date,
+                    post.get("shadow_recommendation"), post.get("options"), current_date, slot=slot,
                 )):
             incomplete_slots.add(slot)
 

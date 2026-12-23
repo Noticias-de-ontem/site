@@ -125,6 +125,13 @@ def test_shadow_comparison_uses_one_validated_call_for_both_slots_and_cache(tmp_
     assert result[1]["comparison_algorithm_version"] == "comparative-selection-v2"
     assert result[1]["factual_justification"]
     assert len(result[1]["compared_options"]) == 10
+    from scripts.audit_editorial_day import shadow_recommendation_issue
+    for slot in (1, 2):
+        assert shadow_recommendation_issue(result[slot], slot_options[slot], date(2027, 3, 12), slot=slot) is None
+    duplicate = dict(result[1], compared_options=result[1]["compared_options"] + [result[1]["compared_options"][0]])
+    assert shadow_recommendation_issue(duplicate, slot_options[1], date(2027, 3, 12), slot=1) == "invalid_comparative_scope"
+    missing = dict(result[1], compared_options=result[1]["compared_options"][1:])
+    assert shadow_recommendation_issue(missing, slot_options[1], date(2027, 3, 12), slot=1) == "invalid_comparative_scope"
     assert len(calls) == 1
 
     cached = p.compare_shadow_recommendations(slot_options, date(2027, 3, 12))

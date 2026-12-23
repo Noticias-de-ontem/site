@@ -200,6 +200,7 @@ def main():
                     report["complete"] = False
                     report["retained_previous_queue"] = True
                 if not report["complete"]:
+                    print(f"[Auditoria] Problemas da edição: {report.get('issues', [])}", flush=True)
                     events = runtime.state.get("events", [])[event_start:]
                     last_result = events[-1].get("result", "") if events else ""
                     deferred = runtime.state.get("deferred_provider_failure", {})
