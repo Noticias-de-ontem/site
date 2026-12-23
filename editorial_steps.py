@@ -74,6 +74,29 @@ def _fold(value):
     return "".join(ch for ch in normalized if not unicodedata.combining(ch))
 
 
+def _trace_isolated_decisions(stage, date, records, results):
+    """Record requested source decisions in an isolated test, outside prompts."""
+    query = _fold(os.getenv("EDITORIAL_DIAGNOSTIC_TRACE_QUERY", "")).strip()
+    if not query or os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") != "1":
+        return
+    rows = []
+    for idx, record in enumerate(records):
+        headline = next((str(record.get(key) or "") for key in ("headline", "source", "title")
+                         if query in _fold(record.get(key))), "")
+        if not headline:
+            continue
+        result = results.get(idx, {})
+        rows.append({"stage": stage, "headline": headline,
+                     "decision": {key: value for key, value in result.items()
+                                  if key not in {"idx", "_model", "_cache_identity"}}})
+    if rows:
+        path = Path("editorial_runs") / f"{date.isoformat()}-isolated-trace.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            for row in rows:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 def _words(value):
     return [word for word in re.findall(r"[a-z0-9]+", _fold(value))
             if len(word) > 2 and word not in _STOPWORDS]
@@ -520,6 +543,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     # identical cache-only line per lot: a large recovery can otherwise fill
     # the log with hundreds of lines while doing only filesystem reads.
     if not missing and not allow_unresolved:
+        _trace_isolated_decisions(stage, date, records, results)
         return [results[i] for i in range(len(records))]
     if missing:
         details = ""
@@ -787,6 +811,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     marker.unlink(missing_ok=True)
         except (OSError, ValueError, TypeError):
             pass
+    _trace_isolated_decisions(stage, date, records, results)
     return [results[i] for i in range(len(records)) if i in results]
 
 

@@ -291,6 +291,15 @@ def run_isolated(
                 "pending": bool(generation and generation.returncode == 75),
             },
         })
+        # Optional diagnostics are collected only in the disposable sandbox.
+        # The query is never supplied to an editorial prompt or selection rule.
+        trace_path = sandbox / "editorial_runs" / f"{target.isoformat()}-isolated-trace.jsonl"
+        if os.getenv("EDITORIAL_DIAGNOSTIC_TRACE_QUERY") and trace_path.is_file():
+            try:
+                report["editorial_trace"] = [json.loads(line) for line in
+                                             trace_path.read_text(encoding="utf-8").splitlines() if line]
+            except (OSError, ValueError):
+                report["editorial_trace_error"] = "Não foi possível ler o diagnóstico isolado."
         if not restore_ok and restore.stderr:
             report["hf_restore"]["error_tail"] = _safe_tail(restore.stderr, env)
         if discovery_check is not None:

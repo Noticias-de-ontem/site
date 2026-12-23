@@ -32,6 +32,11 @@ on:
         required: false
         default: ""
         type: string
+      trace_query:
+        description: "Trecho de título para rastrear decisões apenas neste teste isolado"
+        required: false
+        default: ""
+        type: string
       attempt_seconds:
         description: "Orçamento máximo desta tentativa (600–18000 segundos)"
         required: false
@@ -163,6 +168,7 @@ jobs:
           RESTORED_DISCOVERY_KEY: ${{ steps.discovery_cache.outputs.cache-matched-key }}
           INPUT_DIAGNOSTIC_QUERY: ${{ inputs.diagnostic_query }}
           INPUT_DIAGNOSTIC_SOURCE_DATE: ${{ inputs.diagnostic_source_date }}
+          EDITORIAL_DIAGNOSTIC_TRACE_QUERY: ${{ inputs.trace_query }}
         run: |
           set +e
           extra=()
