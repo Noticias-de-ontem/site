@@ -87,7 +87,7 @@ def test_cpu_requires_smaller_batches_without_charging(tmp_path, monkeypatch):
     monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [])
     runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
     with pytest.raises(runtime.ProviderFailure) as failure:
-        runner.request("analysis", 'instructions\n[{"idx":0},{"idx":1}]', Pool(),
+        runner.request("analysis", 'instructions\n[{"idx":0},{"idx":1},{"idx":2}]', Pool(),
                        lambda *args: pytest.fail("Oversized CPU request"), retry_transient=False)
     assert failure.value.kind == "split_required"
     assert runner.shared.get("cpu_requests", 0) == 0

@@ -314,7 +314,7 @@ def output_tokens(stage):
     if stage == "audit_metadata_repair":
         return 256
     if stage == "analysis":
-        return 768
+        return 1280  # Allow two complete compact decisions without truncation.
     if stage == "global_selection":
         return 256
     if stage == "suggestions":

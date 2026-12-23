@@ -132,7 +132,7 @@ def test_cpu_prompt_batch_limits():
     assert cpu.output_tokens("triage") == 128
     assert cpu.output_tokens("triage_priority") == 128
     assert cpu.output_tokens("historical_dedup") == 384
-    assert cpu.output_tokens("analysis") == 768
+    assert cpu.output_tokens("analysis") == 1280
     assert cpu.output_tokens("audit") == 256
     assert cpu.output_tokens("draft_article") == 3072
 
