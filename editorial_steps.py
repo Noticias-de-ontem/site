@@ -438,6 +438,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         # Audit changes must not invalidate the much larger triage and analysis caches.
         from editorial_cpu import CPU_AUDIT_PROMPT_VERSION
         cpu_prompt_version = str(CPU_AUDIT_PROMPT_VERSION)
+    elif stage == "analysis_relevance":
+        from editorial_cpu import CPU_RELEVANCE_PROMPT_VERSION
+        cpu_prompt_version = str(CPU_RELEVANCE_PROMPT_VERSION)
     elif stage == "historical_dedup":
         from editorial_cpu import CPU_HISTORY_PROMPT_VERSION
         cpu_prompt_version = str(CPU_HISTORY_PROMPT_VERSION)

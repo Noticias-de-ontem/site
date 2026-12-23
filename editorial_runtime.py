@@ -319,9 +319,9 @@ class EditorialRuntime:
         stage_limit = self._cpu_run_limit(stage_key, bulk_limit)
         if self.run_cpu_requests >= limit:
             reason = "total"
-        elif stage in {"triage", "triage_priority", "analysis"} and self.run_cpu_bulk_requests >= bulk_limit:
+        elif stage in {"triage", "triage_priority", "analysis", "analysis_relevance"} and self.run_cpu_bulk_requests >= bulk_limit:
             reason = "bulk"
-        elif stage in {"triage", "triage_priority", "analysis"} and self.run_cpu_stage_requests[stage] >= stage_limit:
+        elif stage in {"triage", "triage_priority", "analysis", "analysis_relevance"} and self.run_cpu_stage_requests[stage] >= stage_limit:
             reason = stage
         else:
             return None
@@ -500,7 +500,7 @@ class EditorialRuntime:
                     self.state["cpu_requests"] = self.state.get("cpu_requests", 0) + 1
                     self.shared["cpu_requests"] = self.shared.get("cpu_requests", 0) + 1
                     self.run_cpu_requests += 1
-                    if stage in {"triage", "triage_priority", "analysis"}:
+                    if stage in {"triage", "triage_priority", "analysis", "analysis_relevance"}:
                         self.run_cpu_bulk_requests += 1
                         self.run_cpu_stage_requests[stage] += 1
                 elif provider == "cloudflare":
