@@ -1,5 +1,6 @@
 from datetime import date
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -166,3 +167,56 @@ def test_isolated_checkout_keeps_restored_discovery_and_target_state(tmp_path):
     assert restored.read_text(encoding="utf-8") == "restored"
     assert state.read_text(encoding="utf-8") == '{"status":"recovery_pending"}'
     assert not (destination / "temp_pregen" / "source-only").exists()
+
+
+def test_invalid_automatic_discovery_cache_is_discarded_for_clean_retry(tmp_path, monkeypatch):
+    sandbox = tmp_path / "sandbox"
+    discovery = sandbox / "temp_pregen" / "editorial_discovery" / "2027-03-12"
+    discovery.mkdir(parents=True)
+    (discovery / "partial.json.gz").write_bytes(b"partial")
+    state = sandbox / "editorial_runs" / "2027-03-12.json"
+    state.parent.mkdir(parents=True)
+    state.write_text('{"status":"in_progress"}', encoding="utf-8")
+    monkeypatch.setattr(
+        isolated_test,
+        "_run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 1, "", "invalid snapshot"),
+    )
+
+    check, discarded = isolated_test._validate_discovery_cache(
+        sandbox, date(2027, 3, 12), {}, "", "stale-default-key"
+    )
+
+    assert check is not None and check.returncode == 1
+    assert discarded is True
+    assert not discovery.exists()
+    assert not state.exists()
+
+
+def test_invalid_explicit_discovery_cache_fails_closed(tmp_path, monkeypatch):
+    sandbox = tmp_path / "sandbox"
+    discovery = sandbox / "temp_pregen" / "editorial_discovery" / "2027-03-12"
+    discovery.mkdir(parents=True)
+    (discovery / "partial.json.gz").write_bytes(b"partial")
+    monkeypatch.setattr(
+        isolated_test,
+        "_run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 1, "", "invalid snapshot"),
+    )
+
+    check, discarded = isolated_test._validate_discovery_cache(
+        sandbox, date(2027, 3, 12), {}, "requested-key", "requested-key"
+    )
+
+    assert check is not None and check.returncode == 1
+    assert discarded is False
+    assert discovery.exists()
+
+
+def test_missing_explicit_discovery_cache_fails_closed_without_check(tmp_path):
+    check, discarded = isolated_test._validate_discovery_cache(
+        tmp_path, date(2027, 3, 12), {}, "requested-key", ""
+    )
+
+    assert check is not None and check.returncode == 1
+    assert discarded is False

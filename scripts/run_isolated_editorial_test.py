@@ -127,6 +127,34 @@ def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.Co
                           stdout=None, stderr=subprocess.PIPE)
 
 
+def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
+                              requested_key: str, matched_key: str):
+    """Validate restored discovery state; discard unsafe automatic fallbacks."""
+    if not requested_key and not matched_key:
+        return None, False
+    if requested_key and matched_key != requested_key:
+        return subprocess.CompletedProcess([], 1, "", "requested discovery cache was not restored"), False
+
+    check = _run([
+        sys.executable, str(sandbox / "scripts" / "check_editorial_discovery_cache.py"),
+        target.isoformat(),
+    ], cwd=sandbox, env=env)
+    if check.returncode == 0:
+        return check, False
+    if requested_key:
+        return check, False
+
+    # A default restore may select a snapshot left by a cancelled run. Remove
+    # only this edition's snapshot and state so generation starts a clean
+    # discovery pass instead of failing or reusing partial results.
+    discovery_dir = sandbox / "temp_pregen" / "editorial_discovery" / target.isoformat()
+    state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
+    shutil.rmtree(discovery_dir, ignore_errors=True)
+    state_path.unlink(missing_ok=True)
+    print(f"[isolated] Ignoring invalid automatic discovery cache for {target}; starting fresh.")
+    return check, True
+
+
 def _safe_tail(value: str | None, env: dict[str, str], limit: int = 2000) -> str:
     text = str(value or "")
     for key in ("HF_TOKEN", "GEMINI_API_KEY", "CLOUDFLARE_API_TOKEN",
@@ -187,20 +215,18 @@ def run_isolated(
         ], cwd=sandbox, env=env)
         hf_restore_ok = restore.returncode == 0
         restore_ok = hf_restore_ok
-        # An explicitly requested snapshot must be the one restored, and its
-        # identity and state must be reusable before any model calls begin.
+        # Validate explicit and automatic restores before any model calls.
+        # An invalid default restore is discarded so the edition can rebuild
+        # discovery; an explicitly requested cache fails closed.
         discovery_check = None
+        discovery_cache_discarded = False
         requested_discovery = os.getenv("INPUT_REUSE_DISCOVERY_KEY", "")
-        if restore_ok and requested_discovery:
-            matched_discovery = os.getenv("RESTORED_DISCOVERY_KEY", "")
-            if matched_discovery != requested_discovery:
-                discovery_check = subprocess.CompletedProcess([], 1, "", "requested discovery cache was not restored")
-            else:
-                discovery_check = _run([
-                    sys.executable, str(sandbox / "scripts" / "check_editorial_discovery_cache.py"),
-                    target.isoformat(),
-                ], cwd=sandbox, env=env)
-            if discovery_check.returncode != 0:
+        matched_discovery = os.getenv("RESTORED_DISCOVERY_KEY", "")
+        if restore_ok:
+            discovery_check, discovery_cache_discarded = _validate_discovery_cache(
+                sandbox, target, env, requested_discovery, matched_discovery
+            )
+            if requested_discovery and discovery_check and discovery_check.returncode != 0:
                 restore_ok = False
         if preflight_only:
             check = None
@@ -239,6 +265,8 @@ def run_isolated(
                       "hf_restore_ok": hf_restore_ok, "index_check_ok": bool(check and check.returncode == 0),
                       "discovery_cache_ok": (discovery_check.returncode == 0 if discovery_check else None),
                       "provider_calls": 0}
+            if discovery_cache_discarded:
+                report["discovery_cache_discarded"] = True
             if diagnostics is not None:
                 report["source_diagnostics"] = diagnostics
             if rank_diagnostics is not None:
