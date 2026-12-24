@@ -8620,6 +8620,78 @@
       "provenance_sources": [
         "durable_ledger"
       ]
+    },
+    {
+      "post_id": "pt_2026-12-24_1",
+      "locale": "pt",
+      "edition_date": "2026-12-24",
+      "calendar_date": "2026-12-24",
+      "slot": "morning",
+      "display_title": "Greve na CP cancela 1100 comboios",
+      "summary": "Greve na CP cancela 1100 comboios.",
+      "source_headline": "",
+      "source_url": "",
+      "source_news_date": "",
+      "published_at": "2026-12-24T00:36:30.283333",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18135311644866343",
+          "url": "https://www.instagram.com/p/DhT7hOemJSY/"
+        },
+        "facebook": {
+          "id": "1030669413467151_122143768526824703",
+          "url": "https://www.facebook.com/122136509126824703/posts/122143768526824703"
+        }
+      },
+      "lang": "pt",
+      "id": "pt_2026-12-24_1",
+      "date": "2026-12-24",
+      "source_date": "",
+      "article_url": "",
+      "identity": "pt:pt_2026-12-24_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
+    },
+    {
+      "post_id": "en_2026-12-24_1",
+      "locale": "en",
+      "edition_date": "2026-12-24",
+      "calendar_date": "2026-12-24",
+      "slot": "morning",
+      "display_title": "Strike at CP cancels 1,100 trains",
+      "summary": "CP strike cancels 1,100 trains.",
+      "source_headline": "",
+      "source_url": "",
+      "source_news_date": "",
+      "published_at": "2026-12-24T00:37:24.256067",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18165893149502287",
+          "url": "https://www.instagram.com/p/DhT7nwujigI/"
+        },
+        "facebook": {
+          "id": "1318455601360516_122121664125541219",
+          "url": "https://www.facebook.com/122096313699541219/posts/122121664125541219"
+        }
+      },
+      "lang": "en",
+      "id": "en_2026-12-24_1",
+      "date": "2026-12-24",
+      "source_date": "",
+      "article_url": "",
+      "identity": "en:en_2026-12-24_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
     }
   ]
 }

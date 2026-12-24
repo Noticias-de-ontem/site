@@ -46742,7 +46742,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-24_1-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 23 de dezembro verificadas na pagina arquivada do dia. Ele escolheu a 1 e a 6 ja a 24 de dezembro de madrugada; publicacao mecanica pelos slots de 24 e reorganizacao para 23. Slot 1: a 1 (greve CP 2011). Fundo manual verificado: Alfa Pendular em Santa Apolonia.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -46788,8 +46788,8 @@
                 "body": "A greve dos maquinistas da CP já levou ao cancelamento de cerca de 1100 comboios. Praticamente todos os serviços mínimos foram cumpridos, mas muitos milhares de passageiros vão ser afetados.",
                 "highlight_text_en": "1,100 trains",
                 "caption_narrative_en": "The CP train drivers' strike has already led to the cancellation of around 1,100 trains. Practically all minimum services were met, but many thousands of passengers will be affected.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-24_1.jpg",
-                "image_delete_url": "https://ibb.co/23kBWmhZ/239fb0c3e4d2f935f2e00b9cc7902896",
+                "image_url": "https://i.ibb.co/YT1Z69Tk/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/WpMtQ9py/518c231263ec8414120bab0b2b2c9895",
                 "local_image_path": "images/review/pt/2026-12-24_01_2011_greve-na-cp-cancela-1100-comboios.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-24_01_2011_greve-na-cp-cancela-1100-comboios-fundo.jpg",
@@ -47267,7 +47267,14 @@
                 "caption_en": "Death row inmates in federal prisons had their sentences commuted to life imprisonment, without the possibility of parole. Only three were left out of the decision.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Mundial",
                 "score": 62.9
             }
-        ]
+        ],
+        "instagram_id": "18135311644866343",
+        "instagram_url": "https://www.instagram.com/p/DhT7hOemJSY/",
+        "published_at": "2026-12-24T00:36:58.842665",
+        "instagram_story_id": "18204847288386054",
+        "facebook_id": "1030669413467151_122143768526824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143768526824703",
+        "facebook_story_id": "1812879906473070"
     },
     {
         "id": "pt_2026-12-24_2",
@@ -66706,7 +66713,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-24_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-24_1",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
@@ -66763,15 +66770,22 @@
                 "publication_revalidated_at": "",
                 "source_profile": "publico.pt",
                 "source_platform": "web",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-24_1.jpg",
+                "image_url": "https://i.ibb.co/TDbGfYT9/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/ZRYrjGJq/2624b06d26f5b44d9b2181cf085ccf45",
                 "local_image_path": "site/images/approved/en_2026-12-24_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-24_01_2011_greve-na-cp-cancela-1100-comboios-fundo.jpg",
                 "caption_en": "The CP train drivers' strike has already led to the cancellation of around 1,100 trains. Practically all minimum services were met, but many thousands of passengers will be affected.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2011.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society"
             }
-        ]
+        ],
+        "instagram_id": "18165893149502287",
+        "instagram_url": "https://www.instagram.com/p/DhT7nwujigI/",
+        "published_at": "2026-12-24T00:37:51.567149",
+        "instagram_story_id": "18201372496403616",
+        "facebook_id": "1318455601360516_122121664125541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122121664125541219",
+        "facebook_story_id": "1263422819472177"
     },
     {
         "id": "en_2026-12-24_2",

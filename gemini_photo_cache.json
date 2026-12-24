@@ -14927,5 +14927,45 @@
    "reason": "A imagem é uma ilustração genérica de cidade e não possui contexto político ou institucional relevante."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:37bdbd6bb12e60b37d46c6d9cf2005ef24661760d497383abcf5f39d21331504": {
+  "_final": {
+   "subject": "Ilustração esquemática de um comboio em carris",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem ilustra um comboio, tema central da notícia sobre a greve na CP."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:5836c3f9e7dc61ab6efcbdafde67b33d5d5bf49280f5ab2941e85e429f433a69": {
+  "_final": {
+   "subject": "Ilustração minimalista de um comboio em carris",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A ilustração de um comboio é contextualmente relevante para a notícia sobre o cancelamento de comboios."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
