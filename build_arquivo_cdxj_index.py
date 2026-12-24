@@ -1253,6 +1253,7 @@ def process_source(source, args, domains, state):
         print(f"[CDXJ] A processar {source['name']}...")
 
     started = time.time()
+    started_monotonic = time.monotonic()
     output_cache = None if args.dry_run else OutputFileCache()
     domain_pattern = domain_line_pattern(domains)
     last_checkpoint_bytes = initial_bytes
@@ -1296,6 +1297,25 @@ def process_source(source, args, domains, state):
                 save_json(args.state_file, state)
                 last_checkpoint_bytes = checkpoint_bytes
                 last_checkpoint_scanned = scanned
+
+            runtime_budget = max(0, int(getattr(args, "max_runtime_seconds", 0) or 0))
+            if runtime_budget and time.monotonic() - started_monotonic >= runtime_budget:
+                print(
+                    f"[CDXJ] Limite de execução atingido para {source['name']}; "
+                    f"checkpoint em {checkpoint_bytes} bytes. A retoma continua na próxima execução."
+                )
+                if output_cache:
+                    output_cache.flush()
+                if not args.dry_run:
+                    state.setdefault("in_progress", {})[source_key] = checkpoint_for_source(
+                        source, signature, checkpoint_bytes, scanned, written, source_coverage
+                    )
+                    state.get("processed", {}).pop(source_key, None)
+                    save_json(args.state_file, state)
+                if output_cache:
+                    output_cache.close()
+                args.runtime_budget_exhausted = True
+                return written
 
     except RemoteSourceUnavailable as exc:
         if output_cache:
@@ -1466,6 +1486,12 @@ def main():
         type=int,
         help="Limitar as colecoes remotas desta passagem; o estado permite continuar nas execucoes seguintes.",
     )
+    parser.add_argument(
+        "--max-runtime-seconds",
+        type=int,
+        default=0,
+        help="Parar entre linhas CDXJ e guardar um checkpoint retomável ao atingir este limite.",
+    )
     parser.add_argument("--domains", default=",".join(NEWS_DOMAINS), help="Dominios separados por virgula.")
     parser.add_argument("--force", action="store_true", help="Reprocessa fontes ja marcadas no estado.")
     parser.add_argument("--dry-run", action="store_true", help="Conta candidatos sem escrever ficheiros.")
@@ -1511,6 +1537,8 @@ def main():
     print(f"[CDXJ] Dominios: {', '.join(domains)}")
     for source in sources:
         total += process_source(source, args, domains, state)
+        if getattr(args, "runtime_budget_exhausted", False):
+            break
     if not args.dry_run:
         aggregate_state_coverage(state)
         save_json(args.state_file, state)

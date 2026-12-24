@@ -23,6 +23,7 @@ def args_for(workspace):
         output_dir=str(workspace / "arquivo_cdxj"),
         start_year=2020,
         end_year=2026,
+        max_runtime_seconds=0,
     )
 
 
@@ -385,6 +386,34 @@ class CdxjResumeTests(unittest.TestCase):
                 "https://publico.pt/noticias/second",
             })
             self.assertEqual(original_offset, len(cdxj_line("20200101000000", "first").encode("utf-8")))
+
+    def test_runtime_budget_stops_at_durable_line_checkpoint_and_can_resume(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary)
+            path = workspace / "source.cdxj"
+            first = cdxj_line("20200101000000", "first").encode("utf-8")
+            second = cdxj_line("20200102000000", "second").encode("utf-8")
+            path.write_bytes(first + second)
+            source = {"name": path.name, "path": str(path)}
+            args = args_for(workspace)
+            args.max_runtime_seconds = 1
+            state = {"processed": {}, "in_progress": {}, "failed": {}}
+
+            with patch.object(cdxj.time, "monotonic", side_effect=[10.0, 12.0]):
+                self.assertEqual(cdxj.process_source(source, args, ["publico.pt"], state), 1)
+
+            key = str(path.resolve())
+            self.assertTrue(args.runtime_budget_exhausted)
+            self.assertEqual(state["in_progress"][key]["bytes_downloaded"], len(first))
+            self.assertNotIn(key, state["processed"])
+            output = list((workspace / "arquivo_cdxj" / "2020").glob("*.cdxj"))
+            self.assertEqual(sum(len(item.read_text(encoding="utf-8").splitlines()) for item in output), 1)
+
+            args.max_runtime_seconds = 0
+            del args.runtime_budget_exhausted
+            self.assertEqual(cdxj.process_source(source, args, ["publico.pt"], state), 2)
+            self.assertIn(key, state["processed"])
+            self.assertNotIn(key, state["in_progress"])
 
     def test_remote_signature_detects_content_length_change_even_with_same_etag(self):
         previous = {"type": "remote", "etag": '"same"', "content_length": "100"}

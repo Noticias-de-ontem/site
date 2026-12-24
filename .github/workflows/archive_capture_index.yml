@@ -80,9 +80,10 @@ jobs:
           fi
 
       - name: Fetch the next remote CDXJ collections
-        timeout-minutes: 300
+        timeout-minutes: 270
         env:
           MAX_SOURCES: ${{ inputs.max_sources || '4' }}
+          MAX_RUNTIME_SECONDS: "14400"
         run: >-
           python -u build_arquivo_cdxj_index.py
           --start-year 1996
@@ -91,6 +92,7 @@ jobs:
           --state-file arquivo_cdxj_state.json
           --all-remote
           --max-sources "$MAX_SOURCES"
+          --max-runtime-seconds "$MAX_RUNTIME_SECONDS"
 
       - name: Update the capture inventory
         run: python -u archive_inventory.py arquivo_cdxj --workers 1
