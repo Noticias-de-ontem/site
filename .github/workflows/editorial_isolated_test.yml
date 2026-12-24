@@ -142,8 +142,20 @@ jobs:
             editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
             editorial-isolated-v2-${{ inputs.target_date }}-
 
-      - name: Restore isolated discovery snapshot and target state
+      - name: Restore explicitly requested discovery snapshot
+        id: discovery_cache_explicit
+        if: inputs.reuse_discovery_key != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+          key: ${{ inputs.reuse_discovery_key }}
+          fail-on-cache-miss: true
+
+      - name: Restore latest isolated discovery snapshot and target state
         id: discovery_cache
+        if: inputs.reuse_discovery_key == ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -170,7 +182,7 @@ jobs:
         shell: bash
         env:
           INPUT_REUSE_DISCOVERY_KEY: ${{ inputs.reuse_discovery_key }}
-          RESTORED_DISCOVERY_KEY: ${{ steps.discovery_cache.outputs.cache-matched-key }}
+          RESTORED_DISCOVERY_KEY: ${{ inputs.reuse_discovery_key != '' && steps.discovery_cache_explicit.outputs.cache-matched-key || steps.discovery_cache.outputs.cache-matched-key }}
           INPUT_DIAGNOSTIC_QUERY: ${{ inputs.diagnostic_query }}
           INPUT_DIAGNOSTIC_SOURCE_DATE: ${{ inputs.diagnostic_source_date }}
           INPUT_DIAGNOSTIC_RANK: ${{ inputs.diagnostic_rank }}
