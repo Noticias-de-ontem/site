@@ -18,6 +18,12 @@ def test_snapshot_check_requires_matching_complete_snapshot_and_reusable_state(t
     with gzip.open(path, "wt", encoding="utf-8") as handle:
         json.dump(snapshot, handle)
     assert check_snapshot(tmp_path, day, identity, schema)["rows"] == 1
+    state.write_text(json.dumps({"date": str(day), "status": "recovery_pending",
+                                 "error": "budget_exhausted", "stage": "analysis"}))
+    assert check_snapshot(tmp_path, day, identity, schema)["valid"]
+    state.write_text(json.dumps({"date": str(day), "status": "in_progress",
+                                 "stage": "discovery"}))
+    assert not check_snapshot(tmp_path, day, identity, schema)["valid"]
     assert not check_snapshot(tmp_path, day, identity, schema + 1)["valid"]
     assert not check_snapshot(tmp_path, day, "other", schema)["valid"]
     state.write_text(json.dumps({"date": str(day), "status": "attention_required",

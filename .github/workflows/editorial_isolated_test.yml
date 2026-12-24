@@ -152,7 +152,6 @@ jobs:
           key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_discovery_key }}
-            ${{ inputs.reuse_cache_key }}
             editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
             editorial-discovery-v1-${{ inputs.target_date }}-
 
@@ -219,7 +218,10 @@ jobs:
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save isolated discovery snapshot and target state
-        if: always() && inputs.preflight_only != true
+        # A cancelled child can leave an in-progress target state beside an
+        # older snapshot. Save only after the wrapper recorded a durable
+        # pending/ready outcome, so that pair cannot become a reusable cache.
+        if: always() && inputs.preflight_only != true && (steps.isolated.outputs.status == 'ready' || steps.isolated.outputs.status == 'pending')
         uses: actions/cache/save@v6
         with:
           path: |
