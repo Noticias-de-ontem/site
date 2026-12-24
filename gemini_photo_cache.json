@@ -14967,5 +14967,45 @@
    "reason": "A ilustração de um comboio é contextualmente relevante para a notícia sobre o cancelamento de comboios."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:580b62d56f2873a8d4ee678d13914cd8107720176aa8d02c4cb5bcc7cb60cc22": {
+  "_final": {
+   "subject": "Ilustração minimalista de silhuetas de edifícios urbanos",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica de cidade e não possui relação com a notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:d1fc72d7971b0544cef8177a81c55a99966c1ff325b88ec702345e72055dd5b1": {
+  "_final": {
+   "subject": "Ilustração gráfica de silhueta de edifícios urbanos",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica de prédios, sem ligação direta aos trabalhadores ou à lotaria."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }

@@ -47287,7 +47287,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-24_2-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 23 de dezembro verificadas na pagina arquivada do dia. Ele escolheu a 1 e a 6 ja a 24 de dezembro de madrugada; publicacao mecanica pelos slots de 24 e reorganizacao para 23. Slot 2: a 6 (lotaria de Natal Espanha 2017). Fundo manual verificado: bilhetes de lotaria em Espanha.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -47593,8 +47593,8 @@
                 "body": "Os empregados de um lar de idosos de Espanha, numa vila onde uma em cada cinco pessoas está desempregada, ganharam mais de 10 milhões de euros na lotaria de Natal.",
                 "highlight_text_en": "10 million",
                 "caption_narrative_en": "The workers of a care home in Spain, in a town where one in five people is unemployed, won more than 10 million euros in the Christmas lottery.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-24_2.jpg",
-                "image_delete_url": "https://ibb.co/N60Q1mHv/63f41412590be16e542a21fb46afd9be",
+                "image_url": "https://i.ibb.co/6Rv0kChk/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/kg32tCnt/18242b49c9e2df2e9d210e2f2f914dc3",
                 "local_image_path": "images/review/pt/2026-12-24_01_2017_empregados-de-lar-de-idosos-ganham-10-milhoes-na-lotaria-de-natal-de-espanha.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-24_01_2017_empregados-de-lar-de-idosos-ganham-10-milhoes-na-lotaria-de-natal-de-espanha-fundo.jpg",
@@ -47812,7 +47812,14 @@
                 "caption_en": "Death row inmates in federal prisons had their sentences commuted to life imprisonment, without the possibility of parole. Only three were left out of the decision.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Mundial",
                 "score": 62.9
             }
-        ]
+        ],
+        "instagram_id": "18202111195404003",
+        "instagram_url": "https://www.instagram.com/p/DhT7_2ID8Jq/",
+        "published_at": "2026-12-24T00:41:40.988127",
+        "instagram_story_id": "18233695327330731",
+        "facebook_id": "1030669413467151_122143768826824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143768826824703",
+        "facebook_story_id": "1487968642831937"
     },
     {
         "id": "pt_2026-12-25_1",
@@ -66798,7 +66805,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-24_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-24_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -66855,14 +66862,21 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-24_2.jpg",
+                "image_url": "https://i.ibb.co/q3t4hS9C/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/fzhKZgt9/bcb1e9b43251d69771a6aa2a16df6505",
                 "local_image_path": "site/images/approved/en_2026-12-24_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-24_01_2017_empregados-de-lar-de-idosos-ganham-10-milhoes-na-lotaria-de-natal-de-espanha-fundo.jpg",
                 "caption_en": "The workers of a care home in Spain, in a town where one in five people is unemployed, won more than 10 million euros in the Christmas lottery.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2017.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society"
             }
-        ]
+        ],
+        "instagram_id": "18115671341246524",
+        "instagram_url": "https://www.instagram.com/p/DhT8Khgj1Xl/",
+        "published_at": "2026-12-24T00:42:46.265943",
+        "instagram_story_id": "18388429930241713",
+        "facebook_id": "1318455601360516_122121664557541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122121664557541219",
+        "facebook_story_id": "1486956076959384"
     }
 ]
