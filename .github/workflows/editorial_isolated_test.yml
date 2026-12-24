@@ -150,8 +150,9 @@ jobs:
           path: |
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
-          key: ${{ inputs.reuse_discovery_key }}
-          fail-on-cache-miss: true
+          key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ inputs.reuse_discovery_key }}
 
       - name: Restore latest isolated discovery snapshot and target state
         id: discovery_cache
