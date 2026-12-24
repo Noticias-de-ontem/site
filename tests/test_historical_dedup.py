@@ -172,6 +172,50 @@ def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatc
     assert all(len(record["published_history"]) <= 8 for record in records)
 
 
+def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypatch):
+    calls = []
+
+    def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        calls.append((size, records))
+        rows = []
+        for idx, record in enumerate(records):
+            rows.append({
+                "idx": idx,
+                "comparisons": [
+                    {"candidate_idx": finalist["candidate_idx"],
+                     "same_event": False, "same_central_information": False,
+                     "matches": [], "reason": "A informação central é distinta."}
+                    for finalist in record["finalists"]
+                ],
+            })
+        return rows
+
+    monkeypatch.delenv("PREGENERATOR_HISTORICAL_DEDUP_BATCH_SIZE", raising=False)
+    monkeypatch.setattr(p, "decisions", decide)
+    candidates = [_candidate(title=f"Finalista {index}") for index in range(5)]
+    history = [_history(title=f"Histórico {index}", year=str(1980 + index))
+               for index in range(8)]
+
+    assert p._filter_historical_duplicates(candidates, date(2027, 3, 12), "pt", history) == candidates
+
+    assert len(calls) == 1
+    size, records = calls[0]
+    assert size == 2
+    assert all(len(record["finalists"]) <= 2 and len(record["published_history"]) <= 8
+               for record in records)
+    pairs = set()
+    for record in records:
+        for local_index, finalist in enumerate(record["finalists"]):
+            candidate_idx = record["candidate_indices"][local_index]
+            assert finalist["candidate_idx"] == local_index
+            for history_idx in record["history_indices"]:
+                pair = (candidate_idx, history_idx)
+                assert pair not in pairs
+                pairs.add(pair)
+    assert pairs == {(candidate_idx, history_idx)
+                     for candidate_idx in range(5) for history_idx in range(8)}
+
+
 def test_provider_timeout_is_recoverable_without_local_fallback(monkeypatch):
     from editorial_runtime import ProviderFailure
 
