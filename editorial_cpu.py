@@ -952,19 +952,38 @@ def enabled():
             and sys.platform.startswith("linux") and bool(os.getenv("RUNNER_TEMP")))
 
 
-def download(url, destination, expected):
+def download(url, destination, expected, *, max_seconds=1800):
     import requests
     if destination.exists() and checksum(destination) == expected:
         return
     partial = destination.with_suffix(destination.suffix + ".part")
     digest = hashlib.sha256()
+    started = time.monotonic()
+    last_progress = started
+    received = 0
     with requests.get(url, stream=True, timeout=(30, 180)) as response:
         response.raise_for_status()
+        total = int(response.headers.get("Content-Length") or 0)
+        label = destination.name
+        print(f"[Alternativa] A transferir {label} ({total / (1024 ** 3):.2f} GiB).", flush=True)
         with partial.open("wb") as stream:
             for chunk in response.iter_content(1024 * 1024):
+                elapsed = time.monotonic() - started
+                if elapsed >= max_seconds:
+                    raise CPUUnavailable(f"download timed out after {max_seconds}s: {label}")
                 if chunk:
                     digest.update(chunk)
                     stream.write(chunk)
+                    received += len(chunk)
+                    now = time.monotonic()
+                    if now - last_progress >= 60:
+                        if total:
+                            progress = f"{received / total:.0%}"
+                        else:
+                            progress = f"{received / (1024 ** 2):.0f} MiB"
+                        print(f"[Alternativa] Download {label}: {progress} em {elapsed / 60:.0f} min.",
+                              flush=True)
+                        last_progress = now
     if digest.hexdigest() != expected:
         partial.unlink(missing_ok=True)
         raise CPUUnavailable("download checksum mismatch")
