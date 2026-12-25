@@ -963,7 +963,8 @@ def download(url, destination, expected, *, max_seconds=1800):
     received = 0
     with requests.get(url, stream=True, timeout=(30, 180)) as response:
         response.raise_for_status()
-        total = int(response.headers.get("Content-Length") or 0)
+        headers = getattr(response, "headers", {})
+        total = int(headers.get("Content-Length") or 0)
         label = destination.name
         print(f"[Alternativa] A transferir {label} ({total / (1024 ** 3):.2f} GiB).", flush=True)
         with partial.open("wb") as stream:
