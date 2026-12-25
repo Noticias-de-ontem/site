@@ -108,6 +108,25 @@ def test_cpu_triage_rejects_the_legacy_24_record_batch_before_inference(tmp_path
     assert runner.state["routing_skips"]["triage"]["cpu:" + cpu.MODEL]["split_required"] == 1
 
 
+def test_triage_provider_logs_each_attempt_and_recovery(tmp_path, monkeypatch, capsys):
+    import editorial_cpu as cpu
+    monkeypatch.setattr(cpu, "enabled", lambda: False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["nvidia:test-first", "nvidia:test-second"])
+    runner = runtime.EditorialRuntime("2027-04-28", root=tmp_path, clock=lambda: 100.0)
+
+    def transport(provider, model, prompt, pool):
+        if model == "test-first":
+            raise runtime.ProviderFailure("temporary")
+        return '{"items": []}'
+
+    assert runner.request("triage", "prompt", Pool(), transport, retry_transient=False) == '{"items": []}'
+    output = capsys.readouterr().out
+    assert "A consultar nvidia/test-first" in output
+    assert "nvidia/test-first falhou: temporary" in output
+    assert "A consultar nvidia/test-second" in output
+    assert "nvidia/test-second respondeu em" in output
+
+
 def test_suggestions_use_free_cpu_and_anniversary_audit_can_wait_for_it(tmp_path, monkeypatch):
     import editorial_cpu as cpu
     monkeypatch.setattr(cpu, "enabled", lambda: True)

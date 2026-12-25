@@ -525,6 +525,9 @@ class EditorialRuntime:
                 shared_spacing = CONFIG.get(provider + "_shared_cooldown", 1)
                 provider_state["next_at"] = self.clock() + (0 if provider == "cpu" else shared_spacing)
                 self.save()
+                request_started = time.monotonic()
+                if stage in {"triage", "triage_priority"}:
+                    print(f"[Escolha] A consultar {provider}/{model}.", flush=True)
                 try:
                     result = (transport(provider, model, prompt, pool) if transport else
                               self._send(provider, model, prompt, pool, stage=stage))
@@ -551,6 +554,9 @@ class EditorialRuntime:
                         provider_state.pop("last_kind", None)
                         provider_state.pop("status", None)
                     self.save()
+                    if stage in {"triage", "triage_priority"}:
+                        print(f"[Escolha] {provider}/{model} respondeu em "
+                              f"{time.monotonic() - request_started:.1f}s.", flush=True)
                     return result
                 except ProviderFailure as exc:
                     last = exc
@@ -558,6 +564,9 @@ class EditorialRuntime:
                     last = ProviderFailure("temporary")
                 except (ValueError, KeyError, TypeError):
                     last = ProviderFailure("invalid_json")
+                if stage in {"triage", "triage_priority"}:
+                    print(f"[Escolha] {provider}/{model} falhou: {last.kind} após "
+                          f"{time.monotonic() - request_started:.1f}s; a tentar recuperação.", flush=True)
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600, "record_timeout": 0,
                          "record_invalid": 0,
                          "budget_exhausted": 86400, "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)

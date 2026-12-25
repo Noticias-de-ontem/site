@@ -2869,18 +2869,26 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
     def evaluate_batch(batch):
         nonlocal triage_lots_done
-        triage_lots_done += 1
+        lot_index = triage_lots_done + 1
+        lot_started = time.monotonic()
+        print(f"[Escolha] A iniciar lote {lot_index}/{triage_lots_total}: "
+              f"{len(batch)} fontes.", flush=True)
         # The triage output contains the original source fields, sorted by score.
         # Let the shortlist match by dated source identity, never URL alone.
-        scored, deferred = (_triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)
-                            if prepared else _triage_all_dated_candidates(batch, lang, current_date))
+        try:
+            scored, deferred = (_triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)
+                                if prepared else _triage_all_dated_candidates(batch, lang, current_date))
+        except Exception as exc:
+            print(f"[Escolha] Lote {lot_index}/{triage_lots_total} interrompido após "
+                  f"{time.monotonic() - lot_started:.1f}s ({type(exc).__name__}).", flush=True)
+            raise
         if deferred or len(scored) != len(batch):
             raise ProviderFailure("invalid_json")
+        triage_lots_done = lot_index
         count_lanes(scored)
-        if triage_lots_done == 1 or triage_lots_done % 5 == 0 or triage_lots_done == triage_lots_total:
-            done = min(triage_lots_done * group_size, len(primary))
-            print(f"[Escolha] Lotes concluídos: {triage_lots_done}/{triage_lots_total} "
-                  f"({done}/{len(primary)} fontes).", flush=True)
+        done = min(triage_lots_done * group_size, len(primary))
+        print(f"[Escolha] Lote {triage_lots_done}/{triage_lots_total} concluído: "
+              f"{done}/{len(primary)} fontes em {time.monotonic() - lot_started:.1f}s.", flush=True)
         return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
     queue, deferred_candidates = rank_verified_candidates(
