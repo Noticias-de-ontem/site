@@ -3155,6 +3155,24 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     return []
 
 
+def _capture_discovery_batches(first_batch, remaining_batches):
+    """Keep every discovered source available to later URL matching.
+
+    The ranking pass consumes the discovery iterator. Retaining those batches
+    lets review preparation resolve article URLs and source metadata for options
+    selected from waves after the first one.
+    """
+    all_sources = list(first_batch or [])
+
+    def capture_remaining():
+        for batch in remaining_batches:
+            batch = list(batch or [])
+            all_sources.extend(batch)
+            yield batch
+
+    return all_sources, capture_remaining()
+
+
 def _edition_batches(current_date, lang, mode):
     mode = normalize_source_mode(mode)
     directory = os.getenv("EDITORIAL_DISCOVERY_DIR")
@@ -5280,7 +5298,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
             continue
 
         waves = _edition_batches(post_date, lang, PREGENERATOR_SOURCE_MODE)
-        matching_news = next(waves, [])
+        matching_news, waves = _capture_discovery_batches(next(waves, []), waves)
         if not matching_news:
             print(f"[{lang}] Sem noticias historicas para regenerar {date_str}.")
             continue
@@ -7342,7 +7360,7 @@ def _top_up_slot_options(pending_posts, entry, lang, current_date, source_mode="
                 if title:
                     existing_titles.add(title)
     waves = _edition_batches(current_date, lang, source_mode)
-    matching_news = next(waves, [])
+    matching_news, waves = _capture_discovery_batches(next(waves, []), waves)
     if not matching_news:
         print(f"[{lang}] {date_str} slot {slot}: sem noticias para completar opcoes.")
         return False
@@ -7557,7 +7575,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                            or f"{lang}_{date_str}_{slot}" in stale_pending_ids]
 
         waves = _edition_batches(current_date, lang, source_mode)
-        matching_news = next(waves, [])
+        matching_news, waves = _capture_discovery_batches(next(waves, []), waves)
         all_selected_history = build_selected_history(pending_posts, lang=lang)
         archive_reserve = []
         external_suggestions = []
@@ -8008,7 +8026,7 @@ def main():
                 continue
 
             waves = _edition_batches(current_date, lang, args.source_mode)
-            matching_news = next(waves, [])
+            matching_news, waves = _capture_discovery_batches(next(waves, []), waves)
             if not matching_news:
                 print(f"[{lang}] Sem noticias historicas para este dia.")
                 current_date += timedelta(days=1)

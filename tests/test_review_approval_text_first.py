@@ -97,6 +97,23 @@ def test_prepare_review_is_text_first_even_when_render_all_is_requested():
     assert all(not option.get("image_url") for option in prepared)
 
 
+def test_discovery_capture_keeps_later_waves_for_review_preparation():
+    first = [{"url": "https://example.test/first"}]
+    later = [
+        [{"url": "https://example.test/second"}],
+        [{"url": "https://example.test/third"}],
+    ]
+    matching_news, batches = p._capture_discovery_batches(first, iter(later))
+
+    assert matching_news == first
+    assert list(batches) == later
+    assert [row["url"] for row in matching_news] == [
+        "https://example.test/first",
+        "https://example.test/second",
+        "https://example.test/third",
+    ]
+
+
 def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_path):
     posts = _pending_posts()
     output = tmp_path / "review.html"
