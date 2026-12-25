@@ -14716,5 +14716,31 @@
         "created_at": "2026-12-25T00:36:57+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-25",
+        "option_index": 0,
+        "title": "Homem rouba banco e distribui dinheiro para desejar um «Feliz Natal»",
+        "year": "2019",
+        "image_url": "https://i.ibb.co/nMmmjxj3/2026-12-25-01-2019-homem-rouba-banco-e-distribui-dinheiro-para-desejar-um-feliz-natal.jpg",
+        "delete_url": "https://ibb.co/zVxxZqZ8/13707fd9859b3e6eaf9a92e296944489",
+        "created_at": "2026-12-25T23:04:41+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-25",
+        "option_index": 0,
+        "title": "PJ detém em Lisboa suspeito de triplo homicídio de família em Cabo Verde",
+        "year": "2025",
+        "image_url": "https://i.ibb.co/jPWQrtkQ/2026-12-25-01-2025-pj-detem-em-lisboa-suspeito-de-triplo-homicidio-de-familia-em-cabo-verde.jpg",
+        "delete_url": "https://ibb.co/MxGtCdkt/4f7cfbd4e405946af21ce47bd08cb60c",
+        "created_at": "2026-12-25T23:05:19+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]

@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-25",
-  "requests": 10,
+  "requests": 16,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,7 +8,8 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1798158492.9896007
+      "next_at": 1798239860.4891849,
+      "failure_streak": 2
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
@@ -29,12 +30,15 @@
       "last_kind": "daily_quota"
     },
     "gemini:gemma-4-26b-a4b-it": {
-      "next_at": 1798158503.9895937
+      "next_at": 1798239871.4891825,
+      "failure_streak": 1,
+      "retry_at": 1798239889.7063947,
+      "last_kind": "temporary"
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1798158439.7667396,
-      "failure_streak": 10,
-      "retry_at": 1798158547.995108,
+      "next_at": 1798239843.5045042,
+      "failure_streak": 11,
+      "retry_at": 1798239979.4883285,
       "last_kind": "temporary"
     },
     "cpu:qwen3.5-4b-q4_k_m@8d43d974efc48399cb58957ad49c8b26bf5a109c/llama-b13373": {
@@ -47,10 +51,10 @@
       "next_at": 1798159043.6650996
     },
     "provider:cloudflare": {
-      "next_at": 1798159042.6651013
+      "next_at": 1798239885.8566759
     },
     "cloudflare:@cf/openai/gpt-oss-20b": {
-      "next_at": 1798072390.186233
+      "next_at": 1798239886.8566747
     },
     "cloudflare:@cf/qwen/qwen3.8-27b": {},
     "cloudflare:@cf/openai/gpt-oss-120b": {
@@ -65,17 +69,17 @@
       "next_at": 1797889542.9383125
     }
   },
-  "cloudflare_requests": 5,
+  "cloudflare_requests": 9,
   "gemini_hydrogen_requests": 0,
-  "cloudflare_neurons_reserved": 73,
-  "gemma_requests": 5,
+  "cloudflare_neurons_reserved": 222,
+  "gemma_requests": 7,
   "gemma_model_requests": {
-    "gemma-4-26b-a4b-it": 4,
+    "gemma-4-26b-a4b-it": 1,
     "gemma-4-31b-it": 1
   },
   "cpu_requests": 0,
-  "gemma_pacific_requests": 5,
-  "gemma_budget_day": "2026-12-24",
+  "gemma_pacific_requests": 2,
+  "gemma_budget_day": "2026-12-25",
   "provider_requests": {
     "gemini": 0,
     "nvidia": 0
