@@ -1,5 +1,9 @@
 import copy
+import base64
+import gzip
+import json
 import os
+import re
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
@@ -103,7 +107,28 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
     assert "cover-after-approval" not in html
     assert "review-recommendation" in html
     assert "reason" in html
-    assert all(f"Título factual validado {i}" in html for i in range(5, 15))
+    assert all(f"Título factual validado {i}" not in html for i in range(5, 15))
+    match = re.search(r'decodeReviewPosts\("([A-Za-z0-9+/=]+)"\)', html)
+    assert match
+    decoded = json.loads(gzip.decompress(base64.b64decode(match.group(1))))
+    assert [option["title"] for post in decoded for option in post["options"]] == [
+        f"Título factual validado {i}" for i in range(5, 15)
+    ]
+    assert decoded == posts
+
+
+def test_review_html_compresses_full_queue_without_dropping_export_data(tmp_path):
+    posts = _pending_posts(with_images=True) * 100
+    expected = json.dumps(posts, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    output = tmp_path / "review.html"
+    with patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
+        p.generate_review_html(posts, lang_filter="pt")
+    html = output.read_text(encoding="utf-8")
+    match = re.search(r'decodeReviewPosts\("([A-Za-z0-9+/=]+)"\)', html)
+    assert match
+    restored = gzip.decompress(base64.b64decode(match.group(1)))
+    assert json.loads(restored) == posts
+    assert len(html.encode("utf-8")) < len(expected) // 4
 
 
 def test_pending_audit_allows_text_only_options_and_reports_waiting_covers():

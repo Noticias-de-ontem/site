@@ -1,5 +1,7 @@
 import calendar
 import argparse
+import base64
+import gzip
 import hashlib
 import html as html_lib
 import ipaddress
@@ -5407,7 +5409,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     pending_posts = list(editorial_queue(pending_posts))
     hidden_ids = hidden_pending_review_ids(pending_posts)
     hidden_review_ids = json.dumps(sorted(hidden_ids), ensure_ascii=False)
-    embedded_posts = json.dumps(pending_posts, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    review_payload = json.dumps(pending_posts, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    embedded_posts = base64.b64encode(gzip.compress(review_payload.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
     review_today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     today_key = review_today.isoformat()
     month_options = json.dumps(sorted({
@@ -5757,7 +5760,18 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script>
-        const posts = @@POSTS@@;
+        async function decodeReviewPosts(encoded) {
+            if (typeof DecompressionStream !== "function") {
+                throw new Error("Este navegador não suporta a leitura compactada da fila editorial.");
+            }
+            const binary = atob(encoded);
+            const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+            return JSON.parse(await new Response(stream).text());
+        }
+
+        (async () => {
+        const posts = await decodeReviewPosts("@@POSTS@@");
         const hiddenReviewIds = new Set(@@HIDDEN_REVIEW_IDS@@);
         const monthOptions = @@MONTHS@@;
         const initialFocusMonth = @@FOCUS_MONTH@@;
@@ -6653,6 +6667,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }, { passive: true });
 
         render();
+        })().catch(error => {
+            const root = document.getElementById("posts-root");
+            if (root) root.innerHTML = `<div class="empty">Não foi possível carregar a fila editorial. ${String(error?.message || "Erro de leitura")}</div>`;
+        });
     </script>
 </body>
 </html>
