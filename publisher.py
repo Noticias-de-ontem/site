@@ -2171,8 +2171,6 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             return
         failures = empty = missing = 0
         circuit_open = False
-        print(f"[Arquivo.pt] A recuperar {len(batch)} capturas. "
-              f"{len(pending)} páginas já datadas, {processed} capturas já tratadas, {deferred} adiadas.", flush=True)
         pos = 0
         while pos < len(batch):
             if time.monotonic() - replay_started >= time_limit:
@@ -2209,8 +2207,6 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 # still become available later.
                 on_replay_persisted(persisted)
             pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
-            print(f"[Arquivo.pt] {pos + len(part)}/{len(batch)} capturas, {len(pending)} páginas do dia, "
-                  f"{empty} sem artigo, {missing} indisponíveis (404), {failures} falhas temporárias.", flush=True)
             failed_keys = {key for key, status, _ in attempts
                            if status in ("http_408", "http_429", "http_500", "http_502", "http_503",
                                          "http_504", "ReadTimeout", "ConnectTimeout", "ConnectionError",
@@ -2233,12 +2229,12 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                     time.sleep(min(10, max(0, time_limit - (time.monotonic() - replay_started))))
                 recent_overload.clear()
             pos += len(part)
-        print(f"[Arquivo.pt] {pos} novas capturas, {empty} sem conteúdo, {missing} indisponíveis (404), "
-              f"{failures} falhas temporárias, "
-              f"{len(pending)} páginas do dia disponíveis neste lote.")
+        summary = (f"[Arquivo.pt] Lote de {pos} capturas: {len(pending)} páginas do dia, "
+                   f"{empty} sem artigo, {missing} HTTP 404, {failures} falhas temporárias; "
+                   f"{processed} já analisadas, {deferred} adiadas.")
         if failures == len(batch) and not pending and len(batch) >= 100:
-            print("[Arquivo.pt] Lote totalmente indisponível; tentativas guardadas para retry e "
-                  "a pesquisa continua noutras capturas.", flush=True)
+            summary += " Lote indisponível; tentativas adiadas e pesquisa continua."
+        print(summary, flush=True)
         # Editorial processing may take minutes while this generator is
         # suspended. Charge the replay budget only for retrieval work.
         yielded_at = time.monotonic()
