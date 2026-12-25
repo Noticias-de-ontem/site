@@ -590,6 +590,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     cpu_single = False
     cpu_split_size = None
     cpu_recovery_used = False
+    request_count = 0
 
     def split_cpu_group(ids, width=None):
         """Return bounded CPU recovery groups without duplicating record IDs."""
@@ -622,6 +623,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
 
         while batch_queue:
             ids = batch_queue.pop(0)
+            request_count += 1
             data = [dict(_cache_record_payload(records[i]), idx=j) for j, i in enumerate(ids)]
             format_hint = ("\nReturn idx and verdict for every item. Use verdict keep, correct or reject. "
                            "Include all four text fields when verdict is correct." if stage == "proofread" else "")
@@ -776,8 +778,6 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     cpu_split = retry_split = cpu_recovery_used = True
                     cpu_split_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
                     batch_queue[0:0] = split_cpu_group(unresolved_ids)
-            else:
-                print(f"[{stage_label}] {len(accepted)} notícias verificadas na tentativa {attempt + 1}.")
             for local, row in accepted.items():
                 idx = ids[local]
                 results[idx] = dict(row, idx=idx)
@@ -789,6 +789,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 with NamedTemporaryFile(mode="w", dir=root, delete=False, encoding="utf-8") as tmp:
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
+            if request_count % 10 == 0:
+                pending_count = max(0, len(records) - len(results) - len(skipped))
+                print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
+                      f"{pending_count} por avaliar.")
         missing = [i for i in missing if i not in results and i not in skipped]
         if provider_failed:
             break
@@ -801,6 +805,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         if len(missing) > 10 and attempt == 1 and not retry_split:
             break
     missing = [i for i in range(len(records)) if i not in results]
+    if request_count and not missing:
+        print(f"[{stage_label}] Concluído: {len(results)} respostas válidas.")
     if missing and not allow_unresolved:
         error = RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")
         if last_provider_failure is not None:
