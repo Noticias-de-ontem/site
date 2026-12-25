@@ -48005,7 +48005,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_1-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 24 de dezembro verificadas na pagina arquivada do dia. Ele escolheu a 2 e a 4 ja a 25 de dezembro de madrugada; publicacao mecanica pelos slots de 25 e reorganizacao para 24. Slot 1: a 2 (bomba Augsburg 2016). Fundo manual verificado: skyline de Augsburg.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -48103,8 +48103,8 @@
                 "body": "Mais de 54.000 pessoas na cidade alemã de Augsburg serão obrigadas a sair das suas casas para as autoridades desativarem uma bomba de 1,8 toneladas da II Grande Guerra.",
                 "highlight_text_en": "54,000 people",
                 "caption_narrative_en": "More than 54,000 people in the German city of Augsburg will be forced to leave their homes so authorities can defuse a 1.8-tonne World War II bomb.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-25_1.jpg",
-                "image_delete_url": "https://ibb.co/KjHxc3qk/4f0775d1467068c568aa7184c04ddf45",
+                "image_url": "https://i.ibb.co/s9cWRYtb/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/b5Ybm97Q/c6e4b8d05cd10641518744ec70439d01",
                 "local_image_path": "images/review/pt/2026-12-25_01_2016_bomba-da-ii-guerra-obriga-54-000-pessoas-a-sairem-de-casa-na-alemanha-no-natal.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2016_bomba-da-ii-guerra-obriga-54-000-pessoas-a-sairem-de-casa-na-alemanha-no-natal-fundo.jpg",
@@ -48530,7 +48530,14 @@
                 "caption_en": "The Inspectorate-General of Internal Administration received no complaints about PSP conduct on Rua do Benformoso, but decided on its own initiative to open a 'non-disciplinary' process into the Martim Moniz operation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sociedade",
                 "score": 57.1
             }
-        ]
+        ],
+        "instagram_id": "18107667674551204",
+        "instagram_url": "https://www.instagram.com/p/DhWfsVXiczM/",
+        "published_at": "2026-12-25T00:31:37.259763",
+        "instagram_story_id": "17927154237462263",
+        "facebook_id": "1030669413467151_122143883036824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143883036824703",
+        "facebook_story_id": "1192956756449118"
     },
     {
         "id": "pt_2026-12-25_2",
@@ -67470,7 +67477,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_1-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-25_1",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -67527,15 +67534,22 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "web",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-25_1.jpg",
+                "image_url": "https://i.ibb.co/ksvYP1TD/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/G4NgrTDM/c1147149d7ed012016e3d687493c8263",
                 "local_image_path": "site/images/approved/en_2026-12-25_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2016_bomba-da-ii-guerra-obriga-54-000-pessoas-a-sairem-de-casa-na-alemanha-no-natal-fundo.jpg",
                 "caption_en": "More than 54,000 people in the German city of Augsburg will be forced to leave their homes so authorities can defuse a 1.8-tonne World War II bomb.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #World"
             }
-        ]
+        ],
+        "instagram_id": "17931788682436852",
+        "instagram_url": "https://www.instagram.com/p/DhWfzfpHjzg/",
+        "published_at": "2026-12-25T00:32:55.303252",
+        "instagram_story_id": "18423164017094358",
+        "facebook_id": "1318455601360516_122121932793541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122121932793541219",
+        "facebook_story_id": "2051440062215037"
     },
     {
         "id": "en_2026-12-25_2",

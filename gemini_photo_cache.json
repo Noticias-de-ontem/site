@@ -15007,5 +15007,45 @@
    "reason": "A imagem é uma ilustração genérica de prédios, sem ligação direta aos trabalhadores ou à lotaria."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:88b1de78319b0907fa8f2cca2939392f58514c2b7bea75a0655908d1b198e478": {
+  "_final": {
+   "subject": "Ilustração genérica de silhueta de prédios urbanos à noite",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica e não possui contexto histórico ou visual sobre a II Guerra Mundial."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:145504a7942e741e1ca196deae2e939b394bd17cb822e7338dfe8f165374daeb": {
+  "_final": {
+   "subject": "Ilustração genérica de silhueta de cidade à noite",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica e não representa o contexto histórico de bombardeamentos da Segunda Guerra Mundial."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
