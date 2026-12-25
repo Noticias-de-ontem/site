@@ -48763,7 +48763,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 25 de dezembro verificadas na pagina arquivada do dia. Ele escolheu a 6 e a 10 as 23:01 de 25 de dezembro. Slot 1: a 6 (homem rouba banco 2019). Fundo manual verificado: macos de notas de euro.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -49069,8 +49069,8 @@
                 "body": "O suspeito, de 65 anos, roubou o banco, atirou o dinheiro para o ar e aguardou que as autoridades o detivessem.",
                 "highlight_text_en": "Merry Christmas",
                 "caption_narrative_en": "The suspect, aged 65, robbed the bank, threw the money into the air and waited for the authorities to detain him.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-25_1.jpg",
-                "image_delete_url": "https://ibb.co/zVxxZqZ8/13707fd9859b3e6eaf9a92e296944489",
+                "image_url": "https://i.ibb.co/W4wYK9Rg/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/PvnfCpVw/f84b97cd9eb9d73a5fffa3c39647ed19",
                 "local_image_path": "images/review/pt/2026-12-25_01_2019_homem-rouba-banco-e-distribui-dinheiro-para-desejar-um-feliz-natal.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2019_homem-rouba-banco-e-distribui-dinheiro-para-desejar-um-feliz-natal-fundo.jpg",
@@ -49288,7 +49288,14 @@
                 "caption_en": "The Judiciary Police detained in Lisbon the 19-year-old German youth suspected of the triple murder in São Vicente, Cabo Verde, which killed his father and his father's wife and stepdaughter.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justica",
                 "score": 60.0
             }
-        ]
+        ],
+        "instagram_id": "18125809882765825",
+        "instagram_url": "https://www.instagram.com/p/DhY65-PJbSE/",
+        "published_at": "2026-12-25T23:08:24.456081",
+        "instagram_story_id": "18122941028034386",
+        "facebook_id": "1030669413467151_122144003654824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144003654824703",
+        "facebook_story_id": "1595702822286068"
     },
     {
         "id": "pt_2026-12-25_2",
@@ -68228,7 +68235,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-25_1",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
@@ -68285,15 +68292,22 @@
                 "publication_revalidated_at": "",
                 "source_profile": "publico.pt",
                 "source_platform": "web",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-25_1.jpg",
+                "image_url": "https://i.ibb.co/Mkxq3Dfv/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/Qv3s1Fkg/6af16d7503ed528ee96b3f29fab43f2f",
                 "local_image_path": "site/images/approved/en_2026-12-25_1.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2019_homem-rouba-banco-e-distribui-dinheiro-para-desejar-um-feliz-natal-fundo.jpg",
                 "caption_en": "The suspect, aged 65, robbed the bank, threw the money into the air and waited for the authorities to detain him.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #World"
             }
-        ]
+        ],
+        "instagram_id": "18424745782087069",
+        "instagram_url": "https://www.instagram.com/p/DhY7FMDJTqd/",
+        "published_at": "2026-12-25T23:09:53.463545",
+        "instagram_story_id": "18133952950848686",
+        "facebook_id": "1318455601360516_122122170771541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122122170771541219",
+        "facebook_story_id": "1684191173362573"
     },
     {
         "id": "en_2026-12-25_2",

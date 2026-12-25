@@ -15087,5 +15087,45 @@
    "reason": "A imagem é uma ilustração genérica e não retrata o edifício ou o evento real em Sydney."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:e60ce0fa1c511915a315494b70e7d83304655c2045c90a11d2804e761729c05f": {
+  "_final": {
+   "subject": "Gráfico de barras ascendentes em tons de azul e verde",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é um gráfico genérico de crescimento e não tem ligação com roubo ou Natal."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:5861c47ee6be8d9e8f83a3ba80a2fb39e771c2dbff33010f972e3767ab5454cd": {
+  "_final": {
+   "subject": "Gráfico de barras ascendente sobre fundo verde escuro",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é um gráfico genérico sem ligação ao roubo de banco ou tema de Natal."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
