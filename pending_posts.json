@@ -48550,7 +48550,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_2-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 24 de dezembro verificadas na pagina arquivada do dia. Ele escolheu a 2 e a 4 ja a 25 de dezembro de madrugada; publicacao mecanica pelos slots de 25 e reorganizacao para 24. Slot 2: a 4 (torre Sydney 2018). Fundo manual verificado: Sydney Opera House e Harbour Bridge.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -48752,8 +48752,8 @@
                 "body": "Mais de três mil pessoas foram retiradas da Torre Opal, em Sydney, depois de se terem ouvido sons da estrutura a rachar. Engenheiros foram chamados a avaliar o edifício.",
                 "highlight_text_en": "Christmas night",
                 "caption_narrative_en": "More than three thousand people were evacuated from Opal Tower in Sydney after cracking sounds were heard in the structure. Engineers were called to assess the building.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-25_2.jpg",
-                "image_delete_url": "https://ibb.co/HLJHLJjZ/12ac43a67dded816e9a6f3b367c7b4c6",
+                "image_url": "https://i.ibb.co/MDWp3zpG/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/FbNJjQJ0/5e188dca8a53e5651b9b7355290f1b24",
                 "local_image_path": "images/review/pt/2026-12-25_01_2018_milhares-retirados-de-torre-em-sydney-em-plena-noite-de-natal-depois-de-serem-ou.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2018_milhares-retirados-de-torre-em-sydney-em-plena-noite-de-natal-depois-de-serem-ou-fundo.jpg",
@@ -49075,7 +49075,14 @@
                 "caption_en": "The Inspectorate-General of Internal Administration received no complaints about PSP conduct on Rua do Benformoso, but decided on its own initiative to open a 'non-disciplinary' process into the Martim Moniz operation.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sociedade",
                 "score": 57.1
             }
-        ]
+        ],
+        "instagram_id": "17888298654629600",
+        "instagram_url": "https://www.instagram.com/p/DhWgKJ3DOWQ/",
+        "published_at": "2026-12-25T00:35:37.351726",
+        "instagram_story_id": "17921201634500341",
+        "facebook_id": "1030669413467151_122143883390824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122143883390824703",
+        "facebook_story_id": "1166192929342195"
     },
     {
         "id": "pt_2026-12-26_1",
@@ -67562,7 +67569,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_2-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-25_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -67619,14 +67626,21 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-25_2.jpg",
+                "image_url": "https://i.ibb.co/CKmPFbfV/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/ZzG2CB0c/23d759be226a58c1f2ca0f538f9318cf",
                 "local_image_path": "site/images/approved/en_2026-12-25_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2018_milhares-retirados-de-torre-em-sydney-em-plena-noite-de-natal-depois-de-serem-ou-fundo.jpg",
                 "caption_en": "More than three thousand people were evacuated from Opal Tower in Sydney after cracking sounds were heard in the structure. Engineers were called to assess the building.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2018.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #World"
             }
-        ]
+        ],
+        "instagram_id": "17921257902590872",
+        "instagram_url": "https://www.instagram.com/p/DhWgQycjnfC/",
+        "published_at": "2026-12-25T00:36:57.970123",
+        "instagram_story_id": "17895064443620469",
+        "facebook_id": "1318455601360516_122121933321541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122121933321541219",
+        "facebook_story_id": "2182122399338256"
     }
 ]

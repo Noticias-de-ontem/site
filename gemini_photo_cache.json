@@ -15047,5 +15047,45 @@
    "reason": "A imagem é uma ilustração genérica e não representa o contexto histórico de bombardeamentos da Segunda Guerra Mundial."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:1632d8aae543155cc301cf971670cb62bd7d509a46ee5a8c48176a65f08f4411": {
+  "_final": {
+   "subject": "Ilustração digital genérica de silhueta de edifícios urbanos",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica e abstrata, sem ligação visual com Sydney ou torres."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:9fb56a68e77656cb7842f90b561ca70bed4ef3987a47c30b35b681ad6046309f": {
+  "_final": {
+   "subject": "Ilustração genérica de silhueta de skyline urbana noturna",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica e não retrata o edifício ou o evento real em Sydney."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
