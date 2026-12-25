@@ -630,7 +630,7 @@ def compact_historical_prompt(prompt):
         groups, metadata = [], []
         for group_index, record in enumerate(records):
             finalists, history = record["finalists"], record["published_history"]
-            if not 1 <= len(finalists) <= 2 or not 1 <= len(history) <= 24:
+            if not 1 <= len(finalists) <= 4 or not 1 <= len(history) <= 24:
                 raise ValueError
             candidates = [dict(evidence(row["record"]), id="C" + str(row["candidate_idx"])) for row in finalists]
             past = [dict(evidence(row), id="H" + str(index)) for index, row in enumerate(history)]
@@ -663,14 +663,14 @@ def _compact_historical_schema(metadata):
         return None
     history_count = max(len(indices) for indices, _ in metadata)
     fields = {
-        "id": {"type": "string", "enum": ["C0", "C1"]},
+        "id": {"type": "string", "enum": ["C0", "C1", "C2", "C3"]},
         "m": {"type": "array", "items": {"type": "string", "enum": ["H" + str(i) for i in range(history_count)]},
               "maxItems": history_count},
     }
     row = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
     group = {"type": "object", "properties": {
         "g": {"type": "integer", "minimum": 0, "maximum": len(metadata) - 1},
-        "c": {"type": "array", "minItems": 1, "maxItems": 2, "items": row},
+        "c": {"type": "array", "minItems": 1, "maxItems": 4, "items": row},
     }, "required": ["g", "c"], "additionalProperties": False}
     return {"type": "object", "properties": {
         "items": {"type": "array", "minItems": len(metadata), "maxItems": len(metadata), "items": group}

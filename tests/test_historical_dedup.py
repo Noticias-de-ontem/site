@@ -179,8 +179,8 @@ def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatc
     assert result == candidates
     assert len(calls) == 1
     records = calls[0]["records"]
-    assert len(records) == 91  # ceil(25 / 2) * ceil(50 / 8)
-    assert all(len(record["finalists"]) <= 2 for record in records)
+    assert len(records) == 49  # ceil(25 / 4) * ceil(50 / 8)
+    assert all(len(record["finalists"]) <= 4 for record in records)
     assert all(len(record["published_history"]) <= 8 for record in records)
 
 
@@ -213,7 +213,7 @@ def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypa
     assert len(calls) == 1
     size, records = calls[0]
     assert size == 2
-    assert all(len(record["finalists"]) <= 2 and len(record["published_history"]) <= 8
+    assert all(len(record["finalists"]) <= 4 and len(record["published_history"]) <= 8
                for record in records)
     pairs = set()
     for record in records:

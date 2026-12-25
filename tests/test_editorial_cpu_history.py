@@ -69,3 +69,26 @@ def test_cpu_history_batches_groups_without_mixing_indices():
     assert result[1]["comparisons"][0]["matches"] == [88]
     with pytest.raises(cpu.CPUInvalidResponse):
         cpu._expand_historical_response('{"items":[{"i":0,"c":[{"i":0,"m":[]}]}]}', metadata)
+
+
+def test_cpu_history_supports_four_finalists_in_one_complete_group():
+    group = _record()
+    group["finalists"] = [
+        {"candidate_idx": index, "record": {
+            "headline": f"Finalista {index}", "summary": f"Facto {index}",
+            "source_date": "2020-03-12", "headline_kind": "source", "story_phase": "outcome",
+        }}
+        for index in range(4)
+    ]
+    compact, metadata = cpu.compact_historical_prompt("Instructions.\n" + json.dumps([group]))
+    wire = json.loads(compact.rsplit("\n", 1)[-1])
+    assert [row["id"] for row in wire[0]["finalists"]] == ["C0", "C1", "C2", "C3"]
+    schema = cpu._compact_historical_schema(metadata)
+    assert schema["properties"]["items"]["items"]["properties"]["c"]["maxItems"] == 4
+    assert "C3" in schema["properties"]["items"]["items"]["properties"]["c"]["items"][
+        "properties"]["id"]["enum"]
+    result = cpu._expand_historical_response(json.dumps({"items": [{
+        "g": 0,
+        "c": [{"id": f"C{index}", "m": ["H0"] if index == 3 else []} for index in range(4)],
+    }]}), metadata)
+    assert result["items"][0]["comparisons"][3]["matches"] == [15]

@@ -1548,7 +1548,9 @@ def _filter_historical_duplicates(options, current_date, lang, history):
         return candidates
     from editorial_runtime import ProviderFailure
 
-    finalist_group_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_GROUP", 2, 1, 2)
+    # Share each history chunk across four finalists to reduce repeated prompt
+    # text while still comparing every candidate/history pair.
+    finalist_group_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_GROUP", 4, 1, 4)
     chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 8, 8, 24)
     records = []
     for finalist_offset in range(0, len(candidates), finalist_group_size):
