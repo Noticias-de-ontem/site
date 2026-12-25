@@ -1000,7 +1000,7 @@ def endpoint():
     root.mkdir(parents=True, exist_ok=True)
     model, archive = root / "model.gguf", root / "llama.tar.gz"
     try:
-        print("[IA CPU] A preparar o modelo temporário no runner.", flush=True)
+        print("[Alternativa] A preparar o serviço de análise.", flush=True)
         download(ARCHIVE_URL, archive, ARCHIVE_SHA256)
         download(MODEL_URL, model, MODEL_SHA256)
         binary = next(root.rglob("llama-server"), None)

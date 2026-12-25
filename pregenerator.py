@@ -2853,8 +2853,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     def evaluate_batch(batch):
         nonlocal triage_lots_done
         triage_lots_done += 1
-        print(f"[Triagem] A avaliar lote {triage_lots_done}/{triage_lots_total} "
-              f"({len(batch)} fontes). As decisões válidas em cache são reutilizadas.", flush=True)
+        print(f"[Escolha] Grupo {triage_lots_done}/{triage_lots_total}: "
+              f"a comparar {len(batch)} notícias; aproveitar resultados guardados.", flush=True)
         # The triage output contains the original source fields, sorted by score.
         # Let the shortlist match by dated source identity, never URL alone.
         scored, deferred = (_triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)

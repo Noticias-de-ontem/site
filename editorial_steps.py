@@ -584,7 +584,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             summary = ", ".join(f"{reason}={count}"
                                 for reason, count in sorted(cache_rejection_counts.items()))
             details = f" Cache rejeitada: {summary}."
-        print(f"[{stage_label}] {len(results)} respostas reutilizadas; {len(missing)} por avaliar.{details}")
+        print(f"[{stage_label}] A avaliar {len(missing)} notícias; "
+              f"{len(results)} resultados guardados aproveitados.{details}")
     last_provider_failure = None
     cpu_split = False
     cpu_single = False
@@ -696,7 +697,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # failed group in half and are put at the front of the
                     # queue, so successful siblings are never repeated.
                     batch_queue[0:0] = split_cpu_group(ids, cpu_split_size)
-                    print(f"[{stage_label}] A dividir um grupo de {len(ids)} notícias para a alternativa local.")
+                    print(f"[{stage_label}] A separar {len(ids)} notícias em grupos menores para continuar a avaliação.")
                     continue
                 cpu_model = (isinstance(cause, ProviderFailure)
                              and (cause.kind == "record_timeout" or
@@ -725,7 +726,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     cpu_split = retry_split = cpu_recovery_used = True
                     batch_queue[0:0] = split_cpu_group(ids)
                     last_provider_failure = cause
-                    print(f"[{stage_label}] A alternativa local falhou neste grupo; a recuperar só os itens pendentes.")
+                    print(f"[{stage_label}] Um grupo falhou na alternativa de análise; "
+                          "a retomar apenas as notícias pendentes.")
                     # Process the failed group before continuing to its siblings.
                     continue
                 if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {
@@ -739,7 +741,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # be repaired by splitting the same request repeatedly.
                     retry_split = True
                     last_provider_failure = cause
-                    print(f"[{stage_label}] Resposta inválida; a dividir o lote para recuperar os itens pendentes.")
+                    print(f"[{stage_label}] Resposta incompleta; a separar o grupo para recuperar "
+                          "apenas as notícias pendentes.")
                     continue
                 if (defer_provider_failure and isinstance(cause, ProviderFailure)
                         and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota", "no_available_provider",
@@ -769,8 +772,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     row["_model"] = event["model"]
             if len(accepted) < len(ids):
                 unresolved_ids = [ids[local] for local in range(len(ids)) if local not in accepted]
-                print(f"[{stage_label}] {len(accepted)}/{len(ids)} respostas válidas na tentativa "
-                      f"{attempt + 1}; a repetir só: {log_keys(unresolved_ids)}.")
+                print(f"[{stage_label}] {len(accepted)}/{len(ids)} notícias avaliadas; "
+                      f"a retomar apenas as restantes (tentativa {attempt + 1}).")
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
@@ -806,7 +809,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             break
     missing = [i for i in range(len(records)) if i not in results]
     if request_count and not missing:
-        print(f"[{stage_label}] Concluído: {len(results)} respostas válidas.")
+        print(f"[{stage_label}] Etapa concluída: {len(results)} notícias avaliadas.")
     if missing and not allow_unresolved:
         error = RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")
         if last_provider_failure is not None:
