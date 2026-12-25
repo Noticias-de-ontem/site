@@ -14626,5 +14626,31 @@
         "created_at": "2026-12-24T00:42:46+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-25",
+        "option_index": 0,
+        "title": "Bomba da II Guerra obriga 54.000 pessoas a saírem de casa na Alemanha no Natal",
+        "year": "2016",
+        "image_url": "https://i.ibb.co/ccdhK7FH/2026-12-25-01-2016-bomba-da-ii-guerra-obriga-54-000-pessoas-a-sairem-de-casa-na-alemanha-no-natal.jpg",
+        "delete_url": "https://ibb.co/KjHxc3qk/4f0775d1467068c568aa7184c04ddf45",
+        "created_at": "2026-12-25T00:27:59+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-25",
+        "option_index": 0,
+        "title": "Milhares retirados de torre em Sydney em plena noite de Natal depois de serem ouvidos sons de estrutura a rachar",
+        "year": "2018",
+        "image_url": "https://i.ibb.co/WNT2NTLC/2026-12-25-01-2018-milhares-retirados-de-torre-em-sydney-em-plena-noite-de-natal-depois-de-serem-ou.jpg",
+        "delete_url": "https://ibb.co/HLJHLJjZ/12ac43a67dded816e9a6f3b367c7b4c6",
+        "created_at": "2026-12-25T00:28:50+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]

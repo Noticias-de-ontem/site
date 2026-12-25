@@ -1,6 +1,6 @@
 {
-  "budget_day": "2026-12-24",
-  "requests": 11,
+  "budget_day": "2026-12-25",
+  "requests": 6,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1797420042.678856,
@@ -8,8 +8,7 @@
       "last_kind": "temporary"
     },
     "provider:gemini": {
-      "next_at": 1798072367.937111,
-      "failure_streak": 1
+      "next_at": 1798158492.9896007
     },
     "gemini:gemini-3.8-flash": {
       "next_at": 1797410078.012884,
@@ -30,15 +29,12 @@
       "last_kind": "daily_quota"
     },
     "gemini:gemma-4-26b-a4b-it": {
-      "next_at": 1798072378.9371035,
-      "failure_streak": 1,
-      "retry_at": 1798072397.3641012,
-      "last_kind": "temporary"
+      "next_at": 1798158503.9895937
     },
     "gemini:gemma-4-31b-it": {
-      "next_at": 1798072340.2874925,
-      "failure_streak": 9,
-      "retry_at": 1798072474.9362028,
+      "next_at": 1798158439.7667396,
+      "failure_streak": 10,
+      "retry_at": 1798158547.995108,
       "last_kind": "temporary"
     },
     "cpu:qwen3.5-4b-q4_k_m@8d43d974efc48399cb58957ad49c8b26bf5a109c/llama-b13373": {
@@ -48,10 +44,10 @@
       "next_at": 1797889542.938314
     },
     "cloudflare:@cf/google/gemma-4-26b-a4b-it": {
-      "next_at": 1798072991.6015925
+      "next_at": 1798158474.0454895
     },
     "provider:cloudflare": {
-      "next_at": 1798072990.6015935
+      "next_at": 1798158473.0454912
     },
     "cloudflare:@cf/openai/gpt-oss-20b": {
       "next_at": 1798072390.186233
@@ -69,17 +65,17 @@
       "next_at": 1797889542.9383125
     }
   },
-  "cloudflare_requests": 8,
+  "cloudflare_requests": 1,
   "gemini_hydrogen_requests": 0,
-  "cloudflare_neurons_reserved": 181,
-  "gemma_requests": 3,
+  "cloudflare_neurons_reserved": 14,
+  "gemma_requests": 5,
   "gemma_model_requests": {
-    "gemma-4-31b-it": 1,
-    "gemma-4-26b-a4b-it": 2
+    "gemma-4-26b-a4b-it": 4,
+    "gemma-4-31b-it": 1
   },
   "cpu_requests": 0,
-  "gemma_pacific_requests": 3,
-  "gemma_budget_day": "2026-12-23",
+  "gemma_pacific_requests": 5,
+  "gemma_budget_day": "2026-12-24",
   "provider_requests": {
     "gemini": 0,
     "nvidia": 0
