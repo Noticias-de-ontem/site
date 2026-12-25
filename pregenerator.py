@@ -2945,6 +2945,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         pool.sort(key=lambda a: a.get("editorial_tier") == "lower_relevance")
         high = [a for a in pool if a.get("editorial_tier") != "lower_relevance"]
         lower = [a for a in pool if a.get("editorial_tier") == "lower_relevance"]
+        archive_candidates_exhausted = (
+            ready_to_select and not deferred_candidates and not untriaged
+            and not low_triage_reserve and not unresolved_analysis and not reconsideration_queue
+        )
         # Prepare up to three fact-checked alternatives before exhausting the
         # daily allowance. They fill gaps when contextual sources are unavailable.
         # Further discovery still runs if there are fewer than eight strong
@@ -2953,7 +2957,14 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 and _editorial_finish_reserve_due(current_date)):
             reconsider_next()
             continue
-        pool = high + lower[:max(0, min(2, 10 - len(high)))] if len(high) >= 8 else high
+        # Keep searching while stronger candidates remain in a reserve. Once
+        # those reserves are exhausted, fill the ten review positions with
+        # factually accepted lower-interest options as needed and preserve
+        # their tier for the review.
+        if len(high) >= 10 or archive_candidates_exhausted:
+            pool = high + lower[:max(0, 10 - len(high))]
+        else:
+            pool = high
         # Compare the selected ten against history first.  If a historical
         # duplicate is removed, rerank only the remaining replacement pool;
         # the full archive has already been triaged, but it does not need to be

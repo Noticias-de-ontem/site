@@ -98,7 +98,7 @@ class ReconsiderationTests(unittest.TestCase):
         def review(batch, *args, reconsider=False):
             if reconsider:
                 return [dict(item, editorial_tier="lower_relevance") for item in batch]
-            return [item for item in batch if int(item["title"].split()[-1]) < 8]
+            return [item for item in batch if int(item["title"].split()[-1]) < 7]
 
         def choose(items, *_):
             return {1: items[:5], 2: items[5:10]}
@@ -117,7 +117,7 @@ class ReconsiderationTests(unittest.TestCase):
             result = p.rank_all_stories_for_day(articles, "pt", current_date=day)
         self.assertEqual(len(result), 10)
         self.assertTrue(any(call.kwargs.get("reconsider") for call in audits.call_args_list))
-        self.assertEqual(sum(row["editorial_tier"] == "lower_relevance" for row in result), 2)
+        self.assertEqual(sum(row["editorial_tier"] == "lower_relevance" for row in result), 3)
 
     def test_moved_publication_cannot_fill_a_missing_edition_slot(self):
         day = date(2026, 12, 18)

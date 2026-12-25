@@ -5,7 +5,7 @@ from datetime import date
 
 
 FIRST_EDITION = date(2026, 10, 23)
-EDITORIAL_PIPELINE_VERSION = "2026-12-18.1"
+EDITORIAL_PIPELINE_VERSION = "2026-12-25.1"
 
 
 def edition_date(post):
@@ -32,4 +32,4 @@ def editorial_queue(posts):
         if edition >= FIRST_EDITION:
             yield post
 
-EDITORIAL_SELECTION_VERSION = "2026-12-23.2"
+EDITORIAL_SELECTION_VERSION = "2026-12-25.1"
