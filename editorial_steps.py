@@ -797,11 +797,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 with NamedTemporaryFile(mode="w", dir=root, delete=False, encoding="utf-8") as tmp:
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
-            if log_progress and stage in {"audit", "audit_reconsider"}:
+            if log_progress and stage in {"analysis", "audit", "audit_reconsider"}:
                 pending_count = max(0, len(records) - len(results) - len(skipped))
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
                       f"{pending_count} por avaliar.")
-            if log_progress and stage not in {"audit", "audit_reconsider"} and request_count % 10 == 0:
+            if log_progress and stage not in {"analysis", "audit", "audit_reconsider"} and request_count % 10 == 0:
                 pending_count = max(0, len(records) - len(results) - len(skipped))
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
                       f"{pending_count} por avaliar.")
