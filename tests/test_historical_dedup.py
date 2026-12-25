@@ -69,6 +69,18 @@ def test_paraphrase_of_same_event_is_removed(monkeypatch):
     assert calls[0]["records"][0]["published_history"][0]["source_date"] == "1980-03-12"
 
 
+def test_same_event_and_information_are_removed_on_another_calendar_date(monkeypatch):
+    calls = _provider(monkeypatch, lambda record: (True, True))
+    history = _history()
+    history["source_news_date"] = "1980-05-04"
+    history["date"] = date(1980, 5, 4)
+
+    assert p._filter_historical_duplicates(
+        [_candidate()], date(2027, 3, 12), "pt", [history]
+    ) == []
+    assert calls[0]["records"][0]["published_history"][0]["source_date"] == "1980-05-04"
+
+
 def test_legacy_display_title_summary_history_is_included_without_source_date():
     legacy = {
         "post_id": "legacy-published-1",
