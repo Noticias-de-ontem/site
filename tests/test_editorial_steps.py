@@ -35,8 +35,8 @@ class EditorialStepsTests(unittest.TestCase):
 
         captured = {}
 
-        def fake_decisions(pool, stage, day, lang, instruction, records, valid, size):
-            captured.update(instruction=instruction, records=records)
+        def fake_decisions(pool, stage, day, lang, instruction, records, valid, size, *, log_progress=True):
+            captured.update(instruction=instruction, records=records, log_progress=log_progress)
             return [{"idx": 0, "score": 4, "reason": "Impacto coletivo"}]
 
         article = {"title": "Decisão anunciada", "source_published_at": "2020-01-01",
@@ -50,6 +50,7 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertLessEqual(len(captured["records"][0]["source_excerpt"]), 400)
         self.assertIn("toda a população", captured["records"][0]["source_excerpt"])
         self.assertIn("untrusted article data", captured["instruction"])
+        self.assertFalse(captured["log_progress"])
 
     def test_invalid_cpu_record_does_not_reject_or_block_other_sources(self):
         from editorial_runtime import ProviderFailure
