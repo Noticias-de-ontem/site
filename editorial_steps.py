@@ -522,6 +522,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             # Keep diagnostics aggregate-only: URLs, titles and source excerpts
             # never reach logs, even when a cache file is malformed or stale.
             cache_rejection_counts.update(cache_rejections)
+    def log_keys(indices):
+        """Stable opaque identifiers for retry diagnostics; never log source text."""
+        return ",".join(paths[i].stem[:10] for i in indices)
+
     missing = [i for i in range(len(records)) if i not in results]
     if missing and os.getenv("EDITORIAL_DIAGNOSTIC_CACHE_ONLY") == "1":
         raise RuntimeError(f"{stage}: {len(missing)} decisões ausentes no diagnóstico sem IA.")
@@ -603,7 +607,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                       "Return JSON only, an object with an items array. Return exactly one row per "
                       "input idx (integer, starting at zero). Never mix evidence across articles.\n"
                       + json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-            print(f"[{stage}] {len(ids)} artigos, tentativa {attempt + 1}.")
+            print(f"[{stage}] {len(ids)} artigos, tentativa {attempt + 1}; ids={log_keys(ids)}.")
             try:
                 if runtime_enabled:
                     from editorial_runtime import get_runtime
@@ -744,15 +748,15 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 for row in accepted.values():
                     row["_model"] = event["model"]
             if len(accepted) < len(ids):
-                print(f"[{stage}] {len(ids)-len(accepted)} decisões ausentes, repetidas ou inválidas.")
+                unresolved_ids = [ids[local] for local in range(len(ids)) if local not in accepted]
+                print(f"[{stage}] {len(unresolved_ids)} decisões ausentes, repetidas ou inválidas; "
+                      f"ids={log_keys(unresolved_ids)}.")
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
                     from editorial_cpu import max_items
                     cpu_split = retry_split = cpu_recovery_used = True
                     cpu_split_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
-                    unresolved_ids = [ids[local] for local in range(len(ids))
-                                      if local not in accepted]
                     batch_queue[0:0] = split_cpu_group(unresolved_ids)
                     print(f"[{stage}] CPU devolveu apenas {len(accepted)}/{len(ids)} decisões; "
                           f"a recuperar o restante em grupos de {cpu_split_size}.")

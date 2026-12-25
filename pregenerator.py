@@ -2173,6 +2173,14 @@ the evidence cannot support a faithful post.
                     level=a["relevance"]["level"]) for a in options]
     fields = ("title", "overlay_description", "summary", "caption", "image_theme")
 
+    def option_log_key(option):
+        """Return a stable opaque article key for safe retry diagnostics."""
+        source_id = canonical_article_url(option.get("article_url") or option.get("source_url") or "")
+        if not source_id:
+            source_id = "|".join((str(option.get("source_news_date") or ""),
+                                  str(option.get("_source_headline") or "")))
+        return hashlib.sha256(source_id.encode("utf-8", errors="replace")).hexdigest()[:10]
+
     def valid(row):
         return row.get("rejected") is True or _has_text(row, *fields)
 
@@ -2237,8 +2245,12 @@ the evidence cannot support a faithful post.
             semantic_candidates.append((draft, option, row.get("_model", "")))
             continue
         if failures:
-            print(f"[Redação] Texto inválido ({', '.join(failures)}): {draft['title'][:70]}")
-            print(f"[Redação] Manchete da fonte: {normalize_text(option.get('_source_headline', ''))[:160]}")
+            phase = "reparação" if repair else "rascunho"
+            article_key = option_log_key(option)
+            print(f"[Redação:{phase}] Texto inválido (id={article_key}; {', '.join(failures)}): "
+                  f"{draft['title'][:70]}")
+            print(f"[Redação:{phase}] Manchete da fonte (id={article_key}): "
+                  f"{normalize_text(option.get('_source_headline', ''))[:160]}")
             continue
         finished = finish(draft, option)
         if finished:
