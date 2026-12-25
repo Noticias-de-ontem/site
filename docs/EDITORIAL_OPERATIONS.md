@@ -78,18 +78,20 @@ Na triagem e análise, ficam reservados 2 700 neurónios Cloudflare e 40 pedidos
 Gemma para a auditoria, redação e sugestões. Os limites por modelo reservam
 também 20 pedidos. Quando a capacidade remota termina, pode entrar a alternativa temporária.
 
-Se os fornecedores gratuitos falharem, o workflow diário pode usar Qwen3 4B
+Se os fornecedores gratuitos falharem, o workflow diário pode usar
+`Qwen3-4B-Instruct-2507`
 temporariamente na CPU do runner Linux do GitHub. O modelo e o llama.cpp têm
 revisões e SHA-256 fixados em `editorial_cpu.py`. São descarregados apenas quando
 necessários para a pasta temporária do runner. O processo termina com a execução.
-O limite é de 300 pedidos por dia UTC em conjunto e duas horas de utilização do
-servidor por ronda. O limite diário mantém-se entre rondas. O modelo não é usado na aprovação nem na publicação. Uma verificação
+O limite é de 1 500 pedidos por dia UTC e 160 por execução, com até 96 pedidos
+de triagem e 48 de análise. O servidor pode ser usado durante até duas horas por
+execução diária, orçamento partilhado pelas rondas internas. O limite diário
+mantém-se entre execuções. O modelo não é usado na aprovação nem na publicação. Uma verificação
 manual sem alterar a fila está disponível em `pregenerate_daily.yml` com
 `cpu_smoke=true` na branch `teste`. A qualidade da alternativa exige validação
 editorial nas edições de teste.
-Cada ronda limita a alternativa CPU a 40 pedidos, dos quais até 8 de triagem e
-16 de análise. As decisões por concluir ficam disponíveis para a ronda seguinte.
-O orçamento diário da CPU e dos fornecedores remotos é partilhado entre rondas.
+As decisões por concluir ficam disponíveis para a ronda seguinte. O orçamento
+diário da CPU e dos fornecedores remotos é partilhado entre rondas.
 A tentativa tem um prazo total de cinco horas e um máximo operacional de 12
 rondas. Estes limites não excluem permanentemente candidatos do arquivo.
 As auditorias podem avaliar dois registos por pedido na CPU. Se um lote falhar
