@@ -311,7 +311,7 @@ class EditorialRuntime:
         except (TypeError, ValueError):
             return fallback
 
-    def _cpu_run_limit_failure(self, stage, entry):
+    def _cpu_run_limit_failure(self, stage, entry, request_tag=None):
         """Stop bulk CPU work without turning an unresolved row into a result."""
         limit = self._cpu_run_limit("max_cpu_requests_per_run", 40)
         bulk_limit = self._cpu_run_limit("max_cpu_bulk_requests_per_run", 24)
@@ -325,13 +325,22 @@ class EditorialRuntime:
             reason = stage
         else:
             return None
-        self.state["events"].append({"stage": stage, "model": entry, "result": "budget_exhausted",
-                                     "reason": "cpu_run_limit_" + reason})
+        event = {"stage": stage, "model": entry, "result": "budget_exhausted",
+                 "reason": "cpu_run_limit_" + reason}
+        if request_tag:
+            event["request_tag"] = request_tag
+        self.state["events"].append(event)
         self.save()
         return ProviderFailure("budget_exhausted")
 
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True,
-                only_provider=None, exclude_providers=(), extra_input_tokens=0, max_attempts=None):
+                only_provider=None, exclude_providers=(), extra_input_tokens=0, max_attempts=None,
+                request_tag=None):
+        # The caller supplies only a compact stage/batch label. Sanitize it
+        # before it reaches logs or the diagnostic state so source text can
+        # never be echoed as an identifier.
+        request_tag = re.sub(r"[^A-Za-z0-9_.-]", "_", str(request_tag or ""))[:80] or None
+        log_tag = f" [{request_tag}]" if request_tag else ""
         role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage or stage == "shadow_comparison" else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage in {"triage", "triage_priority"} else "analysis")
@@ -427,7 +436,7 @@ class EditorialRuntime:
                             skipped(entry, "split_required")
                             self.save()
                             raise ProviderFailure("split_required")
-                    limited = self._cpu_run_limit_failure(stage, entry)
+                    limited = self._cpu_run_limit_failure(stage, entry, request_tag)
                     if limited is not None:
                         skipped(entry, limited.kind)
                         failures.append(limited)
@@ -527,7 +536,7 @@ class EditorialRuntime:
                 self.save()
                 request_started = time.monotonic()
                 if stage in {"triage", "triage_priority"}:
-                    print(f"[Escolha] A consultar {provider}/{model}.", flush=True)
+                    print(f"[Escolha] A consultar {provider}/{model}{log_tag}.", flush=True)
                 try:
                     result = (transport(provider, model, prompt, pool) if transport else
                               self._send(provider, model, prompt, pool, stage=stage))
@@ -544,7 +553,10 @@ class EditorialRuntime:
                         from nvidia_client import _repair_model_json
                         result = _repair_model_json(re.sub(r"<think>.*?</think>", "", result or "", flags=re.S))
                         json.loads(result)
-                    self.state["events"].append({"stage": stage, "model": entry, "result": "ok"})
+                    event = {"stage": stage, "model": entry, "result": "ok"}
+                    if request_tag:
+                        event["request_tag"] = request_tag
+                    self.state["events"].append(event)
                     state.pop("failure_streak", None)
                     state.pop("retry_at", None)
                     state.pop("last_kind", None)
@@ -556,7 +568,7 @@ class EditorialRuntime:
                     self.save()
                     if stage in {"triage", "triage_priority"}:
                         print(f"[Escolha] {provider}/{model} respondeu em "
-                              f"{time.monotonic() - request_started:.1f}s.", flush=True)
+                              f"{time.monotonic() - request_started:.1f}s{log_tag}.", flush=True)
                     return result
                 except ProviderFailure as exc:
                     last = exc
@@ -566,7 +578,7 @@ class EditorialRuntime:
                     last = ProviderFailure("invalid_json")
                 if stage in {"triage", "triage_priority"}:
                     print(f"[Escolha] {provider}/{model} falhou: {last.kind} após "
-                          f"{time.monotonic() - request_started:.1f}s; a tentar recuperação.", flush=True)
+                          f"{time.monotonic() - request_started:.1f}s; a tentar recuperação{log_tag}.", flush=True)
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600, "record_timeout": 0,
                          "record_invalid": 0,
                          "budget_exhausted": 86400, "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
@@ -602,6 +614,8 @@ class EditorialRuntime:
                 state["retry_at"] = self.clock() + max(delay, last.retry_at)
                 state["last_kind"] = last.kind
                 event = {"stage": stage, "model": entry, "result": last.kind}
+                if request_tag:
+                    event["request_tag"] = request_tag
                 failures.append(last)
                 if last.status is not None:
                     event["http_status"] = last.status

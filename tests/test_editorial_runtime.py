@@ -119,12 +119,14 @@ def test_triage_provider_logs_each_attempt_and_recovery(tmp_path, monkeypatch, c
             raise runtime.ProviderFailure("temporary")
         return '{"items": []}'
 
-    assert runner.request("triage", "prompt", Pool(), transport, retry_transient=False) == '{"items": []}'
+    assert runner.request("triage", "prompt", Pool(), transport, retry_transient=False,
+                          request_tag="triage-007-n24\nsource") == '{"items": []}'
     output = capsys.readouterr().out
-    assert "A consultar nvidia/test-first" in output
+    assert "A consultar nvidia/test-first [triage-007-n24_source]" in output
     assert "nvidia/test-first falhou: temporary" in output
-    assert "A consultar nvidia/test-second" in output
+    assert "A consultar nvidia/test-second [triage-007-n24_source]" in output
     assert "nvidia/test-second respondeu em" in output
+    assert runner.state["events"][-1]["request_tag"] == "triage-007-n24_source"
 
 
 def test_suggestions_use_free_cpu_and_anniversary_audit_can_wait_for_it(tmp_path, monkeypatch):

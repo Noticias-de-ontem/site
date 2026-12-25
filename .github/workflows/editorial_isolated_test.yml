@@ -283,4 +283,6 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-report.json
             ${{ runner.temp }}/editorial-isolated-report.md
             ${{ runner.temp }}/editorial-provider-diagnostics.json
+            ${{ runner.temp }}/editorial-cpu/server.log
+          retention-days: 3
           if-no-files-found: warn

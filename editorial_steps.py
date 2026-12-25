@@ -642,6 +642,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                                                  "anniversary_audit", "anniversary_reconsider"}
                     request_options = {"retry_transient": len(ids) == 1 and (not optional_context or stage in {
                         "anniversary_audit", "anniversary_reconsider"})}
+                    request_options["request_tag"] = f"{stage}-{request_count:03d}-n{len(ids)}"
                     if ids[0] in cooling:
                         request_options.update(exclude_providers=("cpu",), max_attempts=1, retry_transient=False)
                     raw = get_runtime(date).request(stage, prompt, pool, avoid_providers=prior,
