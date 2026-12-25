@@ -15127,5 +15127,45 @@
    "reason": "A imagem é um gráfico genérico sem ligação ao roubo de banco ou tema de Natal."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:bf52753f6010c0d58805c84f9fd3d4f58ce76fa1b05a386d4deaade5790ce354": {
+  "_final": {
+   "subject": "Ilustração de edifício clássico com colunas",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representação simbólica de um tribunal ou instituição de justiça, pertinente para a notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:2cd2d54a0afa84187b6e094c0694b719dd15156bfb210bc7bb8dbcab1ff6b939": {
+  "_final": {
+   "subject": "Ilustração de um edifício clássico representando um tribunal ou justiça",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem simboliza a justiça, sendo um tema contextualmente ligado à notícia judicial."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }

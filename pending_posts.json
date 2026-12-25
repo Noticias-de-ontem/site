@@ -49308,7 +49308,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 25 de dezembro verificadas na pagina arquivada do dia. Ele escolheu a 6 e a 10 as 23:01 de 25 de dezembro. Slot 2: a 10 (PJ detem suspeito 2025). Fundo manual verificado: sede da Policia Judiciaria em Lisboa.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -49822,8 +49822,8 @@
                 "body": "A Polícia Judiciária deteve em Lisboa o jovem alemão de 19 anos suspeito do triplo homicídio em São Vicente, Cabo Verde, que vitimou o seu pai e a mulher e enteada deste.",
                 "highlight_text_en": "Judiciary Police",
                 "caption_narrative_en": "The Judiciary Police detained in Lisbon the 19-year-old German youth suspected of the triple murder in São Vicente, Cabo Verde, which killed his father and his father's wife and stepdaughter.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-25_2.jpg",
-                "image_delete_url": "https://ibb.co/MxGtCdkt/4f7cfbd4e405946af21ce47bd08cb60c",
+                "image_url": "https://i.ibb.co/1t5wy2GV/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/C3ZTC0Kd/46ff0f4537c15543a4c2224e01254ce4",
                 "local_image_path": "images/review/pt/2026-12-25_01_2025_pj-detem-em-lisboa-suspeito-de-triplo-homicidio-de-familia-em-cabo-verde.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2025_pj-detem-em-lisboa-suspeito-de-triplo-homicidio-de-familia-em-cabo-verde-fundo.jpg",
@@ -49833,7 +49833,14 @@
                 "caption_en": "The Judiciary Police detained in Lisbon the 19-year-old German youth suspected of the triple murder in São Vicente, Cabo Verde, which killed his father and his father's wife and stepdaughter.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice",
                 "score": 60.0
             }
-        ]
+        ],
+        "instagram_id": "18120403901581805",
+        "instagram_url": "https://www.instagram.com/p/DhY7eADmmX1/",
+        "published_at": "2026-12-25T23:13:14.857430",
+        "instagram_story_id": "17897497437457814",
+        "facebook_id": "1030669413467151_122144004350824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144004350824703",
+        "facebook_story_id": "2236779620265704"
     },
     {
         "id": "pt_2026-12-26_1",
@@ -68320,7 +68327,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-25_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-25_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -68377,14 +68384,21 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-25_2.jpg",
+                "image_url": "https://i.ibb.co/PsF4CpJK/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/4wKMNyCz/e8ba0938ffd466d432a157283296aa6d",
                 "local_image_path": "site/images/approved/en_2026-12-25_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-25_01_2025_pj-detem-em-lisboa-suspeito-de-triplo-homicidio-de-familia-em-cabo-verde-fundo.jpg",
                 "caption_en": "The Judiciary Police detained in Lisbon the 19-year-old German youth suspected of the triple murder in São Vicente, Cabo Verde, which killed his father and his father's wife and stepdaughter.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justice"
             }
-        ]
+        ],
+        "instagram_id": "18084794708727273",
+        "instagram_url": "https://www.instagram.com/p/DhY7ootniiW/",
+        "published_at": "2026-12-25T23:14:32.132664",
+        "instagram_story_id": "18462068017121432",
+        "facebook_id": "1318455601360516_122122171593541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122122171593541219",
+        "facebook_story_id": "2287550665124079"
     }
 ]
