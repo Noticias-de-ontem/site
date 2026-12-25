@@ -995,7 +995,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
                 "ARQUIVO_REPLAY_MAX_PER_EDITION": "100",
                 "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600",
             },
-        ):
+        ), patch("publisher.time.sleep"):
             batches = list(p._replay_waves(candidates, [verified], None, forbidden, 12, 16, 100))
 
         self.assertEqual(len(calls), 12)
