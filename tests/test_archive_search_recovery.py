@@ -971,6 +971,34 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
 
         self.assertEqual(len(calls), 12)
 
+    def test_archive_replay_stops_after_failed_publisher_fallbacks_and_keeps_verified_pages(self):
+        verified = {
+            "url": "https://verified.example/article", "domain": "verified.example",
+            "timestamp": "20161216100000", "archive_capture_at": "20161216100000",
+            "year": 2016, "source_published_at": "2016-12-16", "title": "Verificada",
+        }
+        candidates = [
+            {"url": f"https://publisher.example/article/{i}", "domain": "publisher.example",
+             "timestamp": f"20161216{i:02d}0000", "year": 2016}
+            for i in range(30)
+        ]
+        for outcome in ("publisher_unavailable", "publisher_unverified", "publisher_too_large"):
+            calls = []
+
+            def unavailable(candidate, calls=calls, outcome=outcome):
+                calls.append(candidate["url"])
+                return None, outcome
+
+            with self.subTest(outcome=outcome), patch.dict(
+                p.os.environ,
+                {"ARQUIVO_REPLAY_WORKERS": "6", "ARQUIVO_REPLAY_MAX_PER_EDITION": "100",
+                 "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600"},
+            ):
+                batches = list(p._replay_waves(candidates, [verified], None, unavailable, 12, 16, 100))
+
+            self.assertEqual(len(calls), 12)
+            self.assertIn(verified, [row for batch in batches for row in batch])
+
     def test_archive_replay_stops_after_consecutive_403s_and_keeps_verified_pages(self):
         calls = []
 

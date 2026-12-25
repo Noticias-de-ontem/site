@@ -480,7 +480,8 @@ def _archive_retry_at(root: Path, now: Callable[[], datetime]) -> Optional[datet
     transient = (
         "http_404", "http_408", "http_429", "http_500", "http_502", "http_503", "http_504",
         "ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "SSLError",
-        "ProxyError", "ChunkedEncodingError", "publisher_unavailable",
+        "ProxyError", "ChunkedEncodingError", "publisher_unavailable", "publisher_unverified",
+        "publisher_too_large", "publisher_blocked",
     )
     earliest = None
     timestamp = now().timestamp()

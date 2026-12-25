@@ -326,7 +326,10 @@ def test_cpu_wave_cap_can_continue_when_remote_failure_was_reported(tmp_path, mo
     assert len(calls) == 2
 
 
-@pytest.mark.parametrize("outcome", ["http_503", "http_404"])
+@pytest.mark.parametrize("outcome", [
+    "http_503", "http_404", "publisher_unavailable", "publisher_unverified",
+    "publisher_too_large", "publisher_blocked",
+])
 def test_archive_outage_is_retried_after_its_replay_cooldown(tmp_path, outcome):
     import sqlite3
 

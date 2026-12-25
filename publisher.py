@@ -2239,7 +2239,12 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             failed_keys = {key for key, status, _ in attempts
                            if status in ("http_403", "http_408", "http_429", "http_500", "http_502", "http_503",
                                          "http_504", "ReadTimeout", "ConnectTimeout", "ConnectionError",
-                                         "Timeout", "SSLError", "ProxyError", "ChunkedEncodingError")}
+                                         "Timeout", "SSLError", "ProxyError", "ChunkedEncodingError",
+                                         # The archive circuit switches to original publishers after
+                                         # transport failures. These outcomes mean that fallback
+                                         # also failed to produce a verifiable article; continuing
+                                         # through thousands of similar pages cannot improve this run.
+                                         "publisher_unavailable", "publisher_unverified", "publisher_too_large")}
             for key, _ in part:
                 consecutive_overload = consecutive_overload + 1 if key in failed_keys else 0
             if consecutive_overload >= 12:
