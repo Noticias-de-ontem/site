@@ -1,4 +1,4 @@
-name: Audit editorial operations
+name: Verificar o estado editorial
 
 on:
   schedule:
@@ -17,12 +17,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install requests
-      - name: Audit queue and publication
+      - name: Verificar fila e publicações
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EDITORIAL_GENERATION_PAUSED: ${{ vars.EDITORIAL_GENERATION_PAUSED || vars.EDITORIAL_GENERATION_SUSPENDED || 'false' }}
         run: python scripts/audit_editorial_operations.py --check-site --check-ledger --strict --respect-generation-pause > quality.json
-      - name: Preserve audit report
+      - name: Guardar relatório da verificação
         if: always()
         uses: actions/upload-artifact@v7
         with:

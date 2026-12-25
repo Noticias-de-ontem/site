@@ -1,4 +1,4 @@
-name: Recover Deferred Editorial Editions
+name: Recuperar edições editoriais pendentes
 
 on:
   schedule:

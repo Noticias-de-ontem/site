@@ -1,4 +1,4 @@
-name: Update editorial preferences
+name: Atualizar preferências editoriais
 
 on:
   schedule:
@@ -22,11 +22,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Install preference training dependencies
+      - name: Preparar dependências das preferências
         run: python -m pip install 'requests==2.34.2' 'numpy==2.5.4' 'lxml==6.2.1'
-      - name: Train from explicit decisions
+      - name: Atualizar preferências com decisões confirmadas
         run: python scripts/train_editorial_preferences.py
-      - name: Save updated model
+      - name: Guardar preferências atualizadas
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'

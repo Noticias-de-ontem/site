@@ -1,4 +1,4 @@
-name: Pregenerate One Review Day
+name: Gerar revisão editorial de um dia
 
 on:
   schedule:
@@ -110,14 +110,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install requests Pillow
-      - name: Testar modelos editoriais gratuitos
+      - name: Testar os modelos gratuitos
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
         run: python scripts/smoke_editorial_models.py
-      - name: Verificar acesso aos metadados do Worker
+      - name: Verificar acesso ao agendador
         if: always()
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -134,7 +134,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install requests
-      - name: Test temporary CPU model
+      - name: Testar modelo local de reserva
         env:
           EDITORIAL_CPU_FALLBACK: "1"
           EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
@@ -152,12 +152,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Checkout branch
+      - name: Preparar o código
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Choose one edition
+      - name: Escolher a edição do dia
         id: date
         env:
           TARGET_INPUT: ${{ inputs.target_date }}
@@ -181,12 +181,12 @@ jobs:
           echo "paused=$paused" >> "$GITHUB_OUTPUT"
           echo "context_only=$CONTEXT_ONLY" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Python
+      - name: Preparar Python
         uses: actions/setup-python@v7
         with:
           python-version: '3.14.6'
 
-      - name: Install dependencies
+      - name: Instalar dependências
         if: steps.date.outputs.value != ''
         run: |
           python -m pip install --upgrade pip
@@ -194,7 +194,7 @@ jobs:
           pip install -r requirements-archive-storage.txt
           pip install -r requirements-archive-semantic.txt
 
-      - name: Restore pinned E5 model cache
+      - name: Recuperar modelo para analisar títulos
         if: steps.date.outputs.value != ''
         id: e5-cache
         uses: actions/cache/restore@v6
@@ -202,17 +202,17 @@ jobs:
           path: arquivo_cdxj/models/multilingual-e5-small
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
-      - name: Prepare pinned E5 model for headline ranking
+      - name: Preparar análise dos títulos
         if: steps.date.outputs.value != ''
         continue-on-error: true
         run: python archive_semantic_index.py --root arquivo_cdxj --download-model --skip-embeddings
 
-      - name: Prepare local entity recognition
+      - name: Preparar identificação de entidades
         if: steps.date.outputs.value != ''
         uses: ./.github/actions/archive-entities
         continue-on-error: true
 
-      - name: Restore archived news metadata index
+      - name: Recuperar índice do arquivo e cache editorial
         if: steps.date.outputs.value != ''
         uses: actions/cache/restore@v6
         with:
@@ -228,7 +228,7 @@ jobs:
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
 
-      - name: Restore durable editorial discovery snapshot
+      - name: Recuperar progresso da pesquisa de notícias
         if: steps.date.outputs.value != ''
         uses: actions/cache/restore@v6
         with:
@@ -240,7 +240,7 @@ jobs:
             editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-
             editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-
 
-      - name: Restore verified archive articles and embeddings from Hugging Face
+      - name: Recuperar notícias verificadas do Hugging Face
         id: restore
         if: steps.date.outputs.value != ''
         continue-on-error: true
@@ -252,17 +252,17 @@ jobs:
           python archive_semantic_index.py --root arquivo_cdxj \
             --dataset "$HF_DATASET" --restore-dataset --restore-day "${target:5:5}" --skip-embeddings
 
-      - name: Verify the restored edition index
+      - name: Validar o índice da edição
         id: verify
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         run: python scripts/verify_editorial_index.py "${{ steps.date.outputs.value }}"
 
-      - name: Continue with original archive captures when the verified index is unavailable
+      - name: Procurar capturas originais se o índice falhar
         if: steps.date.outputs.value != '' && (steps.restore.outcome == 'failure' || steps.verify.outcome == 'failure')
         run: echo 'O índice verificado está indisponível. A descoberta continua pelas capturas e valida as datas nas páginas.'
 
-      - name: Generate the day's review
+      - name: Gerar opções e sugestões para a revisão
         id: generate
         if: steps.date.outputs.value != ''
         # Leave time after the attempt deadline to save the resumable state and cache.
@@ -328,7 +328,7 @@ jobs:
             fi
           fi
 
-      - name: Add Portuguese progress summary
+      - name: Mostrar progresso e resultado da edição
         if: always()
         env:
           TARGET_DATE: ${{ steps.date.outputs.value }}
@@ -349,7 +349,7 @@ jobs:
           python scripts/summarize_editorial_progress.py "${args[@]}"
           cat "$RUNNER_TEMP/editorial-progress.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Audit the day's review without changing the queue
+      - name: Validar opções e sugestões
         if: always() && steps.generate.outputs.ready == 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.value }}
@@ -360,11 +360,11 @@ jobs:
           --strict
           > "$RUNNER_TEMP/review-quality.json"
 
-      - name: Add quality summary to the workflow run
+      - name: Mostrar resumo de qualidade
         if: always() && steps.generate.outputs.ready == 'true'
         run: cat "$RUNNER_TEMP/review-quality.json" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Preserve quality report
+      - name: Guardar relatório de qualidade
         if: always() && steps.date.outputs.value != ''
         uses: actions/upload-artifact@v7
         with:
@@ -378,14 +378,14 @@ jobs:
             temp_pregen/editorial_discovery/
           if-no-files-found: ignore
 
-      - name: Save pinned E5 model cache
+      - name: Guardar modelo de análise para próximas execuções
         if: steps.date.outputs.value != '' && steps.e5-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: arquivo_cdxj/models/multilingual-e5-small
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
-      - name: Sync verified facts for this calendar day to Hugging Face
+      - name: Atualizar índice de notícias verificadas
         if: ${{ steps.generate.outputs.ready == 'true' && github.ref_name == 'main' && steps.date.outputs.context_only != 'true' }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -401,7 +401,7 @@ jobs:
             --export-day "$calendar_day" \
             --export-dir "$RUNNER_TEMP/archive-news-export"
 
-      - name: Save archived news metadata index
+      - name: Guardar índice do arquivo
         if: always() && steps.date.outputs.value != ''
         uses: actions/cache/save@v6
         with:
@@ -415,7 +415,7 @@ jobs:
             gemini_photo_cache.json
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Save durable editorial discovery snapshot
+      - name: Guardar progresso da pesquisa de notícias
         if: always() && steps.date.outputs.value != ''
         uses: actions/cache/save@v6
         with:
@@ -424,7 +424,7 @@ jobs:
             editorial_runs/${{ steps.date.outputs.value }}.json
           key: editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Save review queue
+      - name: Guardar a revisão gerada
         if: always() && steps.date.outputs.value != ''
         run: |
           git config user.name 'github-actions[bot]'
@@ -512,7 +512,7 @@ jobs:
           done
           exit 1
 
-      - name: Preserve generated review patch if save fails
+      - name: Guardar cópia da revisão se a atualização falhar
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
@@ -559,11 +559,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Instalar dependências da revisão
+      - name: Preparar dependências da aprovação
         run: |
           python -m pip install -r requirements.txt
           python -m pip install -r requirements-archive-storage.txt
-      - name: Verificar o estado da aprovação
+      - name: Verificar o modo de aprovação
         id: gate
         env:
           TARGET_DAY: ${{ needs.pregenerate.outputs.day }}
@@ -588,7 +588,7 @@ jobs:
           print('mode=' + approval_mode(posts, today))
           print('pending=' + str(target.isoformat() in pending_days).lower())
           PY
-      - name: Recuperar decisões editoriais anteriores
+      - name: Recuperar decisões anteriores
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -600,7 +600,7 @@ jobs:
           restore-keys: |
             editorial-review-evidence-${{ runner.os }}-${{ github.ref_name }}-
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
-      - name: Recuperar o arquivo para candidatos de reserva
+      - name: Procurar opções de reserva
         id: approval-index
         if: (steps.gate.outputs.mode == 'autonomous' || steps.gate.outputs.mode == 'partial') && steps.gate.outputs.pending == 'true' && github.event_name != 'push'
         continue-on-error: true
@@ -611,23 +611,23 @@ jobs:
           python archive_semantic_index.py --root arquivo_cdxj --dataset MaNmAxImO/arquivo-pt-news-index \
             --restore-dataset --restore-day "${DAY:5:5}" --skip-embeddings
           python scripts/verify_editorial_index.py "$DAY"
-      - name: Rever aprovações do dia
+      - name: Processar aprovações do dia
         id: approve
         if: steps.approval-index.outcome == 'success'
         env:
           DAY: ${{ steps.gate.outputs.day }}
         run: python -u scripts/approve_editorial_day.py --apply --date "$DAY"
-      - name: Preparar os textos portugueses e ingleses aprovados
+      - name: Preparar textos aprovados em português e inglês
         id: finalize
         if: always() && steps.gate.outcome == 'success'
         continue-on-error: true
         run: python -u pregenerator.py --finalize-approved
-      - name: Preparar imagens aprovadas
+      - name: Preparar imagens
         id: mirror
         if: steps.finalize.outcome == 'success'
         continue-on-error: true
         run: python -u scripts/mirror_approved_images.py
-      - name: Guardar decisões e dados recuperados
+      - name: Guardar decisões e dados
         if: always() && steps.approval-index.outcome == 'success'
         uses: actions/cache/save@v6
         with:
@@ -637,24 +637,24 @@ jobs:
             temp_pregen/editorial_batches/
             temp_pregen/editorial_runtime/
           key: editorial-review-evidence-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Guardar aprovações e progresso de tradução
+      - name: Guardar aprovações e traduções
         id: save
         if: always() && steps.gate.outcome == 'success'
         env:
           FOCUS_DAY: ${{ steps.gate.outputs.day }}
         run: bash scripts/save_editorial_review_cycle.sh
-      - name: Atualizar o site após guardar imagens
+      - name: Atualizar o site
         if: steps.save.outcome == 'success' && steps.save.outputs.site_images_changed == 'true' && github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run pages.yml --ref "$GITHUB_REF_NAME"
-      - name: Sinalizar revisão ou preparação incompleta
+      - name: Assinalar etapa pendente
         if: always() && (steps.approval-index.outcome == 'failure' || steps.finalize.outcome == 'failure' || steps.mirror.outcome == 'failure')
         run: |
           echo 'A revisão ou a preparação ficou pendente para nova tentativa.' >&2
           exit 1
-      - name: Preservar alterações se não foi possível guardar a revisão
+      - name: Guardar alterações se a revisão não for atualizada
         if: failure()
         uses: actions/upload-artifact@v7
         with:

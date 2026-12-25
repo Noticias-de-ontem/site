@@ -1,4 +1,4 @@
-name: Audit editorial result cache
+name: Verificar cache editorial
 
 on:
   workflow_dispatch:
@@ -20,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout branch
+      - name: Preparar o código
         uses: actions/checkout@v7
 
-      - name: Restore editorial result cache without saving
+      - name: Ler cache sem gravar alterações
         id: restore
         uses: actions/cache/restore@v6
         with:
@@ -34,13 +34,13 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: ${{ inputs.result_cache_key }}
 
-      - name: Require an exact cache hit
+      - name: Confirmar que a cache indicada existe
         if: steps.restore.outputs.cache-hit != 'true'
         run: |
           echo "A chave indicada não existe como cache exata." >&2
           exit 1
 
-      - name: Summarize cache without source text
+      - name: Resumir resultados sem texto das notícias
         env:
           TARGET_DATE: ${{ inputs.target_date }}
           RUNNER_TEMP: ${{ runner.temp }}
@@ -50,7 +50,7 @@ jobs:
           --root "$RUNNER_TEMP/editorial-isolated-sandbox"
           --report "$RUNNER_TEMP/editorial-cache-audit.json"
 
-      - name: Upload aggregate report
+      - name: Guardar relatório da verificação
         if: always()
         uses: actions/upload-artifact@v6
         with:

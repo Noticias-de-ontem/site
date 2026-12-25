@@ -421,6 +421,28 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     runtime_enabled = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
                        or os.getenv("EDITORIAL_PRODUCTION") == "1")
+    stage_label = {
+        "triage": "Triagem inicial",
+        "triage_priority": "Comparação de prioridades",
+        "analysis": "Análise aprofundada",
+        "analysis_relevance": "Confirmação de relevância",
+        "audit": "Revisão editorial",
+        "audit_single": "Revisão editorial",
+        "audit_reconsider": "Reavaliação editorial",
+        "audit_reconsider_single": "Reavaliação editorial",
+        "historical_dedup": "Verificação de repetição histórica",
+        "proofread": "Revisão dos textos",
+        "draft": "Redação",
+        "draft_repair": "Reparação da redação",
+        "headline_audit": "Verificação das manchetes",
+        "global_coverage": "Verificação da cobertura",
+        "audit_metadata_repair": "Correção de dados editoriais",
+        "anniversary_audit": "Verificação das efemérides",
+        "anniversary_reconsider": "Reavaliação das efemérides",
+        "conditional_audit": "Verificação das sugestões do dia",
+        "suggestions_context": "Pesquisa de sugestões externas",
+        "translation_audit": "Verificação da tradução",
+    }.get(stage, stage.replace("_", " ").capitalize())
     provider = os.getenv("EDITORIAL_AI_PROVIDER", "nvidia").lower()
     secondary = independent and provider == "nvidia" and bool(os.getenv("GEMINI_API_KEY"))
     cpu_prompt_version = ""
@@ -562,7 +584,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             summary = ", ".join(f"{reason}={count}"
                                 for reason, count in sorted(cache_rejection_counts.items()))
             details = f" Cache rejeitada: {summary}."
-        print(f"[{stage}] {len(results)} reutilizados, {len(missing)} por avaliar.{details}")
+        print(f"[{stage_label}] {len(results)} respostas reutilizadas; {len(missing)} por avaliar.{details}")
     last_provider_failure = None
     cpu_split = False
     cpu_single = False
@@ -607,7 +629,6 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                       "Return JSON only, an object with an items array. Return exactly one row per "
                       "input idx (integer, starting at zero). Never mix evidence across articles.\n"
                       + json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-            print(f"[{stage}] {len(ids)} artigos, tentativa {attempt + 1}; ids={log_keys(ids)}.")
             try:
                 if runtime_enabled:
                     from editorial_runtime import get_runtime
@@ -626,14 +647,15 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     try:
                         raw = _gemini_chat_json(prompt, timeout=150)
                     except Exception as exc:
-                        print(f"[{stage}] Gemini indisponível ({type(exc).__name__}), a usar revisão NVIDIA.")
+                        print(f"[{stage_label}] Um modelo ficou indisponível; a tentar outra opção.")
                         secondary = False
                         raw = pool.chat_json(prompt, timeout=180)
                 else:
                     raw = pool.chat_json(prompt, timeout=180)
                 parsed = json.loads(raw)
             except (ValueError, TypeError):
-                print(f"[{stage}] Resposta inválida, a recuperar o lote.")
+                print(f"[{stage_label}] Resposta inválida na tentativa {attempt + 1}; "
+                      f"a repetir só estas referências: {log_keys(ids)}.")
                 continue
             except (NvidiaModelError, NvidiaQuotaExceeded, RuntimeError) as exc:
                 from editorial_runtime import ProviderFailure, provider_failure_in_chain
@@ -658,7 +680,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                         pass
                     if timed_out_indices is not None:
                         timed_out_indices.extend(ids)
-                    print(f"[{stage}] Registo {cause.kind}. A continuar os restantes.")
+                    print(f"[{stage_label}] Um registo falhou; os restantes continuam a ser avaliados.")
                     continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
                     cpu_split = retry_split = cpu_recovery_used = True
@@ -672,8 +694,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # failed group in half and are put at the front of the
                     # queue, so successful siblings are never repeated.
                     batch_queue[0:0] = split_cpu_group(ids, cpu_split_size)
-                    print(f"[{stage}] Lote de {len(ids)} excede a alternativa CPU; "
-                          f"a dividir em grupos de {cpu_split_size}.")
+                    print(f"[{stage_label}] A dividir um grupo de {len(ids)} notícias para a alternativa local.")
                     continue
                 cpu_model = (isinstance(cause, ProviderFailure)
                              and (cause.kind == "record_timeout" or
@@ -702,10 +723,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     cpu_split = retry_split = cpu_recovery_used = True
                     batch_queue[0:0] = split_cpu_group(ids)
                     last_provider_failure = cause
-                    label = "timeout" if cause.kind == "record_timeout" else cause.kind
-                    target = "registos individuais" if cpu_single else f"grupos de {next_size}"
-                    print(f"[{stage}] CPU {label} no lote de {len(ids)}; "
-                          f"a preservar decisões guardadas e a recuperar em {target}.")
+                    print(f"[{stage_label}] A alternativa local falhou neste grupo; a recuperar só os itens pendentes.")
                     # Process the failed group before continuing to its siblings.
                     continue
                 if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {
@@ -719,12 +737,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # be repaired by splitting the same request repeatedly.
                     retry_split = True
                     last_provider_failure = cause
-                    print(f"[{stage}] {cause.kind}, a dividir o lote.")
+                    print(f"[{stage_label}] Resposta inválida; a dividir o lote para recuperar os itens pendentes.")
                     continue
                 if (defer_provider_failure and isinstance(cause, ProviderFailure)
                         and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota", "no_available_provider",
                                            "budget_exhausted", "model_unavailable", "record_timeout"}):
-                    print(f"[{stage}] Fornecedor indisponível, a preservar decisões já validadas.")
+                    print(f"[{stage_label}] Serviço indisponível; as decisões já validadas ficam guardadas.")
                     if runtime_enabled:
                         from editorial_runtime import get_runtime
                         get_runtime(date).state["deferred_provider_failure"] = {
@@ -749,8 +767,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     row["_model"] = event["model"]
             if len(accepted) < len(ids):
                 unresolved_ids = [ids[local] for local in range(len(ids)) if local not in accepted]
-                print(f"[{stage}] {len(unresolved_ids)} decisões ausentes, repetidas ou inválidas; "
-                      f"ids={log_keys(unresolved_ids)}.")
+                print(f"[{stage_label}] {len(accepted)}/{len(ids)} respostas válidas na tentativa "
+                      f"{attempt + 1}; a repetir só: {log_keys(unresolved_ids)}.")
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
@@ -758,8 +776,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     cpu_split = retry_split = cpu_recovery_used = True
                     cpu_split_size = max(1, min(max_items(stage), len(ids) // 2 or 1))
                     batch_queue[0:0] = split_cpu_group(unresolved_ids)
-                    print(f"[{stage}] CPU devolveu apenas {len(accepted)}/{len(ids)} decisões; "
-                          f"a recuperar o restante em grupos de {cpu_split_size}.")
+            else:
+                print(f"[{stage_label}] {len(accepted)} notícias verificadas na tentativa {attempt + 1}.")
             for local, row in accepted.items():
                 idx = ids[local]
                 results[idx] = dict(row, idx=idx)
@@ -792,8 +810,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         if unresolved_indices is not None:
             unresolved_indices.extend(missing)
         unresolved = [records[i] for i in missing]
-        print(f"[{stage}] {len(missing)} registo(s) sem decisão após as tentativas; ficam por avaliar, não rejeitados. "
-              f"Índices: {', '.join(map(str, missing[:20]))}{'…' if len(missing) > 20 else ''}.")
+        print(f"[{stage_label}] {len(missing)} notícias continuam por avaliar; não foram rejeitadas. "
+              f"Referências: {log_keys(missing[:20])}{'…' if len(missing) > 20 else ''}.")
         marker = root / "unresolved.json"
         previous = []
         try:

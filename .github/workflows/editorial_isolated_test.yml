@@ -1,4 +1,4 @@
-name: Test isolated editorial edition
+name: Testar geração editorial isolada
 
 on:
   workflow_dispatch:
@@ -88,22 +88,22 @@ jobs:
       EDITORIAL_ISOLATED_TARGET_DATE: ${{ inputs.target_date }}
       INPUT_PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
     steps:
-      - name: Checkout branch
+      - name: Preparar o código
         uses: actions/checkout@v7
 
-      - name: Set up Python
+      - name: Preparar Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.14.6"
 
-      - name: Install isolated test dependencies
+      - name: Instalar dependências da execução
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m pip install -r requirements-archive-storage.txt
           python -m pip install -r requirements-archive-semantic.txt
 
-      - name: Validate isolated attempt budget
+      - name: Validar tempo máximo da execução
         shell: bash
         run: |
           case "$EDITORIAL_ATTEMPT_SECONDS" in
@@ -114,20 +114,20 @@ jobs:
             exit 1
           fi
 
-      - name: Restore pinned headline encoder
+      - name: Recuperar modelo para analisar títulos
         uses: actions/cache@v6
         with:
           path: arquivo_cdxj/models/multilingual-e5-small
           key: archive-daily-e5-${{ runner.os }}-614241f622f53c4eeff9890bdc4f31cfecc418b3
 
-      - name: Prepare headline encoder for the isolated checkout
+      - name: Preparar análise dos títulos
         run: python archive_semantic_index.py --root arquivo_cdxj --download-model --skip-embeddings
 
-      - name: Prepare local entity recognition
+      - name: Preparar identificação de entidades
         uses: ./.github/actions/archive-entities
         continue-on-error: true
 
-      - name: Restore isolated editorial result cache
+      - name: Recuperar resultados editoriais anteriores
         id: editorial_cache
         uses: actions/cache/restore@v6
         with:
@@ -142,7 +142,7 @@ jobs:
             editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
             editorial-isolated-v2-${{ inputs.target_date }}-
 
-      - name: Restore explicitly requested discovery snapshot
+      - name: Recuperar a pesquisa indicada
         id: discovery_cache_explicit
         if: inputs.reuse_discovery_key != ''
         uses: actions/cache/restore@v6
@@ -154,7 +154,7 @@ jobs:
           restore-keys: |
             ${{ inputs.reuse_discovery_key }}
 
-      - name: Restore latest isolated discovery snapshot and target state
+      - name: Recuperar pesquisa de arquivo e progresso
         id: discovery_cache
         if: inputs.reuse_discovery_key == ''
         uses: actions/cache/restore@v6
@@ -168,7 +168,7 @@ jobs:
             editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
             editorial-discovery-v1-${{ inputs.target_date }}-
 
-      - name: Restore shared isolated quota accounting
+      - name: Recuperar estado de utilização dos modelos
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -178,7 +178,7 @@ jobs:
           restore-keys: |
             editorial-isolated-budget-
 
-      - name: Restore HF index and generate in sandbox
+      - name: Verificar o índice e gerar a revisão isolada
         id: isolated
         shell: bash
         env:
@@ -219,7 +219,7 @@ jobs:
             exit "$code"
           fi
 
-      - name: Save isolated editorial result cache
+      - name: Guardar resultados editoriais
         if: always() && inputs.preflight_only != true
         uses: actions/cache/save@v6
         with:
@@ -230,7 +230,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Save isolated discovery snapshot and target state
+      - name: Guardar pesquisa de arquivo e progresso
         # A cancelled child can leave an in-progress target state beside an
         # older snapshot. Save only after the wrapper recorded a durable
         # pending/ready outcome, so that pair cannot become a reusable cache.
@@ -242,7 +242,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
           key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Summarize provider outcomes without source text
+      - name: Resumir disponibilidade e utilização dos modelos
         if: always()
         run: |
           python scripts/summarize_editorial_diagnostics.py \
@@ -252,7 +252,7 @@ jobs:
             --date "$EDITORIAL_ISOLATED_TARGET_DATE" \
             > "$RUNNER_TEMP/editorial-provider-diagnostics.json"
 
-      - name: Save shared isolated quota accounting
+      - name: Guardar estado de utilização dos modelos
         if: always()
         uses: actions/cache/save@v6
         with:
@@ -261,7 +261,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/isolated_budget_base.json
           key: editorial-isolated-budget-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Add isolated Portuguese report to summary
+      - name: Mostrar o relatório da edição
         if: always()
         run: |
           if [[ -f "$RUNNER_TEMP/editorial-isolated-report.md" ]]; then
@@ -274,7 +274,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Upload isolated report
+      - name: Guardar o relatório para consulta
         if: always()
         uses: actions/upload-artifact@v7
         with:
