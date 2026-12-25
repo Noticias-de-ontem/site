@@ -2237,7 +2237,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 on_replay_persisted(persisted)
             pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
             failed_keys = {key for key, status, _ in attempts
-                           if status in ("http_408", "http_429", "http_500", "http_502", "http_503",
+                           if status in ("http_403", "http_408", "http_429", "http_500", "http_502", "http_503",
                                          "http_504", "ReadTimeout", "ConnectTimeout", "ConnectionError",
                                          "Timeout", "SSLError", "ProxyError", "ChunkedEncodingError")}
             for key, _ in part:

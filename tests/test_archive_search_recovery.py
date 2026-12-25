@@ -971,6 +971,36 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
 
         self.assertEqual(len(calls), 12)
 
+    def test_archive_replay_stops_after_consecutive_403s_and_keeps_verified_pages(self):
+        calls = []
+
+        def forbidden(candidate):
+            calls.append(candidate["url"])
+            return None, "http_403"
+
+        candidates = [
+            {"url": f"https://publisher-{i}.example/article", "domain": f"publisher-{i}.example",
+             "timestamp": f"20161216{i:02d}0000", "year": 2016}
+            for i in range(30)
+        ]
+        verified = {
+            "url": "https://verified.example/article", "domain": "verified.example",
+            "timestamp": "20161216100000", "archive_capture_at": "2016-12-16T10:00:00",
+            "year": 2016, "source_published_at": "2016-12-16", "title": "Verificada",
+        }
+        with patch.dict(
+            p.os.environ,
+            {
+                "ARQUIVO_REPLAY_WORKERS": "6",
+                "ARQUIVO_REPLAY_MAX_PER_EDITION": "100",
+                "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600",
+            },
+        ):
+            batches = list(p._replay_waves(candidates, [verified], None, forbidden, 12, 16, 100))
+
+        self.assertEqual(len(calls), 12)
+        self.assertIn(verified, [row for batch in batches for row in batch])
+
     def test_archive_replay_quarantines_only_a_publisher_returning_403(self):
         calls = []
 
