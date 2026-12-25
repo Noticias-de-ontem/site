@@ -2040,9 +2040,23 @@ thresholds. Reject routine updates and unsupported claims."""
             if not high and not lower:
                 failed.append("pontuacao")
             outcomes.update(failed)
-            print(f"[Revisão rejeitada: {', '.join(failed)}] {str(option.get('title') or '')[:60]} — {row['reason']}")
-    if outcomes:
-        print(f"[Auditoria] {dict(outcomes)}")
+    rejected_count = max(0, len(rows) - len(accepted))
+    if accepted or rejected_count:
+        reason_labels = {
+            "veredicto_reject": "avaliação negativa",
+            "veredicto_uncertain": "avaliação inconclusiva",
+            "fonte": "fonte não confirmada",
+            "relevancia": "relevância atual insuficiente",
+            "pontuacao": "interesse abaixo do limiar",
+            "incerta": "avaliação inconclusiva",
+        }
+        reasons = [f"{reason_labels.get(reason, reason)}: {count}"
+                   for reason, count in outcomes.items() if reason != "aceite"]
+        accepted_titles = [str(option.get("title") or "").strip()[:80] for option in accepted]
+        accepted_titles = [title for title in accepted_titles if title]
+        detail = f"; motivos: {', '.join(reasons)}" if reasons else ""
+        selected = f"; aceites: {' | '.join(accepted_titles)}" if accepted_titles else ""
+        print(f"[Revisão] {len(accepted)} aceites, {rejected_count} rejeitadas{selected}{detail}.")
     return accepted
 
 
