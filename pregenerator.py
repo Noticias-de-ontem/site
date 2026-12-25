@@ -5635,9 +5635,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .quick-status-group .secondary { min-height: 36px; font-size: 0.8rem; padding: 0.35rem 0.6rem; }
 
         .post-body { padding: 1.2rem; display: grid; gap: 1rem; }
-        .review-recommendation { display: grid; gap: 0.3rem; padding: 0.75rem 0.85rem; border: 1px solid #b9e8eb; border-radius: 10px; background: var(--brand-soft); }
+        .review-recommendation { display: grid; gap: 0.3rem; padding: 0.85rem 0.95rem; border: 2px solid #8bdde2; border-radius: 10px; background: var(--brand-soft); }
         .review-recommendation strong { font-size: 0.88rem; }
         .review-recommendation small { color: var(--muted); font-size: 0.78rem; }
+        .recommendation-badge { background: var(--brand-soft); border-color: var(--brand-deep); color: var(--brand-deep); }
         .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
         .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
         .source-ok { color: var(--success); }
@@ -5772,7 +5773,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                     <summary>Como funciona o fluxo de aprovação &amp; sincronização EN</summary>
                     <p style="margin:0; color:var(--muted); font-size:0.86rem;">
                         1. Revê uma notícia de cada vez: compara as cinco manchetes e descrições, lê a recomendação e o motivo, e escolhe a opção válida que melhor serve a edição; interesse baixo não é motivo para inventar factos.<br>
-                        2. Clica em <strong>✓ Aprovar</strong> (ou pede <strong>↻ Nova imagem</strong> / <strong>✦ Regenerar IA</strong>) e avança para a seguinte com as setas ou deslizando.<br>
+                        2. Clica em <strong>✓ Aprovar</strong> ou pede <strong>✦ Nova seleção IA</strong> quando quiseres substituir as opções, e avança para a seguinte com as setas ou deslizando.<br>
                         3. No fim, clica em <strong>💾 Guardar no pending_posts.json</strong> e envia o ficheiro.<br>
                         4. A revisão não carrega nem processa capas. Depois da aprovação humana, o pregenerator prepara a capa PT selecionada e a versão inglesa espelhada (capa EN + título/resumo/artigo EN + CTAs específicas para Instagram e Facebook/Buffer).
                     </p>
@@ -5827,19 +5828,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             return `${value.year}-${value.month}-${value.day}`;
         })();
         const fixedLang = "@@LANG@@";
-        const templateOptions = [
-            ["", "Automático (IA + legibilidade)"],
-            ["template_1", "Template 1 · Editorial Clássico"],
-            ["template_2", "Template 2 · Destaque Topo"],
-            ["template_3", "Template 3 · Caixa Moderna"],
-            ["template_4", "Template 4 · Minimalista"],
-            ["breaking", "Template Especial · Última Hora"],
-        ];
-        const reviewActionOptions = [
-            ["", "Manter como está"],
-            ["refresh_image", "↻ Pedir nova imagem de fundo"],
-            ["regenerate", "✦ Regenerar opções com IA (NVIDIA)"],
-        ];
         const relevanceLabels = {
             1: "Nível 1 · Marco Histórico",
             2: "Nível 2 · Grande Relevância",
@@ -5977,15 +5965,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             return `${parts[2]} ${months[m - 1] || parts[1]} ${parts[0]}`;
         }
 
-        function resolvePreviewSrc(opt) {
-            if (!opt) return "";
-            const localPath = String(opt.local_image_path || "").replace(/\\\\/g, "/");
-            if (window.location.protocol === "file:" && localPath) {
-                return localPath;
-            }
-            return opt.image_url || localPath || "";
-        }
-
         function updateSummaryAndDays() {
             const counts = { total: 0, open: 0, approved: 0, published: 0, refresh: 0 };
             const byDate = new Map();
@@ -6068,7 +6047,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         function statusLabelAndClass(post) {
             const action = post.review_action || "";
             if (action === "regenerate") return ["✦ Regenerar IA", "refresh"];
-            if (action === "refresh_image") return ["↻ Nova imagem", "refresh"];
+            if (action === "refresh_image") return ["↻ Atualização pendente", "refresh"];
             const st = post.status || "pending";
             if (st === "approved") return ["✓ Aprovado", "approved"];
             if (st === "published") return ["🚀 Publicado", "published"];
@@ -6133,9 +6112,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 option?.category ? `<span class="pill">${escapeHtml(option.category)}</span>` : "",
                 `<span class="pill rel-${relLevel}">★ ${escapeHtml(relText)}</span>`,
                 `<span class="pill">📣 ${escapeHtml(nets)}</span>`,
-                option?.layout_preference ? `<span class="pill">Layout: ${escapeHtml(option.layout_preference)}</span>` : "",
                 (post.review_action === "regenerate") ? `<span class="pill warning">✦ A regenerar no próximo run</span>` : "",
-                (post.review_action === "refresh_image") ? `<span class="pill warning">↻ A gerar nova imagem no próximo run</span>` : "",
             ].filter(Boolean).join("");
 
             const activeCapTab = uiState.captionPlatformByPost[postIndex] || "ig";
@@ -6153,6 +6130,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 const optLevel = Number(opt?.relevance?.level || 4);
                 const optScore = opt?.relevance?.weighted_score != null ? Number(opt.relevance.weighted_score).toFixed(0) : "";
                 const optWayback = String(opt?.article_url || "").toLowerCase().includes("arquivo.pt/wayback/");
+                const isRecommendation = optionIndex === recommendationIndex && Boolean(shadow.title || recommendationOption);
                 const radioId = `opt-${postIndex}-${optionIndex}`;
                 return `
                     <label class="option-item ${isSel ? "is-selected" : ""}" for="${radioId}">
@@ -6162,6 +6140,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
                                 ${opt.editorial_tier === "lower_relevance" ? '<span class="pill">Interesse moderado · revisão manual</span>' : ""}
                                 ${opt.editorial_source_fallback ? '<span class="pill">Texto da fonte · revisão manual</span>' : ""}
+                                ${isRecommendation ? '<span class="pill recommendation-badge">★ Recomendação IA</span>' : ""}
                                 ${opt.category ? `<span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${escapeHtml(opt.category)}</span>` : ""}
                                 <span class="pill rel-${optLevel}" style="padding:0.12rem 0.5rem; font-size:0.7rem;">L${optLevel}${optScore ? ` · ${optScore}` : ""}</span>
                                 ${optWayback ? `<span style="color:var(--success); font-size:0.74rem; font-weight:700;">Arquivo.pt ✓</span>` : ""}
@@ -6175,17 +6154,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 `;
             }).join("") || `<div class="empty">Sem opções disponíveis neste slot.</div>`;
 
-            const layoutMarkup = templateOptions.map(([value, label]) => {
-                const selected = (post.layout_override || "") === value ? "selected" : "";
-                return `<option value="${escapeHtml(value)}" ${selected}>${escapeHtml(label)}</option>`;
-            }).join("");
-
-            const reviewActionMarkup = reviewActionOptions.map(([value, label]) => {
-                const selected = (post.review_action || "") === value ? "selected" : "";
-                return `<option value="${escapeHtml(value)}" ${selected}>${escapeHtml(label)}</option>`;
-            }).join("");
-
-            const hasCustomOverrides = Boolean(post.theme_suggestion || post.manual_background_url || post.review_note || post.layout_override || post.review_action);
+            const hasCustomOverrides = Boolean(post.review_note || post.review_action);
 
             const externalSuggestionsMarkup = (post.external_suggestions || []).map((suggestion, suggestionIndex) => `
                 <div class="option-item" style="grid-template-columns: minmax(0, 1fr) auto; cursor:default;">
@@ -6215,8 +6184,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         <div class="quick-status-group" role="group" aria-label="Decisão editorial rápida">
                             <button type="button" class="secondary approve-btn ${statusVal === "approved" && !post.review_action ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="approved">✓ Aprovar</button>
                             <button type="button" class="secondary pending-btn ${statusVal === "pending" && !post.review_action ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="pending">⏳ Pendente</button>
-                            <button type="button" class="secondary" data-action="quick-refresh" data-post-index="${postIndex}" data-refresh="refresh_image">↻ Nova imagem</button>
-                            <button type="button" class="secondary" data-action="quick-refresh" data-post-index="${postIndex}" data-refresh="regenerate">✦ Regenerar IA</button>
+                            <button type="button" class="secondary" data-action="quick-refresh" data-post-index="${postIndex}" data-refresh="regenerate">✦ Nova seleção IA</button>
                             <button type="button" class="secondary skip-btn ${statusVal === "skip" ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="skip">⏭ Saltar</button>
                             ${needsChoiceConfirmation ? `<button type="button" class="secondary" data-action="confirm-human-choice" data-post-index="${postIndex}">Confirmar que fui eu que escolhi</button>` : ""}
                             ${shadow?.title && !post.shadow_critical_error ? `<button type="button" class="secondary" data-action="flag-shadow-critical" data-post-index="${postIndex}">Assinalar erro crítico na sugestão da IA</button>` : ""}
@@ -6254,29 +6222,11 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                             </fieldset>
 
                             <details class="disclosure" ${hasCustomOverrides ? "open" : ""}>
-                                <summary>Personalizar template, imagem de fundo ou nota de regeneração IA</summary>
-                                <div class="controls-grid">
-                                    <div class="form-field">
-                                        <label for="layout-${postIndex}">Template visual da capa</label>
-                                        <select id="layout-${postIndex}" name="layout_override" data-field="layout_override" data-post-index="${postIndex}">${layoutMarkup}</select>
-                                    </div>
-                                    <div class="form-field">
-                                        <label for="action-${postIndex}">Ação para o próximo pregenerator</label>
-                                        <select id="action-${postIndex}" name="review_action" data-field="review_action" data-post-index="${postIndex}">${reviewActionMarkup}</select>
-                                    </div>
-                                </div>
+                                <summary>Nota editorial para a próxima seleção IA</summary>
                                 <div class="controls-stack">
                                     <div class="form-field">
-                                        <label for="theme-${postIndex}">Sugestão manual de tema visual (pesquisa de fotografia)</label>
-                                        <input type="text" id="theme-${postIndex}" name="theme_suggestion" value="${escapeHtml(post.theme_suggestion || "")}" placeholder="Ex.: Assembleia da República Lisboa, sala de aula anos 2000..." data-field="theme_suggestion" data-post-index="${postIndex}">
-                                    </div>
-                                    <div class="form-field">
-                                        <label for="bgurl-${postIndex}">Link direto para imagem de fundo (opcional)</label>
-                                        <input type="url" id="bgurl-${postIndex}" name="manual_background_url" value="${escapeHtml(post.manual_background_url || "")}" placeholder="https://..." autocorrect="off" autocapitalize="off" spellcheck="false" data-field="manual_background_url" data-post-index="${postIndex}">
-                                    </div>
-                                    <div class="form-field">
-                                        <label for="note-${postIndex}">Nota editorial para regeneração seletiva</label>
-                                        <textarea id="note-${postIndex}" name="review_note" placeholder="Ex.: procurar uma notícia portuguesa de economia/sociedade entre 2000 e 2015, evitar Covid..." data-field="review_note" data-post-index="${postIndex}">${escapeHtml(post.review_note || "")}</textarea>
+                                        <label for="note-${postIndex}">Motivo de rejeição ou instrução para regenerar as opções</label>
+                                        <textarea id="note-${postIndex}" name="review_note" placeholder="Escreve aqui o motivo ou a orientação para a próxima seleção." data-field="review_note" data-post-index="${postIndex}">${escapeHtml(post.review_note || "")}</textarea>
                                     </div>
                                 </div>
                             </details>
@@ -6610,14 +6560,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         post.status = "pending";
                     }
                     recordEditorialEvent(post, "option_selected", { previous_option: previous });
-                }
-                const selected = Array.isArray(post.options) ? post.options[next] : null;
-                const status = String(post.status || "pending").toLowerCase();
-                const hasPreview = Boolean(selected && (selected.image_url || selected.local_image_path));
-                if (next !== previous && ["approved", "published"].includes(status) && !hasPreview) {
-                    post.review_action = "refresh_image";
-                    post.status = "pending";
-                    showToast("Opção aprovada sem capa — marcada para pedir nova imagem.");
                 }
                 markDirty(true);
                 render();

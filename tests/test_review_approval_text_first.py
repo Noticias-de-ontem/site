@@ -123,6 +123,10 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
     assert "<img" not in html
     assert "cover-after-approval" not in html
     assert "review-recommendation" in html
+    assert "Recomendação IA" in html
+    assert "Nova seleção IA" in html
+    assert 'data-refresh="refresh_image"' not in html
+    assert "Personalizar template" not in html
     assert "reason" in html
     assert all(f"Título factual validado {i}" not in html for i in range(5, 15))
     match = re.search(r'decodeReviewPosts\("([A-Za-z0-9+/=]+)"\)', html)
