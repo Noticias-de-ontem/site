@@ -48,6 +48,35 @@ class EditorialFlowTests(unittest.TestCase):
         self.assertFalse(p._same_reported_event(first, dict(second, source_news_date="2015-12-12")))
         self.assertFalse(p._same_reported_event(first, dict(second, _source_headline="Maria Martins eleita em Lisboa")))
 
+    def test_same_source_story_is_deduplicated_across_archive_years(self):
+        first = dict(
+            year="2020", source_news_date="2020-03-12",
+            _source_headline="Ministério suspende serviço após falha técnica",
+            _source_context="O Ministério suspendeu o serviço após uma falha técnica. A suspensão afetou o funcionamento nacional.",
+            title="Serviço suspenso após falha técnica",
+        )
+        second = dict(
+            year="2021", source_news_date="2021-03-12",
+            _source_headline="Ministério suspende serviço após falha técnica",
+            _source_context="O Ministério suspendeu o serviço após uma falha técnica. A suspensão afetou o funcionamento nacional.",
+            title="Falha técnica leva à suspensão do serviço",
+        )
+        self.assertTrue(p._same_reported_event(first, second))
+        self.assertEqual(len(p._distinct_reports([first, second])), 1)
+
+    def test_same_subject_in_distinct_yearly_phases_is_not_deduplicated(self):
+        first = dict(
+            year="2020", source_news_date="2020-03-12",
+            _source_headline="Ministério anuncia investigação ao serviço",
+            _source_context="O Ministério anunciou uma investigação para apurar falhas no serviço.",
+        )
+        second = dict(
+            year="2021", source_news_date="2021-03-12",
+            _source_headline="Ministério publica resultados da investigação",
+            _source_context="O Ministério divulgou os resultados e anunciou novas medidas para o serviço.",
+        )
+        self.assertFalse(p._same_reported_event(first, second))
+
     def test_external_partial_selection_retains_choices_and_fills_from_dated_feed(self):
         events = [dict(year=y, text=f"Acontecimento {y}") for y in range(2000, 2004)]
         with patch.object(p.requests, "get") as get, patch.object(p, "_load_used_external_titles", return_value=[]), \

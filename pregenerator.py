@@ -2445,6 +2445,30 @@ def _named_actions(text):
 
 def _same_reported_event(a, b):
     """Compare the verified facts before rewriting headlines or assigning slots."""
+    source_headlines = [
+        _fold_search_token(item.get("_source_headline") or item.get("source_headline") or "")
+        for item in (a, b)
+    ]
+    source_dates = [str(item.get("source_news_date") or "")[:10] for item in (a, b)]
+    if (source_headlines[0] and source_headlines[0] == source_headlines[1]
+            and len(source_headlines[0]) >= 12):
+        # Exact source headlines on the same recorded news date are duplicate
+        # reports even if a separate archive-year field is stale or malformed.
+        if source_dates[0] and source_dates[0] == source_dates[1]:
+            return True
+        # The same event can appear in the archive under different years. Only
+        # collapse those rows when their source evidence also describes the
+        # same central facts; a shared subject or headline alone is not enough.
+        source_facts = [
+            _story_tokens(item.get("_source_context") or item.get("editorial_source_excerpt")
+                          or item.get("source_excerpt") or item.get("summary", ""))
+            for item in (a, b)
+        ]
+        common_facts = source_facts[0] & source_facts[1]
+        total_facts = source_facts[0] | source_facts[1]
+        if (len(common_facts) >= 8
+                and len(common_facts) / max(1, len(total_facts)) >= 0.78):
+            return True
     if not a.get("year") or str(a["year"]) != str(b.get("year")):
         return False
     if (a.get("source_news_date") and b.get("source_news_date")
