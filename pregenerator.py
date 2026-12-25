@@ -2264,9 +2264,8 @@ the evidence cannot support a faithful post.
             phase = "reparação" if repair else "rascunho"
             article_key = option_log_key(option)
             print(f"[Redação:{phase}] Texto inválido (id={article_key}; {', '.join(failures)}): "
-                  f"{draft['title'][:70]}")
-            print(f"[Redação:{phase}] Manchete da fonte (id={article_key}): "
-                  f"{normalize_text(option.get('_source_headline', ''))[:160]}")
+                  f"{draft['title'][:70]} | fonte: "
+                  f"{normalize_text(option.get('_source_headline', ''))[:120]}")
             continue
         finished = finish(draft, option)
         if finished:
