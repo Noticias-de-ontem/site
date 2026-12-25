@@ -40,6 +40,8 @@ def retry_time(outcome):
     if outcome == "http_404":
         from http_cache import CACHE_EXPIRY_DAYS
         return int(time.time()) + 86400 * CACHE_EXPIRY_DAYS
+    if outcome in ("http_403", "publisher_blocked"):
+        return int(time.time()) + 86400
     return int(time.time()) + 3600
 
 # No model decisions, feedback, generated copy or edition-specific flags.

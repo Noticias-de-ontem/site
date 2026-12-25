@@ -30,6 +30,8 @@ class ArchiveFactsTests(unittest.TestCase):
         with patch("time.time", return_value=100):
             self.assertEqual(retry_time("no_article"), 0)
             self.assertEqual(retry_time("ReadTimeout"), 3700)
+            self.assertEqual(retry_time("http_403"), 86500)
+            self.assertEqual(retry_time("publisher_blocked"), 86500)
             self.assertEqual(retry_time("http_404"), 100 + 86400 * http_cache.CACHE_EXPIRY_DAYS)
         path = self.root / "cache.db"
         with patch.object(http_cache, "CACHE_DB", str(path)), \

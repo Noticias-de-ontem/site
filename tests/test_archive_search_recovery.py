@@ -971,6 +971,36 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
 
         self.assertEqual(len(calls), 12)
 
+    def test_archive_replay_quarantines_only_a_publisher_returning_403(self):
+        calls = []
+
+        def fetch(candidate):
+            calls.append(candidate["url"])
+            if candidate["url"].endswith("blocked-first"):
+                return None, "http_403"
+            if candidate["domain"] == "other.example":
+                return None, "no_article"
+            raise AssertionError(f"Quarantined publisher was requested again: {candidate['url']}")
+
+        candidates = [
+            {"url": "https://blocked.example/blocked-first", "domain": "blocked.example",
+             "timestamp": "20161216120000"},
+            {"url": "https://blocked.example/blocked-second", "domain": "blocked.example",
+             "timestamp": "20161216130000"},
+            {"url": "https://other.example/available", "domain": "other.example",
+             "timestamp": "20161216140000"},
+        ]
+        with patch.dict(
+            p.os.environ,
+            {"ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600"},
+        ):
+            list(p._replay_waves(candidates, [], None, fetch, 12, 16, 10))
+
+        self.assertEqual(calls, [
+            "https://blocked.example/blocked-first",
+            "https://other.example/available",
+        ])
+
     def test_duplicate_block_does_not_hide_unseen_captures(self):
         known = {"url": "https://publico.pt/noticia/known", "timestamp": "20161216120000"}
         new = {"url": "https://publico.pt/noticia/new", "timestamp": "20161216120000"}

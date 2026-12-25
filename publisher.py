@@ -2072,6 +2072,8 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                   known_already_yielded=False, on_replay_persisted=None):
     """Explore new material on every edition, even if the cache alone could fill both slots."""
     from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from urllib.parse import urlsplit
     import time
     try:
         workers = min(16, max(1, int(os.environ.get("ARQUIVO_REPLAY_WORKERS", "6"))))
@@ -2100,6 +2102,25 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
     stop_reason = ""
     recent_overload = []
     consecutive_overload = 0
+    blocked_publishers = set()
+    blocked_publishers_lock = threading.Lock()
+
+    def publisher_host(candidate):
+        host = str(candidate.get("domain", "") or "").strip().casefold()
+        if not host:
+            host = (urlsplit(str(candidate.get("url", "") or "")).hostname or "").casefold()
+        return host.removeprefix("www.")
+
+    def fetch_candidate(candidate):
+        host = publisher_host(candidate)
+        with blocked_publishers_lock:
+            if host and host in blocked_publishers:
+                return None, "publisher_blocked"
+        page, outcome = fetch(candidate)
+        if outcome == "http_403" and host:
+            with blocked_publishers_lock:
+                blocked_publishers.add(host)
+        return page, outcome
 
     def unseen():
         nonlocal processed, deferred, replayed, stop_reason
@@ -2169,7 +2190,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                       "as restantes continuam elegíveis para execuções futuras.", flush=True)
             print(f"[Arquivo.pt] {processed} capturas já analisadas, {deferred} adiadas para nova tentativa.")
             return
-        failures = empty = missing = 0
+        failures = empty = missing = forbidden = publisher_blocked = 0
         circuit_open = False
         pos = 0
         while pos < len(batch):
@@ -2181,7 +2202,9 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             part = batch[pos:pos + workers]
             pages, attempts = [], []
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                for (key, _), (page, outcome) in zip(part, pool.map(fetch, [a for _, a in part])):
+                for (key, _), (page, outcome) in zip(
+                    part, pool.map(fetch_candidate, [a for _, a in part])
+                ):
                     if page:
                         pages.append(page)
                     else:
@@ -2189,6 +2212,12 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                             empty += 1
                         elif outcome == "http_404":
                             missing += 1
+                        elif outcome == "http_403":
+                            forbidden += 1
+                            failures += 1
+                        elif outcome == "publisher_blocked":
+                            publisher_blocked += 1
+                            failures += 1
                         else:
                             failures += 1
                         attempts.append((key, outcome, retry_time(outcome)))
@@ -2230,7 +2259,8 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 recent_overload.clear()
             pos += len(part)
         summary = (f"[Arquivo.pt] Lote de {pos} capturas: {len(pending)} páginas do dia, "
-                   f"{empty} sem artigo, {missing} HTTP 404, {failures} falhas temporárias; "
+                   f"{empty} sem artigo, {missing} HTTP 404, {forbidden} HTTP 403, "
+                   f"{publisher_blocked} adiadas para este editor, {failures} falhas temporárias; "
                    f"{processed} já analisadas, {deferred} adiadas.")
         if failures == len(batch) and not pending and len(batch) >= 100:
             summary += " Lote indisponível; tentativas adiadas e pesquisa continua."
