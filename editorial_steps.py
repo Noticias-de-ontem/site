@@ -417,7 +417,7 @@ def unique_rows(payload, expected, valid):
 
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
               allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False, timed_out_indices=None,
-              record_valid=None):
+              record_valid=None, log_progress=True):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     runtime_enabled = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
                        or os.getenv("EDITORIAL_PRODUCTION") == "1")
@@ -578,7 +578,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     if not missing and not allow_unresolved:
         _trace_isolated_decisions(stage, date, records, results)
         return [results[i] for i in range(len(records))]
-    if missing:
+    if missing and log_progress:
         details = ""
         if cache_rejection_counts:
             summary = ", ".join(f"{reason}={count}"
@@ -772,8 +772,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     row["_model"] = event["model"]
             if len(accepted) < len(ids):
                 unresolved_ids = [ids[local] for local in range(len(ids)) if local not in accepted]
-                print(f"[{stage_label}] {len(accepted)}/{len(ids)} notícias avaliadas; "
-                      f"a retomar apenas as restantes (tentativa {attempt + 1}).")
+                if log_progress:
+                    print(f"[{stage_label}] {len(accepted)}/{len(ids)} notícias avaliadas; "
+                          f"a retomar apenas as restantes (tentativa {attempt + 1}).")
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
@@ -792,7 +793,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 with NamedTemporaryFile(mode="w", dir=root, delete=False, encoding="utf-8") as tmp:
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
-            if request_count % 10 == 0:
+            if log_progress and request_count % 10 == 0:
                 pending_count = max(0, len(records) - len(results) - len(skipped))
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
                       f"{pending_count} por avaliar.")
@@ -808,7 +809,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         if len(missing) > 10 and attempt == 1 and not retry_split:
             break
     missing = [i for i in range(len(records)) if i not in results]
-    if request_count and not missing:
+    if log_progress and request_count and not missing:
         print(f"[{stage_label}] Etapa concluída: {len(results)} notícias avaliadas.")
     if missing and not allow_unresolved:
         error = RuntimeError(f"{stage}: {len(missing)} decisões por recuperar. Progresso válido guardado.")
@@ -920,7 +921,8 @@ The full source will be checked in the following stage."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
-                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", EDITORIAL_CONFIG["triage_batch"], 10, 120))
+                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", EDITORIAL_CONFIG["triage_batch"], 10, 120),
+                     log_progress=not already_prepared)
     for row in rows:
         prior_scores[_article_identity(selected[row["idx"]])] = {"edition": date.isoformat(), "score": row["score"]}
     if rows:

@@ -2849,12 +2849,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     group_size = min(24, batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120))
     triage_lots_done = 0
     triage_lots_total = (len(primary) + group_size - 1) // group_size
+    print(f"[Escolha] A comparar {len(primary)} fontes em {triage_lots_total} lotes "
+          f"(até {group_size} por lote).", flush=True)
 
     def evaluate_batch(batch):
         nonlocal triage_lots_done
         triage_lots_done += 1
-        print(f"[Escolha] Grupo {triage_lots_done}/{triage_lots_total}: "
-              f"a comparar {len(batch)} notícias; aproveitar resultados guardados.", flush=True)
         # The triage output contains the original source fields, sorted by score.
         # Let the shortlist match by dated source identity, never URL alone.
         scored, deferred = (_triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)
@@ -2862,6 +2862,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         if deferred or len(scored) != len(batch):
             raise ProviderFailure("invalid_json")
         count_lanes(scored)
+        if triage_lots_done == 1 or triage_lots_done % 5 == 0 or triage_lots_done == triage_lots_total:
+            done = min(triage_lots_done * group_size, len(primary))
+            print(f"[Escolha] Lotes concluídos: {triage_lots_done}/{triage_lots_total} "
+                  f"({done}/{len(primary)} fontes).", flush=True)
         return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
     queue, deferred_candidates = rank_verified_candidates(
