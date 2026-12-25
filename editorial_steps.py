@@ -697,7 +697,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # failed group in half and are put at the front of the
                     # queue, so successful siblings are never repeated.
                     batch_queue[0:0] = split_cpu_group(ids, cpu_split_size)
-                    print(f"[{stage_label}] A separar {len(ids)} notícias em grupos menores para continuar a avaliação.")
+                    if log_progress:
+                        print(f"[{stage_label}] A separar {len(ids)} notícias em grupos menores "
+                              "para continuar a avaliação.")
                     continue
                 cpu_model = (isinstance(cause, ProviderFailure)
                              and (cause.kind == "record_timeout" or
@@ -726,8 +728,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     cpu_split = retry_split = cpu_recovery_used = True
                     batch_queue[0:0] = split_cpu_group(ids)
                     last_provider_failure = cause
-                    print(f"[{stage_label}] Um grupo falhou na alternativa de análise; "
-                          "a retomar apenas as notícias pendentes.")
+                    if log_progress:
+                        print(f"[{stage_label}] Um grupo falhou na alternativa de análise; "
+                              "a retomar apenas as notícias pendentes.")
                     # Process the failed group before continuing to its siblings.
                     continue
                 if cpu_split and len(ids) > 1 and isinstance(cause, ProviderFailure) and cause.kind in {
@@ -741,8 +744,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     # be repaired by splitting the same request repeatedly.
                     retry_split = True
                     last_provider_failure = cause
-                    print(f"[{stage_label}] Resposta incompleta; a separar o grupo para recuperar "
-                          "apenas as notícias pendentes.")
+                    if log_progress:
+                        print(f"[{stage_label}] Resposta incompleta; a separar o grupo para recuperar "
+                              "apenas as notícias pendentes.")
                     continue
                 if (defer_provider_failure and isinstance(cause, ProviderFailure)
                         and cause.kind in {"temporary", "rate_limit", "invalid_json", "daily_quota", "no_available_provider",
