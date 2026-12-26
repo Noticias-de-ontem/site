@@ -1524,7 +1524,7 @@ def _historical_duplicate_payload(item, *, edition_date=""):
     }
 
 
-def _filter_historical_duplicates(options, current_date, lang, history):
+def _filter_historical_duplicates(options, current_date, lang, history, *, purpose="finalistas"):
     """Remove finalists that repeat a published story's central fact.
 
     Every historical record is compared; there is intentionally no year or
@@ -1546,6 +1546,8 @@ def _filter_historical_duplicates(options, current_date, lang, history):
     published_history = _published_history_for_semantic_dedup(history)
     if not candidates or not published_history:
         return candidates
+    print(f"[Histórico] A verificar {len(candidates)} {purpose} contra "
+          f"{len(published_history)} publicações anteriores.", flush=True)
     from editorial_runtime import ProviderFailure
 
     # Share each history chunk across four finalists to reduce repeated prompt
@@ -3028,7 +3030,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         if len(pool) >= 10 and ready_to_select:
             from editorial_runtime import ProviderFailure
             global_pool = _choose_global_editorial_candidates(pool, current_date, lang)
-            deduped_pool = _filter_historical_duplicates(global_pool, current_date, lang, history)
+            deduped_pool = _filter_historical_duplicates(
+                global_pool, current_date, lang, history, purpose="finalistas da lista inicial",
+            )
             if deduped_pool is None:
                 raise ProviderFailure("invalid_json")
             target_count = min(10, len(pool))
@@ -3045,6 +3049,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 replacement_batch = _choose_global_editorial_candidates(replacements, current_date, lang)
                 checked_replacements = _filter_historical_duplicates(
                     replacement_batch, current_date, lang, history,
+                    purpose="alternativas para preencher vagas",
                 )
                 if checked_replacements is None:
                     raise ProviderFailure("invalid_json")

@@ -584,7 +584,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             summary = ", ".join(f"{reason}={count}"
                                 for reason, count in sorted(cache_rejection_counts.items()))
             details = f" Cache rejeitada: {summary}."
-        print(f"[{stage_label}] A avaliar {len(missing)} notícias; "
+        unit = ("comparações históricas" if stage == "historical_dedup" else "notícias")
+        print(f"[{stage_label}] A avaliar {len(missing)} {unit}; "
               f"{len(results)} resultados guardados aproveitados.{details}")
     last_provider_failure = None
     cpu_split = False
