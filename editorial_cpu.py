@@ -789,11 +789,13 @@ def _ask_historical_chunks(prompt, url, requests):
         print(f"[Verificação de repetição histórica] A comparar o histórico completo em "
               f"{len(chunks)} blocos.", flush=True)
     try:
-        original_records = json.loads(prompt.rsplit("\n", 1)[1])
+        instructions, records_text = prompt.rsplit("\n", 1)
+        original_records = json.loads(records_text)
     except (TypeError, ValueError, IndexError) as exc:
         raise CPUInvalidResponse("invalid historical evidence") from exc
     results = []
-    for group_index, chunk_prompt in chunks:
+
+    def request_chunk(group_index, chunk_prompt):
         compact, metadata = compact_historical_prompt(chunk_prompt)
         schema = _compact_historical_schema(metadata)
         payload = {
@@ -806,8 +808,32 @@ def _ask_historical_chunks(prompt, url, requests):
         }
         response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)
         response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
-        results.append((group_index, _expand_historical_response(content, metadata)))
+        try:
+            content = response.json()["choices"][0]["message"]["content"]
+            expanded = _expand_historical_response(content, metadata)
+        except (CPUInvalidResponse, ValueError, TypeError, KeyError, IndexError) as exc:
+            try:
+                chunk_records = json.loads(chunk_prompt.rsplit("\n", 1)[1])
+                history = chunk_records[0]["published_history"]
+            except (ValueError, TypeError, KeyError, IndexError) as evidence_exc:
+                raise CPUInvalidResponse("invalid historical evidence") from evidence_exc
+            if len(history) <= 1:
+                raise CPUInvalidResponse("invalid single-record historical comparison") from exc
+            midpoint = len(history) // 2
+            print(f"[Verificação de repetição histórica] Um bloco de {len(history)} registos "
+                  "falhou; a repetir só essa parte em blocos menores.", flush=True)
+            chunk = chunk_records[0]
+            split_results = []
+            for subset in (history[:midpoint], history[midpoint:]):
+                smaller = dict(chunk, published_history=subset)
+                smaller_prompt = instructions + "\n" + json.dumps(
+                    [smaller], ensure_ascii=False, separators=(",", ":"))
+                split_results.extend(request_chunk(group_index, smaller_prompt))
+            return split_results
+        return [(group_index, expanded)]
+
+    for group_index, chunk_prompt in chunks:
+        results.extend(request_chunk(group_index, chunk_prompt))
     return json.dumps(_merge_historical_chunk_results(results, len(original_records)), ensure_ascii=False)
 
 
@@ -1284,7 +1310,6 @@ def ask(prompt, stage=None):
                 raise CPUUnavailable("missing coverage evidence")
         if stage == "historical_dedup":
             return _ask_historical_chunks(prompt, url, requests)
-        history_metadata = None
         shadow_indices = None
         if stage == "shadow_comparison":
             prompt, schema, shadow_indices = compact_shadow_prompt(prompt)

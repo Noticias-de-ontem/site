@@ -111,8 +111,7 @@ def test_cpu_history_compares_every_history_record_in_compact_chunks():
         wire = json_module.loads(json["messages"][0]["content"].rsplit("\n", 1)[-1])
         calls.append(len(wire[0]["published"]))
         chunk_number = len(calls)
-        matches = (["H1"] if chunk_number == 1 else
-                   ["H0"] if chunk_number == 2 else ["H0"])
+        matches = ["H1"] if chunk_number == 1 else ["H0"]
         body = {"items": [{"g": 0, "c": [
             {"id": "C0", "m": matches if chunk_number in {1, 3} else []},
             {"id": "C1", "m": ["H0"] if chunk_number == 2 else []},
@@ -131,3 +130,40 @@ def test_cpu_history_compares_every_history_record_in_compact_chunks():
     assert comparisons[0]["matches"] == [101, 116]
     assert comparisons[1]["matches"] == [108]
     assert all(row["same_event"] and row["same_central_information"] for row in comparisons)
+
+
+def test_cpu_history_retries_only_the_invalid_history_chunk_as_smaller_groups():
+    group = _record()
+    group["finalists"] = group["finalists"][:1]
+    group["published_history"] = [
+        {"headline": f"Registo histórico {index}", "summary": f"Facto antigo {index}",
+         "source_date": "2020-03-12", "headline_kind": "source", "story_phase": "outcome",
+         "history_idx": 200 + index}
+        for index in range(8)
+    ]
+    prompt = "Instructions.\n" + json.dumps([group], ensure_ascii=False)
+    calls = []
+    json_module = json
+
+    def post(url, timeout, json):
+        wire = json_module.loads(json["messages"][0]["content"].rsplit("\n", 1)[-1])
+        published = wire[0]["published"]
+        calls.append([row["h"] for row in published])
+        response = Mock()
+        if len(published) == 8:
+            response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+        else:
+            response.json.return_value = {"choices": [{"message": {"content": json_module.dumps({
+                "items": [{"g": 0, "c": [{"id": "C0", "m": []}]}]
+            })}}]}
+        return response
+
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", side_effect=post):
+        result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
+
+    assert [len(group) for group in calls] == [8, 4, 4]
+    assert calls[1] + calls[2] == calls[0]
+    assert calls[0] == [f"Registo histórico {i}" for i in range(8)]
+    assert result["items"][0]["comparisons"][0]["matches"] == []
