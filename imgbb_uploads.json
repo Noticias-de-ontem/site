@@ -14806,5 +14806,31 @@
         "created_at": "2026-12-25T23:14:32+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-26",
+        "option_index": 0,
+        "title": "Xbox e PlayStation foram alvo de ataque informático no dia de Natal",
+        "year": "2014",
+        "image_url": "https://i.ibb.co/jXz7n5s/2026-12-26-01-2014-xbox-e-playstation-foram-alvo-de-ataque-informatico-no-dia-de-natal.jpg",
+        "delete_url": "https://ibb.co/gKdsk7h/eacbabee2549ee413403d033d945c438",
+        "created_at": "2026-12-26T20:46:19+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-26",
+        "option_index": 0,
+        "title": "Dois mil euros à mulher do presidente do Crédito Agrícola para lhe garantir «estabilidade emocional»",
+        "year": "2019",
+        "image_url": "https://i.ibb.co/n8LZ9PFN/2026-12-26-01-2019-dois-mil-euros-a-mulher-do-presidente-do-credito-agricola-para-lhe-garantir-esta.jpg",
+        "delete_url": "https://ibb.co/847TqYHL/be2f827d4b392be6a37717c88786d251",
+        "created_at": "2026-12-26T20:46:53+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
