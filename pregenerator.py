@@ -2871,8 +2871,6 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         nonlocal triage_lots_done
         lot_index = triage_lots_done + 1
         lot_started = time.monotonic()
-        print(f"[Escolha] A iniciar lote {lot_index}/{triage_lots_total}: "
-              f"{len(batch)} fontes.", flush=True)
         # The triage output contains the original source fields, sorted by score.
         # Let the shortlist match by dated source identity, never URL alone.
         try:
@@ -2887,19 +2885,21 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         triage_lots_done = lot_index
         count_lanes(scored)
         done = min(triage_lots_done * group_size, len(primary))
-        print(f"[Escolha] Lote {triage_lots_done}/{triage_lots_total} concluído: "
-              f"{done}/{len(primary)} fontes em {time.monotonic() - lot_started:.1f}s.", flush=True)
+        if lot_index == 1 or lot_index % 5 == 0 or lot_index == triage_lots_total:
+            print(f"[Escolha] Títulos avaliados: {done}/{len(primary)} fontes "
+                  f"({lot_index}/{triage_lots_total} lotes).", flush=True)
         return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
     queue, deferred_candidates = rank_verified_candidates(
         primary, evaluate_batch, batch_size=group_size, per_batch=6, limit=100,
-        propagate_errors=True, global_order=True)
+        propagate_errors=True, global_order=False)
     if (len(queue) + len(deferred_candidates) != len(primary)
             or any(not item.get("_triage_reason") for item in deferred_candidates)):
         raise ProviderFailure("invalid_json")
-    # Compare every strong first-pass result before the first deep-analysis
-    # wave. A coarse score alone cannot resolve ties across the entire archive.
-    ordered = refine_triage_priority(nvidia_pool, queue + deferred_candidates, lang, current_date,
+    # Compare only the best title-ranked candidates from each lot. Every source
+    # has already received the first pass; the full reserve remains available
+    # and is promoted in batches if the detailed review needs more candidates.
+    ordered = refine_triage_priority(nvidia_pool, queue, lang, current_date,
                                     _edition_profile(current_date, lang), evidence_fn=_source_evidence_text)
     if (os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
             and os.getenv("EDITORIAL_DIAGNOSTIC_TRACE_QUERY")):
@@ -2909,7 +2909,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                  "priority_score": item.get("_editorial_priority_score"),
                  "selection_status": "finalist" if i < 100 else "reserve"}
              for i, item in enumerate(ordered)})
-    queue, deferred_candidates = ordered[:100], ordered[100:]
+    queue = ordered
     report(False)
     print(f"[Seleção] {len(fresh)} fontes verificadas, {len(queue)} finalistas, "
           f"{len(deferred_candidates)} triadas em reserva e {len(untriaged)} por triagem detalhada.")
@@ -3078,10 +3078,15 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 if start < len(queue):
                     continue
                 if deferred_candidates:
-                    # All these articles already have a valid triage decision.
-                    # Consume only this slice and retain every later batch.
-                    queue.extend(deferred_candidates[:24])
-                    del deferred_candidates[:24]
+                    # The title pass already covered the full archive. Apply
+                    # detailed priority only as each reserve wave is needed.
+                    next_batch = deferred_candidates[:group_size]
+                    del deferred_candidates[:len(next_batch)]
+                    priority_batch = refine_triage_priority(
+                        nvidia_pool, next_batch, lang, current_date,
+                        _edition_profile(current_date, lang), evidence_fn=_source_evidence_text,
+                    )
+                    queue.extend(priority_batch)
                     continue
                 if untriaged:
                     # The local ranking never removes a record. If the first
