@@ -1550,31 +1550,11 @@ def _filter_historical_duplicates(options, current_date, lang, history, *, purpo
           f"{len(published_history)} publicações anteriores.", flush=True)
     from editorial_runtime import ProviderFailure
 
-    # Share each history chunk across four finalists to reduce repeated prompt
-    # text while still comparing every candidate/history pair.
+    # Compare every candidate against every historical chunk. Provider requests
+    # remain grouped, while a separate cache stores each candidate/chunk result
+    # so replacing one finalist does not invalidate its unchanged siblings.
     finalist_group_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_GROUP", 4, 1, 4)
     chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 8, 8, 24)
-    records = []
-    for finalist_offset in range(0, len(candidates), finalist_group_size):
-        finalist_group = candidates[finalist_offset:finalist_offset + finalist_group_size]
-        candidate_payloads = [
-            {"candidate_idx": index,
-             "record": _historical_duplicate_payload(candidate, edition_date=current_date)}
-            for index, candidate in enumerate(finalist_group)
-        ]
-        for offset in range(0, len(published_history), chunk_size):
-            chunk = published_history[offset:offset + chunk_size]
-            history_payload = [
-                dict(_historical_duplicate_payload(item), history_idx=offset + index)
-                for index, item in enumerate(chunk)
-            ]
-            records.append({
-                "candidate_indices": list(range(finalist_offset, finalist_offset + len(finalist_group))),
-                "finalists": candidate_payloads,
-                "published_history": history_payload,
-                "history_indices": [row["history_idx"] for row in history_payload],
-            })
-
     prompt = f"""Historical duplicate review for the target edition {current_date.isoformat()}.
 Compare every finalist in this small group with the published-history records supplied in its bounded input chunk.
 Mark same_event=true only when both records describe the same specific
@@ -1595,6 +1575,110 @@ entry per finalist: candidate_idx (integer), same_event (boolean), same_central_
 (boolean), matches (array of the supplied history_idx integers, empty unless both booleans are
 true), and a concise factual reason. A complete reason is required for every finalist."""
 
+    history_chunks = []
+    for offset in range(0, len(published_history), chunk_size):
+        chunk = published_history[offset:offset + chunk_size]
+        history_payload = [
+            dict(_historical_duplicate_payload(item), history_idx=offset + index)
+            for index, item in enumerate(chunk)
+        ]
+        history_chunks.append((offset, history_payload))
+    candidate_payloads = [
+        {"candidate_idx": index,
+         "record": _historical_duplicate_payload(candidate, edition_date=current_date)}
+        for index, candidate in enumerate(candidates)
+    ]
+
+    # Cache identity includes the editorial contract and provider/model setup.
+    # The per-pair files below then depend only on one candidate and one
+    # unchanged historical chunk, independent of shortlist ordering/grouping.
+    try:
+        from editorial_cpu import CPU_HISTORY_PROMPT_VERSION
+    except (ImportError, AttributeError):
+        CPU_HISTORY_PROMPT_VERSION = "unversioned"
+    cache_contract = {
+        "version": "historical-pair-cache-v1",
+        "prompt": prompt,
+        "lang": lang,
+        "selection_version": EDITORIAL_SELECTION_VERSION,
+        "provider": os.getenv("EDITORIAL_AI_PROVIDER", "nvidia"),
+        "runtime_enabled": os.getenv("EDITORIAL_RUNTIME_ENABLED", ""),
+        "production": os.getenv("EDITORIAL_PRODUCTION", ""),
+        "nvidia_model": os.getenv("NVIDIA_MODEL", ""),
+        "gemini_models": os.getenv("EDITORIAL_GEMINI_MODELS", ""),
+        "cloudflare_models": os.getenv("EDITORIAL_CLOUDFLARE_MODELS", ""),
+        "cpu_prompt_version": CPU_HISTORY_PROMPT_VERSION,
+    }
+    cache_namespace = hashlib.sha256(json.dumps(
+        cache_contract, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")).hexdigest()[:24]
+    pair_cache_root = (Path("temp_pregen/editorial_batches") / current_date.isoformat()
+                       / "historical_dedup_pairs" / cache_namespace)
+
+    def pair_cache_path(candidate_payload, history_payload):
+        identity = {"candidate": candidate_payload["record"], "history": history_payload}
+        digest = hashlib.sha256(json.dumps(
+            identity, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+        return pair_cache_root / f"{digest}.json"
+
+    def valid_pair(comparison, allowed_history):
+        if not isinstance(comparison, dict):
+            return False
+        matches = comparison.get("matches")
+        if (type(comparison.get("same_event")) is not bool
+                or type(comparison.get("same_central_information")) is not bool
+                or not isinstance(matches, list)
+                or not all(type(value) is int for value in matches)
+                or len(matches) != len(set(matches))
+                or not set(matches).issubset(allowed_history)
+                or not isinstance(comparison.get("reason"), str)
+                or len(comparison["reason"].strip()) < 12):
+            return False
+        return bool(matches) == (comparison["same_event"] and comparison["same_central_information"])
+
+    pair_results = {}
+    records = []
+    record_cache_paths = []
+    record_chunk_numbers = []
+    cached_pairs = 0
+    for chunk_number, (_, history_payload) in enumerate(history_chunks):
+        allowed_history = {row["history_idx"] for row in history_payload}
+        missing_candidates = []
+        for candidate_index, candidate_payload in enumerate(candidate_payloads):
+            cache_path = pair_cache_path(candidate_payload, history_payload)
+            try:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError, TypeError):
+                cached = None
+            if valid_pair(cached, allowed_history):
+                pair_results[(candidate_index, chunk_number)] = dict(cached)
+                cached_pairs += 1
+            else:
+                missing_candidates.append(candidate_index)
+
+        for group_start in range(0, len(missing_candidates), finalist_group_size):
+            candidate_indices = missing_candidates[group_start:group_start + finalist_group_size]
+            finalists = [
+                {"candidate_idx": local_index,
+                 "record": candidate_payloads[candidate_index]["record"]}
+                for local_index, candidate_index in enumerate(candidate_indices)
+            ]
+            records.append({
+                "candidate_indices": candidate_indices,
+                "finalists": finalists,
+                "published_history": history_payload,
+                "history_indices": [row["history_idx"] for row in history_payload],
+            })
+            record_cache_paths.append({
+                local_index: pair_cache_path(candidate_payloads[candidate_index], history_payload)
+                for local_index, candidate_index in enumerate(candidate_indices)
+            })
+            record_chunk_numbers.append(chunk_number)
+
+    if cached_pairs:
+        print(f"[Histórico] {cached_pairs} comparações candidato/histórico reutilizadas.", flush=True)
+
     def valid(row):
         comparisons = row.get("comparisons")
         if not isinstance(comparisons, list) or not 1 <= len(comparisons) <= finalist_group_size:
@@ -1611,8 +1695,9 @@ true), and a concise factual reason. A complete reason is required for every fin
             if (type(comparison.get("same_event")) is not bool
                     or type(comparison.get("same_central_information")) is not bool
                     or not isinstance(matches, list)
+                    or not all(type(value) is int for value in matches)
                     or len(matches) != len(set(matches))
-                    or not all(type(value) is int and value >= 0 for value in matches)
+                    or any(value < 0 for value in matches)
                     or not isinstance(comparison.get("reason"), str)
                     or len(comparison["reason"].strip()) < 12):
                 return False
@@ -1634,7 +1719,7 @@ true), and a concise factual reason. A complete reason is required for every fin
 
     unresolved = []
     try:
-        rows = decisions(
+        rows = (decisions(
             nvidia_pool,
             "historical_dedup",
             current_date,
@@ -1647,7 +1732,7 @@ true), and a concise factual reason. A complete reason is required for every fin
             unresolved_indices=unresolved,
             defer_provider_failure=True,
             record_valid=valid_for_record,
-        )
+        ) if records else [])
     except ProviderFailure:
         raise
     except Exception as exc:
@@ -1678,48 +1763,66 @@ true), and a concise factual reason. A complete reason is required for every fin
         if type(record_index) is not int or not 0 <= record_index < len(records):
             raise ProviderFailure("invalid_json")
         unresolved_candidates.update(records[record_index]["candidate_indices"])
-    if unresolved_candidates:
-        print(f"[Histórico] {len(unresolved_candidates)} finalistas retirados por comparação incompleta; "
-              "os restantes continuam.")
 
-    blocked = set()
     for record_index, row in sorted(rows_by_index.items()):
         record = records[record_index]
-        allowed = set(record["history_indices"])
         comparisons = row.get("comparisons")
         expected_candidates = set(range(len(record["candidate_indices"])))
         if not isinstance(comparisons, list) or len(comparisons) != len(expected_candidates):
             print("[Histórico] Resposta sem todos os finalistas; os finalistas ficam por selecionar.")
             raise ProviderFailure("invalid_json")
         seen_candidates = set()
+        allowed = set(record["history_indices"])
         for comparison in comparisons:
             if not isinstance(comparison, dict):
                 raise ProviderFailure("invalid_json")
-            candidate_idx = comparison.get("candidate_idx")
-            if (type(candidate_idx) is not int or candidate_idx not in expected_candidates
-                    or candidate_idx in seen_candidates):
-                print("[Histórico] Resposta com índices inválidos; os finalistas ficam por selecionar.")
+            local_index = comparison.get("candidate_idx")
+            if (type(local_index) is not int or local_index not in expected_candidates
+                    or local_index in seen_candidates or not valid_pair(comparison, allowed)):
+                print("[Histórico] Resposta incompleta ou inválida; os finalistas ficam por selecionar.")
                 raise ProviderFailure("invalid_json")
-            seen_candidates.add(candidate_idx)
-            matches = comparison.get("matches")
-            if not isinstance(matches, list) or not set(matches).issubset(allowed):
-                print("[Histórico] Resposta fora do conjunto comparado; os finalistas ficam por selecionar.")
-                raise ProviderFailure("invalid_json")
-            same_event = comparison.get("same_event")
-            same_information = comparison.get("same_central_information")
-            if same_event and same_information:
-                if not matches:
-                    print("[Histórico] Duplicado sem registo correspondente; os finalistas ficam por selecionar.")
-                    raise ProviderFailure("invalid_json")
-                blocked.add(record["candidate_indices"][candidate_idx])
-            elif matches:
-                # A match list is meaningful only for the conjunction above.
-                # Do not let a contradictory provider response silently pass.
-                print("[Histórico] Resposta contraditória; os finalistas ficam por selecionar.")
-                raise ProviderFailure("invalid_json")
+            seen_candidates.add(local_index)
+            clean_comparison = {key: value for key, value in comparison.items() if key != "candidate_idx"}
+            cache_path = record_cache_paths[record_index][local_index]
+            try:
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                temporary_path = cache_path.with_suffix(f".{os.getpid()}.tmp")
+                temporary_path.write_text(json.dumps(clean_comparison, ensure_ascii=False), encoding="utf-8")
+                os.replace(temporary_path, cache_path)
+            except OSError:
+                pass
         if seen_candidates != expected_candidates:
-            print("[Histórico] Resposta incompleta; os finalistas ficam por selecionar.")
             raise ProviderFailure("invalid_json")
+
+    # Newly returned comparisons have record indices, not chunk indices. Attach
+    # them using the request metadata captured alongside each pending record.
+    for record_index, record in enumerate(records):
+        if record_index in unresolved_records:
+            continue
+        chunk_number = record_chunk_numbers[record_index]
+        row = rows_by_index[record_index]
+        for comparison in row["comparisons"]:
+            candidate_index = record["candidate_indices"][comparison["candidate_idx"]]
+            clean_comparison = {key: value for key, value in comparison.items() if key != "candidate_idx"}
+            pair_results[(candidate_index, chunk_number)] = clean_comparison
+
+    for candidate_index in range(len(candidates)):
+        for chunk_number, (_, history_payload) in enumerate(history_chunks):
+            allowed = {row["history_idx"] for row in history_payload}
+            if not valid_pair(pair_results.get((candidate_index, chunk_number)), allowed):
+                unresolved_candidates.add(candidate_index)
+
+    if unresolved_candidates:
+        print(f"[Histórico] {len(unresolved_candidates)} finalistas retirados por comparação incompleta; "
+              "os restantes continuam.")
+
+    blocked = set()
+    for (candidate_index, _), comparison in pair_results.items():
+        if (candidate_index not in unresolved_candidates
+                and comparison["same_event"] and comparison["same_central_information"]):
+            if not comparison["matches"]:
+                raise ProviderFailure("invalid_json")
+            blocked.add(candidate_index)
     excluded = blocked | unresolved_candidates
     return [candidate for index, candidate in enumerate(candidates) if index not in excluded]
 

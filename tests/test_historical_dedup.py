@@ -5,6 +5,11 @@ import pytest
 import pregenerator as p
 
 
+@pytest.fixture(autouse=True)
+def isolate_historical_pair_cache(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+
 def _candidate(title="Finalista reformulado", summary="A fonte documenta a alteração factual.", year="2024"):
     return {
         "title": title,
@@ -251,6 +256,37 @@ def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypa
                      for candidate_idx in range(5) for history_idx in range(8)}
 
 
+def test_historical_pair_cache_reuses_unchanged_candidates_after_replacement(monkeypatch):
+    calls = []
+
+    def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        calls.append(records)
+        rows = []
+        for idx, record in enumerate(records):
+            rows.append({
+                "idx": idx,
+                "comparisons": [
+                    {"candidate_idx": finalist["candidate_idx"],
+                     "same_event": False, "same_central_information": False,
+                     "matches": [], "reason": "A informação central é distinta."}
+                    for finalist in record["finalists"]
+                ],
+            })
+        return rows
+
+    monkeypatch.setattr(p, "decisions", decide)
+    first = [_candidate(title=f"Finalista {index}") for index in range(4)]
+    history = [_history(title=f"Histórico {index}", year=str(1980 + index)) for index in range(8)]
+    assert p._filter_historical_duplicates(first, date(2027, 3, 12), "pt", history) == first
+    assert len(calls) == 1 and len(calls[0]) == 1
+
+    second = [first[2], first[0], first[1], _candidate(title="Finalista substituto")]
+    assert p._filter_historical_duplicates(second, date(2027, 3, 12), "pt", history) == second
+    assert len(calls) == 2
+    assert len(calls[1]) == 1
+    assert [item["record"]["headline"] for item in calls[1][0]["finalists"]] == ["Finalista substituto"]
+
+
 def test_provider_timeout_is_recoverable_without_local_fallback(monkeypatch):
     from editorial_runtime import ProviderFailure
 
@@ -302,6 +338,10 @@ def test_same_subject_does_not_block_distinct_same_day_reports():
 def test_incomplete_comparison_is_not_cached(monkeypatch):
     def inspect_validation(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
         record = records[0]
+        malformed = {"comparisons": [{"candidate_idx": 0, "same_event": False,
+                                      "same_central_information": False, "matches": [{}],
+                                      "reason": "A informação central é distinta."}]}
+        assert not valid(malformed)
         row = {"comparisons": [{"candidate_idx": 0, "same_event": False,
                                  "same_central_information": False, "matches": [],
                                  "reason": "A informação central é distinta."}]}
