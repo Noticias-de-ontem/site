@@ -632,8 +632,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 if stage == "proofread":
                     action = "A rever o texto da notícia" if attempt == 0 else "A retomar a revisão do texto da notícia"
                 else:
-                    action = "A redigir" if attempt == 0 else "A retomar a redação de"
-                print(f"[{stage_label}] {action} notícia {ids[0] + 1}/{len(records)}.", flush=True)
+                    action = "A redigir a notícia" if attempt == 0 else "A retomar a redação da notícia"
+                print(f"[{stage_label}] {action} {ids[0] + 1}/{len(records)}.", flush=True)
             data = [dict(_cache_record_payload(records[i]), idx=j) for j, i in enumerate(ids)]
             format_hint = ("\nReturn idx and verdict for every item. Use verdict keep, correct or reject. "
                            "Include all four text fields when verdict is correct." if stage == "proofread" else "")
