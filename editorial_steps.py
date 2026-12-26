@@ -593,6 +593,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     cpu_recovery_used = False
     request_count = 0
     unusable_models = set()
+    historical_progress_interval = max(1, (len(records) + 9) // 10)
+    next_historical_progress = historical_progress_interval
 
     def split_cpu_group(ids, width=None):
         """Return bounded CPU recovery groups without duplicating record IDs."""
@@ -814,6 +816,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 with NamedTemporaryFile(mode="w", dir=root, delete=False, encoding="utf-8") as tmp:
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
+            if (log_progress and stage == "historical_dedup"
+                    and (len(results) >= next_historical_progress or len(results) == len(records))):
+                print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} grupos históricos validados; "
+                      f"{max(0, len(records) - len(results))} por validar.")
+                while next_historical_progress <= len(results):
+                    next_historical_progress += historical_progress_interval
             if log_progress and stage in {"analysis", "audit", "audit_reconsider"}:
                 pending_count = max(0, len(records) - len(results) - len(skipped))
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
