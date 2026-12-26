@@ -8,7 +8,7 @@ import pregenerator
 from scripts.inspect_editorial_rank import inspect_rank
 
 
-def test_inspector_uses_production_lot_planner_and_cached_triage(tmp_path, monkeypatch):
+def test_inspector_uses_production_priority_order_and_cached_triage(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("EDITORIAL_DIAGNOSTIC_CACHE_ONLY", "1")
     day = date(2027, 3, 12)
@@ -30,7 +30,15 @@ def test_inspector_uses_production_lot_planner_and_cached_triage(tmp_path, monke
                      _triage_reason="Decisão") for row in items], []
 
     monkeypatch.setattr(pregenerator, "_triage_all_dated_candidates", cached_triage)
-    result = inspect_rank(day, "decisão importante")
+    def cached_priority(pool, candidates, lang, target_date, profile, *, evidence_fn):
+        for item in candidates:
+            item["_editorial_priority_score"] = 60 if item["url"].endswith("a") else 95
+        return sorted(candidates, key=lambda item: -item["_editorial_priority_score"])
+
+    monkeypatch.setattr(editorial_steps, "refine_triage_priority", cached_priority)
+    result = inspect_rank(day, "acontecimento")
     assert result["provider_calls"] == 0
     assert result["matches"][0]["rank"] == 1
     assert result["matches"][0]["source_date"] == "2020-03-12"
+    assert result["matches"][0]["priority_score"] == 95
+    assert result["matches"][0]["selected_for_deep_analysis"] is True
