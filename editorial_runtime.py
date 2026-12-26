@@ -17,6 +17,8 @@ from editorial_budget import (stage_limits, gemma_budget_day, recorded_gemma_day
 CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
 GEMMA_MODEL = "gemma-4-26b-a4b-it"
 GEMMA_MODELS = {GEMMA_MODEL, "gemma-4-31b-it"}
+GEMINI_FLASH_LITE_MODEL = "gemini-3.5-flash-lite"
+GEMINI_PRODUCTION_FREE_MODELS = {GEMINI_FLASH_LITE_MODEL}
 
 
 class ProviderFailure(RuntimeError):
@@ -186,7 +188,9 @@ class EditorialRuntime:
         prior_counts = self.shared.get("gemma_model_requests", {})
         prior_gemma_requests = self.shared.get("gemma_pacific_requests", max(
             int(self.shared.get("gemma_requests", 0)), sum(int(v) for v in prior_counts.values())))
-        recovered_gemma = False
+        prior_flash_lite_requests = int(self.shared.get("gemini_flash_lite_requests", 0) or 0)
+        recovered_gemma = recovered_flash_lite = False
+        flash_lite_seen = False
         if self.shared.get("budget_day") != utc_day:
             # Recover earlier editions when upgrading from per-edition state
             # or when the shared budget is first created.
@@ -204,6 +208,8 @@ class EditorialRuntime:
                                          for event in prior.get("events", []))
                     gemma_seen |= any(event.get("model") in {"gemini:" + m for m in GEMMA_MODELS}
                                       for event in prior.get("events", []))
+                    flash_lite_seen |= any(event.get("model") == "gemini:" + GEMINI_FLASH_LITE_MODEL
+                                           for event in prior.get("events", []))
                     for key, value in prior.get("providers", {}).items():
                         saved = providers.setdefault(key, {})
                         saved["next_at"] = max(saved.get("next_at", 0), value.get("next_at", 0))
@@ -216,24 +222,32 @@ class EditorialRuntime:
                                cloudflare_requests=0,
                                gemini_hydrogen_requests=(CONFIG["max_gemini_hydrogen_requests_per_day"]
                                                          if hydrogen_seen else 0),
+                               gemini_flash_lite_requests=(CONFIG["max_gemini_flash_lite_requests_per_day"]
+                                                           if flash_lite_seen else 0),
                                gemma_requests=(CONFIG["max_gemma_requests_per_day"] if gemma_seen else 0),
                                cloudflare_neurons_reserved=(CONFIG["max_cloudflare_neurons_per_day"]
                                                            if cloudflare_seen else 0))
             self.shared.pop("provider_requests", None)
             recovered_gemma = gemma_seen
+            recovered_flash_lite = flash_lite_seen
         pacific_day = gemma_budget_day()
         if prior_gemma_day == pacific_day:
             self.shared["gemma_pacific_requests"] = prior_gemma_requests
-        elif recovered_gemma:
+            self.shared["gemini_flash_lite_requests"] = prior_flash_lite_requests
+        elif recovered_gemma or recovered_flash_lite:
             self.shared["gemma_pacific_requests"] = self.shared["gemma_requests"]
+            self.shared["gemini_flash_lite_requests"] = (
+                CONFIG["max_gemini_flash_lite_requests_per_day"] if recovered_flash_lite else 0)
         else:
             self.shared["gemma_pacific_requests"] = 0
+            self.shared["gemini_flash_lite_requests"] = 0
             self.shared["gemma_model_requests"] = {model: 0 for model in GEMMA_MODELS}
         self.shared["gemma_budget_day"] = pacific_day
         self.shared.setdefault("requests", 0)
         self.shared.setdefault("cloudflare_requests", 0)
         self.shared.setdefault("cpu_requests", 0)
         self.shared.setdefault("gemini_hydrogen_requests", 0)
+        self.shared.setdefault("gemini_flash_lite_requests", 0)
         self.shared.setdefault("gemma_requests", 0)
         if "gemma_model_requests" not in self.shared:
             recorded = Counter(str(event.get("model", "")).split(":", 1)[-1]
@@ -409,9 +423,10 @@ class EditorialRuntime:
                     continue
                 if provider == "cpu" and not cpu_enabled():
                     continue
-                if provider == "gemini" and model.startswith("gemini-") and os.getenv("EDITORIAL_PRODUCTION") == "1":
-                    # These models can be billed on paid projects. Production
-                    # uses the explicitly free-only Gemma model by default.
+                if (provider == "gemini" and model.startswith("gemini-")
+                        and model not in GEMINI_PRODUCTION_FREE_MODELS
+                        and os.getenv("EDITORIAL_PRODUCTION") == "1"):
+                    # Production only uses models verified as free-tier eligible.
                     continue
                 state = self.state["providers"].setdefault(entry, {})
                 provider_state = self.state["providers"].setdefault("provider:" + provider, {})
@@ -471,6 +486,19 @@ class EditorialRuntime:
                         skipped(entry, "budget_exhausted")
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
+                elif provider == "gemini" and model == GEMINI_FLASH_LITE_MODEL:
+                    flash_lite_limit = CONFIG["max_gemini_flash_lite_requests_per_day"]
+                    finish_reserve = CONFIG["finish_reserve_gemini_flash_lite_requests"]
+                    bulk_limit = max(0, flash_lite_limit - finish_reserve)
+                    is_bulk_stage = role in {"triage", "analysis"} and stage not in {
+                        "global_selection", "global_coverage"}
+                    if (self.shared["gemini_flash_lite_requests"] >= flash_lite_limit
+                            or (is_bulk_stage and self.shared["gemini_flash_lite_requests"] >= bulk_limit)
+                            or self.shared["provider_requests"].get(provider, 0)
+                            >= CONFIG["provider_daily_request_limits"].get(provider, 0)):
+                        skipped(entry, "budget_exhausted")
+                        failures.append(ProviderFailure("budget_exhausted"))
+                        continue
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]
                       - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"]
                       - self.shared.get("cpu_requests", 0)
@@ -522,6 +550,10 @@ class EditorialRuntime:
                     self.shared["gemma_pacific_requests"] += 1
                     counts = self.shared["gemma_model_requests"]
                     counts[model] = counts.get(model, 0) + 1
+                elif provider == "gemini" and model == GEMINI_FLASH_LITE_MODEL:
+                    self.shared["gemini_flash_lite_requests"] += 1
+                    counts = self.shared["provider_requests"]
+                    counts[provider] = counts.get(provider, 0) + 1
                 else:
                     counts = self.shared["provider_requests"]
                     counts[provider] = counts.get(provider, 0) + 1

@@ -869,6 +869,40 @@ def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):
     assert runner.shared["gemini_hydrogen_requests"] == 1
 
 
+def test_flash_lite_free_model_is_allowed_in_production_and_reserves_final_capacity(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [
+        "gemini:gemini-3.5-flash-lite",
+    ])
+    monkeypatch.setitem(runtime.CONFIG, "max_gemini_flash_lite_requests_per_day", 3)
+    monkeypatch.setitem(runtime.CONFIG, "finish_reserve_gemini_flash_lite_requests", 1)
+    monkeypatch.setitem(runtime.CONFIG["provider_daily_request_limits"], "gemini", 10)
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    runner.shared["gemini_flash_lite_requests"] = 2
+    runner.shared["provider_requests"]["gemini"] = 2
+    runner.shared["requests"] = 2
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        return "{}"
+
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), send)
+    assert calls == []
+    assert runner.request("global_selection", "prompt", Pool(), send) == "{}"
+    assert calls == ["gemini-3.5-flash-lite"]
+    assert runner.shared["gemini_flash_lite_requests"] == 3
+
+
+def test_free_flash_lite_model_is_available_only_in_editorial_model_stages():
+    for role in ("analysis", "audit", "draft", "proofread", "suggestions", "translation"):
+        assert "gemini:gemini-3.5-flash-lite" in runtime.CONFIG["models"][role]
+    assert "gemini:gemini-3.5-flash-lite" not in runtime.CONFIG["models"]["triage"]
+
+
 def test_transient_failure_retries_after_short_backoff(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:gemini-4-hydrogen"])
