@@ -178,6 +178,49 @@ def test_production_always_uses_free_runtime_even_without_explicit_flag(tmp_path
     assert rows[0]["_model"] == "cloudflare:@cf/openai/gpt-oss-20b"
 
 
+def test_relevance_schema_failure_switches_model_for_unresolved_rows(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from editorial_steps import decisions
+    from historical_relevance import SCORE_KEYS
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("EDITORIAL_RUNTIME_ENABLED", "1")
+    monkeypatch.delenv("EDITORIAL_PRODUCTION", raising=False)
+    calls = []
+    runner = SimpleNamespace(state={"events": []})
+
+    def request(stage, prompt, pool, **kwargs):
+        calls.append(kwargs)
+        model = ("cloudflare:@cf/google/gemma-4-26b-a4b-it" if len(calls) == 1
+                 else "cloudflare:@cf/openai/gpt-oss-20b")
+        runner.state["events"].append({"stage": stage, "model": model, "result": "ok"})
+        if len(calls) == 1:
+            return '{"items":[]}'
+        records = json.loads(prompt.rsplit("\n", 1)[1])
+        items = [{"idx": row["idx"], "relevance": {
+            **{key: 50 for key in SCORE_KEYS}, "justification": "Avaliação sustentada pela fonte."}}
+            for row in records]
+        return json.dumps({"items": items})
+
+    runner.request = request
+    runner.cache_counts = lambda *args: None
+    monkeypatch.setattr(runtime, "get_runtime", lambda *args: runner)
+
+    def valid(row):
+        relevance = row.get("relevance")
+        return (isinstance(relevance, dict)
+                and all(type(relevance.get(key)) is int for key in SCORE_KEYS)
+                and bool(relevance.get("justification")))
+
+    result = decisions(Pool(), "analysis_relevance", date(2027, 4, 28), "pt", "Review",
+                       [{"headline": "A"}, {"headline": "B"}], valid, 2)
+
+    assert len(result) == 2
+    assert all(row["_model"] == "cloudflare:@cf/openai/gpt-oss-20b" for row in result)
+    assert calls[0]["avoid_models"] == set()
+    assert calls[1]["avoid_models"] == {"cloudflare:@cf/google/gemma-4-26b-a4b-it"}
+
+
 def test_retry_after_distinguishes_daily_budget_and_provider_delay():
     now = datetime(2026, 12, 16, 23, 55, tzinfo=timezone.utc)
     runner = SimpleNamespace(shared={"requests": runtime.CONFIG["max_requests_per_day"]})

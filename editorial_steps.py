@@ -592,6 +592,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     cpu_split_size = None
     cpu_recovery_used = False
     request_count = 0
+    unusable_models = set()
 
     def split_cpu_group(ids, width=None):
         """Return bounded CPU recovery groups without duplicating record IDs."""
@@ -638,6 +639,12 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     prior_models = {str(records[i].get("_analysis_model", ""))
                                     for i in ids} - {""} if independent else set()
                     prior = {model.split(":", 1)[0] for model in prior_models}
+                    # A syntactically valid response can still omit or corrupt
+                    # the stage-specific fields. Do not spend the remaining
+                    # retries asking that same model for the same unresolved
+                    # rows; move to another configured free model instead.
+                    if stage == "analysis_relevance":
+                        prior_models.update(unusable_models)
                     optional_context = stage in {"suggestions_context", "conditional_audit",
                                                  "anniversary_audit", "anniversary_reconsider"}
                     request_options = {"retry_transient": len(ids) == 1 and (not optional_context or stage in {
@@ -775,11 +782,20 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 event = get_runtime(date).state["events"][-1]
                 for row in accepted.values():
                     row["_model"] = event["model"]
+                response_model = str(event.get("model") or "")
+            else:
+                response_model = ""
             if len(accepted) < len(ids):
                 unresolved_ids = [ids[local] for local in range(len(ids)) if local not in accepted]
+                if stage == "analysis_relevance" and response_model:
+                    unusable_models.add(response_model)
                 if log_progress:
-                    print(f"[{stage_label}] {len(accepted)}/{len(ids)} notícias avaliadas; "
-                          f"a retomar apenas as restantes (tentativa {attempt + 1}).")
+                    if stage == "analysis_relevance" and response_model:
+                        print(f"[{stage_label}] Resposta incompleta; a trocar de modelo para "
+                              f"as {len(unresolved_ids)} notícias pendentes.")
+                    else:
+                        print(f"[{stage_label}] {len(accepted)}/{len(ids)} notícias avaliadas; "
+                              f"a retomar apenas as restantes (tentativa {attempt + 1}).")
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):
