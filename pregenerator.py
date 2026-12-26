@@ -2165,6 +2165,11 @@ Name the subject explicitly and describe the concrete action. Replace vague role
 headlines with the documented action and its object. For institutional acts, use the office when
 the source identifies it. Avoid abbreviated weekdays and other relative references. A quotation must identify its speaker
 and explain the event. Avoid pronouns or unexplained references that depend on the original article.
+For a completed historical fact, use a neutral noun phrase when a verb tense would falsely suggest
+that the event is happening now or has just happened. Put the date and historical context in the
+summary. Lead with the main consequence when it is a complete, source-supported fact; keep its
+explanation in the summary when that preserves a clear first reading without withholding essential
+meaning.
 Avoid topic-only labels, rhetorical judgements and unattributed statements. Identify a person's
 documented role or contribution when it establishes the story's public significance.
 Make the headline describe the same specific development as the summary and caption. Do not copy
@@ -4374,8 +4379,15 @@ def _contextual_match_batches(date_obj, lang, pool_payload, article_payload):
             title_shared = _story_tokens(historical.get("title", "")) & _story_tokens(current.get("title", ""))
             pairs.append((len(shared) + 2 * len(title_shared), historical, current))
     pairs.sort(key=lambda pair: (-pair[0], pair[1]["pool_index"], pair[2]["current_index"]))
+    conditional_profile = CONDITIONAL_EDITORIAL_PROFILE
+    if str(lang).casefold().startswith("en"):
+        profile_path = Path(__file__).with_name("perfil_editorial_condicional_en.txt")
+        try:
+            conditional_profile = profile_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            pass
     prompt = f"""Assess the specific link between each historical article and current news item.
-The edition date is {date_obj.isoformat()}. {CONDITIONAL_EDITORIAL_PROFILE}
+The edition date is {date_obj.isoformat()}. {conditional_profile}
 Use only the supplied evidence. Accept a specific documented continuation, consequence or
 the same event. Reject broad themes, coincidental words and unsupported causal claims.
 The historical publication date is not necessarily the event date. Identify the documented
