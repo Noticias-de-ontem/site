@@ -171,6 +171,29 @@ def test_incomplete_provider_response_blocks_selection(monkeypatch):
         )
 
 
+def test_unresolved_history_chunk_removes_only_affected_finalists(monkeypatch):
+    candidates = [_candidate(title=f"Finalista {index}") for index in range(5)]
+
+    def partial(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        # With one history row, the first chunk covers candidates 0–3 and the
+        # second covers candidate 4. Leave only the second chunk unresolved.
+        kwargs["unresolved_indices"].append(1)
+        record = records[0]
+        comparisons = [{
+            "candidate_idx": item["candidate_idx"],
+            "same_event": False,
+            "same_central_information": False,
+            "matches": [],
+            "reason": "A ocorrência e a informação central são distintas.",
+        } for item in record["finalists"]]
+        return [{"idx": 0, "comparisons": comparisons}]
+
+    monkeypatch.setattr(p, "decisions", partial)
+    assert p._filter_historical_duplicates(
+        candidates, date(2027, 3, 12), "pt", [_history()]
+    ) == candidates[:4]
+
+
 def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatch):
     calls = _provider(monkeypatch, lambda record: (False, False))
     candidates = [_candidate(title=f"Finalista {i}") for i in range(25)]

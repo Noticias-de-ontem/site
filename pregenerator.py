@@ -1528,11 +1528,11 @@ def _filter_historical_duplicates(options, current_date, lang, history):
     """Remove finalists that repeat a published story's central fact.
 
     Every historical record is compared; there is intentionally no year or
-    calendar-day cutoff.  Requests are bounded by source-record chunks and
+    calendar-day cutoff. Requests are bounded by source-record chunks and
     persisted through :func:`editorial_steps.decisions`, so retries reuse the
-    existing provider/runtime cache.  An incomplete response raises a
-    recoverable :class:`editorial_runtime.ProviderFailure`; callers must leave
-    the affected finalists unselected rather than guessing.
+    existing provider/runtime cache. If a chunk remains unresolved, only the
+    finalists included in that chunk are removed; the rest still require a
+    complete comparison against every historical chunk before they can pass.
     """
 
     candidates = list(options or [])
@@ -1652,8 +1652,18 @@ true), and a concise factual reason. A complete reason is required for every fin
         print(f"[Histórico] Comparação sem resposta completa ({type(exc).__name__}).")
         raise ProviderFailure("invalid_json") from exc
 
-    if len(rows) != len(records) or unresolved:
-        print("[Histórico] Comparação incompleta; os finalistas ficam por selecionar.")
+    unresolved_records = set(unresolved)
+    rows_by_index = {}
+    for row in rows:
+        index = row.get("idx") if isinstance(row, dict) else None
+        if type(index) is not int or not 0 <= index < len(records) or index in rows_by_index:
+            raise ProviderFailure("invalid_json")
+        rows_by_index[index] = row
+    missing_records = set(range(len(records))) - set(rows_by_index)
+    if unresolved_records != missing_records:
+        # A missing row without an explicit unresolved marker (or an unresolved
+        # index that overlaps a validated row) cannot be mapped safely.
+        print("[Histórico] Comparação incompleta sem correspondência segura; seleção suspensa.")
         if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" or os.getenv("EDITORIAL_PRODUCTION") == "1":
             from editorial_runtime import get_runtime
             failure = get_runtime(current_date).state.get("deferred_provider_failure") or {}
@@ -1661,8 +1671,18 @@ true), and a concise factual reason. A complete reason is required for every fin
                 raise ProviderFailure(failure["kind"], failure.get("retry_seconds", 0))
         raise ProviderFailure("invalid_json")
 
+    unresolved_candidates = set()
+    for record_index in unresolved_records:
+        if type(record_index) is not int or not 0 <= record_index < len(records):
+            raise ProviderFailure("invalid_json")
+        unresolved_candidates.update(records[record_index]["candidate_indices"])
+    if unresolved_candidates:
+        print(f"[Histórico] {len(unresolved_candidates)} finalistas retirados por comparação incompleta; "
+              "os restantes continuam.")
+
     blocked = set()
-    for row, record in zip(rows, records):
+    for record_index, row in sorted(rows_by_index.items()):
+        record = records[record_index]
         allowed = set(record["history_indices"])
         comparisons = row.get("comparisons")
         expected_candidates = set(range(len(record["candidate_indices"])))
@@ -1698,7 +1718,8 @@ true), and a concise factual reason. A complete reason is required for every fin
         if seen_candidates != expected_candidates:
             print("[Histórico] Resposta incompleta; os finalistas ficam por selecionar.")
             raise ProviderFailure("invalid_json")
-    return [candidate for index, candidate in enumerate(candidates) if index not in blocked]
+    excluded = blocked | unresolved_candidates
+    return [candidate for index, candidate in enumerate(candidates) if index not in excluded]
 
 
 def _review_inconsistent_relevance(rows, batch, lang, date):
