@@ -628,6 +628,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         while batch_queue:
             ids = batch_queue.pop(0)
             request_count += 1
+            if log_progress and stage in {"draft", "draft_repair"} and len(ids) == 1:
+                action = "A redigir" if attempt == 0 else "A retomar a redação de"
+                print(f"[{stage_label}] {action} notícia {ids[0] + 1}/{len(records)}.", flush=True)
             data = [dict(_cache_record_payload(records[i]), idx=j) for j, i in enumerate(ids)]
             format_hint = ("\nReturn idx and verdict for every item. Use verdict keep, correct or reject. "
                            "Include all four text fields when verdict is correct." if stage == "proofread" else "")
@@ -816,6 +819,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 with NamedTemporaryFile(mode="w", dir=root, delete=False, encoding="utf-8") as tmp:
                     json.dump({k: v for k, v in row.items() if k != "idx"}, tmp, ensure_ascii=False)
                 os.replace(tmp.name, paths[idx])
+                if log_progress and stage in {"draft", "draft_repair"} and len(ids) == 1:
+                    outcome = "texto rejeitado" if row.get("rejected") is True else "texto redigido"
+                    print(f"[{stage_label}] Notícia {idx + 1}/{len(records)}: {outcome}.", flush=True)
             if (log_progress and stage == "historical_dedup"
                     and (len(results) >= next_historical_progress or len(results) == len(records))):
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} grupos históricos validados; "
