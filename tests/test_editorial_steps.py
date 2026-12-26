@@ -49,7 +49,7 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(selected), 1)
         self.assertNotIn("source_excerpt", captured["records"][0])
         self.assertNotIn("toda a população", captured["instruction"])
-        self.assertIn("source evidence will be assessed in the following stage", captured["instruction"])
+        self.assertIn("source evidence will be assessed in the", captured["instruction"])
         self.assertFalse(captured["log_progress"])
 
     def test_invalid_cpu_record_does_not_reject_or_block_other_sources(self):

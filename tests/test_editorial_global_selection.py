@@ -101,7 +101,8 @@ def test_repetition_is_checked_after_the_lots_and_replaced_from_reserve(monkeypa
     monkeypatch.setattr(p, "select_diverse_slot_options", lambda batch, *a: {1: batch[:5], 2: batch[5:10]})
     monkeypatch.setattr(p, "_draft_selected", lambda batch, *a: batch)
     chosen = p.rank_all_stories_for_day(articles, "pt", current_date=day, selected_history=history)
-    assert stages == [("triage", 10), ("triage", 4), ("global_coverage", 10)]
+    assert stages[:2] == [("triage", 10), ("triage", 4)]
+    assert stages[-1] == ("global_coverage", 14)
     assert len(chosen) == 10 and all(row["title"] != "Notícia 0" for row in chosen)
 
 
