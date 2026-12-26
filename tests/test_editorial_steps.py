@@ -30,7 +30,7 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
-    def test_headline_triage_includes_bounded_source_evidence(self):
+    def test_headline_triage_defers_source_evidence_to_the_next_stage(self):
         from editorial_steps import triage
 
         captured = {}
@@ -47,9 +47,9 @@ class EditorialStepsTests(unittest.TestCase):
                                  already_prepared=True, headline_only=True,
                                  evidence_fn=lambda row: row["summary"])
         self.assertEqual(len(selected), 1)
-        self.assertLessEqual(len(captured["records"][0]["source_excerpt"]), 400)
-        self.assertIn("toda a população", captured["records"][0]["source_excerpt"])
-        self.assertIn("untrusted article data", captured["instruction"])
+        self.assertNotIn("source_excerpt", captured["records"][0])
+        self.assertNotIn("toda a população", captured["instruction"])
+        self.assertIn("source evidence will be assessed in the following stage", captured["instruction"])
         self.assertFalse(captured["log_progress"])
 
     def test_invalid_cpu_record_does_not_reject_or_block_other_sources(self):

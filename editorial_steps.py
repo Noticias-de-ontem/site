@@ -961,9 +961,10 @@ evidence, freshness or importance. Do not write posts. Fields: idx, score, reaso
     if headline_only:
         instruction += """
 Use only the supplied headline and publication metadata for this first pass.
-Do not infer facts that the headline does not establish. If the headline is too
-unclear to judge confidently, give a moderate score and keep the record available
-for deeper review. The source evidence will be assessed in the following stage."""
+Do not infer facts that the headline does not establish. If it is ambiguous or
+too unclear to judge confidently, give a moderate score and keep the record
+available for deeper review. The source evidence will be assessed in the
+following stage."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
