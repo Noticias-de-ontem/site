@@ -4,7 +4,7 @@ import gzip
 import json
 import os
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -54,6 +54,7 @@ def _pending_posts(with_images=False):
             "lang": "pt",
             "status": "pending",
             "editorial_pipeline_version": p.EDITORIAL_PIPELINE_VERSION,
+            "editorial_selection_version": p.EDITORIAL_SELECTION_VERSION,
             "selected_option": 0,
             "options": [_option(i + slot * 5, with_image=with_images) for i in range(5)],
             "external_suggestions": [
@@ -80,6 +81,12 @@ def _pending_posts(with_images=False):
         posts[-1]["shadow_recommendation"]["title"] = posts[-1]["options"][0]["title"]
         posts[-1]["shadow_recommendation"]["article_url"] = posts[-1]["options"][0]["article_url"]
     return posts
+
+
+class FixedReviewDateTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 14, tzinfo=tz)
 
 
 def test_prepare_review_is_text_first_even_when_render_all_is_requested():
@@ -117,7 +124,9 @@ def test_discovery_capture_keeps_later_waves_for_review_preparation():
 def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_path):
     posts = _pending_posts()
     output = tmp_path / "review.html"
-    with patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
+    with patch("editorial_copy_rules.needs_day_quality_refresh", return_value=False), \
+            patch.object(p, "datetime", FixedReviewDateTime), \
+            patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
         p.generate_review_html(posts, focus_month="2099-12", lang_filter="pt")
     html = output.read_text(encoding="utf-8")
     assert "<img" not in html
@@ -146,7 +155,9 @@ def test_review_html_compresses_full_queue_without_dropping_export_data(tmp_path
     posts = _pending_posts(with_images=True) * 100
     expected = json.dumps(posts, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     output = tmp_path / "review.html"
-    with patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
+    with patch("editorial_copy_rules.needs_day_quality_refresh", return_value=False), \
+            patch.object(p, "datetime", FixedReviewDateTime), \
+            patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
         p.generate_review_html(posts, lang_filter="pt")
     html = output.read_text(encoding="utf-8")
     match = re.search(r'decodeReviewPosts\("([A-Za-z0-9+/=]+)"\)', html)
@@ -154,6 +165,24 @@ def test_review_html_compresses_full_queue_without_dropping_export_data(tmp_path
     restored = gzip.decompress(base64.b64decode(match.group(1)))
     assert json.loads(restored) == posts
     assert len(html.encode("utf-8")) < len(expected) // 4
+
+
+def test_review_embeds_only_current_pipeline_and_future_posts(tmp_path):
+    posts = _pending_posts()
+    stale_past = dict(posts[0], id="old-past", date="2026-12-13")
+    stale_future = dict(posts[0], id="old-future", date="2026-12-20",
+                        editorial_pipeline_version="old")
+    published_past = dict(posts[0], id="published-past", date="2026-12-13", status="published")
+    output = tmp_path / "review.html"
+    with patch("editorial_copy_rules.needs_day_quality_refresh", return_value=False), \
+            patch.object(p, "datetime", FixedReviewDateTime), \
+            patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
+        p.generate_review_html(posts + [stale_past, stale_future, published_past], lang_filter="pt")
+    html = output.read_text(encoding="utf-8")
+    match = re.search(r'decodeReviewPosts\("([A-Za-z0-9+/=]+)"\)', html)
+    assert match
+    decoded = json.loads(gzip.decompress(base64.b64decode(match.group(1))))
+    assert [post["id"] for post in decoded] == [post["id"] for post in posts]
 
 
 def test_pending_audit_allows_text_only_options_and_reports_waiting_covers():

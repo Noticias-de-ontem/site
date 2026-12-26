@@ -5612,23 +5612,21 @@ def regenerate_marked_posts(pending_posts, target_date=None):
 
 def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     pending_posts = list(editorial_queue(pending_posts))
-    hidden_ids = hidden_pending_review_ids(pending_posts)
-    hidden_review_ids = json.dumps(sorted(hidden_ids), ensure_ascii=False)
-    review_payload = json.dumps(pending_posts, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    embedded_posts = base64.b64encode(gzip.compress(review_payload.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
     review_today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     today_key = review_today.isoformat()
-    month_options = json.dumps(sorted({
-        post.get("date", "")[:7] for post in pending_posts
-        if post.get("date") and post.get("lang") == lang_filter and post.get("id") not in hidden_ids
+    eligible_posts = [
+        post for post in pending_posts
+        if post.get("lang") == lang_filter
         and str(post.get("date") or "") >= today_key
         and (post.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION
              or str(post.get("status", "pending")).lower() in {"approved", "published", "skip"})
-    }))
-    upcoming_posts = [post for post in pending_posts if post.get("lang") == lang_filter and post.get("id") not in hidden_ids
-                      and str(post.get("date") or "") >= today_key
-                      and (post.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION
-                           or str(post.get("status", "pending")).lower() in {"approved", "published", "skip"})]
+    ]
+    hidden_ids = hidden_pending_review_ids(eligible_posts)
+    upcoming_posts = [post for post in eligible_posts if post.get("id") not in hidden_ids]
+    hidden_review_ids = json.dumps(sorted(hidden_ids), ensure_ascii=False)
+    review_payload = json.dumps(upcoming_posts, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    embedded_posts = base64.b64encode(gzip.compress(review_payload.encode("utf-8"), compresslevel=9, mtime=0)).decode("ascii")
+    month_options = json.dumps(sorted({post.get("date", "")[:7] for post in upcoming_posts if post.get("date")}))
     requested_focus = str(focus_month or "")
     initial_focus_month = (
         requested_focus if requested_focus and requested_focus >= today_key[:7]
