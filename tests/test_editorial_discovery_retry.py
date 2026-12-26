@@ -13,6 +13,20 @@ from scripts.generate_editorial_day import can_reuse_discovery
 DAY = date(2026, 12, 21)
 
 
+def test_isolated_generation_defers_pending_retry_to_another_workflow(monkeypatch, tmp_path):
+    calls = []
+
+    def run(command, *, cwd, env):
+        calls.append((command, cwd, env))
+        return subprocess.CompletedProcess(command, 75, "pending", "")
+
+    monkeypatch.setattr(isolated_test, "_run", run)
+    result = isolated_test._run_generation_once(["generate"], cwd=tmp_path, env={"TEST": "1"})
+
+    assert result.returncode == 75
+    assert len(calls) == 1
+
+
 def test_snapshot_directory_is_durable_between_attempts(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(attempt, "ROOT", tmp_path)

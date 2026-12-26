@@ -409,7 +409,7 @@ def test_repeated_provider_outage_without_decisions_suspends(tmp_path):
     assert code == 75
     assert len(calls) == 2
     assert waits == [60]
-    assert "without new validated editorial decisions" in state["reason"]
+    assert "same provider failure repeated in stage unknown" == state["reason"]
     assert datetime.fromisoformat(state["retry_after"]) >= _fixed_now() + timedelta(minutes=15)
 
 
@@ -431,7 +431,7 @@ def test_incomplete_validation_without_provider_marker_stops_after_two_waves(tmp
     assert code == 75
     assert len(calls) == 2
     assert waits == [60]
-    assert "without new validated editorial decisions" in state["reason"]
+    assert "same provider failure repeated in stage historical_dedup" == state["reason"]
 
 
 def test_unrelated_validated_decision_does_not_reset_provider_stall_counter(tmp_path):
@@ -463,3 +463,27 @@ def test_unrelated_validated_decision_does_not_reset_provider_stall_counter(tmp_
     assert len(calls) == 2
     assert state["status"] == "recovery_pending"
     assert state["error"] == "temporary"
+
+
+def test_provider_failures_are_counted_by_stage(tmp_path):
+    calls = []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        stage = "historical_dedup" if len(calls) != 2 else "analysis"
+        runtime = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        runtime.write_text(json.dumps({"deferred_provider_failure": {
+            "kind": "temporary", "stage": stage,
+        }}), encoding="utf-8")
+        _write_state(tmp_path, status="recovery_pending", error="temporary",
+                     retry_after=(_fixed_now() + timedelta(seconds=60)).isoformat())
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: str(len(calls)),
+        now=_fixed_now, monotonic=lambda: 0.0, sleep=lambda _: None,
+        overall_seconds=1000, cooldown_limit=120, wave_limit=6,
+    )
+    assert code == 75
+    assert len(calls) == 3

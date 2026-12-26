@@ -19,8 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 
 
@@ -126,6 +125,16 @@ def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.Co
     # the artifact report.
     return subprocess.run(command, cwd=str(cwd), env=env, text=True,
                           stdout=None, stderr=subprocess.PIPE)
+
+
+def _run_generation_once(command: list[str], *, cwd: Path,
+                         env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Run the bounded multi-wave generator once; keep deferred work for a later workflow."""
+    result = _run(command, cwd=cwd, env=env)
+    if result.returncode == 75:
+        print("[Editorial] A edição ficou pendente; progresso guardado para uma execução posterior.",
+              flush=True)
+    return result
 
 
 def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
@@ -281,59 +290,12 @@ def run_isolated(
             return 0 if ok else 1
         generation = None
         if restore_ok:
-            try:
-                retry_window = max(600, min(18000, int(
-                    env.get("EDITORIAL_ISOLATED_RETRY_TOTAL_SECONDS", "18000"))))
-            except ValueError:
-                retry_window = 18000
-            retry_deadline = time.monotonic() + retry_window
             generation_command = [
                 sys.executable, str(sandbox / "scripts" / "run_editorial_attempt.py"),
                 "--date", target.isoformat(), "--regenerate-pending",
             ]
             generation_env = dict(env)
-            attempt_limit = max(600, min(18000, int(env.get("EDITORIAL_ATTEMPT_SECONDS", "18000"))))
-            retry_wave = 0
-            while True:
-                remaining = int(retry_deadline - time.monotonic())
-                if remaining < 600:
-                    print("[Editorial] Terminou a janela desta execução; progresso guardado para retomar.",
-                          flush=True)
-                    break
-                generation_env["EDITORIAL_ATTEMPT_SECONDS"] = str(min(attempt_limit, remaining))
-                retry_wave += 1
-                print(f"[Editorial] A iniciar ronda {retry_wave}.", flush=True)
-                generation = _run(generation_command, cwd=sandbox, env=generation_env)
-                if generation.returncode != 75:
-                    break
-
-                state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
-                try:
-                    retry_state = json.loads(state_path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    retry_state = {}
-                retry_value = retry_state.get("retry_after") if isinstance(retry_state, dict) else None
-                retry_at = None
-                try:
-                    retry_at = datetime.fromisoformat(str(retry_value).replace("Z", "+00:00"))
-                    if retry_at.tzinfo is None:
-                        retry_at = retry_at.replace(tzinfo=timezone.utc)
-                    wait_seconds = max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
-                except (TypeError, ValueError):
-                    wait_seconds = 60.0
-                remaining = retry_deadline - time.monotonic()
-                if wait_seconds >= remaining:
-                    print("[Editorial] A próxima retentativa fica fora da janela desta execução; "
-                          "o progresso foi guardado.", flush=True)
-                    break
-                if wait_seconds > 0:
-                    retry_label = (retry_at.astimezone(timezone.utc).strftime("%H:%M UTC")
-                                   if retry_at is not None else "daqui a um minuto")
-                    print(f"[Editorial] Próxima ronda às {retry_label}; retoma neste workflow com o cache guardado.",
-                          flush=True)
-                    time.sleep(wait_seconds)
-                else:
-                    print("[Editorial] A retomar já com os resultados validados em cache.", flush=True)
+            generation = _run_generation_once(generation_command, cwd=sandbox, env=generation_env)
 
         state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
         try:

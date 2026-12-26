@@ -782,7 +782,7 @@ def run_attempt(
         cpu_no_progress_waves = 0
     if not recorded_decisions or recorded_decisions != initial_decisions:
         cpu_no_progress_waves = 0
-    stalled_provider_waves = 0
+    provider_block_counts: dict[str, int] = {}
 
     for local_wave in range(1, limit + 1):
         remaining = deadline - monotonic()
@@ -982,14 +982,23 @@ def run_attempt(
         provider_block = (error in recoverable_provider_errors and
                           ((isinstance(deferred, dict) and deferred.get("kind") == error)
                            or error == "invalid_json"))
+        provider_signature = ""
         if provider_block:
-            # Count failures for this provider/stage even when another stage
-            # happened to add cache entries in the same wave. Otherwise useful
-            # progress elsewhere can keep an unavailable comparison cycling
-            # through the full archive indefinitely.
-            stalled_provider_waves += 1
-        else:
-            stalled_provider_waves = 0
+            stage = str(deferred.get("stage") or after_state.get("stage") or "unknown")
+            events = _runtime_json(root, day).get("events", [])
+            model = ""
+            if isinstance(events, list):
+                for event in reversed(events):
+                    if (isinstance(event, dict) and event.get("stage") == stage
+                            and event.get("result") not in {None, "ok"}):
+                        model = str(event.get("model") or "")
+                        break
+            provider = "cpu" if deferred.get("source_local") else model.partition(":")[0]
+            provider_signature = f"{stage}|{error}|{provider or 'unknown'}"
+            # Keep failures isolated by stage, error and provider. Progress in
+            # another stage or an attempted fallback must not reset a blocked
+            # comparison, but distinct failures should get their own retry.
+            provider_block_counts[provider_signature] = provider_block_counts.get(provider_signature, 0) + 1
         # A CPU fallback can be restarted after its per-process run limit, but
         # two waves that only replay archive rows or update provider counters
         # must yield to the scheduler. Persist the decision fingerprint so a
@@ -1014,14 +1023,15 @@ def run_attempt(
                 cpu_no_progress_waves=cpu_no_progress_waves,
             )
             return RETRY_EXIT_CODE
-        if stalled_provider_waves >= 2:
+        if provider_signature and provider_block_counts[provider_signature] >= 2:
             minimum_retry = now() + timedelta(minutes=15)
             child_retry = _aware(after_state.get("retry_after"))
             retry_at = max(minimum_retry, child_retry) if child_retry else minimum_retry
             _write_recovery(
                 after_state, state_path, error=error, retry_after=retry_at.isoformat(),
                 wave=local_wave, fingerprint=after,
-                reason="provider unavailable in two waves without new validated editorial decisions",
+                reason=("same provider failure repeated in stage "
+                        f"{provider_signature.split('|', 1)[0]}"),
                 decision_fingerprint=decisions_after,
                 cpu_no_progress_waves=cpu_no_progress_waves,
             )
