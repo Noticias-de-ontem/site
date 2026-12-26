@@ -192,10 +192,17 @@ def exact_duplicate_key(record: Mapping[str, Any] | None) -> str:
 def same_published_source(candidate: Mapping[str, Any], published: Mapping[str, Any]) -> bool:
     """Recognize the same documented source without conflating recurring events.
 
-    A shared URL alone is insufficient because publishers reuse and update pages.
-    Different source dates or headlines are left to the factual comparison.
+    A shared URL, date and source headline are still insufficient on their own:
+    publishers can update an article while retaining all three.  Use this fast
+    path only when the factual summaries also match; otherwise leave the pair
+    for the semantic comparison, which checks event and central information.
     """
     from archive_news_index import canonical_article_url
+
+    candidate_summary = normalize_title_key(historical_source_fields(candidate)["summary"])
+    published_summary = normalize_title_key(historical_source_fields(published)["summary"])
+    if len(candidate_summary) < 80 or candidate_summary != published_summary:
+        return False
 
     def identity(item):
         url = str(item.get("original_article_url") or item.get("source_url")

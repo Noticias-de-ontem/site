@@ -370,7 +370,10 @@ def load_published_history(
     rows = [row for row in rows if row is not None]
     rows = deduplicate_records([*read_ledger(path), *rows])
     wanted = normalize_locale(lang)
-    return [row for row in rows if not wanted or row["locale"] == wanted]
+    # Legacy ledger rows may predate locale tracking.  Their story can still
+    # repeat a published item in either language, so keep unknown-locale rows
+    # available to the semantic comparison instead of silently omitting them.
+    return [row for row in rows if not wanted or not row["locale"] or row["locale"] == wanted]
 
 
 def make_publication_record(
