@@ -1032,7 +1032,7 @@ Return idx and priority_score for every item."""
     rows = decisions(pool, "triage_priority", date, lang, instruction, records,
                      lambda row: type(row.get("priority_score")) is int
                      and 0 <= row["priority_score"] <= 100,
-                     24)
+                     24, log_progress=True)
     if len(rows) != len(sources):
         raise RuntimeError("A comparação editorial está incompleta.")
     priorities = {row["idx"]: row["priority_score"] for row in rows}
