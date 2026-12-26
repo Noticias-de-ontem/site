@@ -10,7 +10,7 @@ def test_priority_refines_every_source_before_reserve_cutoff(monkeypatch):
         {"url": "https://example.org/c", "title": "Terceiro", "_triage_score": 2},
     ]
 
-    def decisions(pool, stage, day, lang, instruction, records, valid, size):
+    def decisions(pool, stage, day, lang, instruction, records, valid, size, **kwargs):
         assert stage == "triage_priority" and len(records) == 3
         assert valid({"priority_score": 100}) and not valid({"priority_score": 101})
         assert records[1]["source_excerpt"] == "Segundo verificável"
@@ -27,7 +27,7 @@ def test_priority_refines_every_source_before_reserve_cutoff(monkeypatch):
 def test_priority_still_reviews_a_source_with_low_coarse_score(monkeypatch):
     calls = []
 
-    def decisions(pool, stage, day, lang, instruction, records, valid, size):
+    def decisions(pool, stage, day, lang, instruction, records, valid, size, **kwargs):
         calls.append((stage, records))
         return [{"idx": 0, "priority_score": 88}]
 
