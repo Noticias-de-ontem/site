@@ -961,11 +961,18 @@ def download(url, destination, expected, *, max_seconds=1800):
     started = time.monotonic()
     last_progress = started
     received = 0
-    with requests.get(url, stream=True, timeout=(30, 180)) as response:
+    label = destination.name
+    print(f"[Alternativa] A iniciar a transferência de {label}.", flush=True)
+    try:
+        response_context = requests.get(url, stream=True, timeout=(30, 180))
+    except requests.RequestException as exc:
+        print(f"[Alternativa] Falha ao iniciar a transferência de {label}: {type(exc).__name__}.",
+              flush=True)
+        raise
+    with response_context as response:
         response.raise_for_status()
         headers = getattr(response, "headers", {})
         total = int(headers.get("Content-Length") or 0)
-        label = destination.name
         print(f"[Alternativa] A transferir {label} ({total / (1024 ** 3):.2f} GiB).", flush=True)
         with partial.open("wb") as stream:
             for chunk in response.iter_content(1024 * 1024):
