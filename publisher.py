@@ -2236,15 +2236,13 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 # still become available later.
                 on_replay_persisted(persisted)
             pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
+            # Treat every retryable miss as a failed request for circuit-breaker
+            # purposes. A closed list of HTTP and requests exception names let
+            # new statuses (for example 400 or a new transport error) bypass the
+            # guard and trigger hundreds of identical requests. These outcomes
+            # are terminal for this capture and must not count as overload.
             failed_keys = {key for key, status, _ in attempts
-                           if status in ("http_403", "http_408", "http_429", "http_500", "http_502", "http_503",
-                                         "http_504", "ReadTimeout", "ConnectTimeout", "ConnectionError",
-                                         "Timeout", "SSLError", "ProxyError", "ChunkedEncodingError",
-                                         # The archive circuit switches to original publishers after
-                                         # transport failures. These outcomes mean that fallback
-                                         # also failed to produce a verifiable article; continuing
-                                         # through thousands of similar pages cannot improve this run.
-                                         "publisher_unavailable", "publisher_unverified", "publisher_too_large")}
+                           if status not in {"no_article", "http_404", "publisher_blocked"}}
             for key, _ in part:
                 consecutive_overload = consecutive_overload + 1 if key in failed_keys else 0
             if consecutive_overload >= 12:

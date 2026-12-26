@@ -1029,6 +1029,26 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         self.assertEqual(len(calls), 12)
         self.assertIn(verified, [row for batch in batches for row in batch])
 
+    def test_archive_replay_circuit_covers_unexpected_retryable_statuses(self):
+        calls = []
+
+        def unexpected_status(candidate):
+            calls.append(candidate["url"])
+            return None, "http_400"
+
+        candidates = [
+            {"url": f"https://publisher-{i}.example/article", "domain": f"publisher-{i}.example",
+             "timestamp": f"20161216{i:02d}0000", "year": 2016}
+            for i in range(30)
+        ]
+        with patch.dict(
+            p.os.environ,
+            {"ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600"},
+        ), patch("publisher.time.sleep"):
+            list(p._replay_waves(candidates, [], None, unexpected_status, 12, 16, 100))
+
+        self.assertEqual(len(calls), 12)
+
     def test_archive_replay_quarantines_only_a_publisher_returning_403(self):
         calls = []
 
