@@ -735,9 +735,9 @@
       "slot": 1,
       "display_title": "Governo propõe fecho de 311 escolas, municípios ameaçam providências cautelares",
       "summary": "Governo quer fechar 311 escolas, provocando protestos de municípios afetados que ameaçam providências cautelares.",
-      "source_headline": "",
+      "source_headline": "Providências cautelares poderão travar fecho de escolas em pelo menos dez municípios",
       "source_url": "https://arquivo.pt/wayback/20141030024907/http://www.publico.pt/sociedade/noticia/providencias-cautelares-poderao-travar-fecho-de-escolas-em-pelo-menos-dez-municipios-1661414",
-      "source_news_date": "",
+      "source_news_date": "2014-07-03",
       "published_at": "2026-10-30T13:03:05.780205",
       "status": "published",
       "published": true,
@@ -764,7 +764,9 @@
         "facebook": {
           "id": "crosspost_18096851696149000"
         }
-      }
+      },
+      "source_date_evidence": "time:published",
+      "source_published_at": "2014-07-03"
     },
     {
       "post_id": "en_2026-10-30_1",
@@ -774,9 +776,9 @@
       "slot": 1,
       "display_title": "Government Proposes Closing 311 Schools, Municipalities Threaten Legal Action",
       "summary": "Governo quer fechar 311 escolas, provocando protestos de municípios afetados que ameaçam providências cautelares.",
-      "source_headline": "",
+      "source_headline": "Providências cautelares poderão travar fecho de escolas em pelo menos dez municípios",
       "source_url": "https://arquivo.pt/wayback/20141030024907/http://www.publico.pt/sociedade/noticia/providencias-cautelares-poderao-travar-fecho-de-escolas-em-pelo-menos-dez-municipios-1661414",
-      "source_news_date": "",
+      "source_news_date": "2014-07-03",
       "published_at": "2026-10-30T13:03:05.780205",
       "status": "published",
       "published": true,
@@ -801,7 +803,9 @@
         "facebook": {
           "id": "crosspost_18096851696149000"
         }
-      }
+      },
+      "source_date_evidence": "time:published",
+      "source_published_at": "2014-07-03"
     },
     {
       "post_id": "pt_2026-12-01_2",
@@ -893,9 +897,9 @@
       "slot": 2,
       "display_title": "Estado condenado a devolver 200 milhões ao setor bancário",
       "summary": "O Tribunal Constitucional declarou inconstitucional o adicional de solidariedade sobre o setor bancário e o Estado terá de devolver cerca de 200 milhões de euros aos bancos.",
-      "source_headline": "",
+      "source_headline": "Estado condenado a devolver 200 milhões que os bancos pagaram com lei de Centeno",
       "source_url": "https://arquivo.pt/wayback/20251130203835/https://dinheirovivo.dn.pt/economia/estado-condenado-a-devolver-200-milh%C3%B5es-que-os-bancos-pagaram-com-lei-de-centeno",
-      "source_news_date": "",
+      "source_news_date": "2025-07-17",
       "published_at": "2026-11-30T17:26:26.156158",
       "status": "published",
       "published": true,
@@ -924,7 +928,9 @@
           "id": "1030669413467151_122140805804824703",
           "url": "https://www.facebook.com/122136509126824703/posts/122140805804824703"
         }
-      }
+      },
+      "source_date_evidence": "jsonld:datePublished",
+      "source_published_at": "2025-07-17T22:54:29+01:00"
     },
     {
       "post_id": "en_2026-11-30_2",
@@ -934,9 +940,9 @@
       "slot": 2,
       "display_title": "State ordered to return 200 million to banking sector",
       "summary": "The Constitutional Court struck down the banking surcharge; the State must repay €200 million.",
-      "source_headline": "",
+      "source_headline": "Estado condenado a devolver 200 milhões que os bancos pagaram com lei de Centeno",
       "source_url": "https://arquivo.pt/wayback/20251130203835/https://dinheirovivo.dn.pt/economia/estado-condenado-a-devolver-200-milh%C3%B5es-que-os-bancos-pagaram-com-lei-de-centeno",
-      "source_news_date": "",
+      "source_news_date": "2025-07-17",
       "published_at": "2026-11-30T17:26:51.197856",
       "status": "published",
       "published": true,
@@ -965,7 +971,9 @@
           "id": "1318455601360516_122115203301541219",
           "url": "https://www.facebook.com/122096313699541219/posts/122115203301541219"
         }
-      }
+      },
+      "source_date_evidence": "jsonld:datePublished",
+      "source_published_at": "2025-07-17T22:54:29+01:00"
     },
     {
       "post_id": "pt_2026-12-04_1",
@@ -1385,9 +1393,9 @@
       "slot": 1,
       "display_title": "Parlamento do Irão aprova acordo nuclear",
       "summary": "Acordo internacional de grande escala com impacto geopolítico mundial.",
-      "source_headline": "",
+      "source_headline": "Parlamento iraniano aprova acordo nuclear com as potências mundiais",
       "source_url": "https://arquivo.pt/wayback/20151105023023/http://www.dn.pt/mundo/interior/parlamento-iraniano-aprova-acordo-nuclear-com-as-potencias-mundiais-4831186.html",
-      "source_news_date": "",
+      "source_news_date": "2015-10-13",
       "published_at": "2026-11-05T12:41:33.904995",
       "status": "published",
       "published": true,
@@ -1416,7 +1424,9 @@
           "id": "1030669413467151_122137585826824703",
           "url": "https://www.facebook.com/122136509126824703/posts/122137585826824703"
         }
-      }
+      },
+      "source_date_evidence": "time:published",
+      "source_published_at": "2015-10-13 10:53"
     },
     {
       "post_id": "en_2026-11-05_1",
@@ -1426,9 +1436,9 @@
       "slot": 1,
       "display_title": "Iranian parliament approves nuclear deal",
       "summary": "Legislative approval of the historic nuclear agreement with world powers, an international accord with global geopolitical impact.",
-      "source_headline": "",
+      "source_headline": "Parlamento iraniano aprova acordo nuclear com as potências mundiais",
       "source_url": "https://arquivo.pt/wayback/20151105023023/http://www.dn.pt/mundo/interior/parlamento-iraniano-aprova-acordo-nuclear-com-as-potencias-mundiais-4831186.html",
-      "source_news_date": "",
+      "source_news_date": "2015-10-13",
       "published_at": "2026-11-05T13:07:54.858548",
       "status": "published",
       "published": true,
@@ -1457,7 +1467,9 @@
           "id": "1318455601360516_122098537725541219",
           "url": "https://www.facebook.com/122096313699541219/posts/122098537725541219"
         }
-      }
+      },
+      "source_date_evidence": "time:published",
+      "source_published_at": "2015-10-13 10:53"
     },
     {
       "post_id": "pt_2026-11-09_1",
@@ -1709,9 +1721,9 @@
       "slot": 1,
       "display_title": "Governo alarga proibição de smartphones a alunos do 3.º ciclo em espaços partilhados",
       "summary": "Alargamento da proibição de telemóveis escolares para o 3.º ciclo do ensino básico, medida que afeta a rotina diária de estudantes e docentes.",
-      "source_headline": "",
+      "source_headline": "Governo dá autonomia às escolas para alargar proibição de smartphones a alunos do 3.º ciclo",
       "source_url": "https://arquivo.pt/wayback/20251028195815/https://www.dn.pt/sociedade/governo-d%C3%A1-autonomia-%C3%A0s-escolas-para-alargar-proibi%C3%A7%C3%A3o-de-smartphones-a-alunos-do-3%C2%BA-ciclo",
-      "source_news_date": "",
+      "source_news_date": "2025-08-25",
       "published_at": "2026-10-28T15:39:34.266140",
       "status": "published",
       "published": true,
@@ -1740,7 +1752,9 @@
           "id": "1030669413467151_122136508376824703",
           "url": "https://www.facebook.com/122136509126824703/posts/122136508376824703"
         }
-      }
+      },
+      "source_date_evidence": "jsonld:datePublished",
+      "source_published_at": "2025-08-25T17:44:36+01:00"
     },
     {
       "post_id": "pt_2026-10-30_2",
@@ -1750,9 +1764,9 @@
       "slot": 2,
       "display_title": "Corte de 7,6% no orçamento universitário coloca em risco rankings internacionais",
       "summary": "Proposta de corte de verbas orçamentais coloca em risco a capacidade científica e a permanência de universidades em rankings internacionais.",
-      "source_headline": "",
+      "source_headline": "Cortes vão “tirar” universidades portuguesas dos rankings internacionais",
       "source_url": "https://arquivo.pt/wayback/20131030111903/http://www.publico.pt/sociedade/noticia/cortes-propostos-no-orcamento-de-estado-vao-tiraruniversidades-portuguesas-dos-rankings-internacionais-1609573",
-      "source_news_date": "",
+      "source_news_date": "2013-10-18",
       "published_at": "2026-10-30T23:04:58.220399",
       "status": "published",
       "published": true,
@@ -1781,7 +1795,9 @@
           "id": "1030669413467151_122136784382824703",
           "url": "https://www.facebook.com/122136509126824703/posts/122136784382824703"
         }
-      }
+      },
+      "source_date_evidence": "time:published",
+      "source_published_at": "2013-10-18"
     },
     {
       "post_id": "en_2026-10-30_2",
@@ -1791,9 +1807,9 @@
       "slot": 2,
       "display_title": "7.6% University Budget Cut Risks International Rankings",
       "summary": "Proposta de corte de verbas orçamentais coloca em risco a capacidade científica e a permanência de universidades em rankings internacionais.",
-      "source_headline": "",
+      "source_headline": "Cortes vão “tirar” universidades portuguesas dos rankings internacionais",
       "source_url": "https://arquivo.pt/wayback/20131030111903/http://www.publico.pt/sociedade/noticia/cortes-propostos-no-orcamento-de-estado-vao-tiraruniversidades-portuguesas-dos-rankings-internacionais-1609573",
-      "source_news_date": "",
+      "source_news_date": "2013-10-18",
       "published_at": "2026-10-30T23:04:58.220399",
       "status": "published",
       "published": true,
@@ -1818,7 +1834,9 @@
         "facebook": {
           "id": "1030669413467151_122136784382824703"
         }
-      }
+      },
+      "source_date_evidence": "time:published",
+      "source_published_at": "2013-10-18"
     },
     {
       "post_id": "pt_2026-10-31_1",
@@ -6605,9 +6623,9 @@
       "slot": 1,
       "display_title": "Jerónimo Carvalho de Sousa exige demissão do Governo e eleições antecipadas",
       "summary": "Jerónimo de Sousa exigiu esta sexta-feira, na abertura do XIX Congresso do PCP, em Almada, a “derrota definitiva” do actual Governo com a sua demissão e a realização de eleições a...",
-      "source_headline": "",
+      "source_headline": "Jerónimo exige demissão do Governo e eleições antecipadas",
       "source_url": "https://arquivo.pt/wayback/20121210211208/http://www.publico.pt/politica/noticia/jeronimo-exige-demissao-do-governo-e-eleicoes-antecipadas-1575615",
-      "source_news_date": "",
+      "source_news_date": "2012-11-30",
       "published_at": "2026-12-10T23:10:53.321613",
       "status": "published",
       "published": true,
@@ -6636,7 +6654,9 @@
           "id": "1030669413467151_122142130772824703",
           "url": "https://www.facebook.com/122136509126824703/posts/122142130772824703"
         }
-      }
+      },
+      "source_date_evidence": "time:published",
+      "source_published_at": "2012-11-30"
     },
     {
       "post_id": "pt_2026-12-10_2",
@@ -6646,9 +6666,9 @@
       "slot": 2,
       "display_title": "Estado terá de devolver cerca de 200 milhões de euros aos bancos após decisão do Tribunal Constitucional",
       "summary": "O Adicional de Solidariedade sobre o Setor Bancário (ASSB), criado em 2020 por Mário Centeno, então ministro das Finanças, foi declarado inconstitucional pelo Tribunal Constitucio...",
-      "source_headline": "",
+      "source_headline": "Estado condenado a devolver 200 milhões que os bancos pagaram com lei de Centeno",
       "source_url": "https://arquivo.pt/wayback/20251210220912/https://dinheirovivo.dn.pt/economia/estado-condenado-a-devolver-200-milh%C3%B5es-que-os-bancos-pagaram-com-lei-de-centeno",
-      "source_news_date": "",
+      "source_news_date": "2025-07-17",
       "published_at": "2026-12-10T23:13:13.598954",
       "status": "published",
       "published": true,
@@ -6677,7 +6697,9 @@
           "id": "1030669413467151_122142131132824703",
           "url": "https://www.facebook.com/122136509126824703/posts/122142131132824703"
         }
-      }
+      },
+      "source_date_evidence": "jsonld:datePublished",
+      "source_published_at": "2025-07-17T22:54:29+01:00"
     },
     {
       "post_id": "pt_2026-12-11_1",
@@ -6687,9 +6709,9 @@
       "slot": 1,
       "display_title": "Antigo ministro das Finanças alvo de buscas da PJ",
       "summary": "Antigo ministro das Finanças alvo de buscas da PJ.",
-      "source_headline": "",
+      "source_headline": "Teixeira dos Santos alvo de buscas da PJ",
       "source_url": "https://arquivo.pt/wayback/20191229140200id_/https://www.publico.pt/2012/12/11/portugal/noticia/teixeira-dos-santos-alvo-de-buscas-da-pj-1577039",
-      "source_news_date": "",
+      "source_news_date": "2012-12-11",
       "published_at": "2026-12-12T01:22:32.946821",
       "status": "published",
       "published": true,
@@ -6718,7 +6740,9 @@
           "id": "1030669413467151_122142258806824703",
           "url": "https://www.facebook.com/122136509126824703/posts/122142258806824703"
         }
-      }
+      },
+      "source_date_evidence": "jsonld:datePublished",
+      "source_published_at": "2012-12-11"
     },
     {
       "post_id": "pt_2026-12-11_2",
@@ -6769,9 +6793,9 @@
       "slot": 1,
       "display_title": "Former finance minister target of Judicial Police searches",
       "summary": "Former finance minister target of Judicial Police searches.",
-      "source_headline": "",
+      "source_headline": "Teixeira dos Santos alvo de buscas da PJ",
       "source_url": "https://arquivo.pt/wayback/20191229140200id_/https://www.publico.pt/2012/12/11/portugal/noticia/teixeira-dos-santos-alvo-de-buscas-da-pj-1577039",
-      "source_news_date": "",
+      "source_news_date": "2012-12-11",
       "published_at": "2026-12-12T01:23:14.481467",
       "status": "published",
       "published": true,
@@ -6800,7 +6824,9 @@
           "id": "1318455601360516_122118749109541219",
           "url": "https://www.facebook.com/122096313699541219/posts/122118749109541219"
         }
-      }
+      },
+      "source_date_evidence": "jsonld:datePublished",
+      "source_published_at": "2012-12-11"
     },
     {
       "post_id": "en_2026-12-11_2",
