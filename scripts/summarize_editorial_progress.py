@@ -111,6 +111,24 @@ def _option_summary(option: Mapping[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+def _recommendation_summary(
+    recommendation: Mapping[str, Any] | None,
+    options: list[Any],
+) -> dict[str, Any] | None:
+    """Report the recommendation with the source evidence of its matched option."""
+    if not isinstance(recommendation, Mapping):
+        return None
+    index = recommendation.get("selected_option")
+    if type(index) is int and 0 <= index < len(options):
+        option = options[index]
+        if isinstance(option, Mapping):
+            recommendation_url = str(recommendation.get("article_url") or "").strip()
+            option_url = str(option.get("article_url") or "").strip()
+            if not recommendation_url or recommendation_url == option_url:
+                return _option_summary(option)
+    return _option_summary(recommendation)
+
+
 def _recommendation_issue(post: Mapping[str, Any], target: date | None) -> str | None:
     """Use the audit's persisted-recommendation validator without mutation."""
     if target is None:
@@ -216,8 +234,7 @@ def summarize_progress(
             ],
             "selected_option": selected_index,
             "selected": _option_summary(selected),
-            "recommendation": _option_summary(recommendation)
-            if isinstance(recommendation, Mapping) else None,
+            "recommendation": _recommendation_summary(recommendation, options),
             "recommendation_reason": str(recommendation.get("reason") or "").strip()
             if isinstance(recommendation, Mapping) else "",
             "recommendation_fact": str(recommendation.get("factual_justification") or "").strip()

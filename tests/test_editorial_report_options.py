@@ -24,6 +24,35 @@ def test_report_contains_all_options_and_sources_without_changing_posts():
     assert "selected_option" not in posts[0]
 
 
+def test_report_recommendation_inherits_verified_date_from_matched_option():
+    target = date(2027, 6, 11)
+    option = {
+        "title": "Serviço de transporte interrompido em Lisboa",
+        "overlay_description": "Uma falha de serviço interrompeu o transporte público.",
+        "year": "2025",
+        "article_url": "https://example.org/archive-story",
+        "source_news_date": "2025-06-11",
+        "source_news_date_verified": True,
+    }
+    recommendation = {
+        "title": option["title"],
+        "year": "2025",
+        "article_url": option["article_url"],
+        "selected_option": 0,
+        "reason": "A ocorrência teve impacto coletivo amplo e documentado.",
+        "factual_justification": "A falha interrompeu o transporte público na cidade.",
+    }
+    post = {"date": target.isoformat(), "lang": "pt", "slot": 1,
+            "options": [option], "shadow_recommendation": recommendation}
+
+    report = summarize_progress([post], target)
+
+    assert report["slots"][0]["recommendation"]["source_news_date"] == "2025-06-11"
+    assert report["slots"][0]["recommendation"]["source_date_verified"] is True
+    assert report["slots"][0]["recommendation"]["description"] == option["overlay_description"]
+    assert report["slots"][0]["recommendation_reason"] == recommendation["reason"]
+
+
 def test_isolated_copy_omits_local_databases_logs_and_credentials(tmp_path):
     source, destination = tmp_path / "source", tmp_path / "sandbox"
     source.mkdir()
