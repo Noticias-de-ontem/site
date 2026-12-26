@@ -785,9 +785,6 @@ def _merge_historical_chunk_results(results, group_count):
 
 def _ask_historical_chunks(prompt, url, requests):
     chunks = _historical_cpu_chunks(prompt)
-    if len(chunks) > 1:
-        print(f"[Verificação de repetição histórica] A comparar o histórico completo em "
-              f"{len(chunks)} blocos.", flush=True)
     try:
         instructions, records_text = prompt.rsplit("\n", 1)
         original_records = json.loads(records_text)
