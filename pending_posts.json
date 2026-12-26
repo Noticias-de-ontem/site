@@ -50398,7 +50398,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-26_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 26 de dezembro verificadas na pagina arquivada do dia. Ele escolheu a 1 e a 6 as 20:42 de 26 de dezembro, com o titulo da 6 reescrito para fazer sentido com o ano. Slot 2: a 6 (Credito Agricola 2019). Fundo manual verificado: agencia do Credito Agricola, logotipo visivel.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -50703,8 +50703,8 @@
                 ],
                 "highlight_text_en": "emotional stability",
                 "caption_narrative_en": "The wife of the Crédito Agrícola president received a subsidy for giving up her teaching career to guarantee 'emotional stability' to her husband.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-26_2.jpg",
-                "image_delete_url": "https://ibb.co/847TqYHL/be2f827d4b392be6a37717c88786d251",
+                "image_url": "https://i.ibb.co/VW7LnPhs/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/5WN1pfzP/a805ce51cd87780aa505348b0d045d1c",
                 "local_image_path": "images/review/pt/2026-12-26_01_2019_dois-mil-euros-a-mulher-do-presidente-do-credito-agricola-para-lhe-garantir-esta.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-26_01_2019_dois-mil-euros-a-mulher-do-presidente-do-credito-agricola-para-lhe-garantir-esta-fundo.jpg",
@@ -50923,7 +50923,14 @@
                 "caption_en": "Disney will lose the copyright to the first version of the mouse, created for the short film 'Steamboat Willie'. Mickey Mouse enters the public domain.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2023.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Cultura",
                 "score": 60.0
             }
-        ]
+        ],
+        "instagram_id": "18117636314614723",
+        "instagram_url": "https://www.instagram.com/p/DhbQXJUpVh9/",
+        "published_at": "2026-12-26T20:53:47.499455",
+        "instagram_story_id": "18063701015565160",
+        "facebook_id": "1030669413467151_122144101376824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144101376824703",
+        "facebook_story_id": "2223122175224010"
     },
     {
         "id": "pt_2026-12-27_1",
@@ -69075,7 +69082,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-26_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-26_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
@@ -69132,14 +69139,21 @@
                 "publication_revalidated_at": "",
                 "source_profile": "publico.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-26_2.jpg",
+                "image_url": "https://i.ibb.co/ZzmwZsKf/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/4RdDQyMF/cc2caac430e55ea7875fdd25a73f5888",
                 "local_image_path": "site/images/approved/en_2026-12-26_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-26_01_2019_dois-mil-euros-a-mulher-do-presidente-do-credito-agricola-para-lhe-garantir-esta-fundo.jpg",
                 "caption_en": "The wife of the Crédito Agrícola president received a subsidy for giving up her teaching career to guarantee 'emotional stability' to her husband.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy"
             }
-        ]
+        ],
+        "instagram_id": "17938353600423023",
+        "instagram_url": "https://www.instagram.com/p/DhbQeCAD10f/",
+        "published_at": "2026-12-26T20:54:55.395828",
+        "instagram_story_id": "18069259901795786",
+        "facebook_id": "1318455601360516_122122376319541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122122376319541219",
+        "facebook_story_id": "1558646516314385"
     }
 ]

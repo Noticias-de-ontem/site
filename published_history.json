@@ -9006,6 +9006,78 @@
       "provenance_sources": [
         "durable_ledger"
       ]
+    },
+    {
+      "post_id": "pt_2026-12-26_2",
+      "locale": "pt",
+      "edition_date": "2026-12-26",
+      "calendar_date": "2026-12-26",
+      "slot": "evening",
+      "display_title": "Dois mil euros à mulher do presidente do Crédito Agrícola para lhe garantir «estabilidade emocional»",
+      "summary": "Dois mil euros para «estabilidade emocional».",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20191228200729id_/https://www.publico.pt/2019/12/26/economia/noticia/credito-agricola-pagava-dois-mil-euros-mulher-presidente-1898464",
+      "source_news_date": "",
+      "published_at": "2026-12-26T20:53:19.674777",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18117636314614723",
+          "url": "https://www.instagram.com/p/DhbQXJUpVh9/"
+        },
+        "facebook": {
+          "id": "1030669413467151_122144101376824703",
+          "url": "https://www.facebook.com/122136509126824703/posts/122144101376824703"
+        }
+      },
+      "lang": "pt",
+      "id": "pt_2026-12-26_2",
+      "date": "2026-12-26",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20191228200729id_/https://www.publico.pt/2019/12/26/economia/noticia/credito-agricola-pagava-dois-mil-euros-mulher-presidente-1898464",
+      "identity": "pt:pt_2026-12-26_2",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
+    },
+    {
+      "post_id": "en_2026-12-26_2",
+      "locale": "en",
+      "edition_date": "2026-12-26",
+      "calendar_date": "2026-12-26",
+      "slot": "evening",
+      "display_title": "Two thousand euros to the Crédito Agrícola president's wife to guarantee him 'emotional stability'",
+      "summary": "Two thousand euros for 'emotional stability'.",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20191228200729id_/https://www.publico.pt/2019/12/26/economia/noticia/credito-agricola-pagava-dois-mil-euros-mulher-presidente-1898464",
+      "source_news_date": "",
+      "published_at": "2026-12-26T20:54:16.740885",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "17938353600423023",
+          "url": "https://www.instagram.com/p/DhbQeCAD10f/"
+        },
+        "facebook": {
+          "id": "1318455601360516_122122376319541219",
+          "url": "https://www.facebook.com/122096313699541219/posts/122122376319541219"
+        }
+      },
+      "lang": "en",
+      "id": "en_2026-12-26_2",
+      "date": "2026-12-26",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20191228200729id_/https://www.publico.pt/2019/12/26/economia/noticia/credito-agricola-pagava-dois-mil-euros-mulher-presidente-1898464",
+      "identity": "en:en_2026-12-26_2",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
     }
   ]
 }

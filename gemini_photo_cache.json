@@ -15207,5 +15207,55 @@
    "reason": "Imagem genérica de cidade sem ligação direta a Xbox, PlayStation ou ataques cibernéticos."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:1003b2212c195803b71d013bb4706f4e371b33440a8f0fac149cf53ddcbeb0bb": {
+  "_final": {
+   "subject": "Retrato de homem em fato com logótipo do Crédito Agrícola",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.14,
+     0.31
+    ]
+   ],
+   "banner_focus": [
+    0.17,
+    0.4
+   ],
+   "cover_focus": [
+    0.25,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "O retrato é relevante por mostrar uma figura ligada ao contexto institucional da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:cfd57bcb12d051a6c1a5a2129f79f1b31be69c3b27de6c8b171a023e3b94be49": {
+  "_final": {
+   "subject": "Retrato de um homem de fato e gravata com logótipo institucional",
+   "embedded_text": false,
+   "faces": [
+    [
+     0.14,
+     0.35
+    ]
+   ],
+   "banner_focus": [
+    0.17,
+    0.4
+   ],
+   "cover_focus": [
+    0.3,
+    0.5
+   ],
+   "banner_suitable": false,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Retrato de um homem que pode ser o presidente mencionado na notícia do Crédito Agrícola."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
