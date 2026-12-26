@@ -15167,5 +15167,45 @@
    "reason": "A imagem simboliza a justiça, sendo um tema contextualmente ligado à notícia judicial."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:6ee187edb32e0ca2dd405fe14367682885e0f9315cfef33747bb88b7af260570": {
+  "_final": {
+   "subject": "Ilustração minimalista de skyline de cidade à noite",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "Imagem genérica de cidade não tem ligação direta com ataques informáticos a videojogos."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:06f93f212d215eec2f2095f80ec15991d81eb48110f80f869625b7c8d83507b7": {
+  "_final": {
+   "subject": "Ilustração genérica de silhueta de skyline de cidade à noite",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "Imagem genérica de cidade sem ligação direta a Xbox, PlayStation ou ataques cibernéticos."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }

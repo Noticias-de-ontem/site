@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T20:31:38+00:00",
+  "generated_at": "2026-12-26T20:51:41+00:00",
   "default_lang": "pt",
   "source_credit": "Dados recolhidos e contextualizados a partir do Arquivo.pt.",
   "instagram_profile_url": "https://www.instagram.com/noticiasdeontempt/",
@@ -760,6 +760,74 @@
   ],
   "latest": [
     {
+      "id": "pt_2026-12-26_1",
+      "lang": "pt",
+      "date": "2026-12-26",
+      "slot": 1,
+      "status": "published",
+      "published_at": "2026-12-26T20:49:37.854195",
+      "category": "TECNOLOGIA",
+      "title": "Xbox e PlayStation foram alvo de ataque informático no dia de Natal",
+      "title_en": "Xbox and PlayStation were targeted by a cyber attack on Christmas Day",
+      "summary": "Ataque no dia de Natal",
+      "summary_en": "Attack on Xbox and PlayStation.",
+      "original_year": "2014",
+      "image": "assets/posts/2026-12-26-1-xbox-e-playstation-foram-alvo-de-ataque-informtico-no-dia-de-natal.jpg",
+      "banner_image": "assets/banners/2026-12-26-1-xbox-e-playstation-foram-alvo-de-ataque-informtico-no-dia-de-natal-banner.jpg",
+      "body": "O Lizard Squad anunciou que atingiu os servidores das duas empresas, inundando-os com tráfego falso. Depois veio Kim Dotcom resolver a situação.",
+      "body_en": "Lizard Squad announced it had hit both companies' servers, flooding them with fake traffic. Then Kim Dotcom came to resolve the situation.",
+      "caption": "O Lizard Squad anunciou que atingiu os servidores das duas empresas, inundando-os com tráfego falso. Depois veio Kim Dotcom resolver a situação. Este post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2014. 🔗 Lê a notícia completa no link da bio.",
+      "source_url": "https://arquivo.pt/wayback/20141226202511id_/http://observador.pt/2014/12/26/xbox-e-playstation-foram-alvo-de-ataque-informatico-no-dia-de-natal-e-depois-veio-kim-dotcom-resolver-situacao/",
+      "source_profile": "observador.pt",
+      "source_platform": "web",
+      "instagram_url": "https://www.instagram.com/p/DhbP2F1gThH/",
+      "instagram_id": "18022823753748860",
+      "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144101058824703",
+      "facebook_id": "1030669413467151_122144101058824703",
+      "archive_credit": "Arquivo.pt",
+      "banner_ready": false,
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "cover_focus": [
+        0.5,
+        0.4
+      ],
+      "network_posts": {
+        "instagram": "https://www.instagram.com/p/DhbP2F1gThH/",
+        "facebook": "https://www.facebook.com/122136509126824703/posts/122144101058824703"
+      },
+      "relevance_level": 3,
+      "relevance_scores": {
+        "impacto_historico": 45.0,
+        "dimensao_impacto": 70.0,
+        "consequencias": 45.0,
+        "relevancia_posterior": 50.0,
+        "dimensao_duracao": 40.0,
+        "relevancia_mediatica": 90.0,
+        "singularidade": 75.0
+      },
+      "relevance_weighted": 59.3,
+      "relevance_justification": "Ataque no Natal.",
+      "source_type": "newspaper",
+      "url_path": "noticia/tecnologia/xbox-e-playstation-foram-alvo-de",
+      "page_id": "noticia-99931bde4ceb0c0aaa8018ff",
+      "detail_image": "assets/banners/2026-12-26-1-xbox-e-playstation-foram-alvo-de-ataque-informtico-no-dia-de-natal-banner.jpg",
+      "snapshot_url": "https://arquivo.pt/screenshot/?url=https%3A%2F%2Farquivo.pt%2FnoFrame%2Freplay%2F20141226202511id_%2Fhttp%3A%2F%2Fobservador.pt%2F2014%2F12%2F26%2Fxbox-e-playstation-foram-alvo-de-ataque-informatico-no-dia-de-natal-e-depois-veio-kim-dotcom-resolver-situacao%2F",
+      "url_path_en": "noticia/technology/xbox-and-playstation-were-targeted-by",
+      "page_id_en": "noticia-99931bde4ceb0c0aaa8018ff",
+      "category_en": "TECHNOLOGY",
+      "image_en": "assets/posts/2026-12-26-1-xbox-and-playstation-were-targeted-by-a-cyber-attack-on-christmas-day.jpg",
+      "banner_image_en": "assets/banners/2026-12-26-1-xbox-and-playstation-were-targeted-by-a-cyber-attack-on-christmas-day-banner.jpg",
+      "detail_image_en": "assets/banners/2026-12-26-1-xbox-and-playstation-were-targeted-by-a-cyber-attack-on-christmas-day-banner.jpg",
+      "instagram_url_en": "https://www.instagram.com/p/DhbP_5tgaLq/",
+      "instagram_id_en": "18126480031995021",
+      "facebook_url_en": "https://www.facebook.com/122096313699541219/posts/122122375143541219",
+      "facebook_id_en": "1318455601360516_122122375143541219",
+      "relevance_justification_en": "A major cyberattack occurred during Christmas."
+    },
+    {
       "id": "pt_2026-12-25_2",
       "lang": "pt",
       "date": "2026-12-25",
@@ -1373,6 +1441,74 @@
     }
   ],
   "all": [
+    {
+      "id": "pt_2026-12-26_1",
+      "lang": "pt",
+      "date": "2026-12-26",
+      "slot": 1,
+      "status": "published",
+      "published_at": "2026-12-26T20:49:37.854195",
+      "category": "TECNOLOGIA",
+      "title": "Xbox e PlayStation foram alvo de ataque informático no dia de Natal",
+      "title_en": "Xbox and PlayStation were targeted by a cyber attack on Christmas Day",
+      "summary": "Ataque no dia de Natal",
+      "summary_en": "Attack on Xbox and PlayStation.",
+      "original_year": "2014",
+      "image": "assets/posts/2026-12-26-1-xbox-e-playstation-foram-alvo-de-ataque-informtico-no-dia-de-natal.jpg",
+      "banner_image": "assets/banners/2026-12-26-1-xbox-e-playstation-foram-alvo-de-ataque-informtico-no-dia-de-natal-banner.jpg",
+      "body": "O Lizard Squad anunciou que atingiu os servidores das duas empresas, inundando-os com tráfego falso. Depois veio Kim Dotcom resolver a situação.",
+      "body_en": "Lizard Squad announced it had hit both companies' servers, flooding them with fake traffic. Then Kim Dotcom came to resolve the situation.",
+      "caption": "O Lizard Squad anunciou que atingiu os servidores das duas empresas, inundando-os com tráfego falso. Depois veio Kim Dotcom resolver a situação. Este post apenas tem o objetivo de relembrar acontecimentos passados da história, nunca representando acontecimentos atuais. Esta notícia é de 2014. 🔗 Lê a notícia completa no link da bio.",
+      "source_url": "https://arquivo.pt/wayback/20141226202511id_/http://observador.pt/2014/12/26/xbox-e-playstation-foram-alvo-de-ataque-informatico-no-dia-de-natal-e-depois-veio-kim-dotcom-resolver-situacao/",
+      "source_profile": "observador.pt",
+      "source_platform": "web",
+      "instagram_url": "https://www.instagram.com/p/DhbP2F1gThH/",
+      "instagram_id": "18022823753748860",
+      "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144101058824703",
+      "facebook_id": "1030669413467151_122144101058824703",
+      "archive_credit": "Arquivo.pt",
+      "banner_ready": false,
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "cover_focus": [
+        0.5,
+        0.4
+      ],
+      "network_posts": {
+        "instagram": "https://www.instagram.com/p/DhbP2F1gThH/",
+        "facebook": "https://www.facebook.com/122136509126824703/posts/122144101058824703"
+      },
+      "relevance_level": 3,
+      "relevance_scores": {
+        "impacto_historico": 45.0,
+        "dimensao_impacto": 70.0,
+        "consequencias": 45.0,
+        "relevancia_posterior": 50.0,
+        "dimensao_duracao": 40.0,
+        "relevancia_mediatica": 90.0,
+        "singularidade": 75.0
+      },
+      "relevance_weighted": 59.3,
+      "relevance_justification": "Ataque no Natal.",
+      "source_type": "newspaper",
+      "url_path": "noticia/tecnologia/xbox-e-playstation-foram-alvo-de",
+      "page_id": "noticia-99931bde4ceb0c0aaa8018ff",
+      "detail_image": "assets/banners/2026-12-26-1-xbox-e-playstation-foram-alvo-de-ataque-informtico-no-dia-de-natal-banner.jpg",
+      "snapshot_url": "https://arquivo.pt/screenshot/?url=https%3A%2F%2Farquivo.pt%2FnoFrame%2Freplay%2F20141226202511id_%2Fhttp%3A%2F%2Fobservador.pt%2F2014%2F12%2F26%2Fxbox-e-playstation-foram-alvo-de-ataque-informatico-no-dia-de-natal-e-depois-veio-kim-dotcom-resolver-situacao%2F",
+      "url_path_en": "noticia/technology/xbox-and-playstation-were-targeted-by",
+      "page_id_en": "noticia-99931bde4ceb0c0aaa8018ff",
+      "category_en": "TECHNOLOGY",
+      "image_en": "assets/posts/2026-12-26-1-xbox-and-playstation-were-targeted-by-a-cyber-attack-on-christmas-day.jpg",
+      "banner_image_en": "assets/banners/2026-12-26-1-xbox-and-playstation-were-targeted-by-a-cyber-attack-on-christmas-day-banner.jpg",
+      "detail_image_en": "assets/banners/2026-12-26-1-xbox-and-playstation-were-targeted-by-a-cyber-attack-on-christmas-day-banner.jpg",
+      "instagram_url_en": "https://www.instagram.com/p/DhbP_5tgaLq/",
+      "instagram_id_en": "18126480031995021",
+      "facebook_url_en": "https://www.facebook.com/122096313699541219/posts/122122375143541219",
+      "facebook_id_en": "1318455601360516_122122375143541219",
+      "relevance_justification_en": "A major cyberattack occurred during Christmas."
+    },
     {
       "id": "pt_2026-12-25_2",
       "lang": "pt",
@@ -9272,7 +9408,8 @@
       "2026-12-22",
       "2026-12-23",
       "2026-12-24",
-      "2026-12-25"
+      "2026-12-25",
+      "2026-12-26"
     ],
     "post_years": [
       2026
@@ -9289,7 +9426,7 @@
     "news_sources": 27,
     "instagram_sources": 14,
     "unique_sources": 34,
-    "published_posts": 121,
+    "published_posts": 122,
     "social_followers": 234,
     "social_networks": 1,
     "news_source_domains": [
