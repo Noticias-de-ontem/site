@@ -108,7 +108,7 @@ def test_cpu_triage_rejects_the_legacy_24_record_batch_before_inference(tmp_path
     assert runner.state["routing_skips"]["triage"]["cpu:" + cpu.MODEL]["split_required"] == 1
 
 
-def test_triage_provider_logs_each_attempt_and_recovery(tmp_path, monkeypatch, capsys):
+def test_triage_provider_keeps_recovery_logs_brief_and_request_tag_in_state(tmp_path, monkeypatch, capsys):
     import editorial_cpu as cpu
     monkeypatch.setattr(cpu, "enabled", lambda: False)
     monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["nvidia:test-first", "nvidia:test-second"])
@@ -122,10 +122,9 @@ def test_triage_provider_logs_each_attempt_and_recovery(tmp_path, monkeypatch, c
     assert runner.request("triage", "prompt", Pool(), transport, retry_transient=False,
                           request_tag="triage-007-n24\nsource") == '{"items": []}'
     output = capsys.readouterr().out
-    assert "A consultar nvidia/test-first [triage-007-n24_source]" in output
-    assert "nvidia/test-first falhou: temporary" in output
-    assert "A consultar nvidia/test-second [triage-007-n24_source]" in output
-    assert "nvidia/test-second respondeu em" in output
+    assert output.count("Um modelo ficou indisponível; a tentar a alternativa seguinte.") == 1
+    assert "nvidia/" not in output
+    assert "respondeu em" not in output
     assert runner.state["events"][-1]["request_tag"] == "triage-007-n24_source"
 
 

@@ -340,7 +340,6 @@ class EditorialRuntime:
         # before it reaches logs or the diagnostic state so source text can
         # never be echoed as an identifier.
         request_tag = re.sub(r"[^A-Za-z0-9_.-]", "_", str(request_tag or ""))[:80] or None
-        log_tag = f" [{request_tag}]" if request_tag else ""
         role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage or stage == "shadow_comparison" else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage in {"triage", "triage_priority"} else "analysis")
@@ -534,9 +533,6 @@ class EditorialRuntime:
                 shared_spacing = CONFIG.get(provider + "_shared_cooldown", 1)
                 provider_state["next_at"] = self.clock() + (0 if provider == "cpu" else shared_spacing)
                 self.save()
-                request_started = time.monotonic()
-                if stage in {"triage", "triage_priority"}:
-                    print(f"[Escolha] A consultar {provider}/{model}{log_tag}.", flush=True)
                 try:
                     result = (transport(provider, model, prompt, pool) if transport else
                               self._send(provider, model, prompt, pool, stage=stage))
@@ -566,9 +562,6 @@ class EditorialRuntime:
                         provider_state.pop("last_kind", None)
                         provider_state.pop("status", None)
                     self.save()
-                    if stage in {"triage", "triage_priority"}:
-                        print(f"[Escolha] {provider}/{model} respondeu em "
-                              f"{time.monotonic() - request_started:.1f}s{log_tag}.", flush=True)
                     return result
                 except ProviderFailure as exc:
                     last = exc
@@ -577,8 +570,10 @@ class EditorialRuntime:
                 except (ValueError, KeyError, TypeError):
                     last = ProviderFailure("invalid_json")
                 if stage in {"triage", "triage_priority"}:
-                    print(f"[Escolha] {provider}/{model} falhou: {last.kind} após "
-                          f"{time.monotonic() - request_started:.1f}s; a tentar recuperação{log_tag}.", flush=True)
+                    message = ("Resposta incompleta; a recuperar apenas os títulos pendentes."
+                               if last.kind == "invalid_json" else
+                               "Um modelo ficou indisponível; a tentar a alternativa seguinte.")
+                    print(f"[Escolha] {message}", flush=True)
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600, "record_timeout": 0,
                          "record_invalid": 0,
                          "budget_exhausted": 86400, "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
