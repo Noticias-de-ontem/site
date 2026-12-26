@@ -125,6 +125,10 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
     assert "review-recommendation" in html
     assert "Recomendação IA" in html
     assert "Nova seleção IA" in html
+    assert 'details class="disclosure selected-preview"' in html
+    assert "Pré-visualizar inglês e legendas" in html
+    assert "Ver fonte ↗" in html
+    assert "Manhã" in html and "Tarde" in html
     assert 'data-refresh="refresh_image"' not in html
     assert "Personalizar template" not in html
     assert "reason" in html

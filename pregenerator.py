@@ -5673,7 +5673,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .source-links { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin-top: 0.35rem; }
         .btn-link { font-size: 0.82rem; font-weight: 700; }
 
-        .meta-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
         .pill {
             font-size: 0.74rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px;
             background: var(--soft); border: 1px solid var(--line); white-space: nowrap;
@@ -5693,6 +5692,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
         .caption-tab.is-active { background: #fff; color: var(--ink); }
         .caption-text { padding: 0.65rem 0.8rem; font-size: 0.86rem; white-space: pre-wrap; }
+        .selected-preview { display: grid; gap: 0.55rem; }
+        .option-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.4rem; }
+        .option-actions .secondary { min-height: 32px; padding: 0.32rem 0.55rem; font-size: 0.74rem; }
+        .option-source-link { font-size: 0.76rem; font-weight: 700; }
 
         .slot-controls { display: grid; gap: 0.6rem; }
         .options-fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem; margin: 0; }
@@ -5855,13 +5858,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             return `${value.year}-${value.month}-${value.day}`;
         })();
         const fixedLang = "@@LANG@@";
-        const relevanceLabels = {
-            1: "Nível 1 · Marco Histórico",
-            2: "Nível 2 · Grande Relevância",
-            3: "Nível 3 · Relevância Nacional",
-            4: "Nível 4 · Interesse Público",
-            5: "Nível 5 · Memória do Dia",
-        };
         const uiState = {
             viewMode: "open",
             monthFilter: initialFocusMonth || "",
@@ -6129,19 +6125,6 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 </div>
             `;
 
-            const relLevel = Number(option?.relevance?.level || 4);
-            const relScore = option?.relevance?.weighted_score != null ? Number(option.relevance.weighted_score).toFixed(1) : "";
-            const relText = `${relevanceLabels[relLevel] || `Nível ${relLevel}`}${relScore ? ` (${relScore})` : ""}`;
-            const nets = Array.isArray(option?.networks) && option.networks.length ? option.networks.join(" + ").toUpperCase() : "INSTAGRAM + FACEBOOK";
-
-            const pills = [
-                option?.year ? `<span class="pill">📅 ${escapeHtml(option.year)}</span>` : "",
-                option?.category ? `<span class="pill">${escapeHtml(option.category)}</span>` : "",
-                `<span class="pill rel-${relLevel}">★ ${escapeHtml(relText)}</span>`,
-                `<span class="pill">📣 ${escapeHtml(nets)}</span>`,
-                (post.review_action === "regenerate") ? `<span class="pill warning">✦ A regenerar no próximo run</span>` : "",
-            ].filter(Boolean).join("");
-
             const activeCapTab = uiState.captionPlatformByPost[postIndex] || "ig";
             const igCap = option?.caption_instagram || option?.caption || "";
             const fbCap = option?.caption_facebook || option?.caption || "";
@@ -6154,11 +6137,9 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
             const optionsMarkup = (post.options || []).map((opt, optionIndex) => {
                 const isSel = optionIndex === Number(post.selected_option || 0);
-                const optLevel = Number(opt?.relevance?.level || 4);
-                const optScore = opt?.relevance?.weighted_score != null ? Number(opt.relevance.weighted_score).toFixed(0) : "";
-                const optWayback = String(opt?.article_url || "").toLowerCase().includes("arquivo.pt/wayback/");
                 const isRecommendation = optionIndex === recommendationIndex && Boolean(shadow.title || recommendationOption);
                 const radioId = `opt-${postIndex}-${optionIndex}`;
+                const sourceUrl = String(opt?.article_url || "");
                 return `
                     <label class="option-item ${isSel ? "is-selected" : ""}" for="${radioId}">
                         <input type="radio" id="${radioId}" name="selected-option-${postIndex}" value="${optionIndex}" ${isSel ? "checked" : ""} data-action="select-option" data-post-index="${postIndex}">
@@ -6168,14 +6149,14 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                                 ${opt.editorial_tier === "lower_relevance" ? '<span class="pill">Interesse moderado · revisão manual</span>' : ""}
                                 ${opt.editorial_source_fallback ? '<span class="pill">Texto da fonte · revisão manual</span>' : ""}
                                 ${isRecommendation ? '<span class="pill recommendation-badge">★ Recomendação IA</span>' : ""}
-                                ${opt.category ? `<span class="pill" style="padding:0.12rem 0.5rem; font-size:0.7rem;">${escapeHtml(opt.category)}</span>` : ""}
-                                <span class="pill rel-${optLevel}" style="padding:0.12rem 0.5rem; font-size:0.7rem;">L${optLevel}${optScore ? ` · ${optScore}` : ""}</span>
-                                ${optWayback ? `<span style="color:var(--success); font-size:0.74rem; font-weight:700;">Arquivo.pt ✓</span>` : ""}
                             </div>
                             <span class="option-title">${escapeHtml(opt.title || "")}</span>
                             <div class="option-description">${escapeHtml(opt.overlay_description || opt.summary || "")}</div>
-                            <button type="button" class="secondary" style="min-height:34px; font-size:0.74rem; margin-top:0.35rem;" data-action="reject-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">Registar rejeição explícita</button>
-                            ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
+                            <div class="option-actions">
+                                ${sourceUrl ? `<a class="option-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">Ver fonte ↗</a>` : ""}
+                                <button type="button" class="secondary" data-action="reject-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">Registar rejeição</button>
+                                ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
+                            </div>
                         </div>
                     </label>
                 `;
@@ -6204,8 +6185,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 <article class="${cardClasses}" id="current-card">
                     <div class="post-header">
                         <div class="post-slot-meta">
-                            <span class="slot-date-badge">${escapeHtml(dateStr)}</span>
-                            <span class="slot-num-badge">Slot ${escapeHtml(post.slot || 1)}/2 · ${escapeHtml(post.id || "")}</span>
+                            <span class="slot-date-badge">${escapeHtml(formatPtDateShort(dateStr))}</span>
+                            <span class="slot-num-badge">${Number(post.slot || 1) === 1 ? "Manhã" : "Tarde"} · Slot ${escapeHtml(post.slot || 1)}/2</span>
                             <span class="status-badge ${badgeClass}">${badgeText}</span>
                         </div>
                         <div class="quick-status-group" role="group" aria-label="Decisão editorial rápida">
@@ -6222,22 +6203,24 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         ${shadowMarkup}
                         ${sourceVerifyMarkup}
                         ${option ? `
-                            <div class="meta-row">${pills}</div>
                             <div>
                                 <h2 class="headline">${escapeHtml(option.title || "")}</h2>
                                 ${option.overlay_description ? `<p class="overlay-lead">${escapeHtml(option.overlay_description)}</p>` : ""}
                             </div>
-                            <div class="en-preview-box">
-                                <strong>🇬🇧 EN · ${escapeHtml(option.title_en || "(tradução EN gerada automaticamente ao aprovar)")}</strong>
-                                <span>${escapeHtml(option.summary_en || "")}</span>
-                            </div>
-                            <div class="caption-box">
-                                <div class="caption-tabs" role="tablist" aria-label="Plataforma da legenda">
-                                    <button type="button" class="caption-tab ${activeCapTab === "ig" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="ig">Instagram (bio)</button>
-                                    <button type="button" class="caption-tab ${activeCapTab === "fb" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="fb">Facebook · Buffer (sobre)</button>
+                            <details class="disclosure selected-preview">
+                                <summary>Pré-visualizar inglês e legendas</summary>
+                                <div class="en-preview-box">
+                                    <strong>🇬🇧 EN · ${escapeHtml(option.title_en || "(tradução EN gerada automaticamente ao aprovar)")}</strong>
+                                    <span>${escapeHtml(option.summary_en || "")}</span>
                                 </div>
-                                <div class="caption-text">${escapeHtml(shownCaption)}</div>
-                            </div>
+                                <div class="caption-box">
+                                    <div class="caption-tabs" role="tablist" aria-label="Plataforma da legenda">
+                                        <button type="button" class="caption-tab ${activeCapTab === "ig" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="ig">Instagram (bio)</button>
+                                        <button type="button" class="caption-tab ${activeCapTab === "fb" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="fb">Facebook · Buffer (sobre)</button>
+                                    </div>
+                                    <div class="caption-text">${escapeHtml(shownCaption)}</div>
+                                </div>
+                            </details>
                         ` : `<div class="empty">Sem opção selecionada.</div>`}
 
                         <form class="slot-controls" data-slot-form="${postIndex}">
