@@ -2235,7 +2235,7 @@ the evidence cannot support a faithful post.
     rows = _proofread_drafts(rows, records, lang, date)
     results, semantic_candidates = [], []
 
-    def finish(draft, option):
+    def finish(draft, option, option_index=None):
         draft["conditional_trigger"] = ""
         draft["source_headline"] = option["_source_headline"]
         draft["editorial_source_excerpt"] = option["_source_context"][:1600]
@@ -2245,6 +2245,9 @@ the evidence cannot support a faithful post.
         if source_title_matches(review_copy) is False:
             print(f"[Redação] Título sem correspondência verificável com a fonte: {draft['title'][:70]}")
             return None
+        if option_index is not None:
+            print(f"[Redação] Opção {option_index + 1}/{len(options)} pronta: "
+                  f"{normalize_text(draft.get('title', ''))}.", flush=True)
         return {k: v for k, v in draft.items() if not k.startswith("_")}
 
     for row in rows:
@@ -2295,7 +2298,7 @@ the evidence cannot support a faithful post.
                   f"{draft['title'][:70]} | fonte: "
                   f"{normalize_text(option.get('_source_headline', ''))[:120]}")
             continue
-        finished = finish(draft, option)
+        finished = finish(draft, option, idx)
         if finished:
             results.append(finished)
     if semantic_candidates:
@@ -2320,7 +2323,7 @@ reject. Return idx, verdict (accept or reject), source_match (boolean), copy_sup
             if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
                 draft, option, _ = semantic_candidates[check["idx"]]
                 draft["headline_fact_alignment_verified"] = True
-                finished = finish(draft, option)
+                finished = finish(draft, option, check["idx"])
                 if finished:
                     results.append(finished)
     return results
