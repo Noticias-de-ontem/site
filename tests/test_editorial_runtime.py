@@ -903,6 +903,25 @@ def test_free_flash_lite_model_is_available_only_in_editorial_model_stages():
     assert "gemini:gemini-3.5-flash-lite" not in runtime.CONFIG["models"]["triage"]
 
 
+def test_flash_lite_daily_counter_survives_utc_midnight_and_resets_at_google_quota_day(tmp_path, monkeypatch):
+    shared_path = tmp_path / "provider-budget.json"
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(shared_path))
+    monkeypatch.setattr(runtime, "gemma_budget_day", lambda: "2026-12-16")
+    shared_path.write_text(json.dumps({
+        "budget_day": "2026-12-16",
+        "gemma_budget_day": "2026-12-16",
+        "requests": 4,
+        "gemini_flash_lite_requests": 42,
+    }), encoding="utf-8")
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    assert runner.shared["gemini_flash_lite_requests"] == 42
+    runner.save()
+
+    monkeypatch.setattr(runtime, "gemma_budget_day", lambda: "2026-12-17")
+    reset_runner = runtime.EditorialRuntime("2026-12-17", root=tmp_path)
+    assert reset_runner.shared["gemini_flash_lite_requests"] == 0
+
+
 def test_transient_failure_retries_after_short_backoff(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:gemini-4-hydrogen"])
