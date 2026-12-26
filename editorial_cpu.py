@@ -23,6 +23,7 @@ MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
 CPU_EDITORIAL_PROMPT_VERSION = 5
 CPU_AUDIT_PROMPT_VERSION = 2
 CPU_HISTORY_PROMPT_VERSION = 1
+HISTORICAL_CPU_HISTORY_BATCH_SIZE = 8
 # Stage-specific identity for the independent historical-relevance pass.  Keep
 # this separate from the existing editorial/analysis prompt identities so a
 # relevance-only change never invalidates those caches.
@@ -724,6 +725,92 @@ def _expand_historical_response(content, metadata):
     return {"items": sorted(expanded, key=lambda row: row["idx"])}
 
 
+def _historical_cpu_chunks(prompt, batch_size=HISTORICAL_CPU_HISTORY_BATCH_SIZE):
+    """Split every complete published history into smaller, non-overlapping comparisons.
+
+    The CPU fallback's constrained decoder is less reliable when a finalist must
+    name matches across a large history array. Each chunk retains the original
+    ``history_idx`` values so validated results can be merged without losing or
+    renumbering any published record.
+    """
+    try:
+        instructions, records_text = prompt.rsplit("\n", 1)
+        records = json.loads(records_text)
+        if not isinstance(records, list) or not records:
+            raise ValueError
+        chunks = []
+        for group_index, record in enumerate(records):
+            history = record["published_history"]
+            if not isinstance(history, list) or not history:
+                raise ValueError
+            for start in range(0, len(history), batch_size):
+                chunk = dict(record)
+                chunk["published_history"] = history[start:start + batch_size]
+                chunks.append((group_index, instructions + "\n" + json.dumps(
+                    [chunk], ensure_ascii=False, separators=(",", ":"))))
+    except (TypeError, ValueError, KeyError, IndexError) as exc:
+        raise CPUInvalidResponse("invalid historical evidence") from exc
+    return chunks
+
+
+def _merge_historical_chunk_results(results, group_count):
+    """Merge complete chunk decisions while preserving every original history index."""
+    merged = {}
+    for group_index, result in results:
+        for item in result["items"]:
+            for comparison in item["comparisons"]:
+                key = (group_index, comparison["candidate_idx"])
+                target = merged.setdefault(key, set())
+                target.update(comparison["matches"])
+    items = []
+    for group_index in range(group_count):
+        candidate_indices = sorted(candidate for group, candidate in merged if group == group_index)
+        if not candidate_indices:
+            raise CPUInvalidResponse("incomplete historical chunks")
+        comparisons = []
+        for candidate_index in candidate_indices:
+            matches = sorted(merged[(group_index, candidate_index)])
+            comparisons.append({
+                "candidate_idx": candidate_index,
+                "same_event": bool(matches),
+                "same_central_information": bool(matches),
+                "matches": matches,
+                "reason": ("O modelo identificou o mesmo acontecimento e a mesma informação central."
+                           if matches else
+                           "O modelo não identificou repetição da informação central do acontecimento."),
+            })
+        items.append({"idx": group_index, "comparisons": comparisons})
+    return {"items": items}
+
+
+def _ask_historical_chunks(prompt, url, requests):
+    chunks = _historical_cpu_chunks(prompt)
+    if len(chunks) > 1:
+        print(f"[Verificação de repetição histórica] A comparar o histórico completo em "
+              f"{len(chunks)} blocos.", flush=True)
+    try:
+        original_records = json.loads(prompt.rsplit("\n", 1)[1])
+    except (TypeError, ValueError, IndexError) as exc:
+        raise CPUInvalidResponse("invalid historical evidence") from exc
+    results = []
+    for group_index, chunk_prompt in chunks:
+        compact, metadata = compact_historical_prompt(chunk_prompt)
+        schema = _compact_historical_schema(metadata)
+        payload = {
+            "model": SERVER_MODEL,
+            "messages": [{"role": "user", "content": compact}],
+            "temperature": 0.1,
+            "max_tokens": output_tokens("historical_dedup"),
+            "chat_template_kwargs": {"enable_thinking": False},
+            "response_format": {"type": "json_schema", "json_schema": {"schema": schema}},
+        }
+        response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)
+        response.raise_for_status()
+        content = response.json()["choices"][0]["message"]["content"]
+        results.append((group_index, _expand_historical_response(content, metadata)))
+    return json.dumps(_merge_historical_chunk_results(results, len(original_records)), ensure_ascii=False)
+
+
 def compact_audit_prompt(prompt):
     """Keep the original evidence and target date for an independent CPU review."""
     try:
@@ -1195,12 +1282,11 @@ def ask(prompt, stage=None):
                     break
             if not coverage_count:
                 raise CPUUnavailable("missing coverage evidence")
+        if stage == "historical_dedup":
+            return _ask_historical_chunks(prompt, url, requests)
         history_metadata = None
         shadow_indices = None
-        if stage == "historical_dedup":
-            prompt, history_metadata = compact_historical_prompt(prompt)
-            schema = _compact_historical_schema(history_metadata)
-        elif stage == "shadow_comparison":
+        if stage == "shadow_comparison":
             prompt, schema, shadow_indices = compact_shadow_prompt(prompt)
         elif stage in _EDITORIAL_AUDIT_STAGES:
             schema = _compact_audit_schema(count)
@@ -1267,9 +1353,6 @@ def ask(prompt, stage=None):
             return json.dumps(_expand_analysis_response(content, count), ensure_ascii=False)
         if stage == "analysis_relevance" and schema:
             return json.dumps(_expand_analysis_relevance_response(content, count), ensure_ascii=False)
-        if stage == "historical_dedup" and schema:
-            return json.dumps(_expand_historical_response(content, history_metadata),
-                              ensure_ascii=False)
         if stage == "shadow_comparison":
             return json.dumps(_expand_shadow_response(content, shadow_indices), ensure_ascii=False)
         if stage in _EDITORIAL_AUDIT_STAGES and schema:
