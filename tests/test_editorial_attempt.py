@@ -434,7 +434,7 @@ def test_incomplete_validation_without_provider_marker_stops_after_two_waves(tmp
     assert "without new validated editorial decisions" in state["reason"]
 
 
-def test_new_validated_decision_resets_provider_stall_counter(tmp_path):
+def test_unrelated_validated_decision_does_not_reset_provider_stall_counter(tmp_path):
     calls = []
 
     def wave(_day, **_kwargs):
@@ -453,9 +453,13 @@ def test_new_validated_decision_resets_provider_stall_counter(tmp_path):
                      retry_after=(_fixed_now() + timedelta(seconds=60)).isoformat())
         return 75
 
-    assert run_editorial_attempt.run_attempt(
+    code = run_editorial_attempt.run_attempt(
         DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *a: str(len(calls)),
         now=_fixed_now, monotonic=lambda: 0.0, sleep=lambda _: None,
         overall_seconds=1000, cooldown_limit=120, wave_limit=6,
-    ) == 0
-    assert len(calls) == 4
+    )
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 75
+    assert len(calls) == 2
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "temporary"

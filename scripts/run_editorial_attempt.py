@@ -983,8 +983,11 @@ def run_attempt(
                           ((isinstance(deferred, dict) and deferred.get("kind") == error)
                            or error == "invalid_json"))
         if provider_block:
-            stalled_provider_waves = (stalled_provider_waves + 1
-                                      if decisions_before == decisions_after else 0)
+            # Count failures for this provider/stage even when another stage
+            # happened to add cache entries in the same wave. Otherwise useful
+            # progress elsewhere can keep an unavailable comparison cycling
+            # through the full archive indefinitely.
+            stalled_provider_waves += 1
         else:
             stalled_provider_waves = 0
         # A CPU fallback can be restarted after its per-process run limit, but
