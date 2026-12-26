@@ -2248,7 +2248,7 @@ the evidence cannot support a faithful post.
             print(f"[Redação] Título sem correspondência verificável com a fonte: {draft['title'][:70]}")
             return None
         if option_index is not None:
-            print(f"[Redação] Título redigido para a opção {option_index + 1}/{len(options)}: "
+            print(f"[Redação] Título aprovado para a opção {option_index + 1}/{len(options)}: "
                   f"{normalize_text(draft.get('title', ''))}.", flush=True)
         return {k: v for k, v in draft.items() if not k.startswith("_")}
 

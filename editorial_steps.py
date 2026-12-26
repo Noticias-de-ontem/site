@@ -827,9 +827,14 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     if stage == "proofread":
                         outcome = {"keep": "texto confirmado", "correct": "texto corrigido",
                                    "reject": "texto rejeitado"}.get(row.get("verdict"), "revisão concluída")
+                        print(f"[{stage_label}] Notícia {idx + 1}/{len(records)}: {outcome}.", flush=True)
                     else:
-                        outcome = "texto rejeitado" if row.get("rejected") is True else "texto redigido"
-                    print(f"[{stage_label}] Notícia {idx + 1}/{len(records)}: {outcome}.", flush=True)
+                        if row.get("rejected") is True:
+                            print(f"[{stage_label}] Notícia {idx + 1}/{len(records)}: redação recusada.", flush=True)
+                        else:
+                            title = re.sub(r"\s+", " ", str(row.get("title") or "")).strip()
+                            print(f"[{stage_label}] Título em validação para a opção "
+                                  f"{idx + 1}/{len(records)}: {title[:180]}.", flush=True)
             if (log_progress and stage == "historical_dedup"
                     and (len(results) >= next_historical_progress or len(results) == len(records))):
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} grupos históricos validados; "
