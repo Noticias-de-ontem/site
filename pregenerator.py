@@ -5720,8 +5720,9 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
         .brand-cluster { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
         .brand-mark {
-            width: 148px; height: auto; max-width: 34vw; flex: none;
-            object-fit: contain;
+            width: 148px; max-width: 34vw; flex: none;
+            color: var(--ink-deep); font-size: 0.76rem; font-weight: 800;
+            line-height: 1.05; letter-spacing: 0.035em;
         }
         .brand-title { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 800; }
         .brand-sub { font-size: 0.75rem; color: var(--muted); }
@@ -5907,7 +5908,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     <header class="top-bar" id="top-bar">
         <div class="top-bar-inner">
             <div class="brand-cluster">
-                <img class="brand-mark" src="site/assets/logo-wordmark-dark.png" alt="Notícias de Ontem">
+                <div class="brand-mark" aria-hidden="true">Notícias<br>de Ontem</div>
                 <div>
                     <h1 class="brand-title">Painel de Aprovação · @@LANG_UPPER@@</h1>
                     <span class="brand-sub">Uma notícia de cada vez · desliza ou usa as setas</span>
