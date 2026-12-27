@@ -111,11 +111,13 @@ def test_cpu_triage_rejects_the_legacy_24_record_batch_before_inference(tmp_path
 def test_triage_provider_keeps_recovery_logs_brief_and_request_tag_in_state(tmp_path, monkeypatch, capsys):
     import editorial_cpu as cpu
     monkeypatch.setattr(cpu, "enabled", lambda: False)
-    monkeypatch.setitem(runtime.CONFIG["models"], "triage", ["nvidia:test-first", "nvidia:test-second"])
+    monkeypatch.setitem(runtime.CONFIG["models"], "triage", [
+        "nvidia:test-first", "nvidia:test-second", "nvidia:test-third", "nvidia:test-last",
+    ])
     runner = runtime.EditorialRuntime("2027-04-28", root=tmp_path, clock=lambda: 100.0)
 
     def transport(provider, model, prompt, pool):
-        if model == "test-first":
+        if model != "test-last":
             raise runtime.ProviderFailure("temporary")
         return '{"items": []}'
 

@@ -292,6 +292,10 @@ class EditorialRuntime:
         self.run_cpu_requests = 0
         self.run_cpu_bulk_requests = 0
         self.run_cpu_stage_requests = Counter()
+        # A long triage pass may try several providers for every batch. Keep
+        # the console readable by announcing each failure class once per
+        # stage; detailed counts and model names remain in provider diagnostics.
+        self._logged_triage_fallbacks = set()
 
     def save(self):
         self.state["elapsed_seconds"] = round(time.monotonic() - self.started, 2)
@@ -605,7 +609,10 @@ class EditorialRuntime:
                     message = ("Resposta incompleta; a recuperar apenas os títulos pendentes."
                                if last.kind == "invalid_json" else
                                "Um modelo ficou indisponível; a tentar a alternativa seguinte.")
-                    print(f"[Escolha] {message}", flush=True)
+                    log_key = (stage, message)
+                    if log_key not in self._logged_triage_fallbacks:
+                        self._logged_triage_fallbacks.add(log_key)
+                        print(f"[Escolha] {message}", flush=True)
                 delay = {"daily_quota": 86400, "credentials": 86400, "model_unavailable": 3600, "record_timeout": 0,
                          "record_invalid": 0,
                          "budget_exhausted": 86400, "rate_limit": 60, "temporary": 30, "invalid_json": 60}.get(last.kind, 3600)
