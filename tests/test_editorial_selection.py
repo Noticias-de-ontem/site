@@ -93,7 +93,7 @@ def test_recent_coverage_requires_real_distinct_publications():
     assert [row["post_id"] for row in recent] == ["published-1", "published-2", "published-3"]
 
 
-def test_shadow_comparison_uses_one_validated_call_for_both_slots_and_cache(tmp_path, monkeypatch):
+def test_shadow_comparison_keeps_each_slot_independent_and_cached(tmp_path, monkeypatch):
     import pregenerator as p
 
     monkeypatch.chdir(tmp_path)
@@ -114,16 +114,16 @@ def test_shadow_comparison_uses_one_validated_call_for_both_slots_and_cache(tmp_
 
     def provider(prompt, **kwargs):
         calls.append(prompt)
-        assert all(option["title"] in prompt for options in slot_options.values() for option in options)
+        slots_in_prompt = [slot for slot, options in slot_options.items()
+                           if any(option["title"] in prompt for option in options)]
+        assert len(slots_in_prompt) == 1
+        slot = slots_in_prompt[0]
+        selected = 4 if slot == 1 else 2
         return json.dumps({
-            "comparison_summary": "As alternativas foram comparadas em conjunto.",
             "recommendations": [
-                {"slot": 1, "selected_option": 4,
+                {"slot": slot, "selected_option": selected,
                  "reason": "A ocorrência tem consequência mais clara que as alternativas.",
-                 "fact": "A fonte documenta a consequência factual 1-4."},
-                {"slot": 2, "selected_option": 2,
-                 "reason": "Esta alternativa apresenta a mudança mais distintiva documentada.",
-                 "fact": "A fonte documenta a consequência factual 2-2."},
+                 "fact": f"A fonte documenta a consequência factual {slot}-{selected}."},
             ],
         })
 
@@ -135,7 +135,7 @@ def test_shadow_comparison_uses_one_validated_call_for_both_slots_and_cache(tmp_
     assert result[1]["human_approval_required"] is True
     assert result[1]["comparison_algorithm_version"] == "comparative-selection-v2"
     assert result[1]["factual_justification"]
-    assert len(result[1]["compared_options"]) == 10
+    assert len(result[1]["compared_options"]) == 5
     from scripts.audit_editorial_day import shadow_recommendation_issue
     for slot in (1, 2):
         assert shadow_recommendation_issue(result[slot], slot_options[slot], date(2027, 3, 12), slot=slot) is None
@@ -143,11 +143,11 @@ def test_shadow_comparison_uses_one_validated_call_for_both_slots_and_cache(tmp_
     assert shadow_recommendation_issue(duplicate, slot_options[1], date(2027, 3, 12), slot=1) == "invalid_comparative_scope"
     missing = dict(result[1], compared_options=result[1]["compared_options"][1:])
     assert shadow_recommendation_issue(missing, slot_options[1], date(2027, 3, 12), slot=1) == "invalid_comparative_scope"
-    assert len(calls) == 1
+    assert len(calls) == 2
 
     cached = p.compare_shadow_recommendations(slot_options, date(2027, 3, 12))
     assert cached[1]["selected_option"] == 4
-    assert len(calls) == 1
+    assert len(calls) == 2
 
 
 def test_shadow_comparison_failure_is_pending_without_local_fallback(tmp_path, monkeypatch):
@@ -178,14 +178,16 @@ def test_shadow_comparison_retries_incomplete_decision_once(tmp_path, monkeypatc
         calls.append(prompt)
         if len(calls) == 1:
             return json.dumps({"recommendations": [{"slot": 1, "selected_option": 0}]})
+        slot = 1 if "Documento 1-4" in prompt else 2
         return json.dumps({"recommendations": [
             {"slot": slot, "selected_option": 2, "reason": "A consequência documentada é mais ampla.",
-             "fact": "A fonte confirma a decisão pública."} for slot in (1, 2)]})
+             "fact": "A fonte confirma a decisão pública."}]})
 
     monkeypatch.setattr(p.nvidia_pool, "chat_json", provider)
     result = p.compare_shadow_recommendations(options, date(2027, 3, 12))
-    assert len(calls) == 2 and result[1]["selected_option"] == 2
-    assert "Documento 2-4" in calls[1]
+    assert len(calls) == 3 and result[1]["selected_option"] == 2
+    assert "Documento 2-4" not in calls[1]
+    assert "Documento 2-4" in calls[2]
 
 
 def test_single_slot_shadow_comparison_does_not_claim_two_slots(tmp_path, monkeypatch):

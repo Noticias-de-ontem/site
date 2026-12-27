@@ -29,6 +29,20 @@ def test_evaluates_every_lot_and_globally_ranks_winners():
     )
 
 
+def test_all_per_lot_winners_can_reach_edition_wide_ranking():
+    candidates = make_candidates(240)
+
+    def evaluate(rows):
+        return [dict(row, _triage_score=5, _triage_reason="impact") for row in rows]
+
+    shortlist, reserve = rank_verified_candidates(
+        candidates, evaluate, batch_size=12, per_batch=6, limit=len(candidates),
+    )
+
+    assert len(shortlist) == 120
+    assert len(reserve) == 120
+
+
 def test_duplicate_sources_are_evaluated_but_returned_once_with_best_score():
     candidates = [
         {"canonical_url": "https://example.test/story", "title": "Story", "year": "2010"},

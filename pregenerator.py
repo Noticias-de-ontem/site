@@ -3025,7 +3025,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
     queue, deferred_candidates = rank_verified_candidates(
-        primary, evaluate_batch, batch_size=group_size, per_batch=6, limit=100,
+        primary, evaluate_batch, batch_size=group_size, per_batch=6, limit=len(primary),
         propagate_errors=True, global_order=False)
     if (len(queue) + len(deferred_candidates) != len(primary)
             or any(not item.get("_triage_reason") for item in deferred_candidates)):
@@ -7007,6 +7007,19 @@ def compare_shadow_recommendations(slot_options_map, current_date, lang="pt"):
     }
     if not normalized:
         return None
+    # Keep each recommendation's evidence and comparison within its own slot.
+    # A joint response can bind a title to one option while borrowing its fact
+    # or rationale from the other slot.
+    if len(normalized) > 1:
+        combined = {}
+        for slot in sorted(normalized):
+            individual = compare_shadow_recommendations(
+                {slot: normalized[slot]}, current_date, lang,
+            )
+            if not individual or slot not in individual:
+                return None
+            combined.update(individual)
+        return combined
     records = _shadow_comparison_records(normalized)
     comparison_slots = sorted(normalized)
     if len(comparison_slots) == 1:
