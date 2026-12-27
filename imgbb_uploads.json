@@ -14896,5 +14896,31 @@
         "created_at": "2026-12-26T20:54:55+00:00",
         "deleted_at": "",
         "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-27",
+        "option_index": 0,
+        "title": "Presidente da República confrontado na rua com críticas duras: «Engana os portugueses, fala muito bem mas não faz nada»",
+        "year": "2022",
+        "image_url": "https://i.ibb.co/PzwcNJ4b/2026-12-27-01-2022-presidente-da-republica-confrontado-na-rua-com-criticas-duras-engana-os-portugue.jpg",
+        "delete_url": "https://ibb.co/k6Q4xz0r/6163fa1b091ebe4b5d6bc1a01fe25df4",
+        "created_at": "2026-12-27T19:58:31+00:00",
+        "deleted_at": "",
+        "delete_status": ""
+    },
+    {
+        "kind": "review_preview",
+        "lang": "pt",
+        "date": "2026-12-27",
+        "option_index": 0,
+        "title": "«Marquem as minhas palavras, um dia serei dono de um grande clube», garante Cristiano Ronaldo",
+        "year": "2024",
+        "image_url": "https://i.ibb.co/n8PzFKS3/2026-12-27-01-2024-marquem-as-minhas-palavras-um-dia-serei-dono-de-um-grande-clube-garante-cristian.jpg",
+        "delete_url": "https://ibb.co/tPL8915Z/ee70a688330b4314694c171a32280f6f",
+        "created_at": "2026-12-27T19:59:10+00:00",
+        "deleted_at": "",
+        "delete_status": ""
     }
 ]
