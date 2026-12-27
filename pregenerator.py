@@ -2763,6 +2763,201 @@ def _distinct_reports(options):
     return unique
 
 
+_SAME_DAY_SOURCE_STOPWORDS = {
+    "para", "pela", "pelo", "como", "mais", "menos", "sobre", "entre", "apos",
+    "antes", "depois", "quando", "onde", "esta", "este", "isso", "essa", "esse",
+    "tambem", "muito", "foram", "seria", "tinha", "havia", "portugal", "portugues",
+    "noticia", "noticias", "fonte", "ano", "dia", "disse", "diz", "segundo",
+}
+
+
+def _same_day_source_payload(item, current_date):
+    """Normalize an archive row for same-publication-date source comparison.
+
+    The returned date is always the verified source publication date.  Capture
+    timestamps and calendar partition names are deliberately ignored here.
+    """
+    if not isinstance(item, dict):
+        return None
+    source_date = str(item.get("source_news_date") or item.get("source_published_at")
+                      or item.get("_source_published_at") or "")[:10]
+    try:
+        parsed = date.fromisoformat(source_date)
+    except (TypeError, ValueError):
+        return None
+    if parsed >= current_date:
+        return None
+    # Only rows carrying the archive's explicit date verification may become
+    # drafting evidence.  A capture timestamp or an inferred date is not
+    # enough, even when the title happens to match the selected story.
+    verified = (item.get("source_news_date_verified") is True
+                or item.get("source_date_verified") is True
+                or bool(item.get("source_date_evidence")))
+    if not verified or item.get("source_news_date_verified") is False or item.get("source_date_verified") is False:
+        return None
+    title = normalize_text(item.get("_source_headline") or item.get("source_headline")
+                           or item.get("title") or "")
+    if not title or title.lower().startswith(("http://", "https://")):
+        return None
+    context = normalize_text(item.get("_source_context") or item.get("editorial_source_excerpt")
+                             or item.get("global_context") or item.get("ai_summary")
+                             or item.get("summary") or "")
+    url = normalize_text(item.get("article_url") or item.get("source_url")
+                         or item.get("canonical_url") or item.get("url") or "")
+    if not context or not is_valid_article_url(url):
+        return None
+    return {
+        "date": source_date,
+        "title": title,
+        "context": context[:6500],
+        "url": url,
+        "source_profile": normalize_text(item.get("source_profile") or ""),
+        "source_date_evidence": normalize_text(item.get("source_date_evidence") or ""),
+    }
+
+
+def _same_day_source_tokens(value):
+    return {token for token in _story_tokens(str(value or ""))
+            if token not in _SAME_DAY_SOURCE_STOPWORDS and not token.isdigit()}
+
+
+def _same_day_source_match_score(option, candidate):
+    """Score whether a candidate source reports the selected option's event.
+
+    This is deliberately local and deterministic.  It only ranks sources after
+    the ten stories have already been selected; it never creates or removes a
+    story from the editorial shortlist.
+    """
+    original_title = option.get("_source_headline") or option.get("source_headline") or option.get("title")
+    original_summary = option.get("summary") or option.get("_source_context") or ""
+    original_tokens = _same_day_source_tokens(f"{original_title} {original_summary}")
+    candidate_title_tokens = _same_day_source_tokens(candidate["title"])
+    candidate_context_tokens = _same_day_source_tokens(candidate["context"])
+    title_hits = len(original_tokens & candidate_title_tokens)
+    context_hits = len(original_tokens & candidate_context_tokens)
+    # A same-day article must share a concrete subject, not merely a generic
+    # category word.  Requiring title overlap or several contextual terms
+    # avoids replacing a source with an unrelated story from the same date.
+    if title_hits == 0 and context_hits < 4:
+        return None
+    if title_hits == 0 and context_hits < max(4, min(8, len(original_tokens) // 3)):
+        return None
+    source_quality = min(len(candidate["context"]), 2400) / 240.0
+    if candidate["source_profile"]:
+        source_quality += 1.0
+    if candidate["source_date_evidence"]:
+        source_quality += 1.0
+    # Headline evidence matters most, while a fuller context helps choose the
+    # source that can support the later rewrite without changing the story.
+    return (title_hits * 6.0) + (context_hits * 1.5) + source_quality
+
+
+def _same_day_index_sources(option, current_date):
+    """Retrieve additional verified rows for the option's exact source date.
+
+    The local lexical index is cheap and works on runners without the embedding
+    model.  Semantic search is attempted only as a supplement and is bounded;
+    failures simply leave the original source in place.
+    """
+    root = Path(os.getenv("ARQUIVO_CDXJ_DIR", "arquivo_cdxj"))
+    if not root.exists():
+        return []
+    source_date = str(option.get("source_news_date") or "")[:10]
+    if not source_date:
+        return []
+    query = " ".join(str(option.get(key) or "") for key in (
+        "_source_headline", "source_headline", "title", "summary", "_source_context", "topic_terms"))
+    limit = batch_size("EDITORIAL_SAME_DAY_SOURCE_SEARCH_LIMIT", 60, 10, 120)
+    results = []
+    try:
+        from archive_semantic_index import search_lexical
+        results.extend(search_lexical(root, query, limit=limit))
+    except Exception as exc:
+        print(f"[Fontes do dia] Pesquisa lexical indisponível ({type(exc).__name__}).", flush=True)
+    # Semantic lookup is useful when reports use different wording.  Keep it
+    # optional so a runner without the local ONNX model does not fail the run.
+    try:
+        from archive_semantic_index import search
+        results.extend(search(root, query, limit=limit, month_day=source_date[5:]))
+    except Exception:
+        pass
+    return [result.get("article") for result in results
+            if isinstance(result, dict) and isinstance(result.get("article"), dict)]
+
+
+def _refresh_selected_source_anchors(selected, current_date, candidates=()):
+    """Choose a better same-date source anchor for the already selected ten.
+
+    Selection identity (URL, slot and story metadata) is preserved.  Only the
+    source headline/context used by the drafting pass are replaced, together
+    with an audit trail of the related verified records.  The function is safe
+    to call again for the same selected set.
+    """
+    if not selected or not current_date:
+        return selected
+    by_date_url = {}
+    for item in candidates:
+        payload = _same_day_source_payload(item, current_date)
+        if not payload:
+            continue
+        by_date_url.setdefault((payload["date"], canonical_article_url(payload["url"])), payload)
+    changed = 0
+    for option in selected:
+        source_date = str(option.get("source_news_date") or "")[:10]
+        if not source_date:
+            continue
+        original = _same_day_source_payload(option, current_date)
+        if not original:
+            continue
+        original_url = canonical_article_url(original["url"])
+        related = list(by_date_url.values())
+        related.extend(_same_day_source_payload(item, current_date)
+                       for item in _same_day_index_sources(option, current_date))
+        unique = {}
+        for candidate in related:
+            if not candidate or candidate["date"] != source_date:
+                continue
+            candidate_url = canonical_article_url(candidate["url"])
+            if not candidate_url or candidate_url == original_url:
+                continue
+            unique[(candidate["date"], candidate_url)] = candidate
+        ranked = []
+        for candidate in unique.values():
+            score = _same_day_source_match_score(option, candidate)
+            if score is not None:
+                ranked.append((score, candidate))
+        ranked.sort(key=lambda row: (row[0], len(row[1]["context"])), reverse=True)
+        if not ranked:
+            continue
+        best_score, best = ranked[0]
+        # Do not score the original against itself: that would award it a full
+        # title overlap and make every related report look weaker.  Use a small
+        # deterministic quality baseline for the existing evidence instead.
+        original_quality = (min(len(original["context"]), 2400) / 240.0
+                            + min(len(original["title"]), 70) / 70.0
+                            + (1.0 if original["source_profile"] else 0.0)
+                            + (1.0 if original["source_date_evidence"] else 0.0))
+        # Require concrete overlap plus a meaningful evidence score before
+        # changing the anchor; this prevents an unrelated same-day headline
+        # from displacing the selected source.
+        if best_score <= original_quality + 2.0:
+            continue
+        option["_source_headline"] = best["title"]
+        option["_source_context"] = best["context"]
+        option["editorial_source_anchor_url"] = best["url"]
+        option["editorial_source_anchor_date"] = best["date"]
+        option["editorial_related_sources"] = [
+            {"title": candidate["title"], "url": candidate["url"], "source_news_date": candidate["date"]}
+            for _, candidate in ranked[:5]
+        ]
+        changed += 1
+        print(f"[Fontes do dia] Fonte de redação melhorada para opção {option.get('title', '')[:70]}. ",
+              f"{len(ranked)} fontes verificadas no dia {source_date}.", flush=True)
+    if selected and changed == 0:
+        print("[Fontes do dia] Não foi encontrada uma fonte do mesmo dia com evidência superior; fontes originais mantidas.", flush=True)
+    return selected
+
+
 def _archive_suggestion_reserves(options, selected, edition, lang):
     """Offer independently reviewed archive stories only when other suggestions fall short."""
     reserves = []
@@ -3137,6 +3332,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     unresolved_analysis = []
     retried_analysis = False
     suggestion_cache = {}
+    source_anchor_cache = set()
     def reconsider_next():
         def priority(a):
             review = a.get("_independent_screen") or {}
@@ -3246,6 +3442,21 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         else:
             slots = {}
         chosen = [opt for slot in (1, 2) for opt in slots.get(slot, [])]
+        # The ten stories are now fixed.  Before drafting their titles, search
+        # the verified archive for other reports of each story on the exact
+        # source publication date and use the strongest source as the writing
+        # anchor.  This never changes the selected identities or slot count.
+        selected_signature = tuple(
+            canonical_article_url(item.get("article_url") or item.get("source_url") or "")
+            for item in chosen
+        )
+        if len(chosen) == 10 and selected_signature not in source_anchor_cache:
+            source_anchor_cache.add(selected_signature)
+            source_anchor_candidates = list(fresh) + list(queue) + list(audited) + list(pool)
+            source_anchor_candidates.extend(deferred_candidates)
+            source_anchor_candidates.extend(low_triage_reserve)
+            source_anchor_candidates.extend(untriaged)
+            _refresh_selected_source_anchors(chosen, current_date, source_anchor_candidates)
         # A reviewed spare can complete the suggestion list when current
         # context and anniversaries supply fewer than three. Continue through
         # the same eligible archive until one is available or it is exhausted.
