@@ -2808,6 +2808,7 @@ def _same_day_source_payload(item, current_date):
         return None
     return {
         "date": source_date,
+        "year": source_date[:4],
         "title": title,
         "context": context[:6500],
         "url": url,
@@ -2924,7 +2925,20 @@ def _refresh_selected_source_anchors(selected, current_date, candidates=()):
         ranked = []
         for candidate in unique.values():
             score = _same_day_source_match_score(option, candidate)
-            if score is not None:
+            if score is None:
+                continue
+            # Topic overlap alone can confuse separate reports about the same
+            # broad subject. Reuse an alternate source only when the existing
+            # event comparator also confirms the same reported facts.
+            comparable = {
+                "year": candidate["year"],
+                "source_news_date": candidate["date"],
+                "_source_headline": candidate["title"],
+                "title": candidate["title"],
+                "summary": candidate["context"],
+                "_source_context": candidate["context"],
+            }
+            if _same_reported_event(option, comparable):
                 ranked.append((score, candidate))
         ranked.sort(key=lambda row: (row[0], len(row[1]["context"])), reverse=True)
         if not ranked:
