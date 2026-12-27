@@ -5640,6 +5640,34 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Notícias de Ontem · Painel Editorial (@@LANG_UPPER@@)</title>
     <style>
+        @font-face {
+            font-family: "Montserrat";
+            src: url("site/assets/fonts/Montserrat-Regular.ttf") format("truetype");
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: "Montserrat";
+            src: url("site/assets/fonts/Montserrat-SemiBold.ttf") format("truetype");
+            font-weight: 600;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: "Montserrat";
+            src: url("site/assets/fonts/Montserrat-Bold.ttf") format("truetype");
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: "Montserrat";
+            src: url("site/assets/fonts/Montserrat-ExtraBold.ttf") format("truetype");
+            font-weight: 800;
+            font-style: normal;
+            font-display: swap;
+        }
         :root {
             color-scheme: light;
             --brand: #00c7d6;
@@ -5692,9 +5720,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
         .brand-cluster { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
         .brand-mark {
-            width: 34px; height: 34px; flex: none; border-radius: 9px;
-            background: var(--ink-deep); color: #fff;
-            display: grid; place-items: center; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.04em;
+            width: 148px; height: auto; max-width: 34vw; flex: none;
+            object-fit: contain;
         }
         .brand-title { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 800; }
         .brand-sub { font-size: 0.75rem; color: var(--muted); }
@@ -5797,6 +5824,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .review-recommendation strong { font-size: 0.88rem; }
         .review-recommendation small { color: var(--muted); font-size: 0.78rem; }
         .recommendation-badge { background: var(--brand-soft); border-color: var(--brand-deep); color: var(--brand-deep); }
+        .selected-choice-badge { background: var(--ink-deep); border-color: var(--ink-deep); color: #fff; }
         .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
         .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
         .source-ok { color: var(--success); }
@@ -5879,7 +5907,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     <header class="top-bar" id="top-bar">
         <div class="top-bar-inner">
             <div class="brand-cluster">
-                <div class="brand-mark" aria-hidden="true">NO</div>
+                <img class="brand-mark" src="site/assets/logo-wordmark-dark.png" alt="Notícias de Ontem">
                 <div>
                     <h1 class="brand-title">Painel de Aprovação · @@LANG_UPPER@@</h1>
                     <span class="brand-sub">Uma notícia de cada vez · desliza ou usa as setas</span>
@@ -6281,6 +6309,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         <div class="option-copy">
                             <div class="option-head-line">
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
+                                ${isSel ? '<span class="pill selected-choice-badge">Escolha atual</span>' : ""}
                                 ${opt.editorial_tier === "lower_relevance" ? '<span class="pill">Interesse moderado · revisão manual</span>' : ""}
                                 ${opt.editorial_source_fallback ? '<span class="pill">Texto da fonte · revisão manual</span>' : ""}
                                 ${isRecommendation ? '<span class="pill recommendation-badge">★ Recomendação IA</span>' : ""}
