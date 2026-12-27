@@ -259,8 +259,9 @@ jobs:
         run: python scripts/verify_editorial_index.py "${{ steps.date.outputs.value }}"
 
       - name: Recuperar o serviço CPU de reserva
+        id: cpu_cache
         if: steps.date.outputs.value != ''
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             ${{ runner.temp }}/editorial-cpu/model.gguf
@@ -297,6 +298,9 @@ jobs:
           ARQUIVO_CAPTURE_HINTS_REVISION: main
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # NVIDIA_API_KEY stays out of production generation. The runtime
+          # explicitly skips the development-only NVIDIA endpoint when
+          # EDITORIAL_PRODUCTION=1.
           ARQUIVO_TEXTSEARCH_TIMEOUT: "15"
           ARQUIVO_TEXTSEARCH_MAX_FAILURES_PER_YEAR: "3"
           ARQUIVO_TEXTSEARCH_GLOBAL_FAILURE_LIMIT: "3"
@@ -338,8 +342,25 @@ jobs:
             fi
           fi
 
+      - name: Validar pacote CPU antes de guardar
+        id: cpu_bundle
+        if: always() && steps.date.outputs.value != '' && steps.cpu_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/editorial-cpu"
+          ready=false
+          if [[ -s "$root/model.gguf" && -s "$root/llama.tar.gz" ]] \
+            && ! find "$root" -type f -name '*.part' -print -quit | grep -q .; then
+            server=$(find "$root" -type f -name 'llama-server' -perm -u+x -print -quit)
+            if [[ -n "$server" && -x "$server" ]]; then ready=true; fi
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          echo "CPU bundle ready: $ready"
+
       - name: Guardar o serviço CPU de reserva
-        if: always() && steps.date.outputs.value != ''
+        # Save only a complete bundle after a cache miss. On a hit, avoid
+        # re-archiving the 2.33 GiB fallback bundle.
+        if: always() && steps.date.outputs.value != '' && steps.cpu_cache.outputs.cache-hit != 'true' && steps.cpu_bundle.outputs.ready == 'true'
         uses: actions/cache/save@v6
         with:
           path: |

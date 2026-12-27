@@ -116,17 +116,44 @@ jobs:
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+          # post_*.jpg and story_9x16*.jpg are temporary upload inputs. The
+          # publisher has already sent them to the social APIs before this
+          # step, and persisting a shared filename makes concurrent runs race
+          # over unrelated binaries. Keep the repository copy (or remove a
+          # newly-created untracked one) before creating the state commit.
+          drop_transient_images() {
+            local image
+            while IFS= read -r -d '' image; do
+              case "$image" in
+                post_*.jpg|story_9x16*.jpg)
+                  if git cat-file -e "HEAD:$image" 2>/dev/null; then
+                    git restore --source=HEAD --staged --worktree -- "$image"
+                  else
+                    git reset -- "$image" >/dev/null 2>&1 || true
+                    rm -f -- "$image"
+                  fi
+                  ;;
+              esac
+            done < <(git ls-files -z)
+          }
+
           git add -A
+          drop_transient_images
 
           if ! git diff --staged --quiet; then
             git commit -m "chore: update publish state"
             for attempt in 1 2 3; do
               git rebase --abort 2>/dev/null || true
-              git fetch origin "$GITHUB_REF_NAME"
+              if ! git fetch origin "$GITHUB_REF_NAME"; then
+                sleep 3
+                continue
+              fi
               if ! git rebase "origin/$GITHUB_REF_NAME"; then
                 resolved=true
                 needs_site_rebuild=false
                 while IFS= read -r conflict; do
+                  kind=''
                   case "$conflict" in
                     pending_posts.json) kind=queue ;;
                     published_history.json) kind=history ;;
@@ -141,42 +168,102 @@ jobs:
                       # the current branch version for the rebase, then render
                       # again after the state files have been merged.
                       needs_site_rebuild=true
-                      git show ":2:$conflict" > "$conflict"
-                      git add -- "$conflict"
+                      if git cat-file -e ":2:$conflict" 2>/dev/null; then
+                        git checkout --ours -- "$conflict"
+                        git add -- "$conflict"
+                      else
+                        # A target-branch deletion is intentional state; do
+                        # not resurrect generated site output from this run.
+                        git rm -f -- "$conflict" 2>/dev/null || {
+                          rm -f -- "$conflict"
+                          git add -u -- "$conflict"
+                        }
+                      fi
                       continue
                       ;;
-                    post_*.jpg|story_9x16_*.jpg)
+                    post_*.jpg|story_9x16*.jpg)
                       # Publication images have already been sent to the
-                      # social APIs. Preserve the committed branch copy when
-                      # parallel publisher runs produce different binaries.
-                      git show ":2:$conflict" > "$conflict" 2>/dev/null || rm -f -- "$conflict"
-                      git add -A -- "$conflict"
+                      # social APIs. Preserve the target branch copy when
+                      # parallel publisher runs produce different binaries;
+                      # never reintroduce a file the target branch removed.
+                      if git cat-file -e ":2:$conflict" 2>/dev/null; then
+                        git checkout --ours -- "$conflict"
+                        git add -- "$conflict"
+                      else
+                        git rm -f -- "$conflict" 2>/dev/null || {
+                          rm -f -- "$conflict"
+                          git add -u -- "$conflict"
+                        }
+                      fi
+                      echo "Preservada a cópia do ramo alvo para o artefacto binário $conflict."
                       continue
                       ;;
                     *) resolved=false; break ;;
                   esac
-                  git show ":1:$conflict" > "$RUNNER_TEMP/merge-base.json" 2>/dev/null || printf '{}' > "$RUNNER_TEMP/merge-base.json"
+                  # Modify/delete conflicts have no stage on one side. The
+                  # target branch owns deletions; preserve it rather than
+                  # feeding a missing blob to a JSON merger.
+                  if ! git cat-file -e ":2:$conflict" 2>/dev/null; then
+                    echo "O ramo alvo removeu $conflict; a remoção será preservada."
+                    git rm -f -- "$conflict" 2>/dev/null || {
+                      rm -f -- "$conflict"
+                      git add -u -- "$conflict"
+                    }
+                    continue
+                  fi
+                  if ! git cat-file -e ":3:$conflict" 2>/dev/null; then
+                    echo "A execução não alterou $conflict; a versão do ramo alvo será preservada."
+                    git checkout --ours -- "$conflict"
+                    git add -- "$conflict"
+                    continue
+                  fi
+
+                  case "$kind" in
+                    queue|history|registry) base_default='[]' ;;
+                    *) base_default='{}' ;;
+                  esac
+                  if git cat-file -e ":1:$conflict" 2>/dev/null; then
+                    git show ":1:$conflict" > "$RUNNER_TEMP/merge-base.json"
+                  else
+                    printf '%s\n' "$base_default" > "$RUNNER_TEMP/merge-base.json"
+                  fi
                   git show ":2:$conflict" > "$RUNNER_TEMP/merge-current.json"
                   git show ":3:$conflict" > "$RUNNER_TEMP/merge-generated.json"
                   if [[ "$kind" == queue ]]; then
-                    python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/merge-base.json" \
-                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                    if ! python scripts/merge_pending_posts.py --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"; then
+                      resolved=false
+                      break
+                    fi
                   elif [[ "$kind" == history ]]; then
-                    python scripts/merge_published_history.py --base "$RUNNER_TEMP/merge-base.json" \
-                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                    if ! python scripts/merge_published_history.py --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"; then
+                      resolved=false
+                      break
+                    fi
                   elif [[ "$kind" == registry ]]; then
-                    python scripts/merge_imgbb_registry.py --base "$RUNNER_TEMP/merge-base.json" \
-                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                    if ! python scripts/merge_imgbb_registry.py --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"; then
+                      resolved=false
+                      break
+                    fi
                   elif [[ "$kind" == budget ]]; then
-                    python scripts/merge_editorial_state.py --kind budget --base "$RUNNER_TEMP/merge-base.json" \
-                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                    if ! python scripts/merge_editorial_state.py --kind budget --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"; then
+                      resolved=false
+                      break
+                    fi
                   else
-                    python scripts/merge_publication_state.py --kind "$kind" --base "$RUNNER_TEMP/merge-base.json" \
-                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"
+                    if ! python scripts/merge_publication_state.py --kind "$kind" --base "$RUNNER_TEMP/merge-base.json" \
+                      --current "$RUNNER_TEMP/merge-current.json" --generated "$RUNNER_TEMP/merge-generated.json" --output "$conflict"; then
+                      resolved=false
+                      break
+                    fi
                   fi
                   git add -- "$conflict"
                 done < <(git diff --name-only --diff-filter=U)
                 if [[ "$resolved" != true ]]; then
+                  echo 'Não foi possível resolver todos os conflitos de publicação; a tentativa será repetida.' >&2
                   git rebase --abort 2>/dev/null || true
                   sleep 3
                   continue
@@ -187,8 +274,13 @@ jobs:
                   continue
                 fi
                 if [[ "$needs_site_rebuild" == true ]]; then
-                  python -u build_site.py
+                  if ! python -u build_site.py; then
+                    git rebase --abort 2>/dev/null || true
+                    sleep 3
+                    continue
+                  fi
                   git add -A
+                  drop_transient_images
                   if ! git diff --staged --quiet; then git commit --amend --no-edit; fi
                 fi
               fi

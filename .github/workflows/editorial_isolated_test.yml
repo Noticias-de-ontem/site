@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      cpu_fallback:
+        description: "Usar fallback local CPU (desative apenas em diagnósticos; restaura cerca de 2,33 GiB)"
+        required: false
+        default: true
+        type: boolean
       reuse_cache_key:
         description: "Chave opcional de uma execução anterior da mesma data"
         required: false
@@ -52,7 +57,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: editorial-generation-${{ github.ref }}
+  # Preflight is read-only and can run alongside generation. Keep all actual
+  # generation attempts for a branch in one queue so two CPU fallbacks cannot
+  # download/save the same multi-gigabyte cache concurrently.
+  group: ${{ inputs.preflight_only == true && format('editorial-isolated-preflight-{0}-{1}', github.ref, inputs.target_date) || format('editorial-generation-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -64,6 +72,9 @@ jobs:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       HF_DATASET: MaNmAxImO/arquivo-pt-news-index
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # NVIDIA_API_KEY is intentionally not exposed: this workflow keeps the
+      # production guard enabled, which routes/filters the development-only
+      # NVIDIA endpoint and prevents accidental production use.
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_FREE_ONLY: ${{ vars.CLOUDFLARE_FREE_ONLY }}
@@ -71,7 +82,10 @@ jobs:
       EDITORIAL_GENERATION_BYPASS_PAUSE: "1"
       EDITORIAL_PRODUCTION: "1"
       EDITORIAL_RUNTIME_ENABLED: "1"
-      EDITORIAL_CPU_FALLBACK: "1"
+      # Full isolated generation keeps the CPU fallback enabled because free
+      # cloud providers can exhaust their quotas. It remains an explicit input
+      # so quota-free diagnostics can opt out before restoring the large cache.
+      EDITORIAL_CPU_FALLBACK: ${{ inputs.cpu_fallback == true && '1' || '0' }}
       EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
       ARQUIVO_E5_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-e5-small
       ARQUIVO_NER_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-ner
@@ -181,9 +195,10 @@ jobs:
           restore-keys: |
             editorial-isolated-budget-
 
-      - name: Recuperar o serviço CPU de reserva
-        if: inputs.preflight_only != true
-        uses: actions/cache@v6
+      - name: Recuperar o serviço CPU de reserva (apenas se solicitado)
+        id: cpu_cache
+        if: inputs.preflight_only != true && inputs.cpu_fallback == true
+        uses: actions/cache/restore@v6
         with:
           path: |
             ${{ runner.temp }}/editorial-cpu/model.gguf
@@ -243,8 +258,26 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Validar pacote CPU antes de guardar
+        id: cpu_bundle
+        if: always() && inputs.preflight_only != true && inputs.cpu_fallback == true && steps.cpu_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/editorial-cpu"
+          ready=false
+          if [[ -s "$root/model.gguf" && -s "$root/llama.tar.gz" ]] \
+            && ! find "$root" -type f -name '*.part' -print -quit | grep -q .; then
+            server=$(find "$root" -type f -name 'llama-server' -perm -u+x -print -quit)
+            if [[ -n "$server" && -x "$server" ]]; then ready=true; fi
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          echo "CPU bundle ready: $ready"
+
       - name: Guardar o serviço CPU de reserva
-        if: always() && inputs.preflight_only != true
+        # Save only a complete bundle after a requested cache miss. This
+        # avoids empty/useless archives when cloud providers finish the run
+        # without ever starting the CPU fallback.
+        if: always() && inputs.preflight_only != true && inputs.cpu_fallback == true && steps.cpu_cache.outputs.cache-hit != 'true' && steps.cpu_bundle.outputs.ready == 'true'
         uses: actions/cache/save@v6
         with:
           path: |
