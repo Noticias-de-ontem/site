@@ -734,8 +734,7 @@ class EditorialRuntime:
         if provider == "cloudflare":
             if data.get("success") is False:
                 kind = cloudflare_failure_kind(response.status_code, json.dumps(data))
-                raise ProviderFailure("temporary" if kind == "invalid_request" else kind,
-                                      scope="provider" if kind == "budget_exhausted" else "model")
+                raise ProviderFailure(kind, scope="provider" if kind == "budget_exhausted" else "model")
             result = data["result"]
             value = result.get("response") if "response" in result else result["choices"][0]["message"]["content"]
             value = json.dumps(value) if isinstance(value, dict) else value

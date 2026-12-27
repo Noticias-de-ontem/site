@@ -24,6 +24,19 @@ def test_report_contains_all_options_and_sources_without_changing_posts():
     assert "selected_option" not in posts[0]
 
 
+def test_report_explains_current_stage_and_retry_time_in_portuguese():
+    report = summarize_progress(
+        [], date(2026, 12, 27),
+        {"status": "recovery_pending", "stage": "shadow_comparison",
+         "retry_after": "2026-12-27T12:15:00+00:00"},
+    )
+
+    markdown = render_markdown(report)
+
+    assert "Etapa registada: **comparação das opções por slot**." in markdown
+    assert "Nova tentativa prevista: **27/12/2026 às 12:15 (hora de Lisboa)**." in markdown
+
+
 def test_report_recommendation_inherits_verified_date_from_matched_option():
     target = date(2027, 6, 11)
     option = {

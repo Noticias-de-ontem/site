@@ -5793,6 +5793,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
         .post-body { padding: 1.2rem; display: grid; gap: 1rem; }
         .review-recommendation { display: grid; gap: 0.3rem; padding: 0.85rem 0.95rem; border: 2px solid #8bdde2; border-radius: 10px; background: var(--brand-soft); }
+        .review-recommendation.recommendation-pending { border-color: var(--line-strong); background: var(--canvas); }
         .review-recommendation strong { font-size: 0.88rem; }
         .review-recommendation small { color: var(--muted); font-size: 0.78rem; }
         .recommendation-badge { background: var(--brand-soft); border-color: var(--brand-deep); color: var(--brand-deep); }
@@ -5809,8 +5810,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         }
         .pill.warning { background: var(--warning-bg); border-color: #f0d9a8; color: var(--warning); }
         .pill.rel-1, .pill.rel-2 { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); }
-        .headline { margin: 0.55rem 0 0.2rem; font-size: clamp(1.45rem, 3vw, 2.05rem); line-height: 1.13; font-weight: 800; letter-spacing: -0.025em; }
-        .overlay-lead { margin: 0; color: var(--muted); font-size: 0.95rem; }
+        .headline { max-width: 34ch; margin: 0.55rem 0 0.2rem; font-size: clamp(1.45rem, 3vw, 2.05rem); line-height: 1.13; font-weight: 800; letter-spacing: -0.025em; }
+        .overlay-lead { max-width: 72ch; margin: 0; color: var(--muted); font-size: 0.95rem; line-height: 1.55; }
         .en-preview-box {
             margin-top: 0.6rem; border: 1px dashed var(--line-strong); border-radius: 10px;
             padding: 0.6rem 0.75rem; display: grid; gap: 0.2rem; font-size: 0.88rem; background: var(--canvas);
@@ -5841,7 +5842,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .option-head-line { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.78rem; }
         .option-year { font-weight: 800; }
         .option-title { font-weight: 800; font-size: 0.95rem; line-height: 1.3; }
-        .option-description { color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
+        .option-description { max-width: 72ch; color: var(--muted); font-size: 0.88rem; line-height: 1.55; }
         .move-option-btn { align-self: start; margin-top: 0.35rem; padding: 0.3rem 0.65rem; font-size: 0.76rem; font-weight: 700; color: var(--brand-deep); background: #fff; border: 1px solid var(--brand-deep); border-radius: 999px; cursor: pointer; }
         .move-option-btn:hover { background: var(--brand-soft); }
         .empty { color: var(--muted); text-align: center; padding: 2rem 1rem; }
@@ -6221,17 +6222,21 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             const recommendationIndex = Number.isInteger(Number(shadow.selected_option))
                 ? Number(shadow.selected_option) : -1;
             const recommendationOption = (post.options || [])[recommendationIndex] || null;
-            const recommendationTitle = shadow.title || recommendationOption?.title || "Sem recomendação disponível";
+            const hasShadowRecommendation = Boolean(shadow.title && recommendationOption
+                && shadow.article_url && shadow.article_url === recommendationOption.article_url);
+            const recommendationTitle = hasShadowRecommendation
+                ? shadow.title : "Recomendação da IA pendente";
             const recommendationYear = shadow.year || recommendationOption?.year || "";
-            const recommendationReason = shadow.reason
-                || shadow.decision_method
-                || recommendationOption?.independent_editorial_review?.reason
-                || "Não foi possível obter uma recomendação independente; a escolha continua exclusivamente humana.";
+            const recommendationReason = hasShadowRecommendation
+                ? (shadow.reason || "A comparação não incluiu um motivo validado.")
+                : "Ainda não existe uma comparação válida para este slot. A decisão continua manual.";
             const shadowMarkup = `
-                <div class="review-recommendation" aria-label="Recomendação e motivo">
-                    <strong>Recomendação editorial: ${escapeHtml(recommendationTitle)}${recommendationYear ? ` · ${escapeHtml(recommendationYear)}` : ""}</strong>
-                    <span>Motivo: ${escapeHtml(recommendationReason)}</span>
-                    <small>Modo sombra · recomendação informativa, sem aprovação automática.${post.shadow_critical_error ? " Erro crítico assinalado." : ""}</small>
+                <div class="review-recommendation ${hasShadowRecommendation ? "" : "recommendation-pending"}" aria-label="Estado da recomendação da IA">
+                    <strong>${escapeHtml(recommendationTitle)}${hasShadowRecommendation && recommendationYear ? ` · ${escapeHtml(recommendationYear)}` : ""}</strong>
+                    <span>${escapeHtml(recommendationReason)}</span>
+                    <small>${hasShadowRecommendation
+                        ? `Modo sombra · recomendação informativa, sem aprovação automática.${post.shadow_critical_error ? " Erro crítico assinalado." : ""}`
+                        : "A recomendação aparece aqui quando a comparação editorial terminar."}</small>
                 </div>`;
             const cardClasses = [
                 "post-card",
@@ -6267,7 +6272,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
             const optionsMarkup = (post.options || []).map((opt, optionIndex) => {
                 const isSel = optionIndex === Number(post.selected_option || 0);
-                const isRecommendation = optionIndex === recommendationIndex && Boolean(shadow.title || recommendationOption);
+                const isRecommendation = hasShadowRecommendation && optionIndex === recommendationIndex;
                 const radioId = `opt-${postIndex}-${optionIndex}`;
                 const sourceUrl = String(opt?.article_url || "");
                 return `

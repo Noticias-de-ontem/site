@@ -151,6 +151,23 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
     assert decoded == posts
 
 
+def test_review_does_not_label_missing_ai_recommendation_as_editorial_decision(tmp_path):
+    posts = _pending_posts()
+    for post in posts:
+        post["shadow_recommendation"] = {"mode": "shadow", "selected_option": -1}
+    output = tmp_path / "review.html"
+    with patch("editorial_copy_rules.needs_day_quality_refresh", return_value=False), \
+            patch.object(p, "datetime", FixedReviewDateTime), \
+            patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
+        p.generate_review_html(posts, lang_filter="pt")
+    html = output.read_text(encoding="utf-8")
+    assert "Recomendação da IA pendente" in html
+    assert "Ainda não existe uma comparação válida para este slot." in html
+    assert "Recomendação editorial: Sem recomendação disponível" not in html
+    assert "recommendation-pending" in html
+    assert "hasShadowRecommendation && optionIndex === recommendationIndex" in html
+
+
 def test_review_html_compresses_full_queue_without_dropping_export_data(tmp_path):
     posts = _pending_posts(with_images=True) * 100
     expected = json.dumps(posts, ensure_ascii=False, separators=(",", ":")).encode("utf-8")

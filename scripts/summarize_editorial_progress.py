@@ -22,9 +22,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
+from zoneinfo import ZoneInfo
 
 
 READY_STATES = {"ready", "completed"}
@@ -34,6 +35,23 @@ PENDING_STATES = {
 }
 FAILURE_STATES = {
     "failed", "failure", "attention_required", "error", "cancelled",
+}
+STAGE_LABELS = {
+    "discovery": "pesquisa no arquivo",
+    "triage": "análise dos títulos",
+    "triage_priority": "priorização editorial",
+    "analysis": "análise aprofundada das notícias",
+    "analysis_relevance": "avaliação da relevância",
+    "analysis_interest": "avaliação do interesse público",
+    "audit": "revisão editorial",
+    "audit_single": "revisão editorial de uma notícia",
+    "draft": "redação das opções",
+    "draft_repair": "correção dos textos",
+    "proofread": "revisão dos textos",
+    "headline_audit": "validação dos títulos",
+    "shadow_comparison": "comparação das opções por slot",
+    "suggestions_context": "preparação das sugestões externas",
+    "conditional_audit": "verificação das sugestões externas",
 }
 
 
@@ -357,6 +375,22 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             if url.startswith(("https://", "http://")):
                 lines.append(f"     - Fonte: {url}")
     state = report.get("state") if isinstance(report.get("state"), Mapping) else {}
+    stage = str(state.get("stage") or "").strip()
+    if stage:
+        stage_label = STAGE_LABELS.get(stage, stage.replace("_", " "))
+        lines.extend(["", f"Etapa registada: **{stage_label}**."])
+    retry_after = str(state.get("retry_after") or "").strip()
+    if retry_after:
+        try:
+            retry_at = datetime.fromisoformat(retry_after.replace("Z", "+00:00"))
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            retry_label = retry_at.astimezone(ZoneInfo("Europe/Lisbon")).strftime(
+                "%d/%m/%Y às %H:%M (hora de Lisboa)"
+            )
+        except (ValueError, OverflowError):
+            retry_label = retry_after
+        lines.append(f"Nova tentativa prevista: **{retry_label}**.")
     if state.get("error"):
         lines.extend(["", f"Motivo registado: `{state['error']}`."])
     return "\n".join(lines) + "\n"

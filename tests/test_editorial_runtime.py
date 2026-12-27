@@ -277,6 +277,27 @@ def test_cloudflare_daily_limit_is_not_a_rolling_24_hour_cooldown():
     assert runtime.cloudflare_failure_kind(429, '{"error":"daily quota exceeded"}') == "budget_exhausted"
 
 
+def test_cloudflare_invalid_request_is_not_reclassified_as_temporary(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test-account")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test-token")
+
+    class Response:
+        ok = True
+        status_code = 200
+        text = "invalid request"
+
+        @staticmethod
+        def json():
+            return {"success": False, "errors": [{"code": 4000, "message": "invalid request"}]}
+
+    monkeypatch.setattr(runtime.requests, "post", lambda *args, **kwargs: Response())
+    with pytest.raises(runtime.ProviderFailure) as error:
+        runtime.EditorialRuntime._send("cloudflare", "@cf/model", "prompt", Pool(), stage="analysis")
+
+    assert error.value.kind == "invalid_request"
+    assert error.value.scope == "model"
+
+
 def test_cpu_is_last_resort_and_is_counted_separately(tmp_path, monkeypatch):
     import editorial_cpu
     monkeypatch.setattr(editorial_cpu, "enabled", lambda: True)
