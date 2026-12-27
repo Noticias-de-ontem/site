@@ -2995,12 +2995,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         primary = list(primary) + list(untriaged)
         untriaged = []
 
-    # Keep one editorial lot intact through the first AI pass. The former
-    # 24-row cap split each 120-record headline lot into five separate calls,
-    # multiplying provider requests without changing which records were
-    # eligible. The triage model returns only a score and a short reason, so
-    # the configured 120-record lot remains within the output budget; the
-    # decision runner still splits and retries malformed/partial responses.
+    # Keep each 120-record editorial lot intact for global ranking. The former
+    # 24-row cap split it into five calls; the configured 60-row provider batch
+    # now needs two compact responses per lot and stays below Cloudflare's
+    # output cap. The decision runner still retries malformed/partial rows.
     group_size = batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120)
     triage_lots_done = 0
     triage_lots_total = (len(primary) + group_size - 1) // group_size
