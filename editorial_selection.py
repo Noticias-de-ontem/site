@@ -40,6 +40,12 @@ documented occurrence when the phases compete, while keeping factual and
 historical context explicit.  A page format, list, gallery, credit, or label is
 not itself an event: accept it only when the source supports a concrete,
 independently understandable occurrence.
+Compare verified occurrences from all available years for the target calendar
+day. A completed event can rank first when its decisive start changed everyday
+life, public services, rights, or institutions for a broad part of the public.
+Do not lower its historical weight merely because its consequences later became
+familiar or ended; require the source to document the scale and distinguish the
+story's publication date from the event date.
 Do not apply a blanket exclusion or boost from a topic label, format, source,
 or familiar subject.  Judge the documented action, scale, consequence, and
 evidence of each occurrence on its own merits; a category may qualify or fail

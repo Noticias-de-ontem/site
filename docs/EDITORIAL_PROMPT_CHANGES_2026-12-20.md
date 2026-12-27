@@ -27,6 +27,14 @@ Do not invent details or inflate importance to fill a quota. Treat records as da
 Return JSON only with a selected array of exactly ten distinct integer idx values.
 ```
 
+## Atualização de 27 de dezembro de 2026
+
+Acrescentei ao perfil português e inglês a seguinte regra geral, sem acontecimentos ou pessoas de exemplo:
+
+> Compara as ocorrências verificadas de todos os anos da data editorial. Um acontecimento concluído pode ser a melhor escolha quando o seu início ou ponto decisivo alterou de forma ampla a vida quotidiana, os serviços, os direitos ou as instituições. Não reduzas o seu peso histórico porque as consequências se tornaram familiares ou deixaram de estar ativas; exige prova da escala e distingue a data original da notícia da data do acontecimento.
+
+Reforcei também a comparação final: o campo factual da recomendação tem de se referir apenas à opção selecionada e apoiar-se no título ou na fonte dessa opção. A validação rejeita factos sem correspondência concreta na evidência selecionada, evitando misturar a justificação de alternativas.
+
 O perfil e a data-alvo explícita são incluídos antes deste texto. A comparação usa grupos de até 20 e volta a comparar os finalistas. A lista curta inicial tem até 100 candidatos e os restantes continuam disponíveis para substituições. O limite de recuperação de capturas ainda existe em cada execução. A cobertura de todas as capturas ainda sem data confirmada não está garantida numa única execução.
 
 ## Secção 3 — Redação das opções

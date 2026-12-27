@@ -163,17 +163,14 @@ def test_historical_dates_are_preserved_without_a_cutoff():
     assert history[0]["summary"] == source["summary"]
 
 
-def test_incomplete_provider_response_blocks_selection(monkeypatch):
+def test_incomplete_provider_response_defers_only_affected_candidates(monkeypatch):
     def incomplete(*args, **kwargs):
         return []
 
     monkeypatch.setattr(p, "decisions", incomplete)
-    from editorial_runtime import ProviderFailure
-
-    with pytest.raises(ProviderFailure, match="invalid_json"):
-        p._filter_historical_duplicates(
-            [_candidate()], date(2027, 3, 12), "pt", [_history()]
-        )
+    assert p._filter_historical_duplicates(
+        [_candidate()], date(2027, 3, 12), "pt", [_history()]
+    ) == []
 
 
 def test_unresolved_history_chunk_removes_only_affected_finalists(monkeypatch):
@@ -335,26 +332,40 @@ def test_same_subject_does_not_block_distinct_same_day_reports():
     assert p._history_collides(dict(candidate, source_url=previous["source_url"]), [previous], day)
 
 
-def test_incomplete_comparison_is_not_cached(monkeypatch):
+def test_incomplete_comparison_is_not_cached_and_does_not_block_other_candidates(monkeypatch):
     def inspect_validation(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
         record = records[0]
         malformed = {"comparisons": [{"candidate_idx": 0, "same_event": False,
                                       "same_central_information": False, "matches": [{}],
                                       "reason": "A informação central é distinta."}]}
         assert not valid(malformed)
-        row = {"comparisons": [{"candidate_idx": 0, "same_event": False,
-                                 "same_central_information": False, "matches": [],
+        row = {"comparisons": [{"candidate_idx": 0, "same_event": True,
+                                 "same_central_information": True, "matches": [],
                                  "reason": "A informação central é distinta."}]}
         assert valid(row)
         assert not kwargs["record_valid"](row, record)
         return []
 
     monkeypatch.setattr(p, "decisions", inspect_validation)
-    from editorial_runtime import ProviderFailure
-    with pytest.raises(ProviderFailure):
-        p._filter_historical_duplicates(
-            [_candidate("Primeiro"), _candidate("Segundo")], date(2027, 3, 12), "pt", [_history()]
-        )
+    assert p._filter_historical_duplicates(
+        [_candidate("Primeiro"), _candidate("Segundo")], date(2027, 3, 12), "pt", [_history()]
+    ) == []
+
+
+def test_invalid_candidate_pair_only_moves_that_candidate_to_reserve(monkeypatch):
+    candidates = [_candidate("Primeiro"), _candidate("Segundo")]
+
+    def partial(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        return [{"idx": 0, "comparisons": [
+            {"candidate_idx": 0, "same_event": False,
+             "same_central_information": False, "matches": [],
+             "reason": "A ocorrência e a informação central são distintas."},
+        ]}]
+
+    monkeypatch.setattr(p, "decisions", partial)
+    assert p._filter_historical_duplicates(
+        candidates, date(2027, 3, 12), "pt", [_history()]
+    ) == candidates[:1]
 
 
 def test_source_evidence_ignores_account_boilerplate():

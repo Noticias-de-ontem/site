@@ -72,7 +72,7 @@ def _pending_posts(with_images=False):
                 "reason": "Fonte independente e interesse duradouro.",
                 "factual_justification": "Facto documentado na fonte selecionada.",
                 "algorithm_version": APPROVAL_ALGORITHM,
-                "comparison_algorithm_version": "comparative-selection-v2",
+                "comparison_algorithm_version": "comparative-selection-v3",
                 "mode": "shadow",
                 "edition": "2026-12-15",
                 "article_url": "",

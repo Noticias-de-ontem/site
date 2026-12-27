@@ -79,7 +79,7 @@ def test_comparison_requires_matching_option_and_evidence():
     target = date(2027, 3, 12)
     option = {"title": "Título", "article_url": "https://example.org/1"}
     recommendation = {**option, "edition": target.isoformat(),
-                      "comparison_algorithm_version": "comparative-selection-v2", "selected_option": 0,
+                      "comparison_algorithm_version": "comparative-selection-v3", "selected_option": 0,
                       "reason": "Razão editorial", "factual_justification": "Facto documentado"}
     post = {"options": [option], "shadow_recommendation": recommendation}
     assert _comparison_issue(post, target) is None
@@ -129,7 +129,7 @@ def test_missing_recommendation_retry_compares_all_pending_slots(monkeypatch):
          "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
          "options": [{"title": "Slot 2", "article_url": "https://example.org/2"}],
          "shadow_recommendation": {
-             "edition": target.isoformat(), "comparison_algorithm_version": "comparative-selection-v2",
+             "edition": target.isoformat(), "comparison_algorithm_version": "comparative-selection-v3",
              "selected_option": 0, "title": "Slot 2", "article_url": "https://example.org/2",
              "reason": "Razão editorial", "factual_justification": "Facto documentado",
          }},
@@ -140,7 +140,7 @@ def test_missing_recommendation_retry_compares_all_pending_slots(monkeypatch):
         seen.append(sorted(slot_options))
         return {
             slot: {"edition": current_date.isoformat(),
-                   "comparison_algorithm_version": "comparative-selection-v2",
+                   "comparison_algorithm_version": "comparative-selection-v3",
                    "selected_option": 0, "title": options[0]["title"],
                    "article_url": options[0]["article_url"],
                    "reason": "Razão editorial", "factual_justification": "Facto documentado"}

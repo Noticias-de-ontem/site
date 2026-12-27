@@ -52,7 +52,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: editorial-isolated-test-${{ github.ref }}-${{ inputs.preflight_only }}
+  group: editorial-generation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -180,6 +180,16 @@ jobs:
           key: editorial-isolated-budget-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             editorial-isolated-budget-
+
+      - name: Recuperar o serviço CPU de reserva
+        if: inputs.preflight_only != true
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-cpu/model.gguf
+            ${{ runner.temp }}/editorial-cpu/llama.tar.gz
+            ${{ runner.temp }}/editorial-cpu/llama
+          key: editorial-cpu-${{ runner.os }}-qwen3-0875a6bd5aa8-llama-b13411-8e847516eed1
 
       - name: Verificar o índice e gerar a revisão isolada
         id: isolated

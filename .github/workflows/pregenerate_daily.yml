@@ -64,7 +64,7 @@ on:
         type: boolean
 
 concurrency:
-  group: ${{ inputs.scheduler_setup && format('editorial-scheduler-setup-{0}', github.ref) || inputs.scheduler_probe && format('editorial-scheduler-probe-{0}', github.ref) || inputs.model_smoke && format('editorial-model-smoke-{0}', github.ref) || inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-daily-{0}', github.ref) }}
+  group: ${{ inputs.scheduler_setup && format('editorial-scheduler-setup-{0}', github.ref) || inputs.scheduler_probe && format('editorial-scheduler-probe-{0}', github.ref) || inputs.model_smoke && format('editorial-model-smoke-{0}', github.ref) || inputs.cpu_smoke && format('editorial-cpu-smoke-{0}', github.ref) || format('editorial-generation-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -257,6 +257,16 @@ jobs:
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         run: python scripts/verify_editorial_index.py "${{ steps.date.outputs.value }}"
+
+      - name: Recuperar o serviço CPU de reserva
+        if: steps.date.outputs.value != ''
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-cpu/model.gguf
+            ${{ runner.temp }}/editorial-cpu/llama.tar.gz
+            ${{ runner.temp }}/editorial-cpu/llama
+          key: editorial-cpu-${{ runner.os }}-qwen3-0875a6bd5aa8-llama-b13411-8e847516eed1
 
       - name: Procurar capturas originais se o índice falhar
         if: steps.date.outputs.value != '' && (steps.restore.outcome == 'failure' || steps.verify.outcome == 'failure')

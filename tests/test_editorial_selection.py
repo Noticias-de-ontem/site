@@ -17,9 +17,10 @@ def test_shadow_comparison_rejects_a_reason_cut_at_the_old_limit():
     row = {"slot": 1, "selected_option": 0, "reason": "palavra " * 37 + "cortado",
            "fact": "A fonte confirma o facto documentado."}
     row["reason"] = row["reason"].ljust(300, "x")
-    assert not p._valid_shadow_comparison({"recommendations": [row]}, {1: [{}]})
+    option = {"title": "A ocorrência tem maior alcance", "summary": "A fonte confirma o facto documentado."}
+    assert not p._valid_shadow_comparison({"recommendations": [row]}, {1: [option]})
     row["reason"] = "A ocorrência tem maior alcance público documentado."
-    assert p._valid_shadow_comparison({"recommendations": [row]}, {1: [{}]})
+    assert p._valid_shadow_comparison({"recommendations": [row]}, {1: [option]})
 
 
 def test_exact_duplicates_are_removed_even_when_archive_dates_differ():
@@ -133,7 +134,7 @@ def test_shadow_comparison_keeps_each_slot_independent_and_cached(tmp_path, monk
     assert result[2]["selected_option"] == 2
     assert result[1]["approved"] is False
     assert result[1]["human_approval_required"] is True
-    assert result[1]["comparison_algorithm_version"] == "comparative-selection-v2"
+    assert result[1]["comparison_algorithm_version"] == "comparative-selection-v3"
     assert result[1]["factual_justification"]
     assert len(result[1]["compared_options"]) == 5
     from scripts.audit_editorial_day import shadow_recommendation_issue
@@ -170,7 +171,7 @@ def test_shadow_comparison_retries_incomplete_decision_once(tmp_path, monkeypatc
     import pregenerator as p
 
     monkeypatch.chdir(tmp_path)
-    options = {slot: [{"title": f"Documento {slot}-{idx}", "summary": "Facto documentado pela fonte."}
+    options = {slot: [{"title": f"Documento {slot}-{idx}", "summary": "A fonte confirma a decisão pública documentada."}
                      for idx in range(5)] for slot in (1, 2)}
     calls = []
 
@@ -181,7 +182,7 @@ def test_shadow_comparison_retries_incomplete_decision_once(tmp_path, monkeypatc
         slot = 1 if "Documento 1-4" in prompt else 2
         return json.dumps({"recommendations": [
             {"slot": slot, "selected_option": 2, "reason": "A consequência documentada é mais ampla.",
-             "fact": "A fonte confirma a decisão pública."}]})
+             "fact": "A fonte confirma a decisão pública documentada."}]})
 
     monkeypatch.setattr(p.nvidia_pool, "chat_json", provider)
     result = p.compare_shadow_recommendations(options, date(2027, 3, 12))
@@ -195,7 +196,7 @@ def test_single_slot_shadow_comparison_does_not_claim_two_slots(tmp_path, monkey
     import pregenerator as p
 
     monkeypatch.chdir(tmp_path)
-    options = {1: [{"title": f"Opção {idx}", "summary": "Facto documentado pela fonte."}
+    options = {1: [{"title": f"Opção {idx}", "summary": "A fonte documenta a consequência factual."}
                    for idx in range(5)]}
 
     monkeypatch.setattr(
