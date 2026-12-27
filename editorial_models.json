@@ -6,7 +6,7 @@
   "max_output_tokens": 6500,
   "max_cloudflare_output_tokens": 3072,
   "models": {
-    "triage": ["cloudflare:@cf/openai/gpt-oss-20b", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it", "cloudflare:@cf/google/gemma-4-26b-a4b-it"],
+    "triage": ["cloudflare:@cf/openai/gpt-oss-20b", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it", "cloudflare:@cf/google/gemma-4-26b-a4b-it", "gemini:gemini-3.5-flash-lite"],
     "analysis": ["gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b", "cloudflare:@cf/google/gemma-4-26b-a4b-it"],
     "audit": ["gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-120b", "cloudflare:@cf/openai/gpt-oss-20b", "cloudflare:@cf/google/gemma-4-26b-a4b-it"],
     "draft": ["gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it", "gemini:gemma-4-26b-a4b-it", "cloudflare:@cf/openai/gpt-oss-20b", "cloudflare:@cf/google/gemma-4-26b-a4b-it"],

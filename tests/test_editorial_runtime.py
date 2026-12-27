@@ -918,10 +918,10 @@ def test_flash_lite_free_model_is_allowed_in_production_and_reserves_final_capac
     assert runner.shared["gemini_flash_lite_requests"] == 3
 
 
-def test_free_flash_lite_model_is_available_only_in_editorial_model_stages():
-    for role in ("analysis", "audit", "draft", "proofread", "suggestions", "translation"):
+def test_free_flash_lite_model_is_available_in_bulk_triage_and_finish_stages():
+    for role in ("triage", "analysis", "audit", "draft", "proofread", "suggestions", "translation"):
         assert "gemini:gemini-3.5-flash-lite" in runtime.CONFIG["models"][role]
-    assert "gemini:gemini-3.5-flash-lite" not in runtime.CONFIG["models"]["triage"]
+    assert runtime.CONFIG["models"]["triage"][-1] == "gemini:gemini-3.5-flash-lite"
 
 
 def test_flash_lite_daily_counter_survives_utc_midnight_and_resets_at_google_quota_day(tmp_path, monkeypatch):
