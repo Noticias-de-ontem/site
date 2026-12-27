@@ -287,5 +287,8 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-report.md
             ${{ runner.temp }}/editorial-provider-diagnostics.json
             ${{ runner.temp }}/editorial-cpu/server.log
+          ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-trace.jsonl
+          ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
+          ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches/${{ inputs.target_date }}/selection_metrics.json
           retention-days: 3
           if-no-files-found: warn
