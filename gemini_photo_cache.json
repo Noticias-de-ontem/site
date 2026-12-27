@@ -15297,5 +15297,45 @@
    "reason": "A imagem é uma ilustração abstrata sem relação direta com o Presidente ou a notícia política."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:aab6240a73f8b9463c468e755f90f4b57379f2d65b05a08fb99357bcd554a553": {
+  "_final": {
+   "subject": "Ilustração estilizada de skyline de cidade com arco sobre edifícios",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração abstrata sem ligação direta com Cristiano Ronaldo ou futebol."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:4f714205952ece71d64b1e1aa5c14e646725d9e3cd22dc53fd29609f23932398": {
+  "_final": {
+   "subject": "Ilustração gráfica de silhueta de cidade com arco sobre os edifícios",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração abstrata sem ligação direta ao Cristiano Ronaldo ou ao futebol."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }

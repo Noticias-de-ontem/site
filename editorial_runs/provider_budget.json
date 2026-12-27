@@ -1,6 +1,6 @@
 {
   "budget_day": "2026-12-27",
-  "requests": 6,
+  "requests": 8,
   "providers": {
     "gemini:gemini-3.5-flash-lite": {
       "next_at": 1798401535.9276063
@@ -45,10 +45,10 @@
       "next_at": 1797889542.938314
     },
     "cloudflare:@cf/google/gemma-4-26b-a4b-it": {
-      "next_at": 1798401839.1069705
+      "next_at": 1798403524.5936568
     },
     "provider:cloudflare": {
-      "next_at": 1798401838.1069784
+      "next_at": 1798403523.5936651
     },
     "cloudflare:@cf/openai/gpt-oss-20b": {
       "next_at": 1798239886.8566747
@@ -66,9 +66,9 @@
       "next_at": 1797889542.9383125
     }
   },
-  "cloudflare_requests": 2,
+  "cloudflare_requests": 4,
   "gemini_hydrogen_requests": 0,
-  "cloudflare_neurons_reserved": 29,
+  "cloudflare_neurons_reserved": 57,
   "gemma_requests": 0,
   "gemma_model_requests": {
     "gemma-4-31b-it": 0,
