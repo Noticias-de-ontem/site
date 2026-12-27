@@ -15257,5 +15257,45 @@
    "reason": "Retrato de um homem que pode ser o presidente mencionado na notícia do Crédito Agrícola."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:8818d14c970349b14e75573ba9cc2496df53678667903d1a951bcdb5dd551a2d": {
+  "_final": {
+   "subject": "Ilustração estilizada de silhueta de skyline urbana",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração genérica de prédios, sem ligação direta ao Presidente ou ao confronto descrito."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:cddf436631d341a2cd48044eda477b58608da895d76ecf2ed8b53587350b7325": {
+  "_final": {
+   "subject": "Ilustração abstrata de silhueta de cidade urbana",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.4
+   ],
+   "cover_focus": [
+    0.5,
+    0.4
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": false,
+   "reason": "A imagem é uma ilustração abstrata sem relação direta com o Presidente ou a notícia política."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
