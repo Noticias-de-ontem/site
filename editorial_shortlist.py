@@ -24,7 +24,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 
 _EVALUATION_FIELDS = {
-    "_triage_score", "_triage_reason", "_model", "idx", "score", "reason",
+    "_triage_score", "_triage_reason", "_editorial_priority_score", "_model", "idx", "score",
+    "priority_score", "reason",
 }
 _IDENTITY_FIELDS = (
     "source_id", "article_id", "canonical_url", "article_url", "source_url",
@@ -155,11 +156,16 @@ def _local_editorial_score(record: Mapping[str, Any]) -> float:
     return 0.0
 
 
-def _global_sort_key(record: Mapping[str, Any], position: int) -> tuple[int, float, str, int]:
-    """Sort valid decisions by triage, local editorial hint, then identity."""
+def _global_sort_key(record: Mapping[str, Any], position: int) -> tuple[float, int, float, str, int]:
+    """Order all externally scored sources by priority, then supporting hints."""
 
-    return (-int(record.get("_triage_score", 0)), -_local_editorial_score(record),
-            _identity(record), position)
+    priority = record.get("_editorial_priority_score")
+    if type(priority) is not int or not 0 <= priority <= 100:
+        # Older evaluators may only return the coarse score. Preserve their
+        # former ordering until all new triage decisions include priority.
+        priority = float(record.get("_triage_score", 0)) * 20
+    return (-float(priority), -int(record.get("_triage_score", 0)),
+            -_local_editorial_score(record), _identity(record), position)
 
 
 def _pick_batch(scored: Sequence[tuple[int, Mapping[str, Any]]], per_batch: int) -> list[tuple[int, Mapping[str, Any]]]:

@@ -594,6 +594,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     cpu_recovery_used = False
     request_count = 0
     unusable_models = set()
+    general_progress_interval = max(1, (len(records) + 9) // 10)
+    next_general_progress = general_progress_interval
     historical_progress_interval = max(1, (len(records) + 9) // 10)
     next_historical_progress = historical_progress_interval
     last_retry_log_state = None
@@ -847,10 +849,13 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                       f"{max(0, len(records) - len(results))} por validar.")
                 while next_historical_progress <= len(results):
                     next_historical_progress += historical_progress_interval
-            if log_progress and stage in {"analysis", "audit", "audit_reconsider"}:
+            if (log_progress and stage in {"analysis", "audit", "audit_reconsider"}
+                    and (len(results) >= next_general_progress or len(results) == len(records))):
                 pending_count = max(0, len(records) - len(results) - len(skipped))
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
                       f"{pending_count} por avaliar.")
+                while next_general_progress <= len(results):
+                    next_general_progress += general_progress_interval
             if log_progress and stage not in {"analysis", "audit", "audit_reconsider"} and request_count % 10 == 0:
                 pending_count = max(0, len(records) - len(results) - len(skipped))
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
@@ -948,6 +953,11 @@ def triage(pool, dated, lang, date, profile, *, group_limit=LOCAL_TRIAGE_BATCH,
 Target edition date: {date.isoformat()}. Use this requested calendar day and month for the historical edition, not the execution date.
 Rank each article for this edition in Portugal. The day and month apply to original publication.
 Return an integer triage score from 1 to 5 and a short reason in {lang} (up to eight words).
+Also return a priority_score from 0 to 100 for ordering the title-only candidates before
+deeper source review. Use the full scale consistently and reserve the highest scores for
+the strongest documented collective impact, historical significance, public recognition,
+or unusually compelling factual contrast. Keep unclear headlines available with a moderate
+priority score; the supplied title may not contain enough evidence for a firm conclusion.
 
 Assess what happened, the evidence available and why this particular event would interest
 readers on the target edition date. No type of event receives automatic priority.
@@ -973,7 +983,7 @@ editorial weights. It is not a factual finding, an eligibility decision, or perm
 other archive records. The selection_lane marks stronger candidates, coverage candidates or
 exploration candidates. Judge each source independently and assess its actual action and reader
 interest. Reserve high scores for concrete, surprising, credible stories. A semantic hint is never
-evidence, freshness or importance. Do not write posts. Fields: idx, score, reason."""
+evidence, freshness or importance. Do not write posts. Fields: idx, score, priority_score, reason."""
     if headline_only:
         instruction += """
 Use only the supplied headline and publication metadata for this first pass.
@@ -983,6 +993,7 @@ available for deeper review. The source evidence will be assessed in the
 following stage."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
+                     and type(r.get("priority_score")) is int and 0 <= r["priority_score"] <= 100
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
                      batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", EDITORIAL_CONFIG["triage_batch"], 10, 120),
                      log_progress=not already_prepared)
@@ -1001,6 +1012,7 @@ following stage."""
     for row in sorted(
         rows,
         key=lambda x: (
+            -x["priority_score"],
             -x["score"],
             -float(selected[x["idx"]].get("_local_editorial_rank", {}).get("score", 0)),
             str(selected[x["idx"]].get("canonical_url") or selected[x["idx"]].get("url") or ""),
@@ -1014,6 +1026,7 @@ following stage."""
             if key not in {"_semantic_similarity", "_local_editorial_rank", "_triage_lane"}
         }
         output.append(dict(article, _triage_score=row["score"], _triage_reason=row["reason"],
+                           _editorial_priority_score=row["priority_score"],
                            _local_editorial_rank=item.get("_local_editorial_rank"),
                            _triage_lane=item.get("_triage_lane", "strong")))
     return output, deferred
@@ -1030,6 +1043,16 @@ def refine_triage_priority(pool, candidates, lang, date, profile, *, evidence_fn
     sources = list(candidates)
     if not sources:
         return []
+    # The title-only pass now returns both the coarse eligibility score and a
+    # full-range ordering score. Reuse that decision instead of sending the
+    # same finalists through a second provider call. Older cached candidates
+    # without the field still use the evidence-rich compatibility path below.
+    if all(type(item.get("_editorial_priority_score")) is int
+           and 0 <= item["_editorial_priority_score"] <= 100 for item in sources):
+        return sorted(sources, key=lambda item: (
+            -item["_editorial_priority_score"], -item.get("_triage_score", 0),
+            -float((item.get("_local_editorial_rank") or {}).get("score", 0)),
+            str(item.get("canonical_url") or item.get("url") or "")))
     records = [{"published": item.get("source_published_at"), "headline": item.get("title"),
                 "source_excerpt": " ".join(str(evidence_fn(item) or "").split())[:400],
                 "source": item.get("source_profile", "")} for item in sources]

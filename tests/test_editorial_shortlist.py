@@ -132,6 +132,24 @@ def test_global_ranking_uses_local_editorial_score_for_triage_ties():
     ]
 
 
+def test_global_ranking_uses_full_range_priority_from_title_triage():
+    candidates = make_candidates(3)
+    priority = {0: 61, 1: 94, 2: 72}
+    coarse = {0: 5, 1: 4, 2: 4}
+
+    def evaluate(rows):
+        return [dict(row, _triage_score=coarse[int(row["year"]) - 2000],
+                     _editorial_priority_score=priority[int(row["year"]) - 2000],
+                     _triage_reason="reason") for row in rows]
+
+    shortlist, _ = rank_verified_candidates(
+        candidates, evaluate, batch_size=3, limit=3, global_order=True,
+    )
+    assert [row["article_url"] for row in shortlist] == [
+        "https://example.test/1", "https://example.test/2", "https://example.test/0",
+    ]
+
+
 def test_global_ranking_keeps_all_scored_and_unresolved_records_in_reserve():
     candidates = make_candidates(5)
 

@@ -9,7 +9,7 @@ def test_headline_triage_does_not_send_descriptions(monkeypatch, tmp_path):
 
     def decide(pool, stage, day, lang, instruction, records, *args, **kwargs):
         received.update(stage=stage, instruction=instruction, records=records)
-        return [{"idx": 0, "score": 4, "reason": "Decisão concreta"}]
+        return [{"idx": 0, "score": 4, "priority_score": 82, "reason": "Decisão concreta"}]
 
     monkeypatch.setattr(steps, "decisions", decide)
     article = {"title": "Decisão pública confirmada", "source_published_at": "2020-12-21",
@@ -23,6 +23,8 @@ def test_headline_triage_does_not_send_descriptions(monkeypatch, tmp_path):
     assert "lead" not in received["records"][0]
     assert "summary" not in received["records"][0]
     assert "ambiguous" in received["instruction"]
+    assert "priority_score" in received["instruction"]
+    assert ranked[0]["_editorial_priority_score"] == 82
 
 
 def test_capture_url_is_not_used_as_a_headline():

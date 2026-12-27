@@ -60,7 +60,8 @@ class EditorialStepsTests(unittest.TestCase):
 
         def fake_decisions(pool, stage, day, lang, instruction, records, valid, size, *, log_progress=True):
             captured.update(instruction=instruction, records=records, log_progress=log_progress)
-            return [{"idx": 0, "score": 4, "reason": "Impacto coletivo"}]
+            return [{"idx": 0, "score": 4, "priority_score": 86,
+                     "reason": "Impacto coletivo"}]
 
         article = {"title": "Decisão anunciada", "source_published_at": "2020-01-01",
                    "summary": "Decisão confirmada para toda a população. " * 30}
