@@ -2995,7 +2995,13 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         primary = list(primary) + list(untriaged)
         untriaged = []
 
-    group_size = min(24, batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120))
+    # Keep one editorial lot intact through the first AI pass. The former
+    # 24-row cap split each 120-record headline lot into five separate calls,
+    # multiplying provider requests without changing which records were
+    # eligible. The triage model returns only a score and a short reason, so
+    # the configured 120-record lot remains within the output budget; the
+    # decision runner still splits and retries malformed/partial responses.
+    group_size = batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120)
     triage_lots_done = 0
     triage_lots_total = (len(primary) + group_size - 1) // group_size
     print(f"[Escolha] A comparar {len(primary)} fontes em {triage_lots_total} lotes "
@@ -3025,14 +3031,15 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
     queue, deferred_candidates = rank_verified_candidates(
-        primary, evaluate_batch, batch_size=group_size, per_batch=6, limit=len(primary),
-        propagate_errors=True, global_order=False)
+        primary, evaluate_batch, batch_size=group_size, per_batch=6,
+        limit=batch_size("PREGENERATOR_EXTERNAL_TRIAGE_FINALISTS", 100, 10, 1200),
+        propagate_errors=True, global_order=True)
     if (len(queue) + len(deferred_candidates) != len(primary)
             or any(not item.get("_triage_reason") for item in deferred_candidates)):
         raise ProviderFailure("invalid_json")
-    # Compare only the best title-ranked candidates from each lot. Every source
-    # has already received the first pass; the full reserve remains available
-    # and is promoted in batches if the detailed review needs more candidates.
+    # Compare the strongest scored records across the complete archive. Every
+    # source has received the title-only first pass; records outside the initial
+    # global shortlist remain in the reserve and can be promoted if needed.
     ordered = refine_triage_priority(nvidia_pool, queue, lang, current_date,
                                     _edition_profile(current_date, lang), evidence_fn=_source_evidence_text)
     if (os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"

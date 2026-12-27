@@ -49,22 +49,32 @@ def test_production_does_not_spend_ai_quota_when_encoder_is_missing(tmp_path, mo
         steps.plan_headline_lots(articles(121), "perfil", DAY)
 
 
-def test_selection_reaches_untriaged_reserve_if_first_lots_are_insufficient(tmp_path, monkeypatch):
+def test_selection_compares_every_headline_globally_and_keeps_a_recovery_reserve(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
     monkeypatch.setattr(steps, "_prepare_local_candidates",
                         lambda rows, *a, **k: [dict(row, _semantic_similarity=0.5,
                                                    _local_editorial_rank={"score": i})
                                               for i, row in enumerate(rows)])
-    monkeypatch.setattr(p, "batch_size", lambda *args: 10)
+    monkeypatch.setattr(p, "batch_size", lambda name, default, minimum, maximum: default)
     calls = []
 
     def triage(rows, *args, **kwargs):
         assert kwargs["already_prepared"]
-        calls.extend(r["url"] for r in rows)
-        return [dict(r, _triage_score=4, _triage_reason="Factos") for r in rows], []
+        calls.append([r["url"] for r in rows])
+        return [dict(r, _triage_score=5 if r["url"].endswith("/129") else 4,
+                     _triage_reason="Factos") for r in rows], []
 
     monkeypatch.setattr(p, "_triage_all_dated_candidates", triage)
+    priority_sizes = []
+    priority_urls = []
+
+    def refine_priority(pool, rows, *args, **kwargs):
+        priority_sizes.append(len(rows))
+        priority_urls.extend(row["url"] for row in rows)
+        return rows
+
+    monkeypatch.setattr(steps, "refine_triage_priority", refine_priority)
     monkeypatch.setattr(p, "_analyse_sources",
                         lambda rows, *a: [dict(r, article_url=r["url"], editorial_tier="high") for r in rows
                                           if int(r["url"].rsplit("/", 1)[-1]) < 70])
@@ -74,4 +84,8 @@ def test_selection_reaches_untriaged_reserve_if_first_lots_are_insufficient(tmp_
     monkeypatch.setattr(p, "select_diverse_slot_options", lambda rows, *a: {1: rows[:5], 2: rows[5:10]})
     monkeypatch.setattr(p, "_draft_selected", lambda rows, *a: rows)
     result = p.rank_all_stories_for_day(articles(130), "pt", current_date=DAY)
-    assert len(result) == 10 and len(calls) > 5
+    assert len(result) == 10
+    assert [len(batch) for batch in calls] == [120, 10]
+    assert sorted(url for batch in calls for url in batch) == sorted(r["url"] for r in articles(130))
+    assert priority_sizes == [100]
+    assert "https://example.org/129" in priority_urls

@@ -46,5 +46,5 @@
     "@cf/openai/gpt-oss-120b": [0.031818, 0.068182]
   },
   "analysis_batch": 8,
-  "triage_batch": 24
+  "triage_batch": 120
 }
