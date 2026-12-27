@@ -596,6 +596,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     unusable_models = set()
     historical_progress_interval = max(1, (len(records) + 9) // 10)
     next_historical_progress = historical_progress_interval
+    last_retry_log_state = None
 
     def split_cpu_group(ids, width=None):
         """Return bounded CPU recovery groups without duplicating record IDs."""
@@ -803,8 +804,13 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                         print(f"[{stage_label}] Resposta incompleta; a trocar de modelo para "
                               f"as {len(unresolved_ids)} notícias pendentes.")
                     else:
-                        print(f"[{stage_label}] {len(accepted)}/{len(ids)} notícias avaliadas; "
-                              f"a retomar apenas as restantes (tentativa {attempt + 1}).")
+                        progress = min(len(records), len(results) + len(accepted))
+                        retry_log_state = (attempt + 1, progress)
+                        if retry_log_state != last_retry_log_state:
+                            pending_count = max(0, len(records) - progress - len(skipped))
+                            print(f"[{stage_label}] Progresso: {progress}/{len(records)}; "
+                                  f"{pending_count} por avaliar. A retomar (tentativa {attempt + 1}).")
+                            last_retry_log_state = retry_log_state
                 if runtime_enabled and not accepted and event["model"].startswith("cpu:"):
                     get_runtime(date).reject_cpu_decision(stage)
                 if runtime_enabled and len(ids) > 1 and event["model"].startswith("cpu:"):

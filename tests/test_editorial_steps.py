@@ -5,8 +5,9 @@ from types import SimpleNamespace
 import nvidia_client as nv
 import tempfile
 import unittest
-from contextlib import chdir
+from contextlib import chdir, redirect_stdout
 from datetime import date
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,6 +31,28 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_retry_progress_logs_suppress_unchanged_batches(self):
+        class NoProgressPool:
+            models = ["local-test"]
+
+            def chat_json(self, prompt, timeout):
+                return '{"items": []}'
+
+        output = StringIO()
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), redirect_stdout(output):
+            rows = decisions(NoProgressPool(), "historical_dedup", date(2026, 12, 20), "pt", "test",
+                             [{"name": "first"}, {"name": "second"}],
+                             lambda row: row.get("score") == 4, 2, allow_unresolved=True)
+
+        self.assertEqual(rows, [])
+        retry_lines = [line for line in output.getvalue().splitlines() if "A retomar (tentativa" in line]
+        self.assertEqual(len(retry_lines), 3)
+        self.assertIn("0/2", retry_lines[0])
+        self.assertIn("0/2", retry_lines[1])
+        self.assertIn("tentativa 1", retry_lines[0])
+        self.assertIn("tentativa 2", retry_lines[1])
+        self.assertIn("tentativa 3", retry_lines[2])
+
     def test_headline_triage_defers_source_evidence_to_the_next_stage(self):
         from editorial_steps import triage
 
