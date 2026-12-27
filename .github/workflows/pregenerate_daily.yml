@@ -338,6 +338,16 @@ jobs:
             fi
           fi
 
+      - name: Guardar o serviço CPU de reserva
+        if: always() && steps.date.outputs.value != ''
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-cpu/model.gguf
+            ${{ runner.temp }}/editorial-cpu/llama.tar.gz
+            ${{ runner.temp }}/editorial-cpu/llama
+          key: editorial-cpu-${{ runner.os }}-qwen3-0875a6bd5aa8-llama-b13411-8e847516eed1
+
       - name: Mostrar progresso e resultado da edição
         if: always()
         env:

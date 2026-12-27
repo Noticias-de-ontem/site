@@ -243,6 +243,16 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Guardar o serviço CPU de reserva
+        if: always() && inputs.preflight_only != true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-cpu/model.gguf
+            ${{ runner.temp }}/editorial-cpu/llama.tar.gz
+            ${{ runner.temp }}/editorial-cpu/llama
+          key: editorial-cpu-${{ runner.os }}-qwen3-0875a6bd5aa8-llama-b13411-8e847516eed1
+
       - name: Guardar pesquisa de arquivo e progresso
         # A cancelled child can leave an in-progress target state beside an
         # older snapshot. Save only after the wrapper recorded a durable

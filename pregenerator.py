@@ -3300,6 +3300,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         nonlocal triage_lots_done
         lot_index = triage_lots_done + 1
         lot_started = time.monotonic()
+        print(f"[Escolha] A iniciar lote {lot_index}/{triage_lots_total}: "
+              f"{len(batch)} títulos.", flush=True)
         # The triage output contains the original source fields, sorted by score.
         # Let the shortlist match by dated source identity, never URL alone.
         try:
@@ -3314,9 +3316,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         triage_lots_done = lot_index
         count_lanes(scored)
         done = min(triage_lots_done * group_size, len(primary))
-        if lot_index == 1 or lot_index % 5 == 0 or lot_index == triage_lots_total:
-            print(f"[Escolha] Títulos avaliados: {done}/{len(primary)} fontes "
-                  f"({lot_index}/{triage_lots_total} lotes).", flush=True)
+        print(f"[Escolha] Lote {lot_index}/{triage_lots_total} concluído: "
+              f"{done}/{len(primary)} títulos avaliados "
+              f"em {time.monotonic() - lot_started:.1f}s.", flush=True)
         return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
 
     queue, deferred_candidates = rank_verified_candidates(
