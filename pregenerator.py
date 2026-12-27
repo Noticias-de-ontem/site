@@ -1105,6 +1105,9 @@ def _load_used_external_titles(lang, exclude_date=None):
 
 MAX_EDITORIAL_TITLE_LENGTH = EDITORIAL_HEADLINE_MAX_CHARS
 MAX_OVERLAY_DESCRIPTION_LENGTH = 110
+# A selected source is kept through three headline drafts.  Structural title
+# failures are recoverable copy errors and must not silently replace the story.
+MAX_TITLE_REWRITE_ATTEMPTS = 3
 
 
 def _fit_overlay_description(title, description, summary=None):
@@ -2204,7 +2207,8 @@ subject, scope, numbers and attribution in every sentence. Never extend a rule t
 actual scope. Never invent motives, dates or legal details. Keep allegations distinct from findings.
 Use a concrete headline naming the action and why it matters. Prefer concise, complete wording. Do not
 include calendar dates or weekdays. Do not change the event. When correcting, return ALL four fields
-title, overlay_description, summary and caption. Use one paragraph without hashtags or disclaimers
+title, overlay_description, summary and caption. If the title is long or incomplete, rewrite it in
+full instead of rejecting an otherwise supportable story. Use one paragraph without hashtags or disclaimers
 for the caption. Reject only if a faithful correction is impossible."""
     prompt += """
 Reject topic labels, unattributed statements, rhetorical judgements and metaphorical headlines.
@@ -2276,7 +2280,8 @@ def _restore_supported_source_headline(draft, source, lang, date):
     if repaired.get("highlight_text", "").casefold() not in title.casefold():
         repaired["highlight_text"] = ""
     return repaired
-def _draft_selected_once(options, lang, date, *, repair=False):
+def _draft_selected_once(options, lang, date, *, repair=False, title_repair=False,
+                         return_failures=False):
     prompt = f"""{_edition_profile(date, lang)}
 Write the review text for these already vetted sources, entirely in European Portuguese.
 Copy the action, scope and legal status accurately. Never make an expired proposal sound pending.
@@ -2317,6 +2322,13 @@ as the anchor when a paraphrase would change the claim. Write a complete standal
 with the concrete development and retain identifying words from the source. Reject the item if
 the evidence cannot support a faithful post.
 """
+    if title_repair:
+        prompt += """
+This is a title-only repair. Keep the selected source and its documented event. Rewrite the
+headline as one complete, concise sentence within the stated limit; do not replace the source,
+change the fact, or let a long or partial headline cause the item to be rejected. Keep the other
+copy fields faithful to the supplied evidence.
+"""
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400],
                     fact=a["summary"], category=a["category"], year=a["year"],
                     level=a["relevance"]["level"]) for a in options]
@@ -2338,7 +2350,7 @@ the evidence cannot support a faithful post.
     rows = decisions(nvidia_pool, "draft_repair" if repair else "draft", date, lang, prompt, records, valid, 1,
                      allow_unresolved=True, defer_provider_failure=True)
     rows = _proofread_drafts(rows, records, lang, date)
-    results, semantic_candidates = [], []
+    results, semantic_candidates, failures_by_option = [], [], []
 
     def finish(draft, option, option_index=None):
         draft["conditional_trigger"] = ""
@@ -2361,6 +2373,8 @@ the evidence cannot support a faithful post.
             continue
         option = options[idx]
         if row.get("rejected") is True:
+            failures_by_option.append({"option": option, "reasons": ["provider_rejected"],
+                                       "title_only": False})
             continue
         draft = dict(option)
         for key in fields + ("highlight_text", "layout_preference", "conditional_trigger"):
@@ -2371,7 +2385,9 @@ the evidence cannot support a faithful post.
         draft = _restore_supported_source_headline(draft, option, lang, date)
         draft["overlay_description"] = _fit_overlay_description(draft["title"], draft["overlay_description"], draft["summary"])
         failures = []
-        if not _is_valid_option_title(draft["title"]) or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH:
+        title_invalid = (not _is_valid_option_title(draft["title"])
+                         or len(draft["title"]) > MAX_EDITORIAL_TITLE_LENGTH)
+        if title_invalid:
             failures.append("título incompleto")
         if _has_accidental_english_in_portuguese(draft, lang) or _has_internal_editorial_artifact(draft):
             failures.append("idioma ou artefacto")
@@ -2399,6 +2415,14 @@ the evidence cannot support a faithful post.
         if failures:
             phase = "reparação" if repair else "rascunho"
             article_key = option_log_key(option)
+            # A third attempt is reserved for a structural headline defect.
+            # Source, language, date and body defects must still follow the
+            # normal rejection/recovery path.
+            title_only = title_invalid and all(reason in {
+                "título incompleto", "texto truncado ou referência temporal"
+            } for reason in failures)
+            failures_by_option.append({"option": option, "reasons": list(failures),
+                                       "title_only": title_only})
             print(f"[Redação:{phase}] Texto inválido (id={article_key}; {', '.join(failures)}): "
                   f"{draft['title'][:70]} | fonte: "
                   f"{normalize_text(option.get('_source_headline', ''))[:120]}")
@@ -2406,6 +2430,10 @@ the evidence cannot support a faithful post.
         finished = finish(draft, option, idx)
         if finished:
             results.append(finished)
+        else:
+            failures_by_option.append({"option": option,
+                                       "reasons": ["headline_source_alignment"],
+                                       "title_only": True})
     if semantic_candidates:
         prompt = """Independently verify each proposed Portuguese post against its supplied source.
 Check the headline and every factual claim in the summary, overlay and caption. Verify the actor,
@@ -2431,6 +2459,12 @@ reject. Return idx, verdict (accept or reject), source_match (boolean), copy_sup
                 finished = finish(draft, option, check["idx"])
                 if finished:
                     results.append(finished)
+                else:
+                    failures_by_option.append({"option": option,
+                                               "reasons": ["headline_source_alignment"],
+                                               "title_only": True})
+    if return_failures:
+        return results, failures_by_option
     return results
 
 
@@ -2477,15 +2511,32 @@ def _source_excerpt_draft(option, lang, edition):
 
 
 def _draft_selected(options, lang, date):
-    """Try one grounded rewrite before discarding a failed draft."""
+    """Draft selected stories, preserving title-only failures for three attempts."""
     runtime = None
     if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1":
         from editorial_runtime import get_runtime
         runtime = get_runtime(date)
         runtime.state.pop("deferred_provider_failure", None)
-    valid = _draft_selected_once(options, lang, date)
-    accepted_urls = {item["article_url"] for item in valid}
-    failed = [item for item in options if item["article_url"] not in accepted_urls]
+
+    def option_key(item):
+        value = item.get("article_url") or item.get("source_url")
+        if value:
+            return canonical_article_url(value) or str(value)
+        return "|".join((str(item.get("source_news_date") or ""),
+                         str(item.get("_source_headline") or item.get("title") or "")))
+
+    def attempt(items, *, repair=False, title_repair=False):
+        outcome = _draft_selected_once(items, lang, date, repair=repair,
+                                       title_repair=title_repair, return_failures=True)
+        # Keep compatibility with a cached/monkeypatched implementation that
+        # predates the diagnostic return value.
+        if isinstance(outcome, tuple) and len(outcome) == 2:
+            return outcome
+        return outcome, []
+
+    valid, initial_failures = attempt(options)
+    accepted_keys = {option_key(item) for item in valid}
+    failed = [item for item in options if option_key(item) not in accepted_keys]
     if failed:
         if runtime and runtime.state.get("deferred_provider_failure", {}).get("stage") in {
                 "draft", "proofread", "headline_audit"}:
@@ -2497,15 +2548,34 @@ def _draft_selected(options, lang, date):
                                         and events[-1].get("result") in {
                                             "temporary", "rate_limit", "invalid_json", "daily_quota",
                                             "model_unavailable", "budget_exhausted", "no_available_provider"})
-        repaired = [] if provider_unavailable else _draft_selected_once(failed, lang, date, repair=True)
+        repaired, repair_failures = ([], []) if provider_unavailable else attempt(
+            failed, repair=True)
         valid.extend(repaired)
         if runtime and runtime.state.get("deferred_provider_failure", {}).get("stage") in {
                 "draft_repair", "proofread", "headline_audit"}:
             return valid
-        repaired_urls = {item["article_url"] for item in repaired}
+        repaired_keys = {option_key(item) for item in repaired}
+
+        # A long or truncated title is a copy defect, not a reason to discard
+        # the selected story. Give only those stories one final title-focused
+        # attempt, for a total of three drafting attempts including the first
+        # draft and the generic repair above.
+        title_retry_options = [entry["option"] for entry in repair_failures
+                               if entry.get("title_only")
+                               and option_key(entry["option"]) not in repaired_keys]
+        if title_retry_options:
+            print(f"[Redação] {len(title_retry_options)} título(s) mantido(s) para a "
+                  f"última reescrita (tentativa 3/{MAX_TITLE_REWRITE_ATTEMPTS}).", flush=True)
+            final_repaired, _ = attempt(title_retry_options, repair=True, title_repair=True)
+            valid.extend(final_repaired)
+            repaired_keys.update(option_key(item) for item in final_repaired)
+            if runtime and runtime.state.get("deferred_provider_failure", {}).get("stage") in {
+                    "draft_repair", "proofread", "headline_audit"}:
+                return valid
+
         fallback = []
         for option in failed:
-            if option["article_url"] in repaired_urls:
+            if option_key(option) in repaired_keys:
                 continue
             grounded = _source_excerpt_draft(option, lang, date)
             if grounded:
