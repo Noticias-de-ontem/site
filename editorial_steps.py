@@ -951,6 +951,10 @@ Return an integer triage score from 1 to 5 and a short reason in {lang} (up to e
 
 Assess what happened, the evidence available and why this particular event would interest
 readers on the target edition date. No type of event receives automatic priority.
+Do not treat later familiarity or resolution as proof that an event has little historical
+interest. Give substantial weight to documented changes that altered daily life nationwide
+or affected a large share of the public, especially at their beginning or decisive turning
+point. Distinguish the original event from routine continuations or maintenance.
 
 Portuguese national or local stories may qualify at a smaller scale when the people, institutions,
 places, or consequences are familiar to readers in Portugal. International stories need much greater
@@ -1038,6 +1042,9 @@ Scores 75–89 indicate substantial, specific public consequences or strong publ
 Scores 50–74 indicate a relevant but narrower event. Scores below 50 indicate routine, vague,
 speculative or weakly supported material. Consider the importance at the time and the audience's
 ability to recognize the event. An event may have ended and still be historically important.
+Give strong weight to documented changes affecting daily life nationwide or a large share of
+the public, including their first decisive action; later familiarity or resolution alone does
+not reduce their historical importance. Do not award priority for an event category by itself.
 International reports need substantial wider impact or a strong connection to Portugal.
 Do not infer facts missing from the source. Assess the event itself, without adding facts.
 Return idx and priority_score for every item."""
