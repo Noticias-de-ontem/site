@@ -2474,7 +2474,11 @@ def _source_excerpt_draft(option, lang, edition):
     excerpt = normalize_text(option.get("_source_context", ""))
     if re.search(r'[“”"]', title):
         return None
-    if not _is_valid_option_title(title) or not excerpt or _WEEKDAY_RE.search(title):
+    # The source-excerpt recovery is a last-resort copy path after the three
+    # rewrite attempts. It must not bypass the same display-length limit as
+    # generated headlines, or an overlong source title would survive unchanged.
+    if (len(title) > MAX_EDITORIAL_TITLE_LENGTH or not _is_valid_option_title(title)
+            or not excerpt or _WEEKDAY_RE.search(title)):
         return None
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])", excerpt)
     for sentence in sentences:

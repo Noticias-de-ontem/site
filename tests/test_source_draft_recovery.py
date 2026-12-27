@@ -38,6 +38,13 @@ class SourceDraftRecoveryTests(unittest.TestCase):
         item = dict(_source_headline="Parlamento aprova...", _source_context="Sem evidência suficiente.")
         self.assertIsNone(p._source_excerpt_draft(item, "pt", date(2026, 12, 17)))
 
+    def test_overlong_source_headline_is_not_recovered_after_rewrites(self):
+        title = "Parlamento aprova reforma do ensino público " + "com medidas detalhadas " * 4
+        item = dict(_source_headline=title,
+                    _source_context=title + ". A medida altera regras do ensino público.")
+        self.assertGreater(len(title), p.MAX_EDITORIAL_TITLE_LENGTH)
+        self.assertIsNone(p._source_excerpt_draft(item, "pt", date(2026, 12, 17)))
+
     def test_rejected_fallback_does_not_bypass_audit(self):
         title = "Parlamento aprova reforma do ensino público"
         item = dict(_source_headline=title, _source_context=title + ". A medida altera regras do ensino público.",
