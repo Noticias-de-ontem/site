@@ -284,18 +284,54 @@ def test_historical_pair_cache_reuses_unchanged_candidates_after_replacement(mon
     assert [item["record"]["headline"] for item in calls[1][0]["finalists"]] == ["Finalista substituto"]
 
 
-def test_provider_timeout_is_recoverable_without_local_fallback(monkeypatch):
+def test_provider_timeout_defers_only_the_unknown_candidate(monkeypatch):
     from editorial_runtime import ProviderFailure
 
     def timeout(*args, **kwargs):
         raise ProviderFailure("record_timeout")
 
     monkeypatch.setattr(p, "decisions", timeout)
-    with pytest.raises(ProviderFailure) as failure:
-        p._filter_historical_duplicates(
-            [_candidate()], date(2027, 3, 12), "pt", [_history()]
-        )
-    assert failure.value.kind == "record_timeout"
+    reserve = []
+    assert p._filter_historical_duplicates(
+        [_candidate()], date(2027, 3, 12), "pt", [_history()], unresolved_options=reserve
+    ) == []
+    assert len(reserve) == 1 and reserve[0]["title"] == "Finalista reformulado"
+
+
+@pytest.mark.parametrize("failure_kind", ["record_invalid", "record_timeout"])
+def test_pair_failure_recovers_siblings_and_rejects_confirmed_duplicate(monkeypatch, failure_kind):
+    from editorial_runtime import ProviderFailure
+
+    candidates = [_candidate("Repetida"), _candidate("Independente")]
+    calls = []
+
+    def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
+        calls.append(records)
+        # The normal compact request groups both finalists.  Force recovery to
+        # split that group so one failing pair cannot quarantine its sibling.
+        if any(len(record["finalists"]) > 1 for record in records):
+            raise ProviderFailure(failure_kind)
+        rows = []
+        for record in records:
+            candidate_index = record["candidate_indices"][0]
+            duplicate = candidate_index == 0
+            rows.append({"idx": records.index(record), "comparisons": [{
+                "candidate_idx": 0,
+                "same_event": duplicate,
+                "same_central_information": duplicate,
+                "matches": record["history_indices"] if duplicate else [],
+                "reason": "A ocorrência e a informação central coincidem."
+                          if duplicate else
+                          "A ocorrência e a informação central são distintas.",
+            }]})
+        return rows
+
+    monkeypatch.setattr(p, "decisions", decide)
+    assert p._filter_historical_duplicates(
+        candidates, date(2027, 3, 12), "pt", [_history()]
+    ) == [candidates[1]]
+    assert len(calls) == 2
+    assert all(len(record["finalists"]) == 1 for record in calls[1])
 
 
 def test_no_published_history_makes_no_provider_call(monkeypatch):

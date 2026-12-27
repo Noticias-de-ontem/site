@@ -417,7 +417,7 @@ def unique_rows(payload, expected, valid):
 
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
               allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False, timed_out_indices=None,
-              record_valid=None, log_progress=True):
+              record_valid=None, record_failure_indices=None, log_progress=True):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     runtime_enabled = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
                        or os.getenv("EDITORIAL_PRODUCTION") == "1")
@@ -703,6 +703,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                         pass
                     if timed_out_indices is not None:
                         timed_out_indices.extend(ids)
+                    if record_failure_indices is not None:
+                        record_failure_indices.extend(ids)
                     print(f"[{stage_label}] Um registo falhou; os restantes continuam a ser avaliados.")
                     continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":

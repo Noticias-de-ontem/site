@@ -92,17 +92,19 @@ class EditorialStepsTests(unittest.TestCase):
                 self.state["events"].append({"model": "cpu:test"})
                 return '{"items":[{"idx":0,"score":4}]}'
 
-        runner, unresolved, skipped = Runtime(), [], []
+        runner, unresolved, skipped, failures = Runtime(), [], [], []
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
              patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
              patch("editorial_runtime.get_runtime", return_value=runner):
             rows = decisions(StubPool(), "analysis", date(2026, 12, 20), "pt", "test",
                              [{"name": "invalid"}, {"name": "valid"}], lambda row: row.get("score") == 4,
                              1, allow_unresolved=True, unresolved_indices=unresolved,
-                             timed_out_indices=skipped, defer_provider_failure=True)
+                             timed_out_indices=skipped, record_failure_indices=failures,
+                             defer_provider_failure=True)
         self.assertEqual([row["idx"] for row in rows], [1])
         self.assertEqual(unresolved, [0])
         self.assertEqual(skipped, [0])
+        self.assertEqual(failures, [0])
         self.assertEqual(runner.state["deferred_provider_failure"]["kind"], "record_invalid")
         self.assertTrue(runner.state["deferred_provider_failure"]["source_local"])
 

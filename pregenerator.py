@@ -1527,7 +1527,8 @@ def _historical_duplicate_payload(item, *, edition_date=""):
     }
 
 
-def _filter_historical_duplicates(options, current_date, lang, history, *, purpose="finalistas"):
+def _filter_historical_duplicates(options, current_date, lang, history, *, purpose="finalistas",
+                                  unresolved_options=None):
     """Remove finalists that repeat a published story's central fact.
 
     Every historical record is compared; there is intentionally no year or
@@ -1536,6 +1537,9 @@ def _filter_historical_duplicates(options, current_date, lang, history, *, purpo
     existing provider/runtime cache. If a chunk remains unresolved, only the
     finalists included in that chunk are removed; the rest still require a
     complete comparison against every historical chunk before they can pass.
+    When ``unresolved_options`` is supplied, unknown candidates are also
+    returned through that list so the caller can keep them as a recovery
+    reserve instead of silently treating them as confirmed duplicates.
     """
 
     candidates = list(options or [])
@@ -1551,7 +1555,7 @@ def _filter_historical_duplicates(options, current_date, lang, history, *, purpo
         return candidates
     print(f"[Histórico] A verificar {len(candidates)} {purpose} contra "
           f"{len(published_history)} publicações anteriores.", flush=True)
-    from editorial_runtime import ProviderFailure
+    from editorial_runtime import ProviderFailure, provider_failure_in_chain
 
     # Compare every candidate against every historical chunk. Provider requests
     # remain grouped, while a separate cache stores each candidate/chunk result
@@ -1723,6 +1727,8 @@ true), and a concise factual reason. A complete reason is required for every fin
         return True
 
     unresolved = []
+    record_failures = []
+    rows = []
     try:
         rows = (decisions(
             nvidia_pool,
@@ -1736,13 +1742,22 @@ true), and a concise factual reason. A complete reason is required for every fin
             allow_unresolved=True,
             unresolved_indices=unresolved,
             defer_provider_failure=True,
+            record_failure_indices=record_failures,
             record_valid=valid_for_record,
         ) if records else [])
-    except ProviderFailure:
-        raise
     except Exception as exc:
-        print(f"[Histórico] Comparação sem resposta completa ({type(exc).__name__}).")
-        raise ProviderFailure("invalid_json") from exc
+        cause = provider_failure_in_chain(exc)
+        if cause is None and isinstance(exc, ProviderFailure):
+            cause = exc
+        if cause is None or cause.kind not in {"record_timeout", "record_invalid"}:
+            print(f"[Histórico] Comparação sem resposta completa ({type(exc).__name__}).")
+            raise ProviderFailure("invalid_json") from exc
+        # A provider failure may describe one compact candidate/history group,
+        # not the whole edition.  Keep the failed groups for the singleton
+        # recovery below instead of turning a transient record error into a
+        # day-level failure.
+        unresolved.extend(range(len(records)))
+        record_failures.extend(range(len(records)))
 
     rows_by_index = {}
     duplicate_rows = set()
@@ -1765,7 +1780,11 @@ true), and a concise factual reason. A complete reason is required for every fin
     valid_unresolved = {index for index in unresolved
                         if type(index) is int and 0 <= index < len(records)}
     missing_records = set(range(len(records))) - set(rows_by_index)
-    unresolved_records = valid_unresolved | missing_records | duplicate_rows
+    failed_record_indices = {
+        index for index in record_failures
+        if type(index) is int and 0 <= index < len(records)
+    }
+    unresolved_records = valid_unresolved | missing_records | duplicate_rows | failed_record_indices
     if unsafe_rows or len(valid_unresolved) != len(unresolved):
         unresolved_records.update(range(len(records)))
     for record_index in unresolved_records:
@@ -1774,48 +1793,149 @@ true), and a concise factual reason. A complete reason is required for every fin
         print(f"[Histórico] {len(unresolved_records)} grupos sem resposta válida; "
               "só os candidatos afetados ficam em reserva.", flush=True)
 
+    # Keep a lookup from the compact provider record back to its durable pair
+    # cache.  Recovery records below contain one finalist only, so a failure in
+    # one candidate/history pair cannot quarantine its grouped siblings.
+    pair_record_lookup = {}
+    for record_index, record in enumerate(records):
+        chunk_number = record_chunk_numbers[record_index]
+        for local_index, candidate_index in enumerate(record["candidate_indices"]):
+            pair_record_lookup[(candidate_index, chunk_number)] = (record_index, local_index)
+
+    recovery_pairs = set()
+    for record_index in unresolved_records & failed_record_indices:
+        chunk_number = record_chunk_numbers[record_index]
+        recovery_pairs.update(
+            (candidate_index, chunk_number)
+            for candidate_index in records[record_index]["candidate_indices"]
+        )
+
     unresolved_candidates = set()
-    for record_index in unresolved_records:
-        unresolved_candidates.update(records[record_index]["candidate_indices"])
+
+    def persist_pair(candidate_index, chunk_number, comparison):
+        """Store one validated pair and its original grouped cache entry."""
+        clean_comparison = {key: value for key, value in comparison.items()
+                            if key != "candidate_idx"}
+        pair_results[(candidate_index, chunk_number)] = clean_comparison
+        record_info = pair_record_lookup.get((candidate_index, chunk_number))
+        if record_info is None:
+            return
+        record_index, local_index = record_info
+        cache_path = record_cache_paths[record_index].get(local_index)
+        if cache_path is None:
+            return
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            temporary_path = cache_path.with_suffix(f".{os.getpid()}.tmp")
+            temporary_path.write_text(json.dumps(clean_comparison, ensure_ascii=False), encoding="utf-8")
+            os.replace(temporary_path, cache_path)
+        except OSError:
+            pass
 
     for record_index, row in sorted(rows_by_index.items()):
         record = records[record_index]
         comparisons = row.get("comparisons")
         expected_candidates = set(range(len(record["candidate_indices"])))
         if not isinstance(comparisons, list):
-            unresolved_candidates.update(record["candidate_indices"])
+            if record_index in failed_record_indices:
+                recovery_pairs.update(
+                    (candidate_index, record_chunk_numbers[record_index])
+                    for candidate_index in record["candidate_indices"]
+                )
             continue
         seen_candidates = set()
         allowed = set(record["history_indices"])
         for comparison in comparisons:
             if not isinstance(comparison, dict):
-                unresolved_candidates.update(record["candidate_indices"])
+                if record_index in failed_record_indices:
+                    recovery_pairs.update(
+                        (candidate_index, record_chunk_numbers[record_index])
+                        for candidate_index in record["candidate_indices"]
+                    )
                 continue
             local_index = comparison.get("candidate_idx")
             if (type(local_index) is not int or local_index not in expected_candidates
                     or local_index in seen_candidates):
-                unresolved_candidates.update(record["candidate_indices"])
+                if record_index in failed_record_indices:
+                    recovery_pairs.update(
+                        (candidate_index, record_chunk_numbers[record_index])
+                        for candidate_index in record["candidate_indices"]
+                    )
                 continue
             candidate_index = record["candidate_indices"][local_index]
             if not valid_pair(comparison, allowed):
-                unresolved_candidates.add(candidate_index)
+                if record_index in failed_record_indices:
+                    recovery_pairs.add((candidate_index, record_chunk_numbers[record_index]))
                 continue
             seen_candidates.add(local_index)
-            clean_comparison = {key: value for key, value in comparison.items() if key != "candidate_idx"}
-            pair_results[(candidate_index, record_chunk_numbers[record_index])] = clean_comparison
-            cache_path = record_cache_paths[record_index].get(local_index)
-            if cache_path is not None:
-                try:
-                    cache_path.parent.mkdir(parents=True, exist_ok=True)
-                    temporary_path = cache_path.with_suffix(f".{os.getpid()}.tmp")
-                    temporary_path.write_text(json.dumps(clean_comparison, ensure_ascii=False), encoding="utf-8")
-                    os.replace(temporary_path, cache_path)
-                except OSError:
-                    pass
-        unresolved_candidates.update(
-            record["candidate_indices"][index]
-            for index in expected_candidates - seen_candidates
-        )
+            persist_pair(candidate_index, record_chunk_numbers[record_index], comparison)
+        if record_index in failed_record_indices:
+            recovery_pairs.update(
+                (record["candidate_indices"][index], record_chunk_numbers[record_index])
+                for index in expected_candidates - seen_candidates
+            )
+
+    if recovery_pairs:
+        # A compact CPU response can fail because of one pathological
+        # candidate/history pair.  Retry only those pairs as singleton records;
+        # confirmed matches still flow through the normal duplicate blocker,
+        # while an unresolved pair remains a deferred/unknown candidate.
+        recovery_keys = sorted(recovery_pairs)
+        recovery_records = []
+        for candidate_index, chunk_number in recovery_keys:
+            history_payload = history_chunks[chunk_number][1]
+            recovery_records.append({
+                "candidate_indices": [candidate_index],
+                "finalists": [{"candidate_idx": 0,
+                               "record": candidate_payloads[candidate_index]["record"]}],
+                "published_history": history_payload,
+                "history_indices": [row["history_idx"] for row in history_payload],
+            })
+        recovery_unresolved = []
+        recovery_rows = []
+        try:
+            recovery_rows = decisions(
+                nvidia_pool,
+                "historical_dedup",
+                current_date,
+                lang,
+                prompt,
+                recovery_records,
+                valid,
+                1,
+                allow_unresolved=True,
+                unresolved_indices=recovery_unresolved,
+                defer_provider_failure=True,
+                record_valid=valid_for_record,
+            )
+        except Exception as exc:
+            # Recovery is deliberately best effort.  Do not let a second
+            # record-level timeout/invalid response turn unrelated candidates
+            # into a day-level failure; the affected pairs stay unknown.
+            cause = provider_failure_in_chain(exc)
+            kind = cause.kind if cause is not None else type(exc).__name__
+            print(f"[Histórico] {len(recovery_keys)} pares continuam por recuperar ({kind}).",
+                  flush=True)
+            recovery_rows = []
+
+        for recovery_row in recovery_rows:
+            local_record_index = recovery_row.get("idx") if isinstance(recovery_row, dict) else None
+            if (type(local_record_index) is not int
+                    or not 0 <= local_record_index < len(recovery_records)):
+                continue
+            record = recovery_records[local_record_index]
+            comparisons = recovery_row.get("comparisons")
+            if not isinstance(comparisons, list):
+                continue
+            allowed = set(record["history_indices"])
+            for comparison in comparisons:
+                if not isinstance(comparison, dict) or comparison.get("candidate_idx") != 0:
+                    continue
+                if not valid_pair(comparison, allowed):
+                    continue
+                candidate_index, chunk_number = recovery_keys[local_record_index]
+                persist_pair(candidate_index, chunk_number, comparison)
+                recovery_pairs.discard((candidate_index, chunk_number))
 
     for candidate_index in range(len(candidates)):
         for chunk_number, (_, history_payload) in enumerate(history_chunks):
@@ -1835,6 +1955,11 @@ true), and a concise factual reason. A complete reason is required for every fin
                 raise ProviderFailure("invalid_json")
             blocked.add(candidate_index)
     excluded = blocked | unresolved_candidates
+    if unresolved_options is not None:
+        unresolved_options.extend(
+            candidate for index, candidate in enumerate(candidates)
+            if index in unresolved_candidates
+        )
     return [candidate for index, candidate in enumerate(candidates) if index not in excluded]
 
 
@@ -3432,8 +3557,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         if len(pool) >= 10 and ready_to_select:
             from editorial_runtime import ProviderFailure
             global_pool = _choose_global_editorial_candidates(pool, current_date, lang)
+            unresolved_history = []
             deduped_pool = _filter_historical_duplicates(
                 global_pool, current_date, lang, history, purpose="finalistas da lista inicial",
+                unresolved_options=unresolved_history,
             )
             if deduped_pool is None:
                 raise ProviderFailure("invalid_json")
@@ -3442,7 +3569,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 canonical_article_url(item.get("article_url") or item.get("source_url") or "")
                 or f"object:{id(item)}" for item in global_pool
             }
-            replacements = [
+            replacements = list(unresolved_history) + [
                 item for item in pool
                 if (canonical_article_url(item.get("article_url") or item.get("source_url") or "")
                     or f"object:{id(item)}") not in selected_keys
