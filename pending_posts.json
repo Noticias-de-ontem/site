@@ -51468,7 +51468,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-27_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Segundo lote de 10 opcoes de 27 de dezembro verificadas na pagina arquivada do dia, depois de ele rejeitar o primeiro lote. Ele escolheu a 8 e a 10 as 19:55 de 27 de dezembro. Slot 2: a 10 (Cristiano Ronaldo 2024). Fundo manual verificado: estadio de futebol.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -51995,7 +51995,14 @@
             }
         ],
         "instagram_attempted": true,
-        "facebook_attempted": true
+        "facebook_attempted": true,
+        "instagram_id": "18134185217314851",
+        "instagram_url": "https://www.instagram.com/p/DhdvqUbj9mM/",
+        "instagram_story_id": "17969148378255425",
+        "facebook_id": "1030669413467151_122144203070824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144203070824703",
+        "facebook_story_id": "1479523810910373",
+        "published_at": "2026-12-27T20:05:36"
     },
     {
         "id": "pt_2026-12-28_1",
@@ -69815,7 +69822,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-27_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-27_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -69882,6 +69889,13 @@
             }
         ],
         "instagram_attempted": true,
-        "facebook_attempted": true
+        "facebook_attempted": true,
+        "instagram_id": "18105870026540513",
+        "instagram_url": "https://www.instagram.com/p/Dhdv4SGjzhR/",
+        "instagram_story_id": "18182038075498706",
+        "facebook_id": "1318455601360516_122122597191541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122122597191541219",
+        "facebook_story_id": "1086217877838588",
+        "published_at": "2026-12-27T20:07:31"
     }
 ]
