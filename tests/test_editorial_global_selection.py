@@ -15,6 +15,8 @@ def test_global_selection_compares_all_groups_and_caches(monkeypatch, tmp_path):
     def respond(prompt, **kwargs):
         assert "regardless of where they happened" in prompt
         assert "A major international story can lead" in prompt
+        assert "Reassess the story phase from the documented occurrence" in prompt
+        assert "do not let a conflicting" in prompt
         assert "Prefer specific, compelling Portuguese stories" not in prompt
         assert "claramente superiores" not in prompt
         records = json.loads(prompt.rsplit("\n", 1)[-1])
