@@ -15377,5 +15377,45 @@
    "reason": "A imagem de um tribunal serve como metáfora visual adequada para notícias sobre decisões judiciais."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:af8c67bbd32644a0adeebda4bed9afdcbd9d39d746409d1b262442147b163fbe": {
+  "_final": {
+   "subject": "Ilustração minimalista de um edifício institucional ou universidade",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.35
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A representação de um edifício institucional serve como metáfora visual adequada para o contexto universitário."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:ebac2634e6946804a55db447aa5733d082188b60e57d91f3e0aa9170fb0b96eb": {
+  "_final": {
+   "subject": "Ilustração minimalista de um edifício académico ou universidade",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.35
+   ],
+   "cover_focus": [
+    0.5,
+    0.35
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A ilustração de um edifício académico simboliza perfeitamente o contexto de instituições universitárias da notícia."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }

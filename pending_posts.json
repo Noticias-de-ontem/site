@@ -52560,7 +52560,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-28_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Segundo lote de 10 opcoes de 28 de dezembro verificadas na pagina arquivada do dia, depois de ele rejeitar o primeiro lote. Ele escolheu a 5 e a 3 as 20:59 de 27 de dezembro. Slot 2 tarde: a 3 (176 professores de graca 2016). Fundo manual verificado: entrada da Universidade de Coimbra.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -52703,8 +52703,8 @@
                 "highlight_text_en": "work for free",
                 "caption_narrative_en": "There were 176 university lecturers and researchers working without pay at Portuguese universities. At the University of Porto alone there were 40.",
                 "body_en": "There were 176 university lecturers and researchers working without pay at Portuguese universities. At the University of Porto alone there were 40.",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/pt_2026-12-28_2.jpg",
-                "image_delete_url": "https://ibb.co/0pgR75kG/85144ab3999be2e2435ee25b7779562f",
+                "image_url": "https://i.ibb.co/ynP0vhvs/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/6RwY9v9s/eba7dbabd29d67fe22f9c7adb3515587",
                 "local_image_path": "images/review/pt/2026-12-28_01_2016_universidades-contrataram-176-professores-para-trabalhar-de-graca.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-28_01_2016_universidades-contrataram-176-professores-para-trabalhar-de-graca-fundo.jpg",
@@ -53065,7 +53065,14 @@
                 "source_profile": "observador.pt",
                 "score": 63.6
             }
-        ]
+        ],
+        "instagram_id": "17913662604328754",
+        "instagram_url": "https://www.instagram.com/p/DhgBPvPIXNC/",
+        "published_at": "2026-12-28T17:18:16.574768",
+        "instagram_story_id": "18441175741146300",
+        "facebook_id": "1030669413467151_122144295686824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144295686824703",
+        "facebook_story_id": "1510296585504846"
     },
     {
         "id": "pt_2026-12-29_1",
@@ -70564,7 +70571,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-28_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-28_2",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -70621,14 +70628,20 @@
                 "publication_revalidated_at": "",
                 "source_profile": "observador.pt",
                 "source_platform": "",
-                "image_url": "https://www.noticiasdeontem.pt/images/approved/en_2026-12-28_2.jpg",
+                "image_url": "https://i.ibb.co/qM7KD0qV/post-en.jpg",
                 "image_credit": {},
-                "image_delete_url": "",
+                "image_delete_url": "https://ibb.co/bgQT6HwD/e8409782138c154b8951b5040d0cd9ce",
                 "local_image_path": "site/images/approved/en_2026-12-28_2.jpg",
                 "background_source_url": "",
                 "local_background_path": "images/backgrounds/2026-12-28_01_2016_universidades-contrataram-176-professores-para-trabalhar-de-graca-fundo.jpg",
                 "caption_en": "There were 176 university lecturers and researchers working without pay at Portuguese universities. At the University of Porto alone there were 40.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2016.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Education"
             }
-        ]
+        ],
+        "instagram_id": "18152914762583311",
+        "instagram_url": "https://www.instagram.com/p/DhgBZGmIR93/",
+        "published_at": "2026-12-28T17:19:57.751035",
+        "facebook_id": "1318455601360516_122122797351541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122122797351541219",
+        "facebook_story_id": "1878590446718631"
     }
 ]
