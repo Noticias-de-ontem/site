@@ -170,10 +170,12 @@ jobs:
           key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_discovery_key }}
+            editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
+            editorial-discovery-v1-${{ inputs.target_date }}-
 
       - name: Recuperar pesquisa de arquivo e progresso
         id: discovery_cache
-        if: inputs.reuse_discovery_key == ''
+        if: inputs.reuse_discovery_key == '' || steps.discovery_cache_explicit.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -211,7 +213,7 @@ jobs:
         shell: bash
         env:
           INPUT_REUSE_DISCOVERY_KEY: ${{ inputs.reuse_discovery_key }}
-          RESTORED_DISCOVERY_KEY: ${{ inputs.reuse_discovery_key != '' && steps.discovery_cache_explicit.outputs.cache-matched-key || steps.discovery_cache.outputs.cache-matched-key }}
+          RESTORED_DISCOVERY_KEY: ${{ steps.discovery_cache_explicit.outputs.cache-matched-key || steps.discovery_cache.outputs.cache-matched-key }}
           INPUT_DIAGNOSTIC_QUERY: ${{ inputs.diagnostic_query }}
           INPUT_DIAGNOSTIC_SOURCE_DATE: ${{ inputs.diagnostic_source_date }}
           INPUT_DIAGNOSTIC_RANK: ${{ inputs.diagnostic_rank }}

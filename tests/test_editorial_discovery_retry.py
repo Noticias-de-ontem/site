@@ -207,7 +207,7 @@ def test_invalid_automatic_discovery_cache_is_discarded_for_clean_retry(tmp_path
     assert not state.exists()
 
 
-def test_invalid_explicit_discovery_cache_fails_closed(tmp_path, monkeypatch):
+def test_invalid_explicit_discovery_cache_is_discarded_for_clean_retry(tmp_path, monkeypatch):
     sandbox = tmp_path / "sandbox"
     discovery = sandbox / "temp_pregen" / "editorial_discovery" / "2027-03-12"
     discovery.mkdir(parents=True)
@@ -223,14 +223,14 @@ def test_invalid_explicit_discovery_cache_fails_closed(tmp_path, monkeypatch):
     )
 
     assert check is not None and check.returncode == 1
-    assert discarded is False
-    assert discovery.exists()
+    assert discarded is True
+    assert not discovery.exists()
 
 
-def test_missing_explicit_discovery_cache_fails_closed_without_check(tmp_path):
+def test_missing_explicit_discovery_cache_falls_back_to_fresh_discovery(tmp_path):
     check, discarded = isolated_test._validate_discovery_cache(
         tmp_path, date(2027, 3, 12), {}, "requested-key", ""
     )
 
-    assert check is not None and check.returncode == 1
+    assert check is None
     assert discarded is False

@@ -139,11 +139,11 @@ def _run_generation_once(command: list[str], *, cwd: Path,
 
 def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
                               requested_key: str, matched_key: str):
-    """Validate restored discovery state; discard unsafe automatic fallbacks."""
-    if not requested_key and not matched_key:
+    """Validate any restored cache; a missing/invalid hint falls back to fresh discovery."""
+    if not matched_key:
+        if requested_key:
+            print(f"[isolated] Requested discovery cache is unavailable for {target}; starting fresh.")
         return None, False
-    if requested_key and matched_key != requested_key:
-        return subprocess.CompletedProcess([], 1, "", "requested discovery cache was not restored"), False
 
     check = _run([
         sys.executable, str(sandbox / "scripts" / "check_editorial_discovery_cache.py"),
@@ -151,17 +151,15 @@ def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
     ], cwd=sandbox, env=env)
     if check.returncode == 0:
         return check, False
-    if requested_key:
-        return check, False
 
-    # A default restore may select a snapshot left by a cancelled run. Remove
-    # only this edition's snapshot and state so generation starts a clean
-    # discovery pass instead of failing or reusing partial results.
+    # A restored snapshot may be partial, stale, or left by a cancelled run.
+    # Remove only this edition's snapshot and state so generation starts a
+    # clean discovery pass instead of failing or reusing unverified results.
     discovery_dir = sandbox / "temp_pregen" / "editorial_discovery" / target.isoformat()
     state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
     shutil.rmtree(discovery_dir, ignore_errors=True)
     state_path.unlink(missing_ok=True)
-    print(f"[isolated] Ignoring invalid automatic discovery cache for {target}; starting fresh.")
+    print(f"[isolated] Ignoring invalid discovery cache for {target}; starting fresh.")
     return check, True
 
 
