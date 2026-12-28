@@ -19,7 +19,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date
+import time
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 
@@ -127,14 +128,74 @@ def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.Co
                           stdout=None, stderr=subprocess.PIPE)
 
 
-def _run_generation_once(command: list[str], *, cwd: Path,
-                         env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    """Run the bounded multi-wave generator once; keep deferred work for a later workflow."""
-    result = _run(command, cwd=cwd, env=env)
-    if result.returncode == 75:
-        print("[Editorial] A edição ficou pendente; progresso guardado para uma execução posterior.",
-              flush=True)
-    return result
+def _read_generation_state(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _run_generation_until_ready(
+    command: list[str], *, cwd: Path, env: dict[str, str], state_path: Path,
+) -> tuple[subprocess.CompletedProcess[str], int, list[dict]]:
+    """Retry recoverable pauses in this workflow while reusing the sandbox cache."""
+    # Leave room for setup, artifact saving, and cleanup inside the workflow's
+    # 330-minute job timeout. A pause longer than this remains durable for a
+    # later manual/ scheduled run instead of letting Actions kill the job.
+    max_seconds = max(60, int(env.get("EDITORIAL_ISOLATED_MAX_GENERATION_SECONDS", "16200")))
+    deadline = time.monotonic() + max_seconds
+    attempts = 0
+    waits: list[dict] = []
+
+    while True:
+        remaining = int(deadline - time.monotonic())
+        if remaining <= 0:
+            print("[Editorial] Tempo desta execução esgotado; progresso guardado para retomar.",
+                  flush=True)
+            return subprocess.CompletedProcess(command, 75, "", ""), attempts, waits
+
+        attempt_env = dict(env)
+        attempt_env["EDITORIAL_ATTEMPT_SECONDS"] = str(max(60, remaining))
+        result = _run(command, cwd=cwd, env=attempt_env)
+        attempts += 1
+        if result.returncode != 75:
+            return result, attempts, waits
+
+        state = _read_generation_state(state_path)
+        if state.get("status") != "recovery_pending":
+            print("[Editorial] A edição exige intervenção antes de repetir; estado guardado.",
+                  flush=True)
+            return result, attempts, waits
+
+        retry_at = None
+        raw_retry_at = str(state.get("retry_after") or "").strip()
+        if raw_retry_at:
+            try:
+                retry_at = datetime.fromisoformat(raw_retry_at.replace("Z", "+00:00"))
+                if retry_at.tzinfo is None:
+                    retry_at = retry_at.replace(tzinfo=timezone.utc)
+                retry_at = retry_at.astimezone(timezone.utc)
+            except ValueError:
+                retry_at = None
+        delay = max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds()) if retry_at else 900.0
+        remaining = max(0.0, deadline - time.monotonic())
+        if delay >= remaining:
+            print("[Editorial] A próxima tentativa fica fora do tempo disponível; progresso guardado.",
+                  flush=True)
+            return result, attempts, waits
+
+        if delay > 0:
+            resume_at = datetime.now(timezone.utc).timestamp() + delay
+            resume_label = datetime.fromtimestamp(resume_at, timezone.utc).strftime("%H:%M UTC")
+            print(f"[Editorial] Pausa temporária; retoma às {resume_label} usando o progresso guardado.",
+                  flush=True)
+            waits.append({"retry_after": retry_at.isoformat() if retry_at else None,
+                          "seconds": int(delay), "error": str(state.get("error") or "temporary")})
+            time.sleep(delay)
+        else:
+            # Avoid a tight loop if a provider returns a stale retry timestamp.
+            time.sleep(min(5.0, remaining))
 
 
 def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
@@ -287,13 +348,18 @@ def run_isolated(
                           "- Sem chamadas a modelos de IA.\n", markdown_path)
             return 0 if ok else 1
         generation = None
+        generation_attempts = 0
+        generation_waits: list[dict] = []
         if restore_ok:
             generation_command = [
                 sys.executable, str(sandbox / "scripts" / "run_editorial_attempt.py"),
                 "--date", target.isoformat(), "--regenerate-pending",
             ]
             generation_env = dict(env)
-            generation = _run_generation_once(generation_command, cwd=sandbox, env=generation_env)
+            state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
+            generation, generation_attempts, generation_waits = _run_generation_until_ready(
+                generation_command, cwd=sandbox, env=generation_env, state_path=state_path,
+            )
 
         state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
         try:
@@ -342,6 +408,8 @@ def run_isolated(
                 "returncode": generation.returncode if generation else None,
                 "ok": bool(generation and generation.returncode == 0),
                 "pending": bool(generation and generation.returncode == 75),
+                "attempts": generation_attempts,
+                "waits": generation_waits,
             },
         })
         # Optional diagnostics are collected only in the disposable sandbox.
