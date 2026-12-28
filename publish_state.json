@@ -32,7 +32,7 @@
             "morning_attempted": true,
             "evening_attempted": true,
             "morning_story_posted": true,
-            "evening_story_posted": false,
+            "evening_story_posted": true,
             "last_post_time": "2026-12-28T17:18:26.984625+00:00"
         },
         "facebook": {
