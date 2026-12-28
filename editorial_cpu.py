@@ -855,6 +855,9 @@ def _ask_historical_chunks(prompt, url, requests):
     results = []
 
     def request_chunk(group_index, chunk_prompt):
+        remaining = seconds_remaining()
+        if remaining is not None and remaining <= FINISH_RESERVE_SECONDS:
+            raise CPUUnavailable("CPU historical comparison finish reserve reached")
         compact, metadata = compact_historical_prompt(chunk_prompt)
         schema = _compact_historical_schema(metadata)
         payload = {
@@ -865,7 +868,8 @@ def _ask_historical_chunks(prompt, url, requests):
             "chat_template_kwargs": {"enable_thinking": False},
             "response_format": {"type": "json_schema", "json_schema": {"schema": schema}},
         }
-        response = requests.post(url + "/v1/chat/completions", timeout=300, json=payload)
+        timeout = 300 if remaining is None else max(1, min(300, int(remaining - FINISH_RESERVE_SECONDS)))
+        response = requests.post(url + "/v1/chat/completions", timeout=timeout, json=payload)
         response.raise_for_status()
         try:
             content = response.json()["choices"][0]["message"]["content"]
@@ -879,8 +883,8 @@ def _ask_historical_chunks(prompt, url, requests):
             if len(history) <= 1:
                 raise CPUInvalidResponse("invalid single-record historical comparison") from exc
             midpoint = len(history) // 2
-            print(f"[Verificação de repetição histórica] Um bloco de {len(history)} registos "
-                  "falhou; a repetir só essa parte em blocos menores.", flush=True)
+            print(f"[Verificação de repetição histórica] Grupo {group_index + 1}: bloco de "
+                  f"{len(history)} registos falhou; a repetir só essa parte em blocos menores.", flush=True)
             chunk = chunk_records[0]
             split_results = []
             for subset in (history[:midpoint], history[midpoint:]):
