@@ -187,7 +187,7 @@ def test_global_selection_uses_verified_scores_if_model_returns_invalid_json(mon
     assert len(chosen) == 10 and items[0] not in chosen
     assert len(calls) == 1
     assert p._choose_global_editorial_candidates(items, date(2026, 12, 21), "pt") == chosen
-    assert len(calls) == 1
+    assert len(calls) == 2
 
 
 def test_production_global_selection_waits_for_a_model_after_provider_failure(monkeypatch, tmp_path):

@@ -3269,8 +3269,12 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                     all(type(v) is int and 0 <= v < len(group) for v in values) and len(set(values)) == 10)
         def valid_response(value):
             return isinstance(value, dict) and valid(value.get("selected"))
+        selected_by_model = False
         try:
-            indices = json.loads(cache.read_text(encoding="utf-8"))
+            cached = json.loads(cache.read_text(encoding="utf-8"))
+            indices = (cached.get("selected") if isinstance(cached, dict)
+                       and cached.get("version") == 1 and cached.get("source") == "provider" else None)
+            selected_by_model = indices is not None
         except (OSError, ValueError):
             indices = None
         if not valid(indices):
@@ -3285,6 +3289,8 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                 indices = json.loads(raw).get("selected")
                 if not valid(indices):
                     failure = ProviderFailure("invalid_json")
+                else:
+                    selected_by_model = True
             except ProviderFailure as exc:
                 failure = exc
             except (ValueError, AttributeError, TypeError):
@@ -3298,11 +3304,13 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                 if indices is None:
                     raise failure
                 print(f"[Seleção] Comparação por pontuações verificadas após {failure.kind}.")
-            try:
-                cache.parent.mkdir(parents=True, exist_ok=True)
-                cache.write_text(json.dumps(indices), encoding="utf-8")
-            except OSError:
-                pass
+            if selected_by_model:
+                try:
+                    cache.parent.mkdir(parents=True, exist_ok=True)
+                    cache.write_text(json.dumps({"version": 1, "source": "provider", "selected": indices}),
+                                     encoding="utf-8")
+                except OSError:
+                    pass
         selected = [group[i] for i in indices]
         print(f"[Seleção] Lote {round_number or 'final'} concluído: {len(selected)} histórias avançam.")
         return selected
