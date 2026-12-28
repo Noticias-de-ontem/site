@@ -41,6 +41,8 @@ def test_high_interest_does_not_override_low_relevance():
 def test_long_visual_description_is_omitted_without_clipping():
     title = "Decisão altera regras de acesso aos transportes"
     assert pregenerator._fit_overlay_description(title, "Texto completo. " * 12) == title
+    assert pregenerator._fit_overlay_description(title, "Descrição longa. " * 10,
+                                                 "Resumo demasiado longo. " * 8) == title
     assert pregenerator._fit_overlay_description(title, "Descrição curta.") == "Descrição curta."
 
 

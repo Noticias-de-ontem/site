@@ -1116,7 +1116,7 @@ def _fit_overlay_description(title, description, summary=None):
         if summary is not None:
             if len(summary) <= MAX_OVERLAY_DESCRIPTION_LENGTH and not has_unfinished_sentence(summary):
                 return summary
-            return description  # The draft must be rewritten to fit.
+            return title
         return title
     return description
 
