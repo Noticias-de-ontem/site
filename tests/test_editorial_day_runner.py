@@ -155,6 +155,7 @@ def test_historical_assessment_does_not_confuse_publication_and_edition_year(mon
 
     def analyse(pool, stage, target, lang, prompt, records, valid, size, **kwargs):
         assert "2026-12-17" in prompt
+        assert prompt.count(pregenerator.SELECTION_CRITERIA_PROMPT) == 1
         assert records[0]["publication_year"] == 2017
         assert records[0]["years_before_edition"] == 9
         assert "published" not in records[0]
@@ -170,6 +171,7 @@ def test_historical_assessment_does_not_confuse_publication_and_edition_year(mon
 
     def audit(pool, stage, target, lang, prompt, records, valid, size, **kwargs):
         assert "2026-12-17" in prompt
+        assert prompt.count(pregenerator.SELECTION_CRITERIA_PROMPT) == 1
         assert records[0]["publication_year"] == 2017
         row = dict(verdict="accept", source_match=True, current_relevance=True,
                    independent_interest=80, reason="Interesse concreto.")

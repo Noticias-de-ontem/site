@@ -2807,8 +2807,7 @@ def _historical_assessment_profile(day, lang):
             "The application has verified the original publication day and "
             "month for every record. Publication years are intentionally earlier. Assess editorial "
             "interest and source support only. Never reject a record because its year differs "
-            "from the edition year. years_before_edition is already calculated.\n" +
-            SELECTION_CRITERIA_PROMPT)
+            "from the edition year. years_before_edition is already calculated.")
 
 
 def _triage_all_dated_candidates(dated_items, lang, current_date, *,
