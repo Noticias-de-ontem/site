@@ -2357,7 +2357,8 @@ When the source describes an event completed before the target edition, do not w
 in the present tense or narrate it as a fresh past-tense announcement. State the documented event
 as a stable, concise nominal fact, using a noun or participial construction where suitable. Do not
 make a temporary measure, status or condition from the source sound active in the present. Keep the
-historical timing and context in the summary, where needed for clarity."""
+historical timing and context in the summary, where needed for clarity. Do not add a date or year to
+the headline merely to contextualize a completed event; reserve that chronology for the summary."""
     records = [dict(evidence[row["idx"]], copy={k: row[k] for k in fields}) for row in submitted]
     def valid(row):
         verdict = row.get("verdict")
@@ -2429,8 +2430,8 @@ def _draft_selected_once(options, lang, date, *, repair=False, title_repair=Fals
 Write the review text for these already vetted sources, entirely in European Portuguese.
 Copy the action, scope and legal status accurately. Never make an expired proposal sound pending.
 For institutional acts by former officeholders use the office or institution as the subject.
-Avoid weekdays and relative time expressions. Include a year when needed to distinguish a past
-event from the source publication date. Never add unsupported numbers. When a source revisits a
+Avoid weekdays and relative time expressions. Keep dates, years and historical timing in the
+summary, not the headline. Never add unsupported numbers. When a source revisits a
 one-off event, identify the documented occurrence and its actual historical context. Its collective
 impact at the time can be significant without a later development. Reject purely formal or
 routine recaps that lack independent historical interest for the edition's audience.
@@ -2442,7 +2443,9 @@ and explain the event. Avoid pronouns or unexplained references that depend on t
 For an event completed before the target edition, the headline must not use present tense or narrate
 the event as a fresh past-tense announcement. State it as a stable, concise nominal fact, using a
 noun or participial construction where suitable. Do not imply that a temporary measure, status or
-condition from the source remains active now. Put historical timing and context in the summary.
+condition from the source remains active now. Keep dates, years and historical timing in the summary.
+Use a time-neutral headline that states the defining action or collective outcome without framing it
+as a new announcement or suggesting that it is happening now.
 Lead with the main consequence when it is a complete, source-supported fact; keep its
 explanation in the summary when that preserves a clear first reading without withholding essential
 meaning.
