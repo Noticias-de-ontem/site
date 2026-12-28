@@ -2112,6 +2112,7 @@ Apply the editorial criteria consistently without treating prior story titles as
         unresolved_sources.extend(batch[i] for i in unresolved_indices if i not in timed_out_indices)
     candidates = []
     outcomes = Counter()
+    adjustments = Counter()
     for row in rows:
         if not row["eligible"]:
             outcomes["rejeitada_pela_analise"] += 1
@@ -2128,8 +2129,7 @@ Apply the editorial criteria consistently without treating prior story titles as
         story_phase = model_phase if row.get("story_phase") else signal_values["story_phase"]
         if model_phase == "continuation" and signal_values["story_phase"] == "beginning":
             story_phase = "beginning"
-            print("[Seleção] A evidência da fonte identifica o início de uma mudança; "
-                  "a etiqueta genérica de continuação foi corrigida.", flush=True)
+            adjustments["fase"] += 1
         def _signal(name):
             value = row.get(name + "_score", row.get(name))
             return int(value) if type(value) is int and 0 <= value <= 100 else int(signal_values[name])
@@ -2137,8 +2137,7 @@ Apply the editorial criteria consistently without treating prior story titles as
         documented_scope_floor = int(signal_values.get("collective_impact", 0) or 0)
         if documented_scope_floor >= 70 and collective_score < documented_scope_floor:
             collective_score = documented_scope_floor
-            print("[Seleção] A pontuação de impacto foi alinhada com o alcance amplo "
-                  "documentado na fonte.", flush=True)
+            adjustments["impacto"] += 1
         reconciled_signals = dict(signal_values, collective_impact=collective_score,
                                   story_phase=story_phase)
         option = dict(title=article["title"], summary=row["fact"], category=row["category"].upper(),
@@ -2179,6 +2178,9 @@ Apply the editorial criteria consistently without treating prior story titles as
             outcomes["para_auditoria"] += 1
     if outcomes:
         print(f"[Análise] {dict(outcomes)}")
+    if adjustments:
+        print(f"[Análise] Ajustes documentais: {adjustments.get('fase', 0)} fases e "
+              f"{adjustments.get('impacto', 0)} pontuações de impacto.", flush=True)
     return sorted(candidates, key=lambda a: (-a["audience_interest_score"], -a["relevance"]["weighted_score"]))
 
 
