@@ -48,6 +48,10 @@ RECOVERABLE_ERRORS = {
     "model_unavailable",
     "deadline",
     "insufficient_verified_candidates",
+    # Discovery can end with retryable Arquivo.pt captures still pending.
+    # The generator persists this as recovery_pending; the wave orchestrator
+    # must preserve that state instead of converting it to attention_required.
+    "archive_scan_incomplete",
 }
 
 # Fields which describe the attempt itself rather than durable editorial work.

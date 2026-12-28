@@ -29,7 +29,8 @@ def test_invalid_cpu_record_is_a_recoverable_failure():
     from scripts.generate_editorial_day import RECOVERABLE_ERRORS
     from scripts.summarize_editorial_progress import classify_status
 
-    assert "record_invalid" in RECOVERABLE_ERRORS & run_editorial_attempt.RECOVERABLE_ERRORS
+    assert RECOVERABLE_ERRORS <= run_editorial_attempt.RECOVERABLE_ERRORS
+    assert "archive_scan_incomplete" in RECOVERABLE_ERRORS
     assert classify_status({"status": "recovery_pending", "error": "record_invalid"}) == "pending"
 
 
