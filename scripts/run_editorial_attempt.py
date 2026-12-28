@@ -514,8 +514,19 @@ def _state_ready(state: Mapping[str, Any]) -> bool:
     return state.get("status") == "ready" and isinstance(audit, dict) and audit.get("complete") is True
 
 
-def _state_error(state: Mapping[str, Any]) -> str:
-    return str(state.get("error") or "insufficient_verified_candidates")
+def _state_error(
+    state: Mapping[str, Any], *, root: Optional[Path] = None, day: Optional[date] = None,
+) -> str:
+    error = str(state.get("error") or "insufficient_verified_candidates")
+    # Older runs could persist a provider quota failure in runtime diagnostics
+    # while the edition state kept the generic technical_error label. Recover
+    # that durable classification so CPU fallback can resume from cached work
+    # without waiting for remote provider quotas to reset.
+    if error == "technical_error" and root is not None and day is not None:
+        deferred = _runtime_json(Path(root), day).get("deferred_provider_failure")
+        if isinstance(deferred, dict) and deferred.get("kind") == "budget_exhausted":
+            return "budget_exhausted"
+    return error
 
 
 def _write_recovery(
@@ -683,7 +694,7 @@ def _can_bypass_recorded_retry(
     root: Path,
     day: date,
 ) -> bool:
-    error = _state_error(state)
+    error = _state_error(state, root=root, day=day)
     metadata = state.get("multi_wave") if isinstance(state, Mapping) else {}
     metadata = metadata if isinstance(metadata, Mapping) else {}
     recorded_decisions = str(metadata.get("decision_cache_fingerprint") or "")
@@ -931,7 +942,7 @@ def run_attempt(
             )
             return RETRY_EXIT_CODE
 
-        error = _state_error(after_state)
+        error = _state_error(after_state, root=root, day=day)
         if result.returncode != RETRY_EXIT_CODE or error not in RECOVERABLE_ERRORS:
             # A child exit of 1 is a hard editorial/technical failure.  Keep
             # the generator's error for diagnosis, but make automatic
@@ -1088,7 +1099,7 @@ def run_attempt(
     state = _load_json(state_path, state)
     if not isinstance(state, dict):
         state = {}
-    retry_error = _state_error(state)
+    retry_error = _state_error(state, root=root, day=day)
     retry_value = str(state.get("retry_after") or _default_retry_after(retry_error, now))
     _write_recovery(
         state,

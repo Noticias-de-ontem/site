@@ -226,6 +226,75 @@ def test_recorded_cpu_budget_wait_is_rechecked_against_current_limit(tmp_path, m
     assert not run_editorial_attempt._can_bypass_recorded_retry(state, "same", "same", root=tmp_path, day=DAY)
 
 
+def test_legacy_provider_budget_error_resumes_with_cpu_headroom(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    (tmp_path / "shared.json").write_text(json.dumps({"cpu_requests": 1}), encoding="utf-8")
+    _write_state(
+        tmp_path,
+        status="recovery_pending",
+        error="technical_error",
+        retry_after=(_fixed_now() + timedelta(days=1)).isoformat(),
+    )
+    runtime_path = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+    runtime_path.parent.mkdir(parents=True, exist_ok=True)
+    runtime_path.write_text(json.dumps({
+        "deferred_provider_failure": {"kind": "budget_exhausted", "stage": "analysis_relevance"},
+    }), encoding="utf-8")
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        _write_state(tmp_path, status="ready", audit={"complete": True})
+        return 0
+
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=wave,
+        fingerprint_fn=lambda *_args: "same",
+        now=_fixed_now,
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+        wave_limit=1,
+    )
+
+    assert code == 0
+    assert calls == [1]
+
+
+def test_legacy_temporary_provider_error_keeps_recorded_wait(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    (tmp_path / "shared.json").write_text(json.dumps({"cpu_requests": 1}), encoding="utf-8")
+    _write_state(
+        tmp_path,
+        status="recovery_pending",
+        error="technical_error",
+        retry_after=(_fixed_now() + timedelta(days=1)).isoformat(),
+    )
+    runtime_path = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+    runtime_path.parent.mkdir(parents=True, exist_ok=True)
+    runtime_path.write_text(json.dumps({
+        "deferred_provider_failure": {"kind": "temporary", "stage": "analysis_relevance"},
+    }), encoding="utf-8")
+
+    code = run_editorial_attempt.run_attempt(
+        DAY,
+        root=tmp_path,
+        wave_runner=lambda *_args, **_kwargs: calls.append(1) or 0,
+        fingerprint_fn=lambda *_args: "same",
+        now=_fixed_now,
+        monotonic=lambda: 0.0,
+        overall_seconds=100,
+        wave_limit=1,
+    )
+
+    assert code == 75
+    assert calls == []
+
+
 def test_cpu_fallback_stops_after_two_waves_without_editorial_decisions(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
