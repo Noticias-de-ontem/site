@@ -1286,7 +1286,8 @@ def archive_replay_fetcher():
     return fetch
 
 
-def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None, force_online=False):
+def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None, force_online=False,
+                              replay_completion=None):
     import json
     import re
     from bs4 import BeautifulSoup
@@ -2061,15 +2062,18 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     # Rank remote metadata before the first editorial batch. The verified
     # cache alone must not end selection before raw archive candidates compete.
     # Replay still verifies the original page and publication date.
+    replay_kwargs = ({"completion_state": replay_completion}
+                     if replay_completion is not None else {})
     yield from _replay_waves(
         remote_candidates(), known, metadata_index, archive_replay_fetcher(),
         month, day, max_items, known_already_yielded=False,
-        on_replay_persisted=mark_live_candidates_persisted,
+        on_replay_persisted=mark_live_candidates_persisted, **replay_kwargs,
     )
 
 
 def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
-                  known_already_yielded=False, on_replay_persisted=None):
+                  known_already_yielded=False, on_replay_persisted=None,
+                  completion_state=None):
     """Explore new material on every edition, even if the cache alone could fill both slots."""
     from concurrent.futures import ThreadPoolExecutor
     import threading
@@ -2185,6 +2189,9 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
         if not batch:
             if pending:
                 yield pending
+            if completion_state is not None:
+                completion_state["complete"] = not bool(stop_reason)
+                completion_state["stop_reason"] = stop_reason
             if stop_reason:
                 print(f"[Arquivo.pt] {stop_reason} atingido após {replayed} novas capturas recuperadas; "
                       "as restantes continuam elegíveis para execuções futuras.", flush=True)
@@ -2278,6 +2285,10 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
         yield pending
         replay_started += time.monotonic() - yielded_at
         if circuit_open:
+            stop_reason = "circuito temporário do arquivo aberto"
+            if completion_state is not None:
+                completion_state["complete"] = False
+                completion_state["stop_reason"] = stop_reason
             return
         pending = []
 

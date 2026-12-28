@@ -3910,7 +3910,9 @@ def _edition_batches(current_date, lang, mode):
     if invalid_snapshot:
         path.unlink(missing_ok=True)
     rows = []
-    for batch in _discover_edition_batches(current_date, lang, mode):
+    replay_completion = {"complete": False, "stop_reason": "scan not finished"}
+    for batch in _discover_edition_batches(
+            current_date, lang, mode, replay_completion=replay_completion):
         rows.extend(batch)
         yield batch
     # The code below runs only after the source iterator is exhausted.  An
@@ -3922,7 +3924,8 @@ def _edition_batches(current_date, lang, mode):
         with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
             json.dump({
                 "schema": DISCOVERY_SNAPSHOT_SCHEMA,
-                "completed": True,
+                "completed": replay_completion.get("complete") is True,
+                "stop_reason": replay_completion.get("stop_reason", ""),
                 "edition": current_date.isoformat(),
                 "lang": lang,
                 "mode": mode,
@@ -3930,14 +3933,21 @@ def _edition_batches(current_date, lang, mode):
                 "rows": rows,
             }, handle, ensure_ascii=False, separators=(",", ":"))
         os.replace(tmp, path)
-        # Once the new canonical snapshot is safely visible, discard stale
-        # identities so the Actions cache does not grow across config changes.
-        for candidate in directory_path.glob("*.json.gz"):
-            if candidate != path:
-                try:
-                    candidate.unlink(missing_ok=True)
-                except OSError:
-                    pass
+        if replay_completion.get("complete") is True:
+            print(f"[Arquivo.pt] Pesquisa completa: {len(rows)} registos guardados para reutilização.",
+                  flush=True)
+            # Once the new canonical snapshot is safely visible, discard stale
+            # identities so the Actions cache does not grow across config changes.
+            for candidate in directory_path.glob("*.json.gz"):
+                if candidate != path:
+                    try:
+                        candidate.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+        else:
+            print(f"[Arquivo.pt] Pesquisa parcial: {len(rows)} registos guardados; "
+                  f"não será reutilizada como descoberta completa ({replay_completion.get('stop_reason') or 'interrupção'}).",
+                  flush=True)
     except (OSError, TypeError, ValueError) as exc:
         print(f"[Arquivo.pt] Pesquisa sem snapshot ({type(exc).__name__}).")
     finally:
@@ -3947,7 +3957,7 @@ def _edition_batches(current_date, lang, mode):
             pass
 
 
-DISCOVERY_SNAPSHOT_SCHEMA = 2
+DISCOVERY_SNAPSHOT_SCHEMA = 3
 _DISCOVERY_IDENTITY_ENV = (
     "ARQUIVO_DISCOVERY_ARCHIVE_ID",
     "ARQUIVO_NEWS_HF_REPO",
@@ -4071,7 +4081,7 @@ def discovery_snapshot_identity(current_date, lang="pt", mode="arquivo-first"):
 _discovery_snapshot_identity = discovery_snapshot_identity
 
 
-def _discover_edition_batches(current_date, lang, mode):
+def _discover_edition_batches(current_date, lang, mode, *, replay_completion=None):
     local = []
     if mode != "arquivo-only":
         local = tag_source_origin(get_historical_news_for_date(current_date, lang), "local")
@@ -4082,7 +4092,8 @@ def _discover_edition_batches(current_date, lang, mode):
     from publisher import iter_arquivo_news_batches
     for articles in iter_arquivo_news_batches(lang, current_date.month, current_date.day,
                                               ARQUIVO_REVIEW_BATCH_SIZE, current_date,
-                                              force_online=_REMOTE_CDXJ_SYNCED is False):
+                                              force_online=_REMOTE_CDXJ_SYNCED is False,
+                                              replay_completion=replay_completion):
         if articles:
             verified = tag_source_origin(articles, "arquivo.pt")
             yield local + verified if mode == "local-first" else verified + local

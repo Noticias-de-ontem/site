@@ -13,7 +13,7 @@ from scripts.generate_editorial_day import can_reuse_discovery
 DAY = date(2026, 12, 21)
 
 
-def test_isolated_generation_defers_pending_retry_to_another_workflow(monkeypatch, tmp_path):
+def test_isolated_generation_stops_when_recovery_state_is_not_pending(monkeypatch, tmp_path):
     calls = []
 
     def run(command, *, cwd, env):
@@ -21,9 +21,12 @@ def test_isolated_generation_defers_pending_retry_to_another_workflow(monkeypatc
         return subprocess.CompletedProcess(command, 75, "pending", "")
 
     monkeypatch.setattr(isolated_test, "_run", run)
-    result = isolated_test._run_generation_once(["generate"], cwd=tmp_path, env={"TEST": "1"})
+    result, attempts, waits = isolated_test._run_generation_until_ready(
+        ["generate"], cwd=tmp_path, env={"TEST": "1"}, state_path=tmp_path / "state.json",
+    )
 
     assert result.returncode == 75
+    assert attempts == 1 and waits == []
     assert len(calls) == 1
 
 
@@ -75,10 +78,12 @@ def test_failed_shadow_comparison_can_reuse_validated_discovery():
 def test_reuse_all_batches_and_check_dates_again(tmp_path, monkeypatch):
     calls = []
 
-    def discover(day, lang, mode):
+    def discover(day, lang, mode, *, replay_completion=None):
         calls.append(day)
         for i in range(3):
             yield [dict(title=f"Notícia {i}", year="2001", source_published_at=f"2001-12-{19+i}")]
+        if replay_completion is not None:
+            replay_completion.update(complete=True, stop_reason="")
 
     monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
     monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
@@ -104,10 +109,12 @@ def test_reuse_all_batches_and_check_dates_again(tmp_path, monkeypatch):
 def test_snapshot_identity_change_invalidates_cached_discovery(tmp_path, monkeypatch):
     calls = []
 
-    def discover(day, lang, mode):
+    def discover(day, lang, mode, *, replay_completion=None):
         calls.append(day)
         yield [{"title": f"version-{len(calls)}", "year": "2001",
                 "source_published_at": f"2001-12-{19 + len(calls)}"}]
+        if replay_completion is not None:
+            replay_completion.update(complete=True, stop_reason="")
 
     monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
     monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
@@ -132,9 +139,11 @@ def test_snapshot_identity_change_invalidates_cached_discovery(tmp_path, monkeyp
 def test_snapshot_requires_completed_metadata(tmp_path, monkeypatch):
     calls = []
 
-    def discover(day, lang, mode):
+    def discover(day, lang, mode, *, replay_completion=None):
         calls.append(day)
         yield [{"title": "fresh", "year": "2001", "source_published_at": "2001-12-21"}]
+        if replay_completion is not None:
+            replay_completion.update(complete=True, stop_reason="")
 
     monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
     monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
@@ -143,15 +152,43 @@ def test_snapshot_requires_completed_metadata(tmp_path, monkeypatch):
     path = next(tmp_path.glob("*.json.gz"))
     import gzip
     with gzip.open(path, "wt", encoding="utf-8") as handle:
-        handle.write('{"schema":2,"completed":false,"edition":"2026-12-21","rows":[]}')
+        handle.write('{"schema":3,"completed":false,"edition":"2026-12-21","rows":[]}')
     monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
     rows = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
     assert rows[0]["title"] == "fresh"
     assert len(calls) == 2
 
 
+def test_partial_archive_discovery_is_saved_but_never_reused(tmp_path, monkeypatch):
+    calls = []
+
+    def discover(day, lang, mode, *, replay_completion=None):
+        calls.append(day)
+        yield [{"title": f"partial-{len(calls)}", "year": "2001",
+                "source_published_at": "2001-12-21"}]
+        if replay_completion is not None:
+            replay_completion.update(complete=False, stop_reason="time limit")
+
+    monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
+    monkeypatch.setattr(p, "_discover_edition_batches", discover)
+    first = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
+    path = next(tmp_path.glob("*.json.gz"))
+    import gzip
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        snapshot = __import__("json").load(handle)
+    assert snapshot["completed"] is False
+    assert snapshot["stop_reason"] == "time limit"
+
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
+    second = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
+    assert first[0]["title"] == "partial-1"
+    assert second[0]["title"] == "partial-2"
+    assert len(calls) == 2
+
+
 def test_interrupted_search_never_replaces_discovery_with_partial_results(tmp_path, monkeypatch):
-    def interrupted(*args):
+    def interrupted(*args, **kwargs):
         yield [{"title": "Primeiro lote"}]
         raise RuntimeError("archive error")
 

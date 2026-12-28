@@ -1124,6 +1124,26 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
                                  12, 16, 5, known_already_yielded=True))
         fetch.assert_called_once_with(new)
 
+    def test_replay_limit_marks_archive_discovery_incomplete(self):
+        candidates = [
+            {"url": f"https://publico.pt/noticia/{i}", "timestamp": f"2016121612{i:02d}00"}
+            for i in range(2)
+        ]
+        fetch = MagicMock(side_effect=lambda candidate: (
+            {"url": candidate["url"], "source_published_at": "2016-12-16"}, ""
+        ))
+        completion = {}
+        with patch.dict(p.os.environ, {
+            "ARQUIVO_REPLAY_MAX_PER_EDITION": "1",
+            "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "60",
+            "ARQUIVO_REPLAY_WORKERS": "1",
+        }):
+            list(p._replay_waves(candidates, [], None, fetch, 12, 16, 1,
+                                 completion_state=completion))
+        self.assertFalse(completion["complete"])
+        self.assertIn("limite de 1 capturas", completion["stop_reason"])
+        fetch.assert_called_once()
+
     def test_replay_budget_excludes_time_spent_in_editorial_processing(self):
         import time
         clock = [0]
