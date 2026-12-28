@@ -2352,7 +2352,12 @@ for the caption. Reject only if a faithful correction is impossible."""
 Reject topic labels, unattributed statements, rhetorical judgements and metaphorical headlines.
 The headline and summary must foreground the same specific development, even when the source
 contains several developments. Identify the documented action and its subject. When a person's significance is essential,
-include the supported role or contribution. Never convert an opinion into a factual claim."""
+include the supported role or contribution. Never convert an opinion into a factual claim.
+When the source describes an event completed before the target edition, do not write its headline
+in the present tense or narrate it as a fresh past-tense announcement. State the documented event
+as a stable, concise nominal fact, using a noun or participial construction where suitable. Do not
+make a temporary measure, status or condition from the source sound active in the present. Keep the
+historical timing and context in the summary, where needed for clarity."""
     records = [dict(evidence[row["idx"]], copy={k: row[k] for k in fields}) for row in submitted]
     def valid(row):
         verdict = row.get("verdict")
@@ -2434,9 +2439,11 @@ Name the subject explicitly and describe the concrete action. Replace vague role
 headlines with the documented action and its object. For institutional acts, use the office when
 the source identifies it. Avoid abbreviated weekdays and other relative references. A quotation must identify its speaker
 and explain the event. Avoid pronouns or unexplained references that depend on the original article.
-For a completed historical fact, use a neutral noun phrase when a verb tense would falsely suggest
-that the event is happening now or has just happened. Put the date and historical context in the
-summary. Lead with the main consequence when it is a complete, source-supported fact; keep its
+For an event completed before the target edition, the headline must not use present tense or narrate
+the event as a fresh past-tense announcement. State it as a stable, concise nominal fact, using a
+noun or participial construction where suitable. Do not imply that a temporary measure, status or
+condition from the source remains active now. Put historical timing and context in the summary.
+Lead with the main consequence when it is a complete, source-supported fact; keep its
 explanation in the summary when that preserves a clear first reading without withholding essential
 meaning.
 Avoid topic-only labels, rhetorical judgements and unattributed statements. Identify a person's
