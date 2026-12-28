@@ -461,7 +461,10 @@ def test_early_stages_preserve_capacity_for_finishing(tmp_path, monkeypatch):
                                                      - runtime.CONFIG["finish_reserve_cloudflare_neurons"])
     with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
         runner.request("triage", "prompt", Pool(), lambda *args: "{}")
-    assert runner.request("audit", "prompt", Pool(), lambda *args: "{}") == "{}"
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("audit", "prompt", Pool(), lambda *args: "{}")
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["cloudflare:" + model])
+    assert runner.request("global_selection", "prompt", Pool(), lambda *args: "{}") == "{}"
 
 
 def test_gemini_daily_reset_uses_pacific_midnight():
@@ -890,6 +893,26 @@ def test_hydrogen_has_a_separate_bounded_reserve(tmp_path, monkeypatch):
     with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
         runner.request("analysis", "prompt", Pool(), send)
     assert runner.shared["gemini_hydrogen_requests"] == 1
+
+
+def test_global_selection_cpu_timeout_opens_run_local_circuit(tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setattr("editorial_cpu.enabled", lambda: True)
+    cpu_model = "cpu:" + __import__("editorial_cpu").MODEL
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [cpu_model])
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path)
+    calls = []
+
+    def timeout(*args):
+        calls.append(1)
+        raise runtime.ProviderFailure("record_timeout")
+
+    with pytest.raises(runtime.ProviderFailure, match="record_timeout"):
+        runner.request("global_selection", "prompt", Pool(), timeout, request_tag="lot_1")
+    with pytest.raises(runtime.ProviderFailure, match="record_timeout"):
+        runner.request("global_selection", "prompt", Pool(), timeout, request_tag="lot_2")
+    assert len(calls) == 1
+    assert runner.state["events"][-1]["reason"] == "cpu_stage_circuit_open"
 
 
 def test_flash_lite_free_model_is_allowed_in_production_and_reserves_final_capacity(tmp_path, monkeypatch):

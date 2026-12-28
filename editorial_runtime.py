@@ -292,6 +292,7 @@ class EditorialRuntime:
         self.run_cpu_requests = 0
         self.run_cpu_bulk_requests = 0
         self.run_cpu_stage_requests = Counter()
+        self.cpu_stage_circuit = set()
         # A long triage pass may try several providers for every batch. Keep
         # the console readable by announcing each failure class once per
         # stage; detailed counts and model names remain in provider diagnostics.
@@ -331,6 +332,14 @@ class EditorialRuntime:
 
     def _cpu_run_limit_failure(self, stage, entry, request_tag=None):
         """Stop bulk CPU work without turning an unresolved row into a result."""
+        if stage in self.cpu_stage_circuit:
+            event = {"stage": stage, "model": entry, "result": "record_timeout",
+                     "reason": "cpu_stage_circuit_open"}
+            if request_tag:
+                event["request_tag"] = request_tag
+            self.state["events"].append(event)
+            self.save()
+            return ProviderFailure("record_timeout")
         limit = self._cpu_run_limit("max_cpu_requests_per_run", 40)
         bulk_limit = self._cpu_run_limit("max_cpu_bulk_requests_per_run", 24)
         stage_key = "max_cpu_{}_requests_per_run".format(stage)
@@ -361,7 +370,7 @@ class EditorialRuntime:
         role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage or stage == "shadow_comparison" else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage in {"triage", "triage_priority"} else "analysis")
-        limits = stage_limits(CONFIG, role, os.getenv("EDITORIAL_PRODUCTION") == "1")
+        limits = stage_limits(CONFIG, stage, os.getenv("EDITORIAL_PRODUCTION") == "1")
         self.state["current_stage"] = role
         preferred = os.getenv("EDITORIAL_AI_PROVIDER", "").lower()
         def wait_for(entry):
@@ -494,8 +503,8 @@ class EditorialRuntime:
                     flash_lite_limit = CONFIG["max_gemini_flash_lite_requests_per_day"]
                     finish_reserve = CONFIG["finish_reserve_gemini_flash_lite_requests"]
                     bulk_limit = max(0, flash_lite_limit - finish_reserve)
-                    is_bulk_stage = role in {"triage", "analysis"} and stage not in {
-                        "global_selection", "global_coverage"}
+                    from editorial_budget import FINISH_STAGES
+                    is_bulk_stage = stage not in FINISH_STAGES
                     if (self.shared["gemini_flash_lite_requests"] >= flash_lite_limit
                             or (is_bulk_stage and self.shared["gemini_flash_lite_requests"] >= bulk_limit)
                             or self.shared["provider_requests"].get(provider, 0)
@@ -601,6 +610,10 @@ class EditorialRuntime:
                     return result
                 except ProviderFailure as exc:
                     last = exc
+                    if provider == "cpu" and stage == "global_selection" and exc.kind == "record_timeout":
+                        self.cpu_stage_circuit.add(stage)
+                        print("[Seleção] CPU excedeu o tempo neste passo; os próximos lotes usarão "
+                              "pontuações editoriais verificadas.", flush=True)
                 except (requests.RequestException, TimeoutError):
                     last = ProviderFailure("temporary")
                 except (ValueError, KeyError, TypeError):

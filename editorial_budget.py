@@ -61,9 +61,15 @@ def minimum_cloudflare_reservation(config):
                 for input_rate, output_rate in rates), default=0)
 
 
+FINISH_STAGES = {
+    "global_selection", "global_coverage", "suggestions", "draft", "draft_article",
+    "proofread", "translation", "suggestions_context",
+}
+
+
 def stage_limits(config, stage, production):
-    """Keep capacity for audit, copy and contextual suggestions."""
-    early = production and stage in {"triage", "analysis", "vision"}
+    """Reserve capacity for final selection and copy work across all earlier stages."""
+    early = production and stage not in FINISH_STAGES
     return {
         "cloudflare": max(0, config["max_cloudflare_neurons_per_day"]
                           - (config.get("finish_reserve_cloudflare_neurons", 0) if early else 0)),

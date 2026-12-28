@@ -3234,7 +3234,7 @@ def _choose_global_editorial_candidates(options, current_date, lang):
             years.add(group[index].get("year"))
         return selected
 
-    def choose(group):
+    def choose(group, round_number=None):
         if len(group) <= 10:
             return group
         records = [{"idx": i, "headline": item.get("_source_headline") or item.get("title"),
@@ -3274,7 +3274,8 @@ Return JSON only with a selected array of exactly ten distinct integer idx value
             failure = None
             try:
                 raw = (get_runtime(current_date).request("global_selection", prompt, nvidia_pool,
-                                                         retry_transient=False, max_attempts=1)
+                                                         retry_transient=False, max_attempts=1,
+                                                         request_tag=(f"lot_{round_number}" if round_number else "final"))
                        if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" or os.getenv("EDITORIAL_PRODUCTION") == "1"
                        else nvidia_pool.chat_json(prompt, timeout=180))
                 indices = json.loads(raw).get("selected")
@@ -3294,11 +3295,16 @@ Return JSON only with a selected array of exactly ten distinct integer idx value
                 cache.write_text(json.dumps(indices), encoding="utf-8")
             except OSError:
                 pass
-        return [group[i] for i in indices]
+        selected = [group[i] for i in indices]
+        print(f"[Seleção] Lote {round_number or 'final'} concluído: {len(selected)} histórias avançam.")
+        return selected
 
     finalists = []
+    total_rounds = (len(options) + 19) // 20
     for start in range(0, len(options), 20):
-        finalists.extend(choose(options[start:start + 20]))
+        round_number = start // 20 + 1
+        print(f"[Seleção] Comparar lote {round_number}/{total_rounds} ({min(20, len(options) - start)} histórias).")
+        finalists.extend(choose(options[start:start + 20], round_number))
     return _choose_global_editorial_candidates(finalists, current_date, lang)
 
 

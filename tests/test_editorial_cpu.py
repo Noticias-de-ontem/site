@@ -504,3 +504,21 @@ def test_cpu_draft_assigns_formatting_without_model_generation():
     fields = post.call_args.kwargs["json"]["response_format"]["json_schema"]["schema"]["properties"]["items"]["items"]["properties"]
     assert "networks" not in fields and "caption" in fields
     assert row["layout_preference"] == "template_1" and row["networks"] == []
+
+
+def test_cpu_global_selection_compacts_evidence_without_dropping_finalists():
+    import json
+    rows = [dict(idx=i, headline="T" * 400, fact="F" * 500,
+                 source_excerpt="E" * 500, independent_review="R" * 300,
+                 source_date="2020-03-12", year="2020", scope="portugal",
+                 interest=72, tier="high", story_phase="outcome",
+                 collective_impact_score=80) for i in range(20)]
+    prompt = "Editorial instructions\n" + json.dumps(rows, ensure_ascii=False)
+    compact = cpu.compact_global_selection_prompt(prompt)
+    records = json.loads(compact.splitlines()[-1])
+    assert len(records) == 20
+    assert [row["idx"] for row in records] == list(range(20))
+    assert len(records[0]["headline"]) == cpu.GLOBAL_SELECTION_TEXT_LIMITS["headline"]
+    assert len(records[0]["source_excerpt"]) == cpu.GLOBAL_SELECTION_TEXT_LIMITS["source_excerpt"]
+    assert records[0]["source_date"] == "2020-03-12"
+    assert records[0]["collective_impact_score"] == 80
