@@ -779,6 +779,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                         from editorial_runtime import get_runtime
                         get_runtime(date).state["deferred_provider_failure"] = {
                             "kind": cause.kind, "retry_seconds": cause.retry_at, "stage": stage}
+                    # Preserve the provider classification when the caller has
+                    # to raise a final incomplete-batch error. Without this,
+                    # the outer recovery layer sees only a generic RuntimeError
+                    # and marks a quota/cooldown interruption as technical_error.
+                    last_provider_failure = cause
                     provider_failed = True
                     break
                 # Abort this run on provider failure; completed rows are already
