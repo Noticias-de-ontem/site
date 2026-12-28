@@ -188,3 +188,25 @@ def test_global_selection_uses_verified_scores_if_model_returns_invalid_json(mon
     assert len(calls) == 1
     assert p._choose_global_editorial_candidates(items, date(2026, 12, 21), "pt") == chosen
     assert len(calls) == 1
+
+
+def test_production_global_selection_waits_for_a_model_after_provider_failure(monkeypatch, tmp_path):
+    import pytest
+    import editorial_runtime
+    from editorial_runtime import ProviderFailure
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("EDITORIAL_RUNTIME_ENABLED", "1")
+    monkeypatch.delenv("EDITORIAL_PRODUCTION", raising=False)
+
+    class UnavailableRuntime:
+        def request(self, *args, **kwargs):
+            raise ProviderFailure("daily_quota")
+
+    monkeypatch.setattr(editorial_runtime, "get_runtime", lambda _day: UnavailableRuntime())
+    items = [dict(title=f"Notícia {i}", year=str(2000 + i), category="SOCIEDADE",
+                  editorial_tier="high", audience_interest_score=60 + i,
+                  independent_editorial_review=dict(source_match=True, current_relevance=True, interest=60 + i))
+             for i in range(11)]
+    with pytest.raises(ProviderFailure, match="daily_quota"):
+        p._choose_global_editorial_candidates(items, date(2026, 12, 21), "pt")

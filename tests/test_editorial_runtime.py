@@ -1229,6 +1229,24 @@ def test_semantically_invalid_json_can_fall_back_to_another_model(tmp_path, monk
     assert [event["result"] for event in runner.state["events"]] == ["invalid_json", "ok"]
 
 
+def test_global_selection_does_not_auto_route_to_timed_out_cpu_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first"])
+    monkeypatch.setattr("editorial_cpu.enabled", lambda: True)
+    runner = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append((provider, model))
+        return '{"selected":[0]}'
+
+    valid_selection = lambda value: isinstance(value, dict) and value.get("selected") == [0, 1]
+    with pytest.raises(runtime.ProviderFailure, match="invalid_json"):
+        runner.request("global_selection", "prompt", Pool(), send, max_attempts=1,
+                       response_validator=valid_selection)
+    assert calls == [("gemini", "first")]
+
+
 def test_proofreading_can_use_nvidia_when_gemini_is_unavailable(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setitem(runtime.CONFIG["models"], "proofread", ["gemini:first"])

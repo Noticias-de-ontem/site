@@ -393,7 +393,11 @@ class EditorialRuntime:
             entries = [entry for entry in entries if entry.split(":", 1)[0] == only_provider]
         from editorial_cpu import MODEL as CPU_MODEL, enabled as cpu_enabled
         # Use the free runner when remote providers cannot supply suggestions.
-        if cpu_enabled() and only_provider in (None, "cpu"):
+        # The small local model has repeatedly timed out on global editorial
+        # comparisons. Keep it available for explicit CPU diagnostics, but do
+        # not let it silently replace the provider-backed final ranking.
+        if (cpu_enabled() and only_provider in (None, "cpu")
+                and (stage != "global_selection" or only_provider == "cpu")):
             entries.append("cpu:" + CPU_MODEL)
         if role == "proofread":
             # A second provider can complete copy checks when Gemini is busy.
