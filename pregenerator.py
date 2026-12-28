@@ -3948,6 +3948,8 @@ def _edition_batches(current_date, lang, mode):
             print(f"[Arquivo.pt] Pesquisa parcial: {len(rows)} registos guardados; "
                   f"não será reutilizada como descoberta completa ({replay_completion.get('stop_reason') or 'interrupção'}).",
                   flush=True)
+            from editorial_runtime import ProviderFailure
+            raise ProviderFailure("archive_scan_incomplete")
     except (OSError, TypeError, ValueError) as exc:
         print(f"[Arquivo.pt] Pesquisa sem snapshot ({type(exc).__name__}).")
     finally:

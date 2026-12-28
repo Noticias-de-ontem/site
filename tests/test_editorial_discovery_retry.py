@@ -75,6 +75,12 @@ def test_failed_shadow_comparison_can_reuse_validated_discovery():
     assert not can_reuse_discovery(state, DAY.replace(day=22))
 
 
+def test_incomplete_archive_scan_is_recoverable_but_not_reusable():
+    state = dict(date=str(DAY), status="recovery_pending", error="archive_scan_incomplete")
+    assert not can_reuse_discovery(state, DAY)
+    assert not can_reuse_discovery(dict(state, archive_retry=True), DAY)
+
+
 def test_reuse_all_batches_and_check_dates_again(tmp_path, monkeypatch):
     calls = []
 
@@ -172,7 +178,9 @@ def test_partial_archive_discovery_is_saved_but_never_reused(tmp_path, monkeypat
     monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
     monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
     monkeypatch.setattr(p, "_discover_edition_batches", discover)
-    first = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
+    from editorial_runtime import ProviderFailure
+    with pytest.raises(ProviderFailure, match="archive_scan_incomplete"):
+        list(p._edition_batches(DAY, "pt", "arquivo-first"))
     path = next(tmp_path.glob("*.json.gz"))
     import gzip
     with gzip.open(path, "rt", encoding="utf-8") as handle:
@@ -181,9 +189,8 @@ def test_partial_archive_discovery_is_saved_but_never_reused(tmp_path, monkeypat
     assert snapshot["stop_reason"] == "time limit"
 
     monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
-    second = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
-    assert first[0]["title"] == "partial-1"
-    assert second[0]["title"] == "partial-2"
+    with pytest.raises(ProviderFailure, match="archive_scan_incomplete"):
+        list(p._edition_batches(DAY, "pt", "arquivo-first"))
     assert len(calls) == 2
 
 

@@ -15,7 +15,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 RETRY_EXIT_CODE = 75
 RECOVERABLE_ERRORS = {"temporary", "rate_limit", "daily_quota", "budget_exhausted", "invalid_json",
-                      "model_unavailable", "record_timeout", "record_invalid", "deadline", "insufficient_verified_candidates"}
+                      "model_unavailable", "record_timeout", "record_invalid", "deadline",
+                      "insufficient_verified_candidates", "archive_scan_incomplete"}
 
 
 class Deadline(BaseException):
@@ -44,7 +45,9 @@ def can_reuse_discovery(previous, day):
         return True
     return (previous.get("status") == "recovery_pending"
             and previous.get("date") == str(day)
-            and previous.get("error") in RECOVERABLE_ERRORS - {"insufficient_verified_candidates"}
+            and previous.get("error") in RECOVERABLE_ERRORS - {
+                "insufficient_verified_candidates", "archive_scan_incomplete",
+            }
             and not previous.get("archive_retry"))
 
 
@@ -102,7 +105,10 @@ def retry_after(state, runtime, now):
         delay = float(state.get("retry_seconds", 0) or 0) or gemini_daily_reset_seconds(now.timestamp())
         return now + timedelta(seconds=max(300, min(26 * 3600, delay + 300)))
     provider_delay = float(state.get("retry_seconds", 0) or 0)
-    minimum = 300 if state.get("error") in {"rate_limit", "temporary", "invalid_json", "record_timeout", "record_invalid"} else 3600
+    minimum = 300 if state.get("error") in {
+        "rate_limit", "temporary", "invalid_json", "record_timeout", "record_invalid",
+        "archive_scan_incomplete",
+    } else 3600
     delay = max(minimum, min(26 * 3600, provider_delay))
     return now + timedelta(seconds=delay)
 
