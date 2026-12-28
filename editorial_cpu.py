@@ -1395,7 +1395,12 @@ def ask(prompt, stage=None):
                    "temperature": 0.1, "max_tokens": output_tokens(stage), "chat_template_kwargs": {"enable_thinking": False},
                    "response_format": ({"type": "json_schema", "json_schema": {"schema": schema}}
                                        if schema else {"type": "json_object"})}
-        timeout = 120 if stage == "global_selection" else 300
+        # Global selection compares up to twenty fully evidenced candidates.
+        # On the small CPU fallback model, 120s was too short and produced
+        # repeated record_timeout failures after all cloud providers were
+        # exhausted. Keep the existing batch size and allow the same bounded
+        # five-minute window used by other editorial stages.
+        timeout = 300
         response = requests.post(url + "/v1/chat/completions", timeout=timeout, json=payload)
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
