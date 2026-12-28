@@ -1,6 +1,8 @@
 import tempfile
 import threading
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -970,6 +972,39 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             list(p._replay_waves(candidates, [], None, disconnected, 12, 16, 100))
 
         self.assertEqual(len(calls), 12)
+
+    def test_archive_replay_summary_counts_newly_scheduled_retries(self):
+        class _ReplayIndex:
+            attempts = []
+
+            def replay_state(self, _keys):
+                return set(), set()
+
+            def put_many(self, pages, attempts=None, return_pages=False):
+                self.attempts.extend(attempts or [])
+                return list(pages) if return_pages else None
+
+        index = _ReplayIndex()
+        index.attempts = []
+        candidates = [
+            {"url": f"https://example.org/article/{i}",
+             "timestamp": f"20161216T{i:02d}:00:00", "year": 2016}
+            for i in range(3)
+        ]
+        output = StringIO()
+        with patch.dict(
+            p.os.environ,
+            {"ARQUIVO_REPLAY_WORKERS": "1",
+             "ARQUIVO_REPLAY_MAX_PER_EDITION": "10",
+             "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600"},
+        ), redirect_stdout(output):
+            list(p._replay_waves(
+                candidates, [], index,
+                lambda _candidate: (None, "ConnectionError"), 12, 16, 3,
+            ))
+
+        self.assertEqual(len(index.attempts), 3)
+        self.assertIn("0 capturas já analisadas, 3 adiadas para nova tentativa", output.getvalue())
 
     def test_archive_replay_stops_after_failed_publisher_fallbacks_and_keeps_verified_pages(self):
         verified = {

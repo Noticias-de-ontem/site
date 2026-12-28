@@ -2223,6 +2223,10 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                         attempts.append((key, outcome, retry_time(outcome)))
             if index:
                 pages = index.put_many(pages, attempts=attempts, return_pages=True)
+            # Include new retryable misses in the run summary as soon as their
+            # retry schedule has been persisted. They will not be revisited in
+            # this run because their keys are already marked visited.
+            deferred += sum(1 for _, _, retry_at in attempts if retry_at > int(time.time()))
             if on_replay_persisted:
                 persisted = {
                     ArchiveNewsIndex.key_for(page["url"], page["archive_capture_at"])
