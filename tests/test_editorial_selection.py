@@ -115,6 +115,8 @@ def test_shadow_comparison_keeps_each_slot_independent_and_cached(tmp_path, monk
 
     def provider(prompt, **kwargs):
         calls.append(prompt)
+        assert "Reassess phase and reach from the source and verified fact" in prompt
+        assert "without implying that it remains active" in prompt
         slots_in_prompt = [slot for slot, options in slot_options.items()
                            if any(option["title"] in prompt for option in options)]
         assert len(slots_in_prompt) == 1
