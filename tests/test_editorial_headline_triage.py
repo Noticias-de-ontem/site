@@ -24,6 +24,7 @@ def test_headline_triage_does_not_send_descriptions(monkeypatch, tmp_path):
     assert "summary" not in received["records"][0]
     assert "ambiguous" in received["instruction"]
     assert "priority_score" in received["instruction"]
+    assert "presentation limitation" in received["instruction"]
     assert ranked[0]["_editorial_priority_score"] == 82
 
 

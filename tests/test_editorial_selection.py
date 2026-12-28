@@ -80,6 +80,7 @@ def test_selection_signals_are_generic_and_include_collective_surprise_nostalgia
     assert "factual surprise" in SELECTION_CRITERIA_PROMPT
     assert "Nostalgia" in SELECTION_CRITERIA_PROMPT
     assert "continuation" in SELECTION_CRITERIA_PROMPT
+    assert "presentation limitation" in criteria
     assert "Separate historical significance from current editorial interest" in criteria
     assert "substantially higher threshold" in criteria
     assert "strong, specific connection to Portugal" in criteria

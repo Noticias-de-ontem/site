@@ -40,6 +40,10 @@ documented occurrence when the phases compete, while keeping factual and
 historical context explicit.  A page format, list, gallery, credit, or label is
 not itself an event: accept it only when the source supports a concrete,
 independently understandable occurrence.
+Treat a clipped, malformed, or incomplete source headline as a presentation
+limitation, not evidence that the underlying occurrence is unimportant. Keep
+the record eligible for deeper review when the available verified facts support
+its relevance, and use the full source to resolve missing context.
 Calibrate collective_impact_score to the documented breadth of the affected
 population or system. Narrow or localized effects belong at the low end;
 explicitly broad national, system-wide, or large-population reach belongs in a

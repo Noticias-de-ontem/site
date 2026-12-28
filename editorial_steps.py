@@ -1002,7 +1002,9 @@ Use only the supplied headline and publication metadata for this first pass.
 Do not infer facts that the headline does not establish. If it is ambiguous or
 too unclear to judge confidently, give a moderate score and keep the record
 available for deeper review. The source evidence will be assessed in the
-following stage."""
+following stage. A clipped or malformed headline is a presentation limitation,
+not evidence that the underlying occurrence is unimportant; do not lower its
+editorial priority for that reason alone."""
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and type(r.get("priority_score")) is int and 0 <= r["priority_score"] <= 100
