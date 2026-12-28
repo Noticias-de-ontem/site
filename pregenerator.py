@@ -1999,7 +1999,12 @@ consequences, later relevance, duration, media attention and singularity separat
 collective impact at the time can score highly even when later relevance or duration is limited.
 Do not invent consequences or award points for unsupported claims. Give a brief Portuguese
 justification grounded in the supplied evidence. Return idx and relevance with all seven
-criterion scores and justification for each item.
+criterion scores and justification for each item. The relevance object must contain exactly
+these flat integer fields (each from 0 to 100): {', '.join(SCORE_KEYS)}. It must also contain
+one non-empty Portuguese string field named justification. Return exactly one row for each
+input idx, with idx as an integer and the full relevance object. Keep the justification to one
+concise sentence. Do not rename the keys, return the scores as an array, or include derived
+level or weighted_score fields; the project calculates those values.
 Criteria in order: {', '.join(SCORE_KEYS)}."""
 
     def valid(row):

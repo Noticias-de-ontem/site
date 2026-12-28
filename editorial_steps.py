@@ -599,6 +599,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
     historical_progress_interval = max(1, (len(records) + 9) // 10)
     next_historical_progress = historical_progress_interval
     last_retry_log_state = None
+    last_relevance_pending_count = None
 
     def split_cpu_group(ids, width=None):
         """Return bounded CPU recovery groups without duplicating record IDs."""
@@ -805,8 +806,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                     unusable_models.add(response_model)
                 if log_progress:
                     if stage == "analysis_relevance" and response_model:
-                        print(f"[{stage_label}] Resposta incompleta; a trocar de modelo para "
-                              f"as {len(unresolved_ids)} notícias pendentes.")
+                        if len(unresolved_ids) != last_relevance_pending_count:
+                            print(f"[{stage_label}] Resposta incompleta; a tentar outra alternativa "
+                                  f"para {len(unresolved_ids)} notícias pendentes.")
+                            last_relevance_pending_count = len(unresolved_ids)
                     else:
                         progress = min(len(records), len(results) + len(accepted))
                         retry_log_state = (attempt + 1, progress)
