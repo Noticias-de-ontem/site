@@ -362,7 +362,7 @@ class EditorialRuntime:
 
     def request(self, stage, prompt, pool, transport=None, *, avoid_providers=(), avoid_models=(), retry_transient=True,
                 only_provider=None, exclude_providers=(), extra_input_tokens=0, max_attempts=None,
-                request_tag=None):
+                request_tag=None, response_validator=None):
         # The caller supplies only a compact stage/batch label. Sanitize it
         # before it reaches logs or the diagnostic state so source text can
         # never be echoed as an identifier.
@@ -589,11 +589,18 @@ class EditorialRuntime:
                         result = result.text
                         self.save()
                     try:
-                        json.loads(result)
+                        parsed_result = json.loads(result)
                     except (ValueError, TypeError):
                         from nvidia_client import _repair_model_json
                         result = _repair_model_json(re.sub(r"<think>.*?</think>", "", result or "", flags=re.S))
-                        json.loads(result)
+                        parsed_result = json.loads(result)
+                    if response_validator is not None:
+                        try:
+                            valid_response = bool(response_validator(parsed_result))
+                        except (ValueError, KeyError, TypeError, AttributeError):
+                            valid_response = False
+                        if not valid_response:
+                            raise ProviderFailure("invalid_json")
                     event = {"stage": stage, "model": entry, "result": "ok"}
                     if request_tag:
                         event["request_tag"] = request_tag

@@ -1209,6 +1209,26 @@ def test_invalid_model_request_can_fall_back_and_json_is_repaired(tmp_path, monk
     assert [event["result"] for event in runner.state["events"]] == ["invalid_request", "ok"]
 
 
+def test_semantically_invalid_json_can_fall_back_to_another_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first", "nvidia:second"])
+    runner = runtime.EditorialRuntime("2026-12-15", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        if model == "first":
+            return '{"selected":[0,0]}'
+        return '{"selected":[0,1]} '
+
+    valid_selection = lambda value: (isinstance(value, dict)
+                                     and value.get("selected") == [0, 1])
+    assert runner.request("analysis", "prompt", Pool(), send, max_attempts=1,
+                          response_validator=valid_selection) == '{"selected":[0,1]} '
+    assert calls == ["first", "second"]
+    assert [event["result"] for event in runner.state["events"]] == ["invalid_json", "ok"]
+
+
 def test_proofreading_can_use_nvidia_when_gemini_is_unavailable(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setitem(runtime.CONFIG["models"], "proofread", ["gemini:first"])
