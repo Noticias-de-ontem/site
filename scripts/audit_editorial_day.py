@@ -22,13 +22,25 @@ except ModuleNotFoundError:  # Importing it as ``scripts.audit_editorial_day`` i
     from scripts.summarize_shadow_approval import summarize
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION, is_calendar_edition
-from editorial_copy_rules import (has_relative_time, has_truncated_headline,
-                                 has_unfinished_sentence, headline_summary_share_subject,
-                                 changes_future_to_completed,
-                                 external_suggestion_key, has_editorial_metadata_artifact,
-                                 headline_exceeds_limit, headline_needs_concision,
-                                 reviewed_interest_tier, specific_headline, source_title_matches as _source_title_matches)
+from editorial_calendar import (
+    EDITORIAL_PIPELINE_VERSION,
+    EDITORIAL_SELECTION_VERSION,
+    is_calendar_edition,
+)
+from editorial_copy_rules import (
+    changes_future_to_completed,
+    external_suggestion_key,
+    has_editorial_metadata_artifact,
+    has_relative_time,
+    has_truncated_headline,
+    has_unfinished_sentence,
+    headline_exceeds_limit,
+    headline_needs_concision,
+    headline_summary_share_subject,
+    reviewed_interest_tier,
+    specific_headline,
+)
+from editorial_copy_rules import source_title_matches as _source_title_matches
 from en_sync import is_valid_article_url
 
 _TEXT_FIELDS = ("title", "summary", "caption", "overlay_description")
@@ -280,6 +292,9 @@ def audit_day(posts, target, *, project_root=None):
             slot = 0
             issues.append("invalid_slot_number")
         by_slot[slot].append(post)
+        post_status = str(post.get("status", "pending")).strip().lower()
+        legacy_terminal = (post_status in {"approved", "published"}
+                           and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION)
         if (str(post.get("status", "pending")).lower() == "pending"
                 and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION):
             issues.append(f"slot_{slot}_uses_an_outdated_editorial_pipeline")
@@ -290,8 +305,8 @@ def audit_day(posts, target, *, project_root=None):
                 issues.append(f"slot_{slot}_{comparison_issue}")
         options = post.get("options") or []
         if len(options) != 5:
-            issues.append(f"slot_{slot}_has_{len(options)}_options")
-        post_status = str(post.get("status", "pending")).strip().lower()
+            marker = f"slot_{slot}_has_{len(options)}_options"
+            (warnings if legacy_terminal else issues).append(marker)
         try:
             selected_index = int(post.get("selected_option", 0) or 0)
         except (TypeError, ValueError):
@@ -305,9 +320,11 @@ def audit_day(posts, target, *, project_root=None):
                 issues.append(f"slot_{slot}_has_empty_title")
             else:
                 if _TRUNCATED_TITLE_RE.search(title) or has_truncated_headline(title):
-                    issues.append(f"slot_{slot}_has_truncated_title")
+                    marker = f"slot_{slot}_has_truncated_title"
+                    (warnings if legacy_terminal else issues).append(marker)
                 if headline_exceeds_limit(title):
-                    issues.append(f"slot_{slot}_has_title_over_70_characters")
+                    marker = f"slot_{slot}_has_title_over_70_characters"
+                    (warnings if legacy_terminal else issues).append(marker)
                 elif headline_needs_concision(title):
                     warnings.append(f"slot_{slot}_has_title_over_60_characters")
                 if str(post.get("status", "pending")).lower() == "pending":
@@ -330,13 +347,15 @@ def audit_day(posts, target, *, project_root=None):
                                                            ("independent_editorial_review.reason", review.get("reason")))
                                    if has_editorial_metadata_artifact(value)]
                 if artifact_fields:
-                    issues.append(f"slot_{slot}_has_editorial_metadata_artifact")
+                    marker = f"slot_{slot}_has_editorial_metadata_artifact"
+                    (warnings if legacy_terminal else issues).append(marker)
                     metadata_artifacts.append({"slot": slot, "option": option_index, "fields": artifact_fields})
                 if changes_future_to_completed(option.get("source_headline"), option.get("source_news_date"),
                                                *(option.get(key) for key in ("title", "summary", "caption", "overlay_description"))):
                     issues.append(f"slot_{slot}_changes_scheduled_action_to_completed")
                 if any(_has_text_artifact(value) for value in generated_text):
-                    issues.append(f"slot_{slot}_has_text_encoding_or_truncation_artifact")
+                    marker = f"slot_{slot}_has_text_encoding_or_truncation_artifact"
+                    (warnings if legacy_terminal else issues).append(marker)
                 elif str(post.get("status", "pending")).lower() == "pending" and any(
                         has_unfinished_sentence(option.get(field))
                         for field in ("summary", "caption", "overlay_description")
@@ -350,7 +369,8 @@ def audit_day(posts, target, *, project_root=None):
 
             source_match = _source_title_matches(option)
             if source_match is False:
-                issues.append(f"slot_{slot}_option_source_title_mismatch")
+                marker = f"slot_{slot}_option_source_title_mismatch"
+                (warnings if legacy_terminal else issues).append(marker)
             elif source_match is True:
                 source_matches += 1
                 source_checks += 1
@@ -398,9 +418,11 @@ def audit_day(posts, target, *, project_root=None):
             local_image = option.get("local_image_path")
             local_background = option.get("local_background_path")
             if local_image and not _path_exists(local_image, root):
-                issues.append(f"slot_{slot}_option_local_image_missing")
+                marker = f"slot_{slot}_option_local_image_missing"
+                (warnings if legacy_terminal else issues).append(marker)
             if local_background and not _path_exists(local_background, root):
-                issues.append(f"slot_{slot}_option_local_background_missing")
+                marker = f"slot_{slot}_option_local_background_missing"
+                (warnings if legacy_terminal else issues).append(marker)
             if image_reference:
                 if option.get("background_source_url"):
                     images_with_provenance += 1
@@ -410,7 +432,8 @@ def audit_day(posts, target, *, project_root=None):
                     # edition unless it is still pending in the current queue.
                     if (image_required and post_status != "published") or post_status in {
                             "pending", "in_progress", "incomplete", "manual_attention"}:
-                        issues.append(f"slot_{slot}_option_missing_image_provenance")
+                        marker = f"slot_{slot}_option_missing_image_provenance"
+                        (warnings if legacy_terminal else issues).append(marker)
                     else:
                         warnings.append(f"slot_{slot}_published_image_provenance_unknown")
 
@@ -440,7 +463,13 @@ def audit_day(posts, target, *, project_root=None):
     if sorted(by_slot) != [1, 2] or any(len(by_slot[slot]) != 1 for slot in by_slot):
         issues.append("day_does_not_have_exactly_one_entry_per_slot")
     if len(unique_stories) != 10:
-        issues.append(f"only_{len(unique_stories)}_distinct_stories_for_10_options")
+        marker = f"only_{len(unique_stories)}_distinct_stories_for_10_options"
+        legacy_terminal_day = bool(entries) and all(
+            str(post.get("status", "pending")).strip().lower() in {"approved", "published"}
+            and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
+            for post in entries
+        )
+        (warnings if legacy_terminal_day else issues).append(marker)
     if len(entries) != 2:
         issues.append(f"day_has_{len(entries)}_entries_instead_of_2")
     if len(interest_tiers) == 10 and (interest_tiers.count("high") < 8
@@ -455,9 +484,17 @@ def audit_day(posts, target, *, project_root=None):
         suggestion_keys = {external_suggestion_key(item) for item in suggestions} - {""}
         count = len(suggestions)
         if count != 3:
-            issues.append(f"slot_{post.get('slot')}_has_{count}_external_suggestions")
+            marker = f"slot_{post.get('slot')}_has_{count}_external_suggestions"
+            post_status = str(post.get("status", "pending")).strip().lower()
+            legacy_terminal = (post_status in {"approved", "published"}
+                               and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION)
+            (warnings if legacy_terminal else issues).append(marker)
         elif len(suggestion_keys) != 3:
-            issues.append(f"slot_{post.get('slot')}_has_duplicate_external_suggestions")
+            marker = f"slot_{post.get('slot')}_has_duplicate_external_suggestions"
+            post_status = str(post.get("status", "pending")).strip().lower()
+            legacy_terminal = (post_status in {"approved", "published"}
+                               and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION)
+            (warnings if legacy_terminal else issues).append(marker)
         post_status = str(post.get("status", "pending")).strip().lower()
         current_pipeline = post.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION
         enforce_suggestion_evidence = current_pipeline and post_status in {
@@ -475,8 +512,8 @@ def audit_day(posts, target, *, project_root=None):
         "target_date": target.isoformat(),
         "entries": len(entries),
         "slots": {str(slot): {"entries": len(rows),
-                              "options": len((rows[0].get("options") or [])) if rows else 0,
-                              "external_suggestions": len((rows[0].get("external_suggestions") or [])) if rows else 0}
+                              "options": len(rows[0].get("options") or []) if rows else 0,
+                              "external_suggestions": len(rows[0].get("external_suggestions") or []) if rows else 0}
                   for slot, rows in sorted(by_slot.items())},
         "distinct_stories_across_slots": len(unique_stories),
         "options_with_verified_target_date": verified_dates,

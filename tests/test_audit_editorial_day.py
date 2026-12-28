@@ -1,8 +1,8 @@
 import unittest
 from datetime import date
 
-from scripts.audit_editorial_day import audit_day
 from editorial_calendar import EDITORIAL_PIPELINE_VERSION
+from scripts.audit_editorial_day import audit_day
 
 
 def _option(index, *, article_day="2021-12-15", title=None, **extra):
@@ -149,6 +149,23 @@ class AuditEditorialDayTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertIn("slot_1_published_image_provenance_unknown", report["warnings"])
 
+    def test_published_legacy_records_report_old_review_shape_as_warnings(self):
+        posts = _posts(status="published")
+        for post in posts:
+            post.pop("editorial_pipeline_version")
+            post["options"] = post["options"] + [dict(option) for option in post["options"]]
+            post["external_suggestions"] = []
+        posts[0]["options"][0]["title"] = "Título legado truncado…"
+        posts[1]["options"][0]["article_url"] = "https://example.test/extra-legacy-story"
+
+        report = audit_day(posts, self.target)
+
+        self.assertTrue(report["complete"])
+        self.assertIn("slot_1_has_10_options", report["warnings"])
+        self.assertIn("slot_1_has_truncated_title", report["warnings"])
+        self.assertIn("slot_1_has_0_external_suggestions", report["warnings"])
+        self.assertIn("only_11_distinct_stories_for_10_options", report["warnings"])
+
     def test_missing_source_date_is_a_warning_for_published_legacy_data(self):
         posts = _posts(status="published", bad={1: {
             "source_news_date": "", "source_news_date_verified": False,
@@ -204,8 +221,8 @@ class AuditEditorialDayTests(unittest.TestCase):
 
     def test_moved_publication_does_not_count_as_an_edition_slot(self):
         posts = _posts()
-        posts.append(dict(id="pt_2026-11-02_2", date=self.target.isoformat(),
-                          slot=2, lang="pt", status="published", options=[{}]))
+        posts.append({"id": "pt_2026-11-02_2", "date": self.target.isoformat(),
+                      "slot": 2, "lang": "pt", "status": "published", "options": [{}]})
         self.assertTrue(audit_day(posts, self.target)["complete"])
         self.assertEqual(audit_day(posts, self.target)["entries"], 2)
 
