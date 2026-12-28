@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 import json
+import time
 from unittest.mock import patch
 
 import pytest
@@ -716,6 +717,27 @@ def test_cloudflare_quota_failure_preserves_finish_reserve(tmp_path, monkeypatch
     assert runner.shared["cloudflare_neurons_reserved"] == (
         1200 + runtime.cloudflare_reservation(model, "prompt", "analysis"))
     assert runner.state["providers"]["provider:cloudflare"]["last_kind"] == "budget_exhausted"
+
+
+def test_restoring_cloudflare_cooldown_does_not_consume_local_reserve(tmp_path, monkeypatch):
+    shared_path = tmp_path / "provider-budget.json"
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(shared_path))
+    now = time.time()
+    today = datetime.now(timezone.utc).date().isoformat()
+    shared_path.write_text(json.dumps({
+        "budget_day": today,
+        "gemma_budget_day": runtime.gemma_budget_day(),
+        "requests": 10,
+        "cloudflare_requests": 3,
+        "cloudflare_neurons_reserved": 1200,
+        "providers": {"provider:cloudflare": {
+            "retry_at": now + 3600, "last_kind": "budget_exhausted"}},
+    }), encoding="utf-8")
+
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path)
+
+    assert runner.shared["cloudflare_neurons_reserved"] == 1200
+    assert runner.shared["providers"]["provider:cloudflare"]["last_kind"] == "budget_exhausted"
 
 
 @pytest.mark.parametrize("model", ["@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b"])

@@ -280,9 +280,6 @@ class EditorialRuntime:
                 failed_at = datetime.fromtimestamp(max(0, entry.get("retry_at", 0) - 86400), timezone.utc)
                 reset = (failed_at + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
                 entry.update(last_kind="budget_exhausted", retry_at=reset)
-            if (key.startswith("cloudflare:") and entry.get("last_kind") == "budget_exhausted"
-                    and entry.get("retry_at", 0) > self.clock()):
-                self.shared["cloudflare_neurons_reserved"] = CONFIG["max_cloudflare_neurons_per_day"]
         self.state["providers"] = providers
         self.started = time.monotonic()
         self.deadline = time.monotonic() + run_seconds()
