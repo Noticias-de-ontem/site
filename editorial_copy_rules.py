@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from datetime import date as _date
 
 
 _SOURCE_STOPWORDS = {
@@ -58,7 +59,7 @@ _SCHEDULED_MARKER = re.compile(
     r"decretara|decretarao|implementara|implementarao)\b")
 _SCHEDULED_DAY = re.compile(r"\b(?:no |a partir d[oa] |para o )?dia\s+(\d{1,2})\b(?!\s+de\b)")
 _SCHEDULED_ACTION = re.compile(
-    r"\b(?:fech\w*|encerr\w*|suspend\w*|decret\w*|proib\w*|"
+    r"\b(?:fech\w*|encerr\w*|suspend\w*|suspens\w*|decret\w*|proib\w*|"
     r"implement\w*|orden\w*|determin\w*|aprov\w*|decid\w*|"
     r"vot\w*|inaugur\w*|conclu\w*|reabert\w*|evacu\w*|interdit\w*|"
     r"transfer\w*|regulament\w*|aplic\w*)\b")
@@ -76,6 +77,19 @@ _SCHEDULE_ACTION_FAMILIES = (
     r"\bconclu\w*\b", r"\breabert\w*\b", r"\bevacu\w*\b",
     r"\binterdit\w*\b", r"\btransfer\w*\b", r"\bregulament\w*\b",
     r"\baplic\w*\b",
+)
+_BOUNDED_PERIOD = re.compile(
+    r"\b(?:ate|until|through)\s+(?:(?:\d{1,2})\s+de\s+)?"
+    r"(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|"
+    r"outubro|novembro|dezembro|january|february|march|april|may|june|"
+    r"july|august|september|october|november|december|pascoa|easter)\b"
+)
+_ACTIVE_HEADLINE_ACTION = re.compile(
+    r"\b(?:fech(?:a|am)|encerr(?:a|am)|suspend(?:e|em)|proib(?:e|em)|"
+    r"implementa(?:m)?|decreta(?:m)?|determina(?:m)?|ordena(?:m)?|"
+    r"aprova(?:m)?|decide(?:m)?|vota(?:m)?|inaugura(?:m)?|conclui(?:em)?|"
+    r"termina(?:m)?|comeca(?:m)?|inicia(?:m)?|aplica(?:m)?|"
+    r"(?:entra|entram)\s+em\s+vigor|vai|vao|ira|irao|will)\b"
 )
 
 
@@ -158,6 +172,34 @@ def changes_future_to_completed(source_headline, source_date, *generated_fields)
                for action, completed in actions):
             return True
     return False
+
+
+def historical_scheduled_headline_is_active(source_headline, source_context, source_date,
+                                             edition_date, title):
+    """Detect a time-sensitive action still phrased as active in a later edition.
+
+    This gate is intentionally narrow: it applies to an older source that
+    describes an action bounded by a concrete calendar period, and only when
+    the generated headline still uses an active or future action verb. It does
+    not reject historical noun or participial headlines, nor does it infer that
+    an open-ended event has ended.
+    """
+    try:
+        published = _date.fromisoformat(str(source_date)[:10])
+        edition = (edition_date if isinstance(edition_date, _date)
+                   else _date.fromisoformat(str(edition_date)[:10]))
+    except (TypeError, ValueError):
+        return False
+    if published.year >= edition.year:
+        return False
+    source = _fold_copy_text(" ".join(str(value or "") for value in (source_headline, source_context)))
+    generated = _fold_copy_text(title)
+    if not _BOUNDED_PERIOD.search(source):
+        return False
+    if not _ACTIVE_HEADLINE_ACTION.search(generated):
+        return False
+    return any(re.search(action, source) and re.search(action, generated)
+               for action in _SCHEDULE_ACTION_FAMILIES)
 
 
 def confirmed_scheduled_action(source_headline, source_context="", title=""):
@@ -332,6 +374,9 @@ def needs_quality_refresh(post):
                    or headline_exceeds_limit(option.get("title"))
                    or changes_future_to_completed(option.get("source_headline"), option.get("source_news_date"),
                                                   *(option.get(key) for key in ("title", "summary", "caption")))
+                   or historical_scheduled_headline_is_active(
+                       option.get("source_headline"), option.get("editorial_source_excerpt"),
+                       option.get("source_news_date"), post.get("date"), option.get("title"))
                    or has_editorial_metadata_artifact((option.get("relevance") or {}).get("justification"))
                    or has_editorial_metadata_artifact((option.get("independent_editorial_review") or {}).get("reason"))
                    or any(has_relative_time(option.get(key)) for key in ("title", "summary", "caption", "overlay_description"))

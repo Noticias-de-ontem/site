@@ -27,7 +27,7 @@ from editorial_copy_rules import (has_editorial_metadata_artifact, has_incomplet
                                   has_truncated_headline, has_unfinished_sentence, headline_summary_share_subject, hidden_pending_review_ids,
                                   changes_future_to_completed, EDITORIAL_HEADLINE_MAX_CHARS, meets_relevance_floor,
                                   confirmed_scheduled_action, reviewed_interest_tier, specific_headline,
-                                  source_title_matches)
+                                  source_title_matches, historical_scheduled_headline_is_active)
 from editorial_runtime import CONFIG as EDITORIAL_CONFIG
 from editorial_calendar import FIRST_EDITION, EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION, edition_date, editorial_queue, is_calendar_edition
 from historical_relevance import SCORE_KEYS, default_relevance, normalize_relevance, relevance_prompt_rules
@@ -2118,22 +2118,37 @@ Apply the editorial criteria consistently without treating prior story titles as
             continue
         article = batch[row["idx"]]
         source, capture, original_url = _article_archive_reference(article)
-        signal_source = enrich_editorial_signals(dict(article, title=article.get("title", ""),
-                                                       summary=row.get("fact", "")))
+        signal_input = dict(article, title=article.get("title", ""), summary=row.get("fact", ""))
+        # A previous stage's phase label is not documentary evidence. Rebuild
+        # the local hint from the current source and the verified fact.
+        signal_input.pop("story_phase", None)
+        signal_source = enrich_editorial_signals(signal_input)
         signal_values = signal_source["editorial_selection_signals"]
         model_phase = classify_story_phase({"story_phase": row.get("story_phase", "")})
         story_phase = model_phase if row.get("story_phase") else signal_values["story_phase"]
+        if model_phase == "continuation" and signal_values["story_phase"] == "beginning":
+            story_phase = "beginning"
+            print("[Seleção] A evidência da fonte identifica o início de uma mudança; "
+                  "a etiqueta genérica de continuação foi corrigida.", flush=True)
         def _signal(name):
             value = row.get(name + "_score", row.get(name))
             return int(value) if type(value) is int and 0 <= value <= 100 else int(signal_values[name])
+        collective_score = _signal("collective_impact")
+        documented_scope_floor = int(signal_values.get("collective_impact", 0) or 0)
+        if documented_scope_floor >= 70 and collective_score < documented_scope_floor:
+            collective_score = documented_scope_floor
+            print("[Seleção] A pontuação de impacto foi alinhada com o alcance amplo "
+                  "documentado na fonte.", flush=True)
+        reconciled_signals = dict(signal_values, collective_impact=collective_score,
+                                  story_phase=story_phase)
         option = dict(title=article["title"], summary=row["fact"], category=row["category"].upper(),
                       year=str(article["year"]), editorial_tier="high", audience_scope=row["audience_scope"],
                       audience_interest_score=row["audience_interest_score"], audience_interest_rationale=row["reason"],
                       story_phase=story_phase,
-                      collective_impact_score=_signal("collective_impact"),
+                      collective_impact_score=collective_score,
                       factual_surprise_score=_signal("factual_surprise"),
                       nostalgia_score=_signal("nostalgia"),
-                      editorial_selection_signals=dict(signal_values),
+                      editorial_selection_signals=reconciled_signals,
                       editorial_analysis_model=row.get("_model", ""),
                       editorial_local_criteria=(article.get("_local_editorial_rank") or {}).get("criteria", {}),
                       relevance=normalize_relevance(row["relevance"], lang), article_url=source,
@@ -2358,7 +2373,9 @@ in the present tense or narrate it as a fresh past-tense announcement. State the
 as a stable, concise nominal fact, using a noun or participial construction where suitable. Do not
 make a temporary measure, status or condition from the source sound active in the present. Keep the
 historical timing and context in the summary, where needed for clarity. Do not add a date or year to
-the headline merely to contextualize a completed event; reserve that chronology for the summary."""
+the headline merely to contextualize a completed event; reserve that chronology for the summary.
+The source's original present-tense wording is anchored to its publication day. Do not carry it
+into a later edition when the dated period it describes has elapsed."""
     records = [dict(evidence[row["idx"]], copy={k: row[k] for k in fields}) for row in submitted]
     def valid(row):
         verdict = row.get("verdict")
@@ -2392,6 +2409,11 @@ the headline merely to contextualize a completed event; reserve that chronology 
             row.update({field: edit[field] for field in fields})
             if row.get("highlight_text") and row["highlight_text"].casefold() not in row["title"].casefold():
                 row["highlight_text"] = ""
+        evidence_row = records[edit["idx"]] if edit["idx"] < len(records) else {}
+        if historical_scheduled_headline_is_active(
+                evidence_row.get("source"), evidence_row.get("excerpt"),
+                evidence_row.get("source_date"), date, row.get("title")):
+            continue
         result.append(row)
     return result
 
@@ -2411,6 +2433,9 @@ def _use_documented_office_in_headline(draft):
 def _restore_supported_source_headline(draft, source, lang, date):
     """Use a complete source headline when a generated headline fails validation."""
     if (_is_valid_option_title(draft.get("title", ""))
+            and not historical_scheduled_headline_is_active(
+                source.get("_source_headline"), source.get("_source_context"),
+                source.get("source_news_date"), date, draft.get("title"))
             and _source_supports_generated_headline(draft)[0]):
         return draft
     title = normalize_text(source.get("_source_headline", ""))
@@ -2445,7 +2470,9 @@ the event as a fresh past-tense announcement. State it as a stable, concise nomi
 noun or participial construction where suitable. Do not imply that a temporary measure, status or
 condition from the source remains active now. Keep dates, years and historical timing in the summary.
 Use a time-neutral headline that states the defining action or collective outcome without framing it
-as a new announcement or suggesting that it is happening now.
+as a new announcement or suggesting that it is happening now. Treat the source's original
+present-tense wording as anchored to its publication day; do not carry it into a later edition after
+its dated period has elapsed.
 Lead with the main consequence when it is a complete, source-supported fact; keep its
 explanation in the summary when that preserves a clear first reading without withholding essential
 meaning.
@@ -2478,6 +2505,7 @@ change the fact, or let a long or partial headline cause the item to be rejected
 copy fields faithful to the supplied evidence.
 """
     records = [dict(source=a["_source_headline"], excerpt=a["_source_context"][:2400],
+                    source_date=a.get("source_news_date"), edition_date=date.isoformat(),
                     fact=a["summary"], category=a["category"], year=a["year"],
                     level=a["relevance"]["level"]) for a in options]
     fields = ("title", "overlay_description", "summary", "caption", "image_theme")
@@ -2541,6 +2569,11 @@ copy fields faithful to the supplied evidence.
             failures.append("idioma ou artefacto")
         if _is_stale_or_non_action_story(draft, date):
             failures.append("ação ou contexto temporal")
+        historical_title_invalid = historical_scheduled_headline_is_active(
+                option.get("_source_headline"), option.get("_source_context"),
+                option.get("source_news_date"), date, draft.get("title"))
+        if historical_title_invalid:
+            failures.append("manchete ainda apresenta como atual uma ação datada")
         if any("\ufffd" in draft[k] or draft[k].endswith(("…", "...")) or _WEEKDAY_RE.search(draft[k])
                or has_relative_time(draft[k]) for k in fields):
             failures.append("texto truncado ou referência temporal")
@@ -2566,8 +2599,9 @@ copy fields faithful to the supplied evidence.
             # A third attempt is reserved for a structural headline defect.
             # Source, language, date and body defects must still follow the
             # normal rejection/recovery path.
-            title_only = title_invalid and all(reason in {
-                "título incompleto", "texto truncado ou referência temporal"
+            title_only = (title_invalid or historical_title_invalid) and all(reason in {
+                "título incompleto", "texto truncado ou referência temporal",
+                "manchete ainda apresenta como atual uma ação datada",
             } for reason in failures)
             failures_by_option.append({"option": option, "reasons": list(failures),
                                        "title_only": title_only})
@@ -2647,6 +2681,9 @@ def _source_excerpt_draft(option, lang, edition):
                      conditional_trigger="", breaking_candidate=False)
         draft = _use_documented_office_in_headline(draft)
         if (_is_stale_or_non_action_story(draft, edition)
+                or historical_scheduled_headline_is_active(
+                    option.get("_source_headline"), option.get("_source_context"),
+                    option.get("source_news_date"), edition, draft.get("title"))
                 or _has_accidental_english_in_portuguese(draft, lang)
                 or _has_internal_editorial_artifact(draft)
                 or not _source_supports_generated_headline(draft)[0]):

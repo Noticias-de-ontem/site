@@ -40,6 +40,20 @@ documented occurrence when the phases compete, while keeping factual and
 historical context explicit.  A page format, list, gallery, credit, or label is
 not itself an event: accept it only when the source supports a concrete,
 independently understandable occurrence.
+Calibrate collective_impact_score to the documented breadth of the affected
+population or system. Narrow or localized effects belong at the low end;
+explicitly broad national, system-wide, or large-population reach belongs in a
+materially high range even when it concerns one service or sector. Reserve the
+highest scores for unusually extensive, source-confirmed reach. Distinguish
+announced or intended coverage from confirmed implementation, and distinguish
+the breadth of reach from the duration of its effects. Do not assign broad
+reach from a country name, institution label, topic, or prediction alone.
+
+Treat the first decisive public action that starts a broad change as a
+beginning even when implementation follows later. Use continuation only for a
+later extension, reaction, repetition, or distinct consequence. Do not let a
+generic continuation label outweigh source evidence that the action begins the
+change.
 Compare verified occurrences from all available years for the target calendar
 day. A completed event can rank first when its decisive start changed everyday
 life, public services, rights, or institutions for a broad part of the public.
@@ -64,7 +78,8 @@ _STOPWORDS = {
 }
 
 _BEGINNING_TERMS = (
-    "comeca", "inicia", "arranca", "lanca", "apresenta", "anuncia", "propoe",
+    "comeca", "inicia", "arranca", "lanca", "apresenta", "anuncia", "anunciou",
+    "anunciam", "anunciado", "determina", "determinou", "ordena", "ordenou", "propoe",
     "proposta", "primeiro passo", "primeira fase", "entra em vigor", "launches",
     "starts", "begins", "announces", "proposes", "first step", "first phase",
 )
@@ -88,6 +103,13 @@ _COLLECTIVE_TERMS = (
     "publica", "coletivo", "populacao", "comunidade", "milhares", "milhoes", "people",
     "affects", "broad", "public", "collective", "population", "community", "millions",
     "thousands",
+)
+_BROAD_SCOPE_PATTERNS = (
+    re.compile(r"\b(?:em |por )?todo o pais\b"),
+    re.compile(r"\b(?:a nivel nacional|a escala nacional|nacionalmente)\b"),
+    re.compile(r"\btodo o territorio\b"),
+    re.compile(r"\bpopulacao inteira\b|\btodo o sistema\b|\bsistema inteiro\b"),
+    re.compile(r"\b(?:todos|todas|totalidade)\b.{0,80}\b(?:pais|territorio|sistema|populacao)\b"),
 )
 _SURPRISE_TERMS = (
     "surpreendente", "inesperado", "inedito", "revela", "descobre", "contraste", "recorde",
@@ -310,6 +332,8 @@ def editorial_signals(record: Mapping[str, Any] | None) -> dict[str, Any]:
     collective = min(100, 25 + 13 * min(_contains_any(text, _COLLECTIVE_TERMS), 4)
                      + 10 * min(quantities, 2)
                      + (12 if re.search(r"\b(?:milhares?|milhoes?|millions?|thousands?)\b", text) else 0))
+    if any(pattern.search(text) for pattern in _BROAD_SCOPE_PATTERNS):
+        collective = max(collective, 75)
     surprise = min(100, 18 + 16 * min(_contains_any(text, _SURPRISE_TERMS), 3)
                    + 11 * min(quantities, 2)
                    + (10 if re.search(r"\b(?:primeir[oa]|first|recorde|record)\b", title) else 0))

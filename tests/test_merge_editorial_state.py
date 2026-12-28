@@ -30,6 +30,15 @@ def test_merge_keeps_provider_counts_from_both_runs():
     assert merged["requests"] == 8
 
 
+def test_merge_keeps_flash_lite_daily_requests_from_both_runs():
+    base = {"budget_day": "2026-12-16", "requests": 5,
+            "gemini_flash_lite_requests": 2}
+    current = dict(base, requests=6, gemini_flash_lite_requests=3)
+    generated = dict(base, requests=7, gemini_flash_lite_requests=4)
+    merged = merge_budget(base, current, generated)
+    assert merged["gemini_flash_lite_requests"] == 5
+
+
 def test_budget_preserves_concurrent_usage_and_longest_cooldown():
     base = {"budget_day": "2026-12-16", "requests": 5, "providers": {}}
     current = {"budget_day": "2026-12-16", "requests": 8,

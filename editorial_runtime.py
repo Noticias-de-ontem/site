@@ -645,7 +645,11 @@ class EditorialRuntime:
                 if last.kind == "budget_exhausted" and provider == "cloudflare":
                     utc = datetime.fromtimestamp(self.clock(), timezone.utc)
                     delay = ((utc + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0) - utc).total_seconds()
-                    self.shared["cloudflare_neurons_reserved"] = CONFIG["max_cloudflare_neurons_per_day"]
+                    # A provider 429 blocks Cloudflare for the reset window,
+                    # but must not overwrite our local usage counter. Earlier
+                    # calls already reserve their estimated usage; replacing
+                    # it with the daily maximum would destroy the finish-stage
+                    # reserve for global selection.
                 if last.kind in {"temporary", "rate_limit"}:
                     state["failure_streak"] = state.get("failure_streak", 0) + 1
                     if state["failure_streak"] >= 3:

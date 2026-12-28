@@ -61,6 +61,7 @@ def test_historical_day_keeps_every_earlier_year_without_a_year_window():
 
 def test_story_phase_distinguishes_beginning_continuation_and_outcome():
     assert classify_story_phase({"title": "Processo começa com nova medida"}) == "beginning"
+    assert classify_story_phase({"title": "Autoridade anunciou o início da mudança"}) == "beginning"
     assert classify_story_phase({"title": "Processo continua sem acordo"}) == "continuation"
     assert classify_story_phase({"title": "Parlamento aprovou a medida"}) == "outcome"
 
@@ -78,6 +79,16 @@ def test_selection_signals_are_generic_and_include_collective_surprise_nostalgia
     assert "factual surprise" in SELECTION_CRITERIA_PROMPT
     assert "Nostalgia" in SELECTION_CRITERIA_PROMPT
     assert "continuation" in SELECTION_CRITERIA_PROMPT
+
+
+def test_documented_national_scope_sets_a_high_collective_impact_floor():
+    signals = editorial_signals({
+        "title": "Mudança anunciada para todas as instituições do país",
+        "summary": "A decisão abrange todo o território e afeta o sistema público.",
+    })
+    assert signals["collective_impact"] >= 75
+    assert "Calibrate collective_impact_score" in SELECTION_CRITERIA_PROMPT
+    assert "breadth of reach from the duration of its effects" in SELECTION_CRITERIA_PROMPT
 
 
 def test_recent_coverage_requires_real_distinct_publications():

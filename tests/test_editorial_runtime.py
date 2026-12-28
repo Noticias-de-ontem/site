@@ -443,7 +443,7 @@ def test_production_cache_requires_free_model_provenance(monkeypatch):
     assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})
     assert production_cache_allowed({"_model": "cloudflare:@cf/openai/gpt-oss-20b"})
     assert not production_cache_allowed({"_model": "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"})
-    assert not production_cache_allowed({"_model": "gemini:gemini-3.5-flash-lite"})
+    assert production_cache_allowed({"_model": "gemini:gemini-3.5-flash-lite"})
     assert not production_cache_allowed({})
 
 
@@ -696,6 +696,26 @@ def test_cloudflare_reconciles_reported_usage_and_keeps_failed_reservations(tmp_
     assert runner.shared["cloudflare_neurons_reserved"] == 5
     assert runner.request("triage", "prompt", Pool(), lambda *args: '{}') == '{}'
     assert runner.shared["cloudflare_neurons_reserved"] == 5 + runtime.cloudflare_reservation(model, "prompt")
+
+
+def test_cloudflare_quota_failure_preserves_finish_reserve(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    model = "@cf/openai/gpt-oss-20b"
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["cloudflare:" + model])
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path, clock=lambda: 1000)
+    runner.shared["cloudflare_neurons_reserved"] = 1200
+
+    def exhausted(*args):
+        raise runtime.ProviderFailure("budget_exhausted", status=429, scope="provider")
+
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), exhausted)
+
+    assert runner.shared["cloudflare_neurons_reserved"] == (
+        1200 + runtime.cloudflare_reservation(model, "prompt", "analysis"))
+    assert runner.state["providers"]["provider:cloudflare"]["last_kind"] == "budget_exhausted"
 
 
 @pytest.mark.parametrize("model", ["@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b"])

@@ -10,7 +10,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from nvidia_client import _gemini_chat_json, NvidiaModelError, NvidiaQuotaExceeded
-from editorial_runtime import CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS
+from editorial_runtime import (CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS,
+                               GEMINI_PRODUCTION_FREE_MODELS)
 
 # Preserve the identity of validated rows when only provider routing or quotas
 # change. The snapshot is used exclusively to retain existing cache paths.
@@ -29,7 +30,8 @@ def production_cache_allowed(row):
     if provider == "cpu":
         from editorial_cpu import MODEL, enabled
         return enabled() and model == MODEL
-    return ((provider == "gemini" and model in GEMMA_MODELS)
+    return ((provider == "gemini" and (model in GEMMA_MODELS
+                                        or model in GEMINI_PRODUCTION_FREE_MODELS))
             or (provider == "cloudflare" and model in EDITORIAL_CONFIG["cloudflare_neurons_per_token"]))
 
 

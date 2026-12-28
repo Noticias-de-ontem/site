@@ -24,7 +24,7 @@ def _merge_utc_budget(base, current, generated):
     baseline = int(base.get("requests", 0)) if base.get("budget_day") == day else 0
     result = deepcopy(current)
     result["requests"] = int(current.get("requests", 0)) + max(0, int(generated.get("requests", 0)) - baseline)
-    for field in ("cloudflare_requests", "cloudflare_neurons_reserved", "gemini_hydrogen_requests", "gemma_requests", "cpu_requests"):
+    for field in ("cloudflare_requests", "cloudflare_neurons_reserved", "gemini_hydrogen_requests", "gemini_flash_lite_requests", "gemma_requests", "cpu_requests"):
         prior = int(base.get(field, 0)) if base.get("budget_day") == day else 0
         result[field] = int(current.get(field, 0)) + max(0, int(generated.get(field, 0)) - prior)
     base_counts = base.get("provider_requests", {}) if base.get("budget_day") == day else {}
