@@ -474,6 +474,58 @@ def _has_provider_quota_block(root: Path, day: date, now: Callable[[], datetime]
     return False
 
 
+def _remote_stage_unavailable(root: Path, day: date, stage: str, now: Callable[[], datetime]) -> bool:
+    """Return true only when every configured remote route for a stage is blocked.
+
+    A temporary failure on one provider should still wait for that provider if
+    another remote model can run. When every remote route is either over its
+    daily budget or in a durable provider/model cooldown, the hosted CPU model
+    can continue the same cached edition without waiting for a remote reset.
+    """
+
+    try:
+        from editorial_runtime import CONFIG
+        models = CONFIG.get("models", {}).get(stage, ())
+    except (ImportError, AttributeError, TypeError):
+        return False
+    remote_models = [str(entry) for entry in models if ":" in str(entry)
+                     and str(entry).partition(":")[0] != "cpu"]
+    if not remote_models:
+        return False
+
+    runtime = _runtime_json(root, day)
+    providers = runtime.get("providers", {})
+    routing_skips = runtime.get("routing_skips", {})
+    if not isinstance(providers, dict) or not isinstance(routing_skips, dict):
+        return False
+    stage_skips = routing_skips.get(stage, {})
+    if not isinstance(stage_skips, dict):
+        stage_skips = {}
+    current = now().timestamp()
+    durable_blocks = {"daily_quota", "budget_exhausted", "temporary", "rate_limit", "model_unavailable"}
+    exhausted_reasons = {"budget_exhausted", "daily_budget_exhausted", "disabled", "finish_reserve"}
+
+    def blocked(entry: str) -> bool:
+        provider = entry.partition(":")[0]
+        for key in (entry, "provider:" + provider):
+            state = providers.get(key, {})
+            if not isinstance(state, dict):
+                continue
+            kind = str(state.get("last_kind") or "")
+            try:
+                retry_at = float(state.get("retry_at", 0) or 0)
+            except (TypeError, ValueError):
+                retry_at = 0
+            if kind in durable_blocks and retry_at > current:
+                return True
+        reasons = stage_skips.get(entry, {})
+        return (isinstance(reasons, dict)
+                and any(reason in exhausted_reasons and int(count or 0) > 0
+                        for reason, count in reasons.items()))
+
+    return all(blocked(entry) for entry in remote_models)
+
+
 
 def _archive_retry_at(root: Path, now: Callable[[], datetime]) -> Optional[datetime]:
     """Find a pending transient archive replay before declaring no progress."""
@@ -693,6 +745,7 @@ def _can_bypass_recorded_retry(
     *,
     root: Path,
     day: date,
+    now: Optional[Callable[[], datetime]] = None,
 ) -> bool:
     error = _state_error(state, root=root, day=day)
     metadata = state.get("multi_wave") if isinstance(state, Mapping) else {}
@@ -707,7 +760,15 @@ def _can_bypass_recorded_retry(
         return decisions_changed
     # A previous run may have recorded the old daily CPU guard before its
     # limit changed. The hosted CPU fallback can resume when it has headroom.
-    if error == "budget_exhausted" and _cpu_fallback_enabled() and _cpu_daily_headroom(root):
+    deferred = _runtime_json(root, day).get("deferred_provider_failure") or {}
+    stage = str(deferred.get("stage") or state.get("stage") or "") if isinstance(deferred, dict) else ""
+    current_time = (now or (lambda: datetime.now(timezone.utc)))()
+    cpu_can_resume = (
+        error == "budget_exhausted"
+        or (error in {"temporary", "rate_limit", "model_unavailable"}
+            and _remote_stage_unavailable(root, day, stage, lambda: current_time))
+    )
+    if cpu_can_resume and _cpu_fallback_enabled() and _cpu_daily_headroom(root):
         try:
             no_progress_waves = int(metadata.get("cpu_no_progress_waves", 0) or 0)
         except (TypeError, ValueError):
@@ -769,7 +830,9 @@ def run_attempt(
     retry_at = _aware(state.get("retry_after"))
     current_time = now()
     if state.get("status") == "recovery_pending" and retry_at and retry_at > current_time:
-        if not _can_bypass_recorded_retry(state, previous_fingerprint, fingerprint, root=root, day=day):
+        if not _can_bypass_recorded_retry(
+            state, previous_fingerprint, fingerprint, root=root, day=day, now=now
+        ):
             return RETRY_EXIT_CODE
 
     total_seconds = int(overall_seconds if overall_seconds is not None else attempt_seconds())

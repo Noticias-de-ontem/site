@@ -295,6 +295,51 @@ def test_legacy_temporary_provider_error_keeps_recorded_wait(tmp_path, monkeypat
     assert calls == []
 
 
+def test_cpu_fallback_bypasses_wait_only_when_all_remote_stage_routes_are_blocked(tmp_path, monkeypatch):
+    from editorial_runtime import CONFIG
+
+    monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    (tmp_path / "shared.json").write_text(json.dumps({"cpu_requests": 0}), encoding="utf-8")
+    stage_models = CONFIG["models"]["triage"]
+    skips = {}
+    for model in stage_models:
+        provider = model.partition(":")[0]
+        if provider == "cloudflare" or model.endswith("gemini-3.5-flash-lite"):
+            skips[model] = {"budget_exhausted": 1}
+    runtime_path = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+    runtime_path.parent.mkdir(parents=True, exist_ok=True)
+    runtime_path.write_text(json.dumps({
+        "deferred_provider_failure": {"kind": "temporary", "stage": "triage"},
+        "providers": {
+            "provider:gemini": {
+                "last_kind": "temporary",
+                "retry_at": (_fixed_now() + timedelta(hours=1)).timestamp(),
+                "status": 503,
+            },
+        },
+        "routing_skips": {"triage": skips},
+    }), encoding="utf-8")
+    state = {
+        "status": "recovery_pending",
+        "error": "temporary",
+        "retry_after": (_fixed_now() + timedelta(hours=1)).isoformat(),
+    }
+
+    assert run_editorial_attempt._can_bypass_recorded_retry(
+        state, "same", "same", root=tmp_path, day=DAY, now=_fixed_now,
+    )
+
+    # One unblocked Gemini model means a later remote retry remains preferable.
+    runtime_path.write_text(json.dumps({
+        "deferred_provider_failure": {"kind": "temporary", "stage": "triage"},
+        "routing_skips": {"triage": skips},
+    }), encoding="utf-8")
+    assert not run_editorial_attempt._can_bypass_recorded_retry(
+        state, "same", "same", root=tmp_path, day=DAY, now=_fixed_now,
+    )
+
+
 def test_cpu_fallback_stops_after_two_waves_without_editorial_decisions(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(run_editorial_attempt, "_cpu_fallback_enabled", lambda: True)
