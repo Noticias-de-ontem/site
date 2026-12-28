@@ -64,6 +64,18 @@ Do not apply a blanket exclusion or boost from a topic label, format, source,
 or familiar subject.  Judge the documented action, scale, consequence, and
 evidence of each occurrence on its own merits; a category may qualify or fail
 depending on those facts.
+
+Assess the specific occurrence for readers in Portugal on the supplied target
+edition date. Separate historical significance from current editorial interest:
+a completed event may qualify through clearly documented collective impact,
+public memory, or distinct historical meaning, but past fame or importance alone
+does not make it interesting now. A Portuguese national or local story can
+qualify at a smaller scale when its people, institutions, places, or consequences
+are familiar to that audience. An international story must clear a substantially
+higher threshold through exceptional global or cross-border scale, durable
+consequences, or a strong, specific connection to Portugal; a prominent name or
+important topic alone is not enough. Do not present a past or expired situation
+as active on the target date.
 """.strip()
 
 

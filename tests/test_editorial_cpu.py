@@ -298,6 +298,8 @@ def test_cpu_profile_keeps_opening_instructions_without_copying_repeated_detail(
     assert "Contexto completo." in compact
     assert "Contexto também completo." in compact
     assert "Quarta instrução editável." in compact
+    assert "notoriedade passada, por si só, não basta" in compact
+    assert "limiar substancialmente superior" in compact
     assert "Terceira instrução adicional." not in compact
     assert "Detalhe adicional extenso." not in compact
 

@@ -67,6 +67,7 @@ def test_story_phase_distinguishes_beginning_continuation_and_outcome():
 
 
 def test_selection_signals_are_generic_and_include_collective_surprise_nostalgia():
+    criteria = " ".join(SELECTION_CRITERIA_PROMPT.split())
     signals = editorial_signals({
         "title": "Medida inédita afeta milhares de famílias e fica na memória coletiva",
         "summary": "A decisão teve impacto em serviços públicos.",
@@ -79,6 +80,11 @@ def test_selection_signals_are_generic_and_include_collective_surprise_nostalgia
     assert "factual surprise" in SELECTION_CRITERIA_PROMPT
     assert "Nostalgia" in SELECTION_CRITERIA_PROMPT
     assert "continuation" in SELECTION_CRITERIA_PROMPT
+    assert "Separate historical significance from current editorial interest" in criteria
+    assert "substantially higher threshold" in criteria
+    assert "strong, specific connection to Portugal" in criteria
+    assert all(term not in criteria.casefold()
+               for term in ("schools closed", "blackout", "covid", "march 12", "april 28"))
 
 
 def test_documented_national_scope_sets_a_high_collective_impact_floor():

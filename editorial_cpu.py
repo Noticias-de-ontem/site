@@ -172,9 +172,9 @@ def _triage_target_date(instructions):
 def _trusted_editorial_profile(instructions):
     """Extract a short, editable profile for the CPU fallback.
 
-    The opening priorities and the passages on relevance, unconfirmed actions
-    and announced decisions are most useful in the first CPU pass. Remote
-    providers still receive the complete profile, which remains in the cache key.
+    Keep the core audience, historical/current relevance, and international
+    threshold explicit in the compact prompt. Remote providers still receive
+    the complete profile, which remains in the cache key.
     """
     for language in ("pt", "en"):
         try:
@@ -183,6 +183,35 @@ def _trusted_editorial_profile(instructions):
         except OSError:
             continue
         if profile and profile in str(instructions or ""):
+            if language == "pt":
+                core = (
+                    "Avalia a ocorrência concreta e sustentada pela fonte para leitores em Portugal "
+                    "na data editorial indicada. Separa o significado histórico do interesse editorial "
+                    "atual: um acontecimento concluído pode qualificar-se pelo impacto público "
+                    "documentado na época ou por significado histórico distinto, mas a notoriedade "
+                    "passada, por si só, não basta. Uma notícia nacional ou local portuguesa pode "
+                    "qualificar-se a menor escala quando as pessoas, instituições, lugares ou "
+                    "consequências forem familiares ao público. Uma notícia internacional tem de "
+                    "ultrapassar um limiar substancialmente superior, com escala global ou "
+                    "transfronteiriça excecional, consequências duradouras ou ligação forte e concreta "
+                    "a Portugal. Não apresentes como ativa uma situação terminada e não trates "
+                    "procedimentos rotineiros, opinião, especulação ou alegações sem prova como "
+                    "ocorrências fortes."
+                )
+            else:
+                core = (
+                    "Assess the concrete, source-supported occurrence for readers in Portugal "
+                    "on the target edition date. Separate historical significance from current "
+                    "editorial interest: a completed event may qualify through documented public "
+                    "impact at the time or distinct historical meaning, but past fame alone is "
+                    "not enough. A national or local Portuguese story may qualify at a smaller "
+                    "scale when its people, institutions, places, or consequences are familiar. "
+                    "An international story must clear a substantially higher threshold through "
+                    "exceptional global or cross-border scale, durable consequences, or a strong, "
+                    "specific connection to Portugal. Do not present an expired situation as "
+                    "active, and do not accept routine procedure, opinion, speculation, or an "
+                    "unsupported claim as a strong occurrence."
+                )
             paragraphs = re.split(r"\n\s*\n", profile)
             compact = []
             # Keep the canonical profile's core priorities without making the
@@ -193,9 +222,9 @@ def _trusted_editorial_profile(instructions):
                 paragraph = paragraphs[index].strip()
                 if index in (3, 6):
                     paragraph = re.split(r"(?<=[.!?])\s+", paragraph, maxsplit=1)[0]
-                if paragraph and len("\n".join([*compact, paragraph])) <= 1600:
+                if paragraph and len("\n".join([core, *compact, paragraph])) <= 2200:
                     compact.append(paragraph)
-            return "\nEDITORIAL PROFILE:\n" + "\n".join(compact) + "\n"
+            return "\nEDITORIAL PROFILE:\n" + core + "\n" + "\n".join(compact) + "\n"
     return ""
 
 

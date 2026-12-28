@@ -2803,8 +2803,8 @@ def _edition_profile(current_date, lang):
 
 def _historical_assessment_profile(day, lang):
     """Keep verified publication years separate from the edition's calendar day."""
-    return (get_editorial_profile(lang) + f"\nTarget edition date: {day.isoformat()}. "
-            "The application has verified the original publication day and "
+    return (editorial_target_date_prompt(day, lang) + "\n" + get_editorial_profile(lang) +
+            "\nThe application has verified the original publication day and "
             "month for every record. Publication years are intentionally earlier. Assess editorial "
             "interest and source support only. Never reject a record because its year differs "
             "from the edition year. years_before_edition is already calculated.")
