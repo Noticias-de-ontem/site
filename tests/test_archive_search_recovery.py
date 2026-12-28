@@ -986,6 +986,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
 
         index = _ReplayIndex()
         index.attempts = []
+        completion = {}
         candidates = [
             {"url": f"https://example.org/article/{i}",
              "timestamp": f"20161216T{i:02d}:00:00", "year": 2016}
@@ -1001,10 +1002,13 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             list(p._replay_waves(
                 candidates, [], index,
                 lambda _candidate: (None, "ConnectionError"), 12, 16, 3,
+                completion_state=completion,
             ))
 
         self.assertEqual(len(index.attempts), 3)
         self.assertIn("0 capturas já analisadas, 3 adiadas para nova tentativa", output.getvalue())
+        self.assertFalse(completion["complete"])
+        self.assertIn("capturas adiadas", completion["stop_reason"])
 
     def test_archive_replay_stops_after_failed_publisher_fallbacks_and_keeps_verified_pages(self):
         verified = {

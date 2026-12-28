@@ -2187,10 +2187,12 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
         # the remaining captures unprocessed until another execution.
         batch.extend(islice(waiting, min(size, 100)))
         if not batch:
+            if deferred and not stop_reason:
+                stop_reason = "capturas adiadas por erros temporários ou limites de acesso"
             if pending:
                 yield pending
             if completion_state is not None:
-                completion_state["complete"] = not bool(stop_reason)
+                completion_state["complete"] = not bool(stop_reason) and deferred == 0
                 completion_state["stop_reason"] = stop_reason
             if stop_reason:
                 print(f"[Arquivo.pt] {stop_reason} atingido após {replayed} novas capturas recuperadas; "
