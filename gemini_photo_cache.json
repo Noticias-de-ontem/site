@@ -15337,5 +15337,45 @@
    "reason": "A imagem é uma ilustração abstrata sem ligação direta ao Cristiano Ronaldo ou ao futebol."
   },
   "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:3d60ede5871d995695d3a456d6240fa7825b29aacbe028515b96624b176e5b35": {
+  "_final": {
+   "subject": "Ilustração genérica de um edifício judicial ou tribunal",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "Representação simbólica de um tribunal, adequada para ilustrar decisões judiciais."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
+ },
+ "sha256:cd0d8a574633533b5841fd7934321698f827011ff086331fa1d0abf31c5c096b": {
+  "_final": {
+   "subject": "Ilustração gráfica de um edifício de tribunal ou templo clássico",
+   "embedded_text": false,
+   "faces": [],
+   "banner_focus": [
+    0.5,
+    0.3
+   ],
+   "cover_focus": [
+    0.5,
+    0.3
+   ],
+   "banner_suitable": true,
+   "cover_suitable": true,
+   "relevant": true,
+   "reason": "A imagem de um tribunal serve como metáfora visual adequada para notícias sobre decisões judiciais."
+  },
+  "_model": "cloudflare:@cf/google/gemma-4-26b-a4b-it"
  }
 }
