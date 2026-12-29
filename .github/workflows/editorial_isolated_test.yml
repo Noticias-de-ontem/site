@@ -242,6 +242,7 @@ jobs:
             exit 0
           elif [[ "$code" == '75' ]]; then
             echo 'status=pending' >> "$GITHUB_OUTPUT"
+            echo '::warning title=Edição pendente::A execução guardou o progresso, mas a revisão ainda não está concluída. Consulte o relatório antes de considerar as opções prontas.'
             echo 'A edição isolada ficou pendente; o relatório contém o progresso guardado.'
             exit 0
           else
