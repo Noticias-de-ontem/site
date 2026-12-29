@@ -12,6 +12,7 @@ _GEMINI_INTERVAL = None
 _GEMINI_MODEL_RETRY_AT = {}
 _GEMINI_HEALTHY_MODEL = None
 _NVIDIA_RETRY_AT = 0.0
+_NVIDIA_RATE_LIMITED_UNTIL = 0.0
 
 
 def _interval(provider, initial, minimum, current, *, success=False, retry_after=0):
@@ -316,7 +317,7 @@ class NvidiaKeyPool:
         return True
 
     def chat_json(self, prompt, model=None, timeout=120):
-        global _NVIDIA_LAST_REQUEST_STARTED, _NVIDIA_INTERVAL, _NVIDIA_RETRY_AT
+        global _NVIDIA_LAST_REQUEST_STARTED, _NVIDIA_INTERVAL, _NVIDIA_RETRY_AT, _NVIDIA_RATE_LIMITED_UNTIL
         if os.getenv("EDITORIAL_PRODUCTION") == "1":
             return _gemini_chat_json(prompt, timeout=timeout)
         if os.environ.get("EDITORIAL_AI_PROVIDER", "nvidia").strip().lower() in {"gemini", "google"}:
@@ -330,12 +331,17 @@ class NvidiaKeyPool:
         now = time.monotonic()
         nvidia_ready = max(_NVIDIA_RETRY_AT, _NVIDIA_LAST_REQUEST_STARTED + (_NVIDIA_INTERVAL or 0))
         gemini_ready = _GEMINI_LAST_REQUEST_STARTED + (_GEMINI_INTERVAL or 0)
-        if use_alternative and (now < _NVIDIA_RETRY_AT or max(now, gemini_ready) + 15 < nvidia_ready):
+        # A normal one-minute pacing window is short enough to wait out. Do
+        # not churn to Gemini on every batch just because NVIDIA is briefly
+        # cooling down; after a confirmed rate-limit, let the scheduled retry
+        # run before considering another provider.
+        if (use_alternative and _NVIDIA_RATE_LIMITED_UNTIL <= now
+                and max(now, gemini_ready) + 120 < nvidia_ready):
             try:
                 print("[IA] A respeitar a pausa da NVIDIA. A usar Gemini para este pedido.")
                 return _gemini_chat_json(prompt, timeout=timeout)
             except RuntimeError as exc:
-                if time.monotonic() < _NVIDIA_RETRY_AT:
+                if now < _NVIDIA_RETRY_AT:
                     raise NvidiaModelError("NVIDIA em pausa e Gemini indisponível; repetir numa execução futura.") from exc
                 # A normal cooldown is finite. If Gemini is unavailable, wait
                 # for NVIDIA's scheduled slot instead of abandoning the edition.
@@ -446,12 +452,7 @@ class NvidiaKeyPool:
                         _NVIDIA_INTERVAL = _interval("NVIDIA", request_cooldown, 30, _NVIDIA_INTERVAL,
                                                      retry_after=max(60, retry_after))
                         _NVIDIA_RETRY_AT = time.monotonic() + _NVIDIA_INTERVAL
-                        if use_alternative:
-                            print(f"[NVIDIA] HTTP 429. A reservar {_NVIDIA_INTERVAL:.0f}s de pausa e usar Gemini.")
-                            try:
-                                return _gemini_chat_json(prompt, timeout=timeout)
-                            except RuntimeError:
-                                use_alternative = False
+                        _NVIDIA_RATE_LIMITED_UNTIL = _NVIDIA_RETRY_AT
                         if attempt >= 1:
                             raise NvidiaModelError(f"HTTP 429 repeatedly for {model_to_use}")
                         jitter = random.uniform(2.0, 6.0)
@@ -497,6 +498,7 @@ class NvidiaKeyPool:
                     try:
                         json.loads(repaired)
                         _NVIDIA_INTERVAL = _interval("NVIDIA", request_cooldown, 30, _NVIDIA_INTERVAL, success=True)
+                        _NVIDIA_RATE_LIMITED_UNTIL = 0.0
                         return repaired
                     except Exception as parse_err:
                         raise NvidiaModelError(f"JSON inválido do modelo: {parse_err}") from parse_err

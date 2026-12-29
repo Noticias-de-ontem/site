@@ -449,33 +449,43 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(error.exception.__cause__.kind, "invalid_json")
 
     def test_alternate_provider_can_run_during_regular_nvidia_cooldown(self):
+        reply = SimpleNamespace(status_code=200,
+                                json=lambda: {"choices": [{"message": {"content": "{}"}}]})
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "EDITORIAL_AI_PROVIDER": "nvidia"}), \
              patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv, "_NVIDIA_INTERVAL", 60), \
              patch.object(nv, "_NVIDIA_LAST_REQUEST_STARTED", 495), \
              patch.object(nv, "_GEMINI_LAST_REQUEST_STARTED", 0), \
-             patch.object(nv.requests, "post", side_effect=AssertionError("unexpected NVIDIA call")), \
+             patch.object(nv.requests, "post", return_value=reply) as nvidia, \
              patch.object(nv, "_gemini_chat_json", return_value="{}") as gemini, \
              patch("time.monotonic", return_value=500), patch("time.sleep") as sleep:
             self.assertEqual(nv.NvidiaKeyPool(["test"]).chat_json("one"), "{}")
-            gemini.assert_called_once()
-            sleep.assert_not_called()
+            nvidia.assert_called_once()
+            gemini.assert_not_called()
+            sleep.assert_called_once_with(55)
 
     def test_rate_limit_defers_nvidia_while_gemini_is_available(self):
-        reply = SimpleNamespace(status_code=429, headers={"Retry-After":"120"},
-                                json=lambda: {"error": {"message":"rate limit"}})
+        replies = [
+            SimpleNamespace(status_code=429, headers={"Retry-After":"120"},
+                             json=lambda: {"error": {"message":"rate limit"}}),
+            SimpleNamespace(status_code=200,
+                             json=lambda: {"choices": [{"message": {"content": "{}"}}]}),
+        ]
+        clock = [500.0]
+        def sleep(seconds):
+            clock[0] += seconds
         with patch.dict(os.environ, {"GEMINI_API_KEY":"test", "EDITORIAL_AI_PROVIDER":"nvidia"}), \
              patch.object(nv, "_NVIDIA_RETRY_AT", 0), patch.object(nv,"_NVIDIA_INTERVAL",None), \
              patch.object(nv, "_NVIDIA_LAST_REQUEST_STARTED",0), \
-             patch.object(nv.requests,"post",return_value=reply) as nvidia, \
+             patch.object(nv.requests,"post",side_effect=lambda *args, **kwargs: replies.pop(0)) as nvidia, \
              patch.object(nv,"_gemini_chat_json",return_value="{}") as gemini, \
-             patch("time.monotonic",return_value=500), patch("time.sleep") as sleep:
+             patch("time.monotonic",side_effect=lambda: clock[0]), patch("time.sleep",side_effect=sleep) as sleeper:
             pool = nv.NvidiaKeyPool(["test"])
             self.assertEqual(pool.chat_json("one"), "{}")
-            self.assertEqual(pool.chat_json("two"), "{}")
             self.assertGreaterEqual(nv._NVIDIA_RETRY_AT,620)
-            self.assertEqual(nvidia.call_count,1)
-            self.assertEqual(gemini.call_count,2)
-            sleep.assert_not_called()
+            self.assertEqual(nvidia.call_count,2)
+            gemini.assert_not_called()
+            self.assertEqual(sleeper.call_count,2)
+            self.assertGreaterEqual(max(call.args[0] for call in sleeper.call_args_list),120)
 
     def test_network_timeout_and_failed_fallback_do_not_rotate_all_models(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY":"test", "EDITORIAL_AI_PROVIDER":"nvidia"}), \

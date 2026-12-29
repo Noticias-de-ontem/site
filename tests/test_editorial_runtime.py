@@ -442,9 +442,12 @@ def test_first_gemini_503_can_fall_back_to_another_model(tmp_path, monkeypatch):
 def test_production_cache_requires_free_model_provenance(monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})
+    assert production_cache_allowed({"_model": "gemini:gemini-3.5-flash-lite"})
+    assert production_cache_allowed({"_model": "gemini:gemini-helium"})
+    assert production_cache_allowed({"_model": "gemini:gemini-4-hydrogen"})
     assert production_cache_allowed({"_model": "cloudflare:@cf/openai/gpt-oss-20b"})
     assert not production_cache_allowed({"_model": "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"})
-    assert not production_cache_allowed({"_model": "gemini:gemini-3.5-flash-lite"})
+    assert not production_cache_allowed({"_model": "gemini:gemini-unknown-paid-model"})
     assert not production_cache_allowed({})
 
 
@@ -957,7 +960,7 @@ def test_global_selection_cpu_timeout_opens_run_local_circuit(tmp_path, monkeypa
     assert runner.state["events"][-1]["reason"] == "cpu_stage_circuit_open"
 
 
-def test_flash_lite_is_blocked_in_production_when_project_tier_is_unknown(tmp_path, monkeypatch):
+def test_flash_lite_production_reserves_final_capacity(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
@@ -977,7 +980,7 @@ def test_flash_lite_is_blocked_in_production_when_project_tier_is_unknown(tmp_pa
         calls.append(model)
         return "{}"
 
-    with pytest.raises(runtime.ProviderFailure, match="no_available_provider"):
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
         runner.request("analysis", "prompt", Pool(), send)
     assert calls == []
 
@@ -1012,7 +1015,35 @@ def test_flash_lite_explicit_test_use_reserves_final_capacity(tmp_path, monkeypa
 def test_free_flash_lite_model_is_available_in_bulk_triage_and_finish_stages():
     for role in ("triage", "analysis", "audit", "draft", "proofread", "suggestions", "translation"):
         assert "gemini:gemini-3.5-flash-lite" in runtime.CONFIG["models"][role]
-    assert runtime.CONFIG["models"]["triage"][-1] == "gemini:gemini-3.5-flash-lite"
+    assert runtime.CONFIG["models"]["triage"][0] == "gemini:gemini-helium"
+
+
+def test_helium_is_free_allowlisted_and_has_a_separate_daily_cap(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:gemini-helium"])
+    monkeypatch.setitem(runtime.CONFIG, "max_gemini_helium_requests_per_day", 1)
+    monkeypatch.setitem(runtime.CONFIG["provider_daily_request_limits"], "gemini", 5)
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path)
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        return "{}"
+
+    assert production_cache_allowed({"_model": "gemini:gemini-helium"})
+    assert runner.request("analysis", "prompt", Pool(), send) == "{}"
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), send)
+    assert calls == ["gemini-helium"]
+    assert runner.shared["gemini_helium_requests"] == 1
+
+
+def test_editorial_batches_fit_cpu_fallback_limits():
+    from editorial_cpu import max_items
+    assert runtime.CONFIG["triage_batch"] <= max_items("triage")
+    assert runtime.CONFIG["analysis_batch"] <= max_items("analysis")
 
 
 def test_flash_lite_daily_counter_survives_utc_midnight_and_resets_at_google_quota_day(tmp_path, monkeypatch):

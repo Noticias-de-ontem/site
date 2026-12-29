@@ -165,9 +165,18 @@ def _recovery_progress_signature(state: dict) -> tuple[str, str, str, str] | Non
     decisions = str(metadata.get("decision_cache_fingerprint") or "").strip()
     if not progress and not decisions:
         return None
+    stage = str(state.get("stage") or "").strip()
+    error = str(state.get("error") or metadata.get("last_error") or "").strip()
+    if stage.startswith("audit") and error in {"invalid_json", "record_invalid"}:
+        # Audit failures are recoverable only when a validated decision was
+        # actually added. Archive/runtime fingerprints can change during a
+        # replay even when the same malformed audit rows remain unresolved;
+        # comparing those volatile fingerprints would keep the workflow
+        # sleeping and rerunning the whole selection indefinitely.
+        progress = "decision-cache"
     return (
-        str(state.get("stage") or "").strip(),
-        str(state.get("error") or metadata.get("last_error") or "").strip(),
+        stage,
+        error,
         progress,
         decisions,
     )

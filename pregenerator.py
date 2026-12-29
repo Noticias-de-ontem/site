@@ -2103,7 +2103,7 @@ Apply the editorial criteria consistently without treating prior story titles as
     unresolved_indices, timed_out_indices = [], []
     rows = decisions(
         nvidia_pool, "analysis", date, lang, prompt, inputs, valid,
-        batch_size("PREGENERATOR_ANALYSIS_BATCH_SIZE", EDITORIAL_CONFIG["analysis_batch"], 6, 16),
+        batch_size("PREGENERATOR_ANALYSIS_BATCH_SIZE", EDITORIAL_CONFIG["analysis_batch"], 2, 2),
         allow_unresolved=True, unresolved_indices=unresolved_indices, defer_provider_failure=True,
         timed_out_indices=timed_out_indices,
     )
@@ -2269,7 +2269,7 @@ thresholds. Reject routine updates and unsupported claims."""
 
     stage = "audit_reconsider" if reconsider else "audit"
     rows = decisions(nvidia_pool, stage, current_date, lang, prompt, records, valid,
-                     batch_size("PREGENERATOR_FINAL_AUDIT_BATCH_SIZE", 4, 1, 5), independent=True,
+                     batch_size("PREGENERATOR_FINAL_AUDIT_BATCH_SIZE", 1, 1, 1), independent=True,
                      allow_unresolved=True, defer_provider_failure=True)
     accepted = []
     outcomes = Counter()

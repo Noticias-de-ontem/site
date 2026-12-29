@@ -1009,7 +1009,7 @@ editorial priority for that reason alone."""
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and type(r.get("priority_score")) is int and 0 <= r["priority_score"] <= 100
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
-                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", EDITORIAL_CONFIG["triage_batch"], 10, 120),
+                     batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", EDITORIAL_CONFIG["triage_batch"], 8, 8),
                      log_progress=not already_prepared)
     for row in rows:
         prior_scores[_article_identity(selected[row["idx"]])] = {"edition": date.isoformat(), "score": row["score"]}
@@ -1088,7 +1088,8 @@ Return idx and priority_score for every item."""
     rows = decisions(pool, "triage_priority", date, lang, instruction, records,
                      lambda row: type(row.get("priority_score")) is int
                      and 0 <= row["priority_score"] <= 100,
-                     24, log_progress=True)
+                     batch_size("PREGENERATOR_TRIAGE_PRIORITY_BATCH_SIZE", 8, 8, 8),
+                     log_progress=True)
     if len(rows) != len(sources):
         raise RuntimeError("A comparação editorial está incompleta.")
     priorities = {row["idx"]: row["priority_score"] for row in rows}

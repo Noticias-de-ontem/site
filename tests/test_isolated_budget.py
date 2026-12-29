@@ -106,6 +106,40 @@ def test_isolated_stops_after_repeated_recovery_with_same_progress_signature(tmp
     assert len(calls) == 2
 
 
+def test_isolated_stops_when_audit_fingerprint_changes_but_decisions_do_not(tmp_path, monkeypatch):
+    state_path = tmp_path / "editorial_runs" / "2026-12-19.json"
+    state_path.parent.mkdir(parents=True)
+    calls = []
+
+    def run(command, *, cwd, env):
+        calls.append(command)
+        state_path.write_text(json.dumps({
+            "status": "recovery_pending",
+            "error": "invalid_json",
+            "stage": "audit",
+            "retry_after": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
+            "multi_wave": {
+                "stop_reason": "provider cooldown or daily quota remains active",
+                "progress": True,
+                # Archive/runtime churn must not reset the audit no-progress guard.
+                "progress_fingerprint": f"archive-progress-{len(calls)}",
+                "decision_cache_fingerprint": "unchanged-valid-decisions",
+            },
+        }), encoding="utf-8")
+        return isolated.subprocess.CompletedProcess(command, 75, "pending", "")
+
+    monkeypatch.setattr(isolated.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(isolated, "_run", run)
+    returned, attempts, waits = isolated._run_generation_until_ready(
+        ["generate"], cwd=tmp_path,
+        env={"EDITORIAL_ISOLATED_MAX_GENERATION_SECONDS": "3600"},
+        state_path=state_path)
+    assert returned.returncode == 75
+    assert attempts == 2
+    assert waits == []
+    assert len(calls) == 2
+
+
 def test_isolated_continues_when_recovery_signature_changes_with_progress(tmp_path, monkeypatch):
     state_path = tmp_path / "editorial_runs" / "2026-12-19.json"
     state_path.parent.mkdir(parents=True)
