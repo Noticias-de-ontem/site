@@ -98,6 +98,55 @@ def test_documented_national_scope_sets_a_high_collective_impact_floor():
     assert "breadth of reach from the duration of its effects" in SELECTION_CRITERIA_PROMPT
 
 
+def test_global_selection_uses_complete_evidence_when_source_headline_is_clipped(tmp_path, monkeypatch):
+    import pregenerator as p
+
+    monkeypatch.chdir(tmp_path)
+    options = []
+    for index in range(11):
+        options.append({
+            "title": f"Facto documentado {index}",
+            "_source_headline": f"Facto documentado {index}",
+            "summary": "A fonte confirma a ocorrência concreta e a consequência pública.",
+            "_source_context": "A fonte confirma a ocorrência concreta e a consequência pública.",
+            "source_news_date": "2030-01-02",
+            "year": "2030",
+            "category": "SOCIEDADE",
+            "audience_scope": "portugal",
+            "audience_interest_score": 80,
+            "editorial_tier": "high",
+            "story_phase": "standalone",
+            "collective_impact_score": 70,
+            "factual_surprise_score": 60,
+            "nostalgia_score": 20,
+            "independent_editorial_review": {"reason": "A fonte confirma o facto."},
+        })
+    prompts = []
+
+    def provider(prompt, **kwargs):
+        prompts.append(prompt)
+        return json.dumps({"selected": list(range(10))})
+
+    monkeypatch.setattr(p.nvidia_pool, "chat_json", provider)
+    selected = p._choose_global_editorial_candidates(options, date(2031, 1, 2), "pt")
+    assert len(selected) == 10
+    prompt = prompts[0]
+    assert "complete supplied evidence fails" in prompt
+    assert "clipped or incomplete source headline" in prompt
+    assert "stories whose headline does not establish a fact" not in prompt
+
+
+def test_profile_preserves_known_historical_occurrences():
+    from pathlib import Path
+
+    pt = Path("perfil_editorial_pt.txt").read_text(encoding="utf-8")
+    en = Path("perfil_editorial_en.txt").read_text(encoding="utf-8")
+    assert "apenas repetir um estado já conhecido" in pt
+    assert "ocorrência histórica concluída pode manter interesse" in pt
+    assert "merely repeats a known state" in en
+    assert "completed historical occurrence may remain interesting" in en
+
+
 def test_recent_coverage_requires_real_distinct_publications():
     day = date(2027, 3, 12)
     history = [

@@ -101,6 +101,28 @@ def test_cpu_schema_matches_editorial_validators():
     assert cpu.response_schema("analysis", 0) is None
 
 
+def test_compact_editorial_contract_keeps_generic_exclusions_and_global_threshold():
+    profile = ("Target edition date: 2031-01-02.\n"
+               "EDITORIAL PROFILE:\n"
+               "A completed historical occurrence may remain interesting through public memory.")
+    triage = cpu._compact_triage_instructions(profile)
+    priority = cpu._compact_triage_instructions(profile, priority=True)
+    for contract in (triage, priority):
+        lowered = contract.casefold()
+        assert "personal appeals" in lowered
+        assert "clickbait" in lowered
+        assert "merely ceremonial" in lowered
+        assert "exceptional global or cross-border scale" in lowered
+
+    audit = cpu.compact_audit_prompt(
+        profile + "\n" + '[{"idx":0,"source":"Fonte","excerpt":"Facto documentado"}]')
+    lowered = audit.casefold()
+    assert "appeal-led material" in lowered
+    assert "lists or clickbait" in lowered
+    assert "ceremonial acts" in lowered
+    assert "exceptional global or" in lowered
+
+
 def test_cpu_timeout_stops_server_and_is_recoverable():
     import requests
 
