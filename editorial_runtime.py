@@ -18,7 +18,11 @@ CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(
 GEMMA_MODEL = "gemma-4-26b-a4b-it"
 GEMMA_MODELS = {GEMMA_MODEL, "gemma-4-31b-it"}
 GEMINI_FLASH_LITE_MODEL = "gemini-3.5-flash-lite"
-GEMINI_PRODUCTION_FREE_MODELS = {GEMINI_FLASH_LITE_MODEL}
+# Production must not send requests to a model that has a paid API tier when
+# the account tier cannot be verified from an API key. Gemma 4 has no paid
+# token price; Gemini Flash-Lite remains available only to explicitly
+# non-production runs.
+GEMINI_PRODUCTION_FREE_MODELS = set()
 
 
 class ProviderFailure(RuntimeError):
@@ -440,7 +444,7 @@ class EditorialRuntime:
                 if (provider == "gemini" and model.startswith("gemini-")
                         and model not in GEMINI_PRODUCTION_FREE_MODELS
                         and os.getenv("EDITORIAL_PRODUCTION") == "1"):
-                    # Production only uses models verified as free-tier eligible.
+                    # Do not risk billing when the key's project tier is unknown.
                     continue
                 state = self.state["providers"].setdefault(entry, {})
                 provider_state = self.state["providers"].setdefault("provider:" + provider, {})

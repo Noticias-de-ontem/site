@@ -10,7 +10,10 @@ continua a ser validada pelas auditorias de cada edição. As execuções com
 `EDITORIAL_PRODUCTION=1` usam Gemma e a Cloudflare quando esta estiver ativa.
 As auditorias dão preferência a um modelo diferente do usado na análise, quando disponível.
 Gemini 3.8 Flash e 3.5 Flash Lite ficam disponíveis para testes explícitos.
-Estes modelos podem ser faturados em projetos com faturação ativa. O Gemini 4
+O Flash-Lite tem preço por utilização no plano pago e a API key não permite
+confirmar com segurança o escalão do projeto. Por isso, a produção não o usa;
+fica limitada aos modelos Gemma 4 sem preço pago publicado e às alternativas
+gratuitas ativadas explicitamente. O Gemini 4
 Hydrogen apresentou falhas e esgotou a quota no teste, pelo que saiu da rotação.
 Não são ativadas funcionalidades pagas de pesquisa ou faturação. Consultar os
 [preços do Gemini](https://ai.google.dev/gemini-api/docs/pricing) e os

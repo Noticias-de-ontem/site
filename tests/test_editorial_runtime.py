@@ -444,7 +444,7 @@ def test_production_cache_requires_free_model_provenance(monkeypatch):
     assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})
     assert production_cache_allowed({"_model": "cloudflare:@cf/openai/gpt-oss-20b"})
     assert not production_cache_allowed({"_model": "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"})
-    assert production_cache_allowed({"_model": "gemini:gemini-3.5-flash-lite"})
+    assert not production_cache_allowed({"_model": "gemini:gemini-3.5-flash-lite"})
     assert not production_cache_allowed({})
 
 
@@ -957,7 +957,7 @@ def test_global_selection_cpu_timeout_opens_run_local_circuit(tmp_path, monkeypa
     assert runner.state["events"][-1]["reason"] == "cpu_stage_circuit_open"
 
 
-def test_flash_lite_free_model_is_allowed_in_production_and_reserves_final_capacity(tmp_path, monkeypatch):
+def test_flash_lite_is_blocked_in_production_when_project_tier_is_unknown(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
@@ -977,9 +977,33 @@ def test_flash_lite_free_model_is_allowed_in_production_and_reserves_final_capac
         calls.append(model)
         return "{}"
 
-    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+    with pytest.raises(runtime.ProviderFailure, match="no_available_provider"):
         runner.request("analysis", "prompt", Pool(), send)
     assert calls == []
+
+
+def test_flash_lite_explicit_test_use_reserves_final_capacity(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "0")
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", [
+        "gemini:gemini-3.5-flash-lite",
+    ])
+    monkeypatch.setitem(runtime.CONFIG, "max_gemini_flash_lite_requests_per_day", 3)
+    monkeypatch.setitem(runtime.CONFIG, "finish_reserve_gemini_flash_lite_requests", 1)
+    monkeypatch.setitem(runtime.CONFIG["provider_daily_request_limits"], "gemini", 10)
+    runner = runtime.EditorialRuntime("2026-12-16", root=tmp_path)
+    runner.shared["gemini_flash_lite_requests"] = 2
+    runner.shared["provider_requests"]["gemini"] = 2
+    runner.shared["requests"] = 2
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append(model)
+        return "{}"
+
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("analysis", "prompt", Pool(), send)
     assert runner.request("global_selection", "prompt", Pool(), send) == "{}"
     assert calls == ["gemini-3.5-flash-lite"]
     assert runner.shared["gemini_flash_lite_requests"] == 3
