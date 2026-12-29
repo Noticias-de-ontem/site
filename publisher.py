@@ -2109,6 +2109,19 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
     blocked_publishers = set()
     blocked_publishers_lock = threading.Lock()
 
+    # Verified article facts are already safe to use: their original
+    # publication date was checked when they entered the index. Emit them
+    # before contacting the remote replay service so editorial triage can
+    # make durable progress even when Archive.pt is temporarily unavailable.
+    # The remaining capture pointers still flow through the normal complete
+    # discovery path below; this does not mark the archive scan complete.
+    if pending:
+        already_verified = pending
+        pending = []
+        yielded_at = time.monotonic()
+        yield already_verified
+        replay_started += time.monotonic() - yielded_at
+
     def publisher_host(candidate):
         host = str(candidate.get("domain", "") or "").strip().casefold()
         if not host:

@@ -622,14 +622,16 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             batches = p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
                                                   target_date="2026-12-16")
             first = next(batches)
-            selected_url = fetch.call_args_list[0].args[0]["url"]
             self.assertEqual({item["url"] for item in first},
-                             {item["url"] for item in known} | {selected_url})
-            # The second raw pointer remains in the same suspended lazy stream.
+                             {item["url"] for item in known})
+            self.assertEqual(fetch.call_count, 0)
             rest = list(batches)
+            selected_url = fetch.call_args_list[0].args[0]["url"]
 
         self.assertEqual(fetch.call_count, 2)
-        self.assertNotEqual(rest[0][0]["url"], selected_url)
+        replayed = {item["url"] for batch in rest for item in batch}
+        self.assertIn(selected_url, replayed)
+        self.assertEqual(len(replayed), 2)
 
     def test_coverage_window_is_diverse_across_metadata_years(self):
         known = [{"url": "https://publico.pt/known", "archive_capture_at": "20101216120000",
@@ -662,10 +664,10 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
              patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
              patch.object(p, "iter_hf_capture_records_for_day", return_value=records), \
              patch.object(p, "fetch_archive_page", side_effect=fetch):
-            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=2,
-                                                     target_date="2026-12-16"))
+            batches = list(p.iter_arquivo_news_batches("pt", 12, 16, max_items=2,
+                                                       target_date="2026-12-16"))
 
-        raw = [item for item in first if item["url"] != known[0]["url"]]
+        raw = [item for batch in batches for item in batch if item["url"] != known[0]["url"]]
         self.assertEqual({item["archive_capture_at"][:4] for item in raw}, {"1999", "2015"})
 
     def test_coverage_scan_can_promote_a_late_high_signal_metadata_row(self):
@@ -700,11 +702,12 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
              patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
              patch.object(p, "iter_hf_capture_records_for_day", return_value=records), \
              patch.object(p, "fetch_archive_page", side_effect=fetch):
-            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
-                                                     target_date="2026-12-16"))
+            batches = list(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                       target_date="2026-12-16"))
 
-        self.assertEqual(fetch.call_args.args[0]["url"], records[-1]["url"])
-        self.assertIn(records[-1]["url"], {item["url"] for item in first})
+        replay_batches = [batch for batch in batches[1:] if batch]
+        self.assertEqual(replay_batches[0][0]["url"], records[-1]["url"])
+        self.assertIn(records[-1]["url"], {item["url"] for batch in batches for item in batch})
 
     def test_local_and_remote_overlap_does_not_hide_the_local_candidate(self):
         local = {
@@ -735,8 +738,8 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
              patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
              patch.object(p, "iter_hf_capture_records_for_day", return_value=[remote]), \
              patch.object(p, "fetch_archive_page", side_effect=fetch):
-            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1))
-        self.assertIn(local["url"], {item["url"] for item in first})
+            batches = list(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1))
+        self.assertIn(local["url"], {item["url"] for batch in batches for item in batch})
         fetch.assert_called_once()
 
     def test_staged_candidate_is_replayed_when_remote_metadata_is_empty(self):
@@ -794,7 +797,8 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
                                                     target_date="2026-12-16"))
 
         self.assertEqual(fetch.call_count, 1)
-        self.assertEqual([item["url"] for item in cold[0]],
+        self.assertEqual([item["url"] for item in cold[0]], [known[0]["url"]])
+        self.assertEqual([item["url"] for batch in cold for item in batch],
                          [known[0]["url"], record["url"]])
         self.assertEqual([item["url"] for item in warm[0]], [known[0]["url"]])
 

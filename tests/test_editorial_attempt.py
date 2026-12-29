@@ -100,6 +100,28 @@ def test_stops_unchanged_insufficient_candidate_wave(tmp_path):
     assert "no new verified candidates" in state["reason"]
 
 
+def test_archive_scan_without_new_editorial_decisions_yields_to_later_workflow(tmp_path):
+    calls = []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        _write_state(tmp_path, status="recovery_pending", error="archive_scan_incomplete")
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave,
+        fingerprint_fn=lambda _root, _day: "replay-attempts-changed",
+        now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=10_000, wave_limit=16,
+    )
+
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 75
+    assert calls == [1]
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "archive_scan_incomplete"
+    assert datetime.fromisoformat(state["retry_after"]) >= _fixed_now() + timedelta(minutes=30)
+
+
 def test_hard_failure_does_not_get_retried(tmp_path):
     calls = []
 

@@ -537,6 +537,28 @@ class EditorialFlowTests(unittest.TestCase):
         self.assertEqual(sum(len(c.args[0]) for c in analysis.call_args_list), 25)
         self.assertIn("Manchete 24", [item["title"] for item in result])
 
+    def test_verified_sources_are_triaged_before_remote_discovery_finishes(self):
+        target = date(2026, 12, 11)
+        def article(i):
+            return {"source_published_at": "2020-12-11", "year": "2020",
+                    "title": f"Manchete verificada {i}",
+                    "url": f"https://example.org/verified/{i}"}
+        def interrupted_discovery():
+            from editorial_runtime import ProviderFailure
+            raise ProviderFailure("archive_scan_incomplete")
+            yield []
+        def triage_batch(batch, *_args, **_kwargs):
+            return ([dict(row, _triage_score=4, _triage_reason="Fonte verificada") for row in batch], [])
+        from editorial_runtime import ProviderFailure
+        with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+             patch.object(p, "_triage_all_dated_candidates", side_effect=triage_batch) as triage:
+            with self.assertRaises(ProviderFailure):
+                p.rank_all_stories_for_day(
+                    [article(i) for i in range(120)], "pt", current_date=target,
+                    discovery_batches=interrupted_discovery())
+        self.assertEqual(triage.call_count, 1)
+        self.assertEqual(len(triage.call_args.args[0]), 120)
+
     def test_reused_url_is_not_a_duplicate_across_publication_years(self):
         source = dict(year="2020", source_published_at="2020-12-11", title="Primeira notícia",
                       url="https://example.org/article")

@@ -3464,7 +3464,53 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     from editorial_shortlist import rank_verified_candidates
     from editorial_steps import _trace_isolated_decisions, plan_headline_lots, refine_triage_priority
     from editorial_runtime import ProviderFailure
-    fresh = []
+    # Triage verified records as discovery yields them instead of waiting for
+    # every remote capture to replay first. This preserves the all-record
+    # comparison: every unique, date-verified source is still scored before a
+    # final shortlist is made. It also lets a recovery workflow reuse durable
+    # title decisions when the archive service interrupts later discovery.
+    group_size = batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120)
+    discovery_chunk_size = max(group_size, group_size * 10)
+    fresh_buffer = []
+    triaged_sources = []
+    sources_seen = 0
+    triage_lots_done = 0
+    profile = _edition_profile(current_date, lang)
+
+    def process_discovery_chunk(sources):
+        nonlocal triage_lots_done
+        if not sources:
+            return
+        primary_chunk, reserve_chunk, prepared_chunk = plan_headline_lots(
+            sources, profile, current_date)
+        # Every row, including local-rank reserves, receives the same external
+        # title-only triage. The local rank changes order and diagnostics only;
+        # it never removes a source from the archive-wide candidate set.
+        to_triage = list(primary_chunk) + list(reserve_chunk)
+        for offset in range(0, len(to_triage), group_size):
+            batch = to_triage[offset:offset + group_size]
+            lot_index = triage_lots_done + 1
+            lot_started = time.monotonic()
+            print(f"[Escolha] A iniciar lote {lot_index} ({len(batch)} títulos verificados).",
+                  flush=True)
+            try:
+                scored, deferred = (
+                    _triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)
+                    if prepared_chunk else _triage_all_dated_candidates(batch, lang, current_date)
+                )
+            except Exception as exc:
+                print(f"[Escolha] Lote {lot_index} interrompido após "
+                      f"{time.monotonic() - lot_started:.1f}s ({type(exc).__name__}).", flush=True)
+                raise
+            if deferred or len(scored) != len(batch):
+                raise ProviderFailure("invalid_json")
+            triage_lots_done = lot_index
+            count_lanes(scored)
+            triaged_sources.extend({k: v for k, v in row.items() if k != "idx"} for row in scored)
+            print(f"[Escolha] Lote {lot_index} concluído: {len(scored)} títulos avaliados "
+                  f"em {time.monotonic() - lot_started:.1f}s.", flush=True)
+            report(False)
+
     for wave in chain((news_items,), further_batches, discovery_batches):
         for source in wave:
             day = _source_publication_date_matches(source, current_date)
@@ -3483,65 +3529,32 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             if exact_key:
                 seen_exact.add((day, exact_key))
             if canonical_article_url(url) not in occupied_urls:
-                fresh.append(source)
+                fresh_buffer.append(source)
+                sources_seen += 1
+            if len(fresh_buffer) >= discovery_chunk_size:
+                process_discovery_chunk(fresh_buffer)
+                fresh_buffer = []
+        # Flush at each archive wave boundary so a later network interruption
+        # cannot strand already verified records in a sub-threshold buffer.
+        if fresh_buffer:
+            process_discovery_chunk(fresh_buffer)
+            fresh_buffer = []
 
-    primary, untriaged, prepared = plan_headline_lots(fresh, _edition_profile(current_date, lang), current_date)
-    # ``plan_headline_lots`` keeps the local winners and every lot reserve
-    # separate for observability.  The provider-backed triage must nevertheless
-    # compare all lots before deep analysis; a reserve from a later lot can be
-    # stronger than a winner from an earlier one.  Keep the separate list for
-    # the recovery metrics, but feed the complete set through one shortlist.
-    if prepared and untriaged:
-        primary = list(primary) + list(untriaged)
-        untriaged = []
-
-    # Keep each 120-record editorial lot intact for global ranking. The former
-    # 24-row cap split it into five calls; the configured 60-row provider batch
-    # now needs two compact responses per lot and stays below Cloudflare's
-    # output cap. The decision runner still retries malformed/partial rows.
-    group_size = batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120)
-    triage_lots_done = 0
-    triage_lots_total = (len(primary) + group_size - 1) // group_size
-    print(f"[Escolha] A comparar {len(primary)} fontes em {triage_lots_total} lotes "
-          f"(até {group_size} por lote).", flush=True)
-
-    def evaluate_batch(batch):
-        nonlocal triage_lots_done
-        lot_index = triage_lots_done + 1
-        lot_started = time.monotonic()
-        print(f"[Escolha] A iniciar lote {lot_index}/{triage_lots_total}: "
-              f"{len(batch)} títulos.", flush=True)
-        # The triage output contains the original source fields, sorted by score.
-        # Let the shortlist match by dated source identity, never URL alone.
-        try:
-            scored, deferred = (_triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)
-                                if prepared else _triage_all_dated_candidates(batch, lang, current_date))
-        except Exception as exc:
-            print(f"[Escolha] Lote {lot_index}/{triage_lots_total} interrompido após "
-                  f"{time.monotonic() - lot_started:.1f}s ({type(exc).__name__}).", flush=True)
-            raise
-        if deferred or len(scored) != len(batch):
-            raise ProviderFailure("invalid_json")
-        triage_lots_done = lot_index
-        count_lanes(scored)
-        done = min(triage_lots_done * group_size, len(primary))
-        print(f"[Escolha] Lote {lot_index}/{triage_lots_total} concluído: "
-              f"{done}/{len(primary)} títulos avaliados "
-              f"em {time.monotonic() - lot_started:.1f}s.", flush=True)
-        return [{k: v for k, v in row.items() if k != "idx"} for row in scored]
+    # Re-rank the union of every scored lot only after discovery is complete.
+    # The limit bounds the initial deep-review queue, not the eligible archive;
+    # all other scored records remain in the recoverable reserve.
+    def reuse_scored(batch):
+        return [dict(row, idx=index) for index, row in enumerate(batch)]
 
     queue, deferred_candidates = rank_verified_candidates(
-        primary, evaluate_batch, batch_size=group_size, per_batch=6,
+        triaged_sources, reuse_scored, batch_size=group_size, per_batch=6,
         limit=batch_size("PREGENERATOR_EXTERNAL_TRIAGE_FINALISTS", 100, 10, 1200),
         propagate_errors=True, global_order=True)
-    if (len(queue) + len(deferred_candidates) != len(primary)
+    if (len(queue) + len(deferred_candidates) != len(triaged_sources)
             or any(not item.get("_triage_reason") for item in deferred_candidates)):
         raise ProviderFailure("invalid_json")
-    # Compare the strongest scored records across the complete archive. Every
-    # source has received the title-only first pass; records outside the initial
-    # global shortlist remain in the reserve and can be promoted if needed.
     ordered = refine_triage_priority(nvidia_pool, queue, lang, current_date,
-                                    _edition_profile(current_date, lang), evidence_fn=_source_evidence_text)
+                                    profile, evidence_fn=_source_evidence_text)
     if (os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
             and os.getenv("EDITORIAL_DIAGNOSTIC_TRACE_QUERY")):
         _trace_isolated_decisions("priority_queue", current_date,
@@ -3552,8 +3565,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
              for i, item in enumerate(ordered)})
     queue = ordered
     report(False)
-    print(f"[Seleção] {len(fresh)} fontes verificadas, {len(queue)} finalistas, "
-          f"{len(deferred_candidates)} triadas em reserva e {len(untriaged)} por triagem detalhada.")
+    print(f"[Seleção] {sources_seen} fontes verificadas, {len(queue)} finalistas, "
+          f"{len(deferred_candidates)} triadas em reserva.")
 
     # Rank across the whole edition, then spend detailed calls only where
     # needed. Any later wave can contribute the highest-ranked article.
@@ -3615,7 +3628,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         high = [a for a in pool if a.get("editorial_tier") != "lower_relevance"]
         lower = [a for a in pool if a.get("editorial_tier") == "lower_relevance"]
         archive_candidates_exhausted = (
-            ready_to_select and not deferred_candidates and not untriaged
+            ready_to_select and not deferred_candidates
             and not low_triage_reserve and not unresolved_analysis and not reconsideration_queue
         )
         # Prepare up to three fact-checked alternatives before exhausting the
@@ -3691,10 +3704,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         )
         if len(chosen) == 10 and selected_signature not in source_anchor_cache:
             source_anchor_cache.add(selected_signature)
-            source_anchor_candidates = list(fresh) + list(queue) + list(audited) + list(pool)
+            source_anchor_candidates = list(triaged_sources) + list(queue) + list(audited) + list(pool)
             source_anchor_candidates.extend(deferred_candidates)
             source_anchor_candidates.extend(low_triage_reserve)
-            source_anchor_candidates.extend(untriaged)
             _refresh_selected_source_anchors(chosen, current_date, source_anchor_candidates)
         # A reviewed spare can complete the suggestion list when current
         # context and anniversaries supply fewer than three. Continue through
@@ -3749,14 +3761,6 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                         _edition_profile(current_date, lang), evidence_fn=_source_evidence_text,
                     )
                     queue.extend(priority_batch)
-                    continue
-                if untriaged:
-                    # The local ranking never removes a record. If the first
-                    # finalists cannot fill the edition, verify the next lot.
-                    next_batch = untriaged[:group_size]
-                    del untriaged[:group_size]
-                    queue.extend(sorted(evaluate_batch(next_batch),
-                                        key=lambda a: (-a.get("_triage_score", 0), str(a.get("canonical_url") or a.get("url") or ""))))
                     continue
                 exhausted = True
                 if exhausted and low_triage_reserve:

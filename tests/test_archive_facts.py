@@ -324,8 +324,13 @@ class ArchiveFactsTests(unittest.TestCase):
             return next(_replay_waves(items, list(self.index.for_day(1,5)), self.index, replay, 1, 5, 2))
         self.assertEqual(next_batch(), [])
         self.assertEqual(len(next_batch()), 2)
-        self.assertEqual(len(next_batch()), 4)
-        self.assertEqual(len(next_batch()), 4)
+        resumed = iter(_replay_waves(items, list(self.index.for_day(1,5)), self.index, replay, 1, 5, 2))
+        known = next(resumed)
+        later = list(resumed)
+        self.assertEqual(len(known), 2)  # verified facts are emitted before replay
+        self.assertEqual(sum(len(batch) for batch in later), 2)
+        self.assertCountEqual([row["url"] for row in known + [r for batch in later for r in batch]],
+                              [f"https://example.org/{i}" for i in range(2, 6)])
         self.assertCountEqual(seen, [a["url"] for a in items])
         keys = [self.index.key_for(a["url"], self.stamp) for a in items]
         done, later = self.index.replay_state(keys, now=10**11)
@@ -345,5 +350,8 @@ class ArchiveFactsTests(unittest.TestCase):
             calls.append(article)
             return None, "http_429"
         with patch("time.sleep"), patch.dict("os.environ", {"ARQUIVO_REPLAY_WORKERS": "3"}):
-            self.assertEqual([batch for batch in _replay_waves(items, known, None, limited, 1, 5, 5) if batch], [known])
+            waves = iter(_replay_waves(items, known, None, limited, 1, 5, 5))
+            self.assertEqual(next(waves), known)
+            self.assertEqual(calls, [])
+            list(waves)
         self.assertEqual(len(calls), 12)

@@ -1047,6 +1047,28 @@ def run_attempt(
                 )
                 return 1
 
+        # An archive outage can keep adding retry bookkeeping without adding
+        # one verified article. Keep any title decisions already cached, but
+        # do not spend the rest of this workflow repeating the same remote
+        # replay. A later workflow can resume after the archive's retry time.
+        if error == "archive_scan_incomplete" and not decision_progress:
+            archive_retry = _archive_retry_at(root, now)
+            minimum_retry = now() + timedelta(minutes=30)
+            retry_at = max(archive_retry, minimum_retry) if archive_retry else minimum_retry
+            _write_recovery(
+                after_state,
+                state_path,
+                error=error,
+                retry_after=retry_at.isoformat(),
+                wave=local_wave,
+                fingerprint=after,
+                reason="archive replay added no new verified editorial decisions",
+                decision_fingerprint=decisions_after,
+            )
+            print("[Editorial] O arquivo não trouxe novas notícias verificadas; "
+                  "progresso guardado para uma próxima execução.", flush=True)
+            return RETRY_EXIT_CODE
+
         cpu_limit = _cpu_wave_limited(root, day, after_state, since=cpu_event_count)
         # Replaying archive metadata or touching provider counters is not a new
         # editorial decision. Repeated outages should leave the next scheduled

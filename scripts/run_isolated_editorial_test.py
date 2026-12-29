@@ -168,6 +168,12 @@ def _run_generation_until_ready(
                   flush=True)
             return result, attempts, waits
 
+        if state.get("error") == "archive_scan_incomplete":
+            print("[Editorial] A descoberta do arquivo ficou incompleta; "
+                  "o progresso foi guardado e a próxima execução aguardará a recuperação.",
+                  flush=True)
+            return result, attempts, waits
+
         retry_at = None
         raw_retry_at = str(state.get("retry_after") or "").strip()
         if raw_retry_at:
