@@ -168,12 +168,6 @@ def _run_generation_until_ready(
                   flush=True)
             return result, attempts, waits
 
-        if state.get("error") == "archive_scan_incomplete":
-            print("[Editorial] A descoberta do arquivo ficou incompleta; "
-                  "o progresso foi guardado e a próxima execução aguardará a recuperação.",
-                  flush=True)
-            return result, attempts, waits
-
         retry_at = None
         raw_retry_at = str(state.get("retry_after") or "").strip()
         if raw_retry_at:
@@ -194,10 +188,11 @@ def _run_generation_until_ready(
         if delay > 0:
             resume_at = datetime.now(timezone.utc).timestamp() + delay
             resume_label = datetime.fromtimestamp(resume_at, timezone.utc).strftime("%H:%M UTC")
-            print(f"[Editorial] Pausa temporária; retoma às {resume_label} usando o progresso guardado.",
+            error = str(state.get("error") or "temporary")
+            print(f"[Editorial] {error}: pausa até {resume_label}; retoma usando o progresso guardado.",
                   flush=True)
             waits.append({"retry_after": retry_at.isoformat() if retry_at else None,
-                          "seconds": int(delay), "error": str(state.get("error") or "temporary")})
+                          "seconds": int(delay), "error": error})
             time.sleep(delay)
         else:
             # Avoid a tight loop if a provider returns a stale retry timestamp.
