@@ -180,7 +180,14 @@ def _run_generation_until_ready(
                 retry_at = None
         delay = max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds()) if retry_at else 900.0
         remaining = max(0.0, deadline - time.monotonic())
-        if delay >= remaining:
+        # A retry that leaves only a moment before the overall generation
+        # deadline cannot make useful progress and can keep Actions occupied
+        # for almost the entire remaining budget. Preserve enough runway for
+        # one resumed attempt before choosing an external workflow instead.
+        minimum_resume_window = max(
+            120, int(env.get("EDITORIAL_ISOLATED_MIN_RESUME_WINDOW_SECONDS", "120"))
+        )
+        if delay + minimum_resume_window >= remaining:
             print("[Editorial] A próxima tentativa fica fora do tempo disponível; progresso guardado.",
                   flush=True)
             return result, attempts, waits
