@@ -805,10 +805,13 @@ def _historical_cpu_chunks(prompt, batch_size=HISTORICAL_CPU_HISTORY_BATCH_SIZE)
             history = record["published_history"]
             if not isinstance(history, list) or not history:
                 raise ValueError
-            for start in range(0, len(history), batch_size):
+            for chunk_index, start in enumerate(range(0, len(history), batch_size)):
                 chunk = dict(record)
                 chunk["published_history"] = history[start:start + batch_size]
-                chunks.append((group_index, instructions + "\n" + json.dumps(
+                # Keep the original history chunk number alongside the local
+                # group index. Recursive retries append their branch below,
+                # giving logs a stable path such as ``1.2`` within the request.
+                chunks.append(((group_index, chunk_index), instructions + "\n" + json.dumps(
                     [chunk], ensure_ascii=False, separators=(",", ":"))))
     except (TypeError, ValueError, KeyError, IndexError) as exc:
         raise CPUInvalidResponse("invalid historical evidence") from exc
@@ -845,7 +848,7 @@ def _merge_historical_chunk_results(results, group_count):
     return {"items": items}
 
 
-def _ask_historical_chunks(prompt, url, requests):
+def _ask_historical_chunks(prompt, url, requests, request_tag=None):
     chunks = _historical_cpu_chunks(prompt)
     try:
         instructions, records_text = prompt.rsplit("\n", 1)
@@ -854,7 +857,12 @@ def _ask_historical_chunks(prompt, url, requests):
         raise CPUInvalidResponse("invalid historical evidence") from exc
     results = []
 
-    def request_chunk(group_index, chunk_prompt):
+    request_label = re.sub(r"[^A-Za-z0-9_.-]", "_", str(request_tag or "sem-tag"))[:80]
+    group_count = len(original_records)
+
+    def request_chunk(group_path, chunk_prompt):
+        group_index, history_chunk_index = group_path[:2]
+        split_path = tuple(group_path[2:])
         remaining = seconds_remaining()
         if remaining is not None and remaining <= FINISH_RESERVE_SECONDS:
             raise CPUUnavailable("CPU historical comparison finish reserve reached")
@@ -883,20 +891,23 @@ def _ask_historical_chunks(prompt, url, requests):
             if len(history) <= 1:
                 raise CPUInvalidResponse("invalid single-record historical comparison") from exc
             midpoint = len(history) // 2
-            print(f"[Verificação de repetição histórica] Grupo {group_index + 1}: bloco de "
-                  f"{len(history)} registos falhou; a repetir só essa parte em blocos menores.", flush=True)
+            path = ".".join(str(part + 1) for part in (history_chunk_index, *split_path))
+            print(f"[Verificação de repetição histórica] pedido={request_label} "
+                  f"grupo={group_index + 1}/{group_count} caminho={path} "
+                  f"bloco={len(history)} registos falhou; a repetir só essa parte em blocos menores.",
+                  flush=True)
             chunk = chunk_records[0]
             split_results = []
-            for subset in (history[:midpoint], history[midpoint:]):
+            for branch, subset in enumerate((history[:midpoint], history[midpoint:])):
                 smaller = dict(chunk, published_history=subset)
                 smaller_prompt = instructions + "\n" + json.dumps(
                     [smaller], ensure_ascii=False, separators=(",", ":"))
-                split_results.extend(request_chunk(group_index, smaller_prompt))
+                split_results.extend(request_chunk((*group_path, branch), smaller_prompt))
             return split_results
         return [(group_index, expanded)]
 
-    for group_index, chunk_prompt in chunks:
-        results.extend(request_chunk(group_index, chunk_prompt))
+    for group_path, chunk_prompt in chunks:
+        results.extend(request_chunk(group_path, chunk_prompt))
     return json.dumps(_merge_historical_chunk_results(results, len(original_records)), ensure_ascii=False)
 
 
@@ -1362,7 +1373,7 @@ def response_schema(stage, count, coverage_count=None):
                                         **fields})}})
 
 
-def ask(prompt, stage=None):
+def ask(prompt, stage=None, request_tag=None):
     import requests
     if seconds_remaining() == 0:
         raise CPUUnavailable("CPU time limit reached")
@@ -1378,7 +1389,7 @@ def ask(prompt, stage=None):
             if not coverage_count:
                 raise CPUUnavailable("missing coverage evidence")
         if stage == "historical_dedup":
-            return _ask_historical_chunks(prompt, url, requests)
+            return _ask_historical_chunks(prompt, url, requests, request_tag=request_tag)
         shadow_indices = None
         if stage == "shadow_comparison":
             prompt, schema, shadow_indices = compact_shadow_prompt(prompt)

@@ -167,3 +167,40 @@ def test_cpu_history_retries_only_the_invalid_history_chunk_as_smaller_groups():
     assert calls[1] + calls[2] == calls[0]
     assert calls[0] == [f"Registo histórico {i}" for i in range(8)]
     assert result["items"][0]["comparisons"][0]["matches"] == []
+
+
+def test_cpu_history_retry_log_identifies_request_and_stable_branch(capsys):
+    group = _record()
+    group["finalists"] = group["finalists"][:1]
+    group["published_history"] = [
+        {"headline": f"Registo histórico {index}", "summary": f"Facto antigo {index}",
+         "source_date": "2020-03-12", "headline_kind": "source", "story_phase": "outcome",
+         "history_idx": 300 + index}
+        for index in range(8)
+    ]
+    prompt = "Instructions.\n" + json.dumps([group], ensure_ascii=False)
+    json_module = json
+
+    def post(url, timeout, json):
+        wire = json_module.loads(json["messages"][0]["content"].rsplit("\n", 1)[-1])
+        published_count = len(wire[0]["published"])
+        response = Mock()
+        if published_count >= 4:
+            response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+        else:
+            response.json.return_value = {"choices": [{"message": {"content": json_module.dumps({
+                "items": [{"g": 0, "c": [{"id": "C0", "m": []}]}]
+            })}}]}
+        return response
+
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", side_effect=post):
+        cpu.ask(prompt, stage="historical_dedup", request_tag="historical_dedup-042-n1")
+
+    lines = [line for line in capsys.readouterr().out.splitlines()
+             if "Verificação de repetição histórica" in line]
+    assert any("pedido=historical_dedup-042-n1" in line and "grupo=1/1" in line
+               and "caminho=1" in line and "bloco=8" in line for line in lines)
+    assert any("caminho=1.1" in line and "bloco=4" in line for line in lines)
+    assert any("caminho=1.2" in line and "bloco=4" in line for line in lines)

@@ -593,7 +593,8 @@ class EditorialRuntime:
                 self.save()
                 try:
                     result = (transport(provider, model, prompt, pool) if transport else
-                              self._send(provider, model, prompt, pool, stage=stage))
+                              self._send(provider, model, prompt, pool, stage=stage,
+                                        request_tag=request_tag))
                     if provider == "cloudflare" and isinstance(result, MeteredResponse):
                         # The provider reports the actual neuron charge. Keep a
                         # margin and retain the full reservation on failed calls.
@@ -709,11 +710,11 @@ class EditorialRuntime:
         raise last
 
     @staticmethod
-    def _send(provider, model, prompt, pool, *, stage=None, image_data=None):
+    def _send(provider, model, prompt, pool, *, stage=None, image_data=None, request_tag=None):
         if provider == "cpu":
             from editorial_cpu import CPUInvalidResponse, CPUUnavailable, ask
             try:
-                return ask(prompt, stage=stage)
+                return ask(prompt, stage=stage, request_tag=request_tag)
             except CPUInvalidResponse as exc:
                 kind = ("record_invalid" if stage in {"analysis", "analysis_relevance", "historical_dedup", "shadow_comparison", "audit", "audit_single", "audit_reconsider", "audit_metadata_repair",
                                                      "audit_reconsider_single", "anniversary_audit",
