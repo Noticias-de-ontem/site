@@ -196,11 +196,124 @@ def test_cpu_history_retry_log_identifies_request_and_stable_branch(capsys):
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
-        cpu.ask(prompt, stage="historical_dedup", request_tag="historical_dedup-042-n1")
+        with pytest.raises(cpu.CPUInvalidResponse):
+            cpu.ask(prompt, stage="historical_dedup", request_tag="historical_dedup-042-n1")
 
     lines = [line for line in capsys.readouterr().out.splitlines()
              if "Verificação de repetição histórica" in line]
-    assert any("pedido=historical_dedup-042-n1" in line and "grupo=1/1" in line
-               and "caminho=1" in line and "bloco=8" in line for line in lines)
-    assert any("caminho=1.1" in line and "bloco=4" in line for line in lines)
-    assert any("caminho=1.2" in line and "bloco=4" in line for line in lines)
+    assert len(lines) == 1
+    assert "pedido=historical_dedup-042-n1" in lines[0]
+    assert "grupo=1/1" in lines[0]
+    assert "bloco inicial 8 registos" in lines[0]
+    assert "divisão limitada tentada" in lines[0]
+    assert "caminho=" not in lines[0]
+
+
+def test_cpu_history_keeps_complete_sibling_groups_when_one_group_is_unresolved():
+    failed = _record()
+    failed["finalists"] = failed["finalists"][:1]
+    failed["published_history"] = [
+        {"headline": f"Falha {index}", "summary": f"Facto falhado {index}",
+         "source_date": "2020-03-12", "headline_kind": "source", "story_phase": "outcome",
+         "history_idx": 400 + index}
+        for index in range(8)
+    ]
+    successful = _record()
+    successful["idx"] = 1
+    successful["finalists"] = successful["finalists"][:1]
+    successful["finalists"][0]["record"]["headline"] = "Grupo confirmado"
+    successful["published_history"] = [
+        {"headline": f"Confirmado {index}", "summary": f"Facto confirmado {index}",
+         "source_date": "2020-03-12", "headline_kind": "source", "story_phase": "outcome",
+         "history_idx": 500 + index}
+        for index in range(8)
+    ]
+    prompt = "Instructions.\n" + json.dumps([failed, successful], ensure_ascii=False)
+    calls = []
+    json_module = json
+
+    def post(url, timeout, json):
+        wire = json_module.loads(json["messages"][0]["content"].rsplit("\n", 1)[-1])
+        published = wire[0]["published"]
+        headline = wire[0]["finalists"][0]["h"]
+        calls.append((headline, len(published), timeout))
+        response = Mock()
+        if headline == "Primeiro título":
+            response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+        else:
+            response.json.return_value = {"choices": [{"message": {"content": json_module.dumps({
+                "items": [{"g": 0, "c": [{"id": "C0", "m": []}]}]
+            })}}]}
+        return response
+
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", side_effect=post):
+        result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
+
+    assert [item["idx"] for item in result["items"]] == [1]
+    assert [(headline, size) for headline, size, _timeout in calls] == [
+        ("Primeiro título", 8), ("Primeiro título", 4), ("Grupo confirmado", 8)
+    ]
+
+
+def test_cpu_history_discards_earlier_chunk_when_a_later_chunk_fails():
+    partial = _record()
+    partial["finalists"] = partial["finalists"][:1]
+    partial["finalists"][0]["record"]["headline"] = "Grupo parcial"
+    partial["published_history"] = [
+        {"headline": f"Parcial {index}", "summary": f"Facto parcial {index}",
+         "source_date": "2020-03-12", "headline_kind": "source", "story_phase": "outcome",
+         "history_idx": 600 + index}
+        for index in range(16)
+    ]
+    successful = _record()
+    successful["idx"] = 1
+    successful["finalists"] = successful["finalists"][:1]
+    successful["finalists"][0]["record"]["headline"] = "Grupo completo"
+    successful["published_history"] = [
+        {"headline": f"Completo {index}", "summary": f"Facto completo {index}",
+         "source_date": "2020-03-12", "headline_kind": "source", "story_phase": "outcome",
+         "history_idx": 700 + index}
+        for index in range(8)
+    ]
+    prompt = "Instructions.\n" + json.dumps([partial, successful], ensure_ascii=False)
+    calls = []
+    json_module = json
+
+    def post(url, timeout, json):
+        wire = json_module.loads(json["messages"][0]["content"].rsplit("\n", 1)[-1])
+        published = wire[0]["published"]
+        headline = wire[0]["finalists"][0]["h"]
+        calls.append((headline, published[0]["h"]))
+        response = Mock()
+        if headline == "Grupo parcial" and published[0]["h"] == "Parcial 8":
+            response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+        else:
+            response.json.return_value = {"choices": [{"message": {"content": json_module.dumps({
+                "items": [{"g": 0, "c": [{"id": "C0", "m": []}]}]
+            })}}]}
+        return response
+
+    with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "seconds_remaining", return_value=None), \
+            patch("requests.post", side_effect=post):
+        result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
+
+    assert [item["idx"] for item in result["items"]] == [1]
+    assert calls == [
+        ("Grupo parcial", "Parcial 0"),
+        ("Grupo parcial", "Parcial 8"),
+        ("Grupo parcial", "Parcial 8"),
+        ("Grupo completo", "Completo 0"),
+    ]
+
+
+def test_cpu_history_timeout_is_bounded_and_configurable(monkeypatch):
+    assert cpu._historical_cpu_request_timeout() == 180
+    monkeypatch.setenv("EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS", "42")
+    assert cpu._historical_cpu_request_timeout() == 42
+    monkeypatch.setenv("EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS", "999")
+    assert cpu._historical_cpu_request_timeout() == 300
+    monkeypatch.setenv("EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS", "invalid")
+    assert cpu._historical_cpu_request_timeout() == 180

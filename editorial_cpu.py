@@ -24,6 +24,16 @@ CPU_EDITORIAL_PROMPT_VERSION = 6
 CPU_AUDIT_PROMPT_VERSION = 2
 CPU_HISTORY_PROMPT_VERSION = 1
 HISTORICAL_CPU_HISTORY_BATCH_SIZE = 8
+# A malformed historical response is recoverable by trying one split into
+# smaller evidence blocks.  Going all the way to single-record leaves created
+# a serial 8 -> 4 -> 2 -> 1 tree that could occupy most of the workflow while
+# still producing no validated decision.  A failed block remains unresolved
+# and is retried by a later workflow instead of being treated as non-repeated.
+HISTORICAL_CPU_MAX_SPLIT_DEPTH = 1
+# Historical rows are deliberately short, but a constrained CPU model can
+# still stall on a structured response.  Keep the request below the workflow's
+# finish reserve; the value may be tuned for a runner without changing code.
+HISTORICAL_CPU_REQUEST_TIMEOUT_SECONDS = 180
 # Stage-specific identity for the independent historical-relevance pass.  Keep
 # this separate from the existing editorial/analysis prompt identities so a
 # relevance-only change never invalidates those caches.
@@ -828,8 +838,15 @@ def _historical_cpu_chunks(prompt, batch_size=HISTORICAL_CPU_HISTORY_BATCH_SIZE)
     return chunks
 
 
-def _merge_historical_chunk_results(results, group_count):
-    """Merge complete chunk decisions while preserving every original history index."""
+def _merge_historical_chunk_results(results, group_count, *, allow_partial=False):
+    """Merge chunk decisions while preserving every original history index.
+
+    A missing group means that at least one of its history chunks was not
+    validated.  With ``allow_partial`` the group is omitted and remains
+    unresolved in the caller; it is never materialised as an empty comparison,
+    which would incorrectly certify a non-duplicate.  The default keeps the
+    strict behavior used by callers that require a complete response.
+    """
     merged = {}
     for group_index, result in results:
         for item in result["items"]:
@@ -840,6 +857,8 @@ def _merge_historical_chunk_results(results, group_count):
     items = []
     for group_index in range(group_count):
         candidate_indices = sorted(candidate for group, candidate in merged if group == group_index)
+        if not candidate_indices and allow_partial:
+            continue
         if not candidate_indices:
             raise CPUInvalidResponse("incomplete historical chunks")
         comparisons = []
@@ -858,6 +877,19 @@ def _merge_historical_chunk_results(results, group_count):
     return {"items": items}
 
 
+def _historical_cpu_request_timeout():
+    """Return a bounded timeout for one historical CPU inference request."""
+
+    raw = os.getenv("EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS")
+    try:
+        value = int(raw) if raw is not None else HISTORICAL_CPU_REQUEST_TIMEOUT_SECONDS
+    except (TypeError, ValueError):
+        value = HISTORICAL_CPU_REQUEST_TIMEOUT_SECONDS
+    # Keep a malformed environment value from disabling the workflow's
+    # finish-reserve protection or creating an excessively short retry loop.
+    return max(30, min(300, value))
+
+
 def _ask_historical_chunks(prompt, url, requests, request_tag=None):
     chunks = _historical_cpu_chunks(prompt)
     try:
@@ -866,13 +898,18 @@ def _ask_historical_chunks(prompt, url, requests, request_tag=None):
     except (TypeError, ValueError, IndexError) as exc:
         raise CPUInvalidResponse("invalid historical evidence") from exc
     results = []
+    failed_groups = set()
+    group_sizes = {}
+    split_attempted = set()
 
     request_label = re.sub(r"[^A-Za-z0-9_.-]", "_", str(request_tag or "sem-tag"))[:80]
     group_count = len(original_records)
+    request_timeout = _historical_cpu_request_timeout()
 
     def request_chunk(group_path, chunk_prompt):
         group_index, history_chunk_index = group_path[:2]
         split_path = tuple(group_path[2:])
+        split_depth = len(split_path)
         remaining = seconds_remaining()
         if remaining is not None and remaining <= FINISH_RESERVE_SECONDS:
             raise CPUUnavailable("CPU historical comparison finish reserve reached")
@@ -886,7 +923,8 @@ def _ask_historical_chunks(prompt, url, requests, request_tag=None):
             "chat_template_kwargs": {"enable_thinking": False},
             "response_format": {"type": "json_schema", "json_schema": {"schema": schema}},
         }
-        timeout = 300 if remaining is None else max(1, min(300, int(remaining - FINISH_RESERVE_SECONDS)))
+        timeout = (request_timeout if remaining is None else
+                   max(1, min(request_timeout, int(remaining - FINISH_RESERVE_SECONDS))))
         response = requests.post(url + "/v1/chat/completions", timeout=timeout, json=payload)
         response.raise_for_status()
         try:
@@ -898,14 +936,13 @@ def _ask_historical_chunks(prompt, url, requests, request_tag=None):
                 history = chunk_records[0]["published_history"]
             except (ValueError, TypeError, KeyError, IndexError) as evidence_exc:
                 raise CPUInvalidResponse("invalid historical evidence") from evidence_exc
+            group_sizes[group_index] = max(group_sizes.get(group_index, 0), len(history))
             if len(history) <= 1:
                 raise CPUInvalidResponse("invalid single-record historical comparison") from exc
             midpoint = len(history) // 2
-            path = ".".join(str(part + 1) for part in (history_chunk_index, *split_path))
-            print(f"[Verificação de repetição histórica] pedido={request_label} "
-                  f"grupo={group_index + 1}/{group_count} caminho={path} "
-                  f"bloco={len(history)} registos falhou; a repetir só essa parte em blocos menores.",
-                  flush=True)
+            if split_depth >= HISTORICAL_CPU_MAX_SPLIT_DEPTH:
+                raise CPUInvalidResponse("historical block unresolved") from exc
+            split_attempted.add(group_index)
             chunk = chunk_records[0]
             split_results = []
             for branch, subset in enumerate((history[:midpoint], history[midpoint:])):
@@ -917,8 +954,55 @@ def _ask_historical_chunks(prompt, url, requests, request_tag=None):
         return [(group_index, expanded)]
 
     for group_path, chunk_prompt in chunks:
-        results.extend(request_chunk(group_path, chunk_prompt))
-    return json.dumps(_merge_historical_chunk_results(results, len(original_records)), ensure_ascii=False)
+        group_index = group_path[0]
+        if group_index in failed_groups:
+            # One failed history chunk makes the complete comparison for that
+            # finalist group unknown. Do not spend requests on its remaining
+            # chunks; a later workflow can resume the entire group from cache.
+            continue
+        try:
+            results.extend(request_chunk(group_path, chunk_prompt))
+        except CPUInvalidResponse:
+            failed_groups.add(group_index)
+            size = group_sizes.get(group_index, "vários")
+            split_note = " divisão limitada tentada." if group_index in split_attempted else ""
+            print(f"[Verificação de repetição histórica] pedido={request_label} "
+                  f"grupo={group_index + 1}/{group_count}: comparação incompleta "
+                  f"(bloco inicial {size} registos); fica pendente para outra execução."
+                  f"{split_note}", flush=True)
+            continue
+        except CPUUnavailable:
+            failed_groups.add(group_index)
+            print(f"[Verificação de repetição histórica] pedido={request_label} "
+                  f"grupo={group_index + 1}/{group_count}: serviço CPU ou reserva de tempo "
+                  "indisponível; fica pendente para outra execução.", flush=True)
+            if results:
+                # Preserve complete groups already validated before the CPU
+                # finish reserve or service interruption was reached.
+                break
+            raise
+        except requests.RequestException as exc:
+            failed_groups.add(group_index)
+            print(f"[Verificação de repetição histórica] pedido={request_label} "
+                  f"grupo={group_index + 1}/{group_count}: serviço CPU sem resposta; "
+                  "fica pendente para outra execução.", flush=True)
+            # A transport failure is usually shared by all subsequent groups;
+            # stop now instead of serially timing out every remaining request.
+            if results:
+                break
+            raise CPUInvalidResponse("historical CPU transport failure") from exc
+
+    if not results:
+        raise CPUInvalidResponse("no complete historical groups")
+    # A group can have several history chunks.  If any later chunk failed,
+    # discard its earlier successful chunk too: a partial history comparison
+    # cannot establish non-repetition safely.
+    complete_results = [(index, result) for index, result in results
+                        if index not in failed_groups]
+    merged = _merge_historical_chunk_results(complete_results, len(original_records), allow_partial=True)
+    if not merged["items"]:
+        raise CPUInvalidResponse("no complete historical groups")
+    return json.dumps(merged, ensure_ascii=False)
 
 
 def compact_audit_prompt(prompt):
