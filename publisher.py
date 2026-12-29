@@ -779,6 +779,25 @@ def _capture_candidate_dedupe_key(candidate):
     return "url", str(candidate.get("url") or ""), str(candidate.get("timestamp") or "")
 
 
+def _verified_article_url_keys(articles, month, day):
+    """Return canonical URLs already backed by publication-date evidence."""
+    wanted = f"{int(month):02d}-{int(day):02d}"
+    verified = set()
+    for article in articles:
+        published = verified_index_date(
+            article.get("source_published_at"),
+            article.get("source_date_evidence") or article.get("date_evidence"),
+            article.get("archive_capture_at"),
+        )
+        if not published or published[5:10] != wanted:
+            continue
+        url = article.get("canonical_url") or article.get("url") or article.get("source_url")
+        canonical = canonical_article_url(url)
+        if canonical:
+            verified.add(canonical)
+    return verified
+
+
 def _capture_candidate(record, sources, seen_urls, month, day, capture_year=None, *, indexed=False):
     stamp = str(record.get("timestamp") or record.get("tstamp") or record.get("_cdxj_timestamp") or "")
     stamp = re.sub(r"\D", "", stamp)[:14]
@@ -1395,6 +1414,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         known.append(article)
         known_keys.add(key)
         remote_known += 1
+    verified_news_urls = _verified_article_url_keys(known, month, day)
     if remote_known:
         print(f"[{lang}][Arquivo.pt][HF] {remote_known} factos verificados recuperados do índice público.")
     # Prioritise previously verified snapshots on a fresh runner. Remote
@@ -1480,6 +1500,9 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
 
         def consider(item):
             nonlocal counter
+            canonical = canonical_article_url(item.get("url"))
+            if canonical and canonical in verified_news_urls:
+                return
             lane = str(item.get("year") or "0000")
             heap = lanes.setdefault(lane, [])
             rank = _remote_rank(item)
@@ -1546,7 +1569,8 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                 if not item or item["year"] not in years:
                     continue
                 key = _capture_candidate_dedupe_key(item)
-                if key in selected_keys or key in local_keys:
+                canonical = canonical_article_url(item.get("url"))
+                if key in selected_keys or key in local_keys or canonical in verified_news_urls:
                     continue
                 # Do not grow the shared set while replaying the complete HF
                 # index. _replay_waves has its own bounded per-run visited set and
@@ -1562,7 +1586,9 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         # The local list includes newly discovered, durably staged pointers.
         # Replaying it here also covers rows below the ranked first wave.
         for item in ordered:
-            if _capture_candidate_dedupe_key(item) not in selected_keys:
+            canonical = canonical_article_url(item.get("url"))
+            if (_capture_candidate_dedupe_key(item) not in selected_keys
+                    and canonical not in verified_news_urls):
                 yield item
         yield from _remote_remainder(selected_keys)
 

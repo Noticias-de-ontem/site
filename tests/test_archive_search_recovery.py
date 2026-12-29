@@ -742,6 +742,56 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         self.assertIn(local["url"], {item["url"] for batch in batches for item in batch})
         fetch.assert_called_once()
 
+    def test_capture_for_date_verified_hf_article_is_not_replayed_again(self):
+        known_url = "https://publico.pt/politica/2010/12/16/noticia-verificada"
+        known = [{
+            "url": known_url,
+            "canonical_url": known_url,
+            "archive_capture_at": "20101216120000",
+            "source_published_at": "2010-12-16T11:00:00Z",
+            "source_date_evidence": "time:published",
+            "year": "2010",
+            "title": "Notícia com data de publicação confirmada",
+            "summary": "Resumo guardado no índice verificado.",
+        }]
+        records = [
+            {"url": known_url, "captured_at": "20101216130000", "source_year": "2010",
+             "digest": "another-capture-of-known-article", "mime": "text/html"},
+            {"url": "https://publico.pt/politica/2010/12/16/noticia-nova",
+             "captured_at": "20101216130100", "source_year": "2010",
+             "digest": "new-article", "mime": "text/html"},
+        ]
+        fetch = MagicMock(return_value=(
+            {"url": records[1]["url"], "archive_capture_at": records[1]["captured_at"],
+             "source_published_at": "2010-12-16", "source_date_evidence": "time:published",
+             "source_url": records[1]["url"]}, ""
+        ))
+        completion = {}
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            p.os.environ,
+            {"ARQUIVO_CDXJ_DIR": work, "ARQUIVO_NEWS_METADATA_DB": f"{work}/metadata.sqlite",
+             "ARQUIVO_SEARCH_YEAR_START": "2010", "ARQUIVO_SEARCH_YEAR_END": "2010",
+             "ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_CAPTURE_HF_BATCH_ROWS": "2"},
+        ), patch.object(p, "ArchiveNewsIndex", _coverage_metadata_index(known)), \
+             patch.object(p, "iter_hf_verified_news_for_day", return_value=[]), \
+             patch.object(p, "indexed_captures", return_value=[]), \
+             patch.object(p, "load_arquivo_cdxj_candidates_for_day", return_value=[]), \
+             patch.object(p, "other_captures", return_value=[]), \
+             patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
+             patch.object(p, "iter_hf_publication_hints_for_day", return_value=[]), \
+             patch.object(p, "iter_hf_capture_records_for_day", return_value=records), \
+             patch.object(p, "fetch_archive_page", side_effect=fetch):
+            batches = list(p.iter_arquivo_news_batches(
+                "pt", 12, 16, max_items=2, target_date="2026-12-16", replay_completion=completion
+            ))
+
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(fetch.call_args.args[0]["url"], records[1]["url"])
+        yielded_urls = {item["url"] for batch in batches for item in batch}
+        self.assertIn(known_url, yielded_urls)
+        self.assertIn(records[1]["url"], yielded_urls)
+        self.assertTrue(completion["complete"])
+
     def test_staged_candidate_is_replayed_when_remote_metadata_is_empty(self):
         candidate = {"url": "https://publico.pt/noticia/staged", "title": "Notícia guardada",
                      "timestamp": "20101216120000", "domain": "publico.pt", "year": 2010}
