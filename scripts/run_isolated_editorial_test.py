@@ -150,6 +150,45 @@ def _generation_budget_seconds(env: dict[str, str]) -> int:
     return min(16200, max(60, requested))
 
 
+_TERMINAL_NO_PROGRESS_REASONS = {
+    "archive replay added no new verified editorial decisions",
+    "no new verified candidates or cached replay progress",
+}
+
+
+def _recovery_progress_signature(state: dict) -> tuple[str, str, str, str] | None:
+    """Return the durable editorial progress identity for one retry wave."""
+    metadata = state.get("multi_wave")
+    if not isinstance(metadata, dict):
+        return None
+    progress = str(metadata.get("progress_fingerprint") or "").strip()
+    decisions = str(metadata.get("decision_cache_fingerprint") or "").strip()
+    if not progress and not decisions:
+        return None
+    return (
+        str(state.get("stage") or "").strip(),
+        str(state.get("error") or metadata.get("last_error") or "").strip(),
+        progress,
+        decisions,
+    )
+
+
+def _terminal_no_progress_recovery(state: dict) -> bool:
+    """Recognize child stop reasons that have no useful same-run retry."""
+    metadata = state.get("multi_wave")
+    if not isinstance(metadata, dict):
+        return False
+    reason = str(metadata.get("stop_reason") or "").strip()
+    if reason in _TERMINAL_NO_PROGRESS_REASONS:
+        return True
+    if reason in {
+        "maximum waves reached before the edition became ready",
+        "one-wave generator timed out and was terminated",
+    }:
+        return not bool(metadata.get("progress"))
+    return False
+
+
 def _run_generation_until_ready(
     command: list[str], *, cwd: Path, env: dict[str, str], state_path: Path,
 ) -> tuple[subprocess.CompletedProcess[str], int, list[dict]]:
@@ -161,6 +200,7 @@ def _run_generation_until_ready(
     deadline = time.monotonic() + max_seconds
     attempts = 0
     waits: list[dict] = []
+    previous_recovery_signature = None
 
     while True:
         remaining = int(deadline - time.monotonic())
@@ -181,6 +221,21 @@ def _run_generation_until_ready(
             print("[Editorial] A edição exige intervenção antes de repetir; estado guardado.",
                   flush=True)
             return result, attempts, waits
+
+        if _terminal_no_progress_recovery(state):
+            reason = str((state.get("multi_wave") or {}).get("stop_reason") or "sem progresso")
+            print(f"[Editorial] O runner terminou {reason}; estado guardado para outra execução.",
+                  flush=True)
+            return result, attempts, waits
+
+        recovery_signature = _recovery_progress_signature(state)
+        if (recovery_signature is not None
+                and recovery_signature == previous_recovery_signature):
+            print("[Editorial] A mesma etapa voltou a falhar sem novas decisões guardadas; "
+                  "a próxima tentativa fica para outro workflow.", flush=True)
+            return result, attempts, waits
+        if recovery_signature is not None:
+            previous_recovery_signature = recovery_signature
 
         retry_at = None
         raw_retry_at = str(state.get("retry_after") or "").strip()
