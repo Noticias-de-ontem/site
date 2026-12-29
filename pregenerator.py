@@ -6157,6 +6157,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         if post.get("lang") == lang_filter
         and str(post.get("date") or "") >= today_key
         and (post.get("editorial_pipeline_version") == EDITORIAL_PIPELINE_VERSION
+             and post.get("editorial_selection_version") == EDITORIAL_SELECTION_VERSION
              or str(post.get("status", "pending")).lower() in {"approved", "published", "skip"})
     ]
     hidden_ids = hidden_pending_review_ids(eligible_posts)
@@ -6644,7 +6645,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             const status = post.status || "pending";
             if (String(post.date || "") < reviewToday) return false;
             const finalized = ["approved", "published", "skip"].includes(String(status).toLowerCase());
-            if (!finalized && post.editorial_pipeline_version !== "@@PIPELINE_VERSION@@") return false;
+            if (!finalized && (post.editorial_pipeline_version !== "@@PIPELINE_VERSION@@"
+                || post.editorial_selection_version !== "@@SELECTION_VERSION@@")) return false;
             if (uiState.viewMode === "open" && !isOpenPost(post)) return false;
             if (uiState.viewMode === "approved" && status !== "approved") return false;
             if (uiState.monthFilter && monthKey(post) !== uiState.monthFilter) return false;
@@ -6695,7 +6697,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 const st = post.status || "pending";
                 if (String(post.date || "") < reviewToday) return;
                 if (!["approved", "published", "skip"].includes(String(st).toLowerCase())
-                    && post.editorial_pipeline_version !== "@@PIPELINE_VERSION@@") return;
+                    && (post.editorial_pipeline_version !== "@@PIPELINE_VERSION@@"
+                        || post.editorial_selection_version !== "@@SELECTION_VERSION@@")) return;
                 counts.total += 1;
                 if (isOpenPost(post)) counts.open += 1;
                 if (st === "approved") counts.approved += 1;
@@ -7381,6 +7384,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .replace("@@HIDDEN_REVIEW_IDS@@", hidden_review_ids)
         .replace("@@MONTHS@@", month_options)
         .replace("@@PIPELINE_VERSION@@", EDITORIAL_PIPELINE_VERSION)
+        .replace("@@SELECTION_VERSION@@", EDITORIAL_SELECTION_VERSION)
         .replace("@@FOCUS_MONTH@@", json.dumps(initial_focus_month))
         .replace("@@LANG_UPPER@@", lang_filter.upper())
         .replace("@@LANG@@", lang_filter)
