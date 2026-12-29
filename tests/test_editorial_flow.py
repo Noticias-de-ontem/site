@@ -3,6 +3,8 @@ import pytest
 pytestmark = pytest.mark.usefixtures("mock_editorial_priority")
 
 import unittest
+import os
+import tempfile
 from datetime import date
 from unittest.mock import patch
 import pregenerator as p
@@ -558,6 +560,50 @@ class EditorialFlowTests(unittest.TestCase):
                     discovery_batches=interrupted_discovery())
         self.assertEqual(triage.call_count, 1)
         self.assertEqual(len(triage.call_args.args[0]), 120)
+
+    def test_verified_pool_can_finish_review_while_archive_replay_is_deferred(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        previous_cwd = os.getcwd()
+        self.addCleanup(os.chdir, previous_cwd)
+        os.chdir(temporary.name)
+        target = date(2026, 12, 11)
+        def article(i):
+            return {"source_published_at": "2020-12-11", "year": "2020",
+                    "title": f"Manchete verificada {i}", "summary": f"Facto confirmado {i}",
+                    "category": "SOCIEDADE", "url": f"https://example.org/verified/{i}",
+                    "article_url": f"https://example.org/verified/{i}", "audience_interest_score": 80,
+                    "editorial_tier": "high", "_triage_score": 4}
+
+        def interrupted_discovery():
+            from editorial_runtime import ProviderFailure
+            raise ProviderFailure("archive_scan_incomplete")
+            yield []
+
+        def choose(items, *_):
+            return {1: items[:5], 2: items[5:10]}
+
+        discovery_status = {}
+        with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+             patch.dict(p.os.environ, {"PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE": "24"}), \
+             patch.object(p, "_triage_all_dated_candidates",
+                          side_effect=lambda batch,*a,**kw: ([dict(x, _triage_score=4,
+                                                                    _triage_reason="Fonte verificada") for x in batch], [])), \
+             patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda batch,*a: batch[:10]), \
+             patch.object(p, "select_diverse_slot_options", side_effect=choose), \
+             patch.object(p, "_draft_selected", side_effect=lambda batch,*a: batch):
+            result = p.rank_all_stories_for_day(
+                [article(i) for i in range(24)], "pt", current_date=target,
+                discovery_batches=interrupted_discovery(), allow_partial_pool=True,
+                discovery_status=discovery_status,
+            )
+
+        self.assertEqual(len(result), 10)
+        self.assertFalse(discovery_status["archive_scan_complete"])
+        self.assertEqual(discovery_status["archive_scan_error"], "archive_scan_incomplete")
+        self.assertEqual(discovery_status["verified_sources"], 24)
 
     def test_reused_url_is_not_a_duplicate_across_publication_years(self):
         source = dict(year="2020", source_published_at="2020-12-11", title="Primeira notícia",

@@ -3415,7 +3415,8 @@ def repair_selected_metadata(options, lang, current_date):
 
 def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_history=None, current_date=None,
                              allow_partial_pool=False, *, further_batches=(), discovery_batches=(),
-                             existing_options=(), suggestion_reserve=None, suggestion_results=None):
+                             existing_options=(), suggestion_reserve=None, suggestion_results=None,
+                             discovery_status=None):
     """Verify dates before scoring all discovered headlines in bounded lots.
 
     Compare lot winners across the edition. Keep other verified candidates
@@ -3446,6 +3447,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     lane_counts = {}
     analyzed_count = 0
     reviewed_count = 0
+    discovery_complete = True
+    discovery_error = ""
     def count_lanes(items):
         for item in items:
             lane = item.get("_triage_lane", "strong")
@@ -3457,7 +3460,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             path.write_text(json.dumps({"edition": current_date.isoformat(), "verified_sources": len(seen_titles),
                                         "externally_triaged": sum(lane_counts.values()), "lanes": lane_counts,
                                         "deep_analyses": analyzed_count, "independent_reviews": reviewed_count,
-                                        "drafts": len(drafted), "complete": complete}, indent=2) + "\n", encoding="utf-8")
+                                        "drafts": len(drafted), "complete": complete,
+                                        "archive_scan_complete": discovery_complete,
+                                        "archive_scan_error": discovery_error}, indent=2) + "\n", encoding="utf-8")
         except OSError as exc:
             print(f"[Seleção] Métricas indisponíveis ({type(exc).__name__}).")
     report(False)  # Clear any prior completion before discovery can fail.
@@ -3511,36 +3516,54 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                   f"em {time.monotonic() - lot_started:.1f}s.", flush=True)
             report(False)
 
-    for wave in chain((news_items,), further_batches, discovery_batches):
-        for source in wave:
-            day = _source_publication_date_matches(source, current_date)
-            title_text = str(source.get("title") or "").strip()
-            if (not day or not title_text or title_text.lower().startswith(("http://", "https://"))
-                    or source.get("title_source") == "url" or source.get("title_from_url") is True):
-                continue
-            url = source.get("canonical_url") or canonical_article_url(source.get("url") or source.get("source_url"))
-            exact_key = exact_duplicate_key(source)
-            title = (day, source.get("duplicate_key") or _fold_search_token(title_text))
-            if (not url or (day, url) in seen_urls or title in seen_titles
-                    or (exact_key and (day, exact_key) in seen_exact)):
-                continue
-            seen_urls.add((day, url))
-            seen_titles.add(title)
-            if exact_key:
-                seen_exact.add((day, exact_key))
-            if canonical_article_url(url) not in occupied_urls:
-                fresh_buffer.append(source)
-                sources_seen += 1
-            if len(fresh_buffer) >= discovery_chunk_size:
+    try:
+        for wave in chain((news_items,), further_batches, discovery_batches):
+            for source in wave:
+                day = _source_publication_date_matches(source, current_date)
+                title_text = str(source.get("title") or "").strip()
+                if (not day or not title_text or title_text.lower().startswith(("http://", "https://"))
+                        or source.get("title_source") == "url" or source.get("title_from_url") is True):
+                    continue
+                url = source.get("canonical_url") or canonical_article_url(source.get("url") or source.get("source_url"))
+                exact_key = exact_duplicate_key(source)
+                title = (day, source.get("duplicate_key") or _fold_search_token(title_text))
+                if (not url or (day, url) in seen_urls or title in seen_titles
+                        or (exact_key and (day, exact_key) in seen_exact)):
+                    continue
+                seen_urls.add((day, url))
+                seen_titles.add(title)
+                if exact_key:
+                    seen_exact.add((day, exact_key))
+                if canonical_article_url(url) not in occupied_urls:
+                    fresh_buffer.append(source)
+                    sources_seen += 1
+                if len(fresh_buffer) >= discovery_chunk_size:
+                    process_discovery_chunk(fresh_buffer)
+                    fresh_buffer = []
+            # Flush at each archive wave boundary so a later network interruption
+            # cannot strand already verified records in a sub-threshold buffer.
+            if fresh_buffer:
                 process_discovery_chunk(fresh_buffer)
                 fresh_buffer = []
-        # Flush at each archive wave boundary so a later network interruption
-        # cannot strand already verified records in a sub-threshold buffer.
-        if fresh_buffer:
-            process_discovery_chunk(fresh_buffer)
-            fresh_buffer = []
+    except ProviderFailure as exc:
+        # A failed archive replay does not invalidate facts whose publication
+        # date was already verified. Let a human review proceed from those
+        # fully triaged facts while preserving the unresolved capture pointers
+        # for a later workflow. Unverified pointers never enter the AI pool.
+        if (not allow_partial_pool or exc.kind != "archive_scan_incomplete"
+                or sources_seen < 10):
+            raise
+        discovery_complete = False
+        discovery_error = exc.kind
+        print(f"[Arquivo.pt] Pesquisa incompleta: {sources_seen} notícias com data verificada já foram triadas; "
+              "a revisão será preparada e as capturas adiadas ficam para uma execução futura.", flush=True)
+    if discovery_status is not None:
+        discovery_status.update({"archive_scan_complete": discovery_complete,
+                                 "archive_scan_error": discovery_error,
+                                 "verified_sources": sources_seen})
 
-    # Re-rank the union of every scored lot only after discovery is complete.
+    # Re-rank the union of every scored lot after discovery completes or a
+    # recoverable archive interruption leaves a verified partial pool.
     # The limit bounds the initial deep-review queue, not the eligible archive;
     # all other scored records remain in the recoverable reserve.
     def reuse_scored(batch):
@@ -8265,7 +8288,8 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             for slot in (1, 2)
             if (f"{lang}_{date_str}_{slot}" in existing_ids
                 and str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "pending")).lower() == "pending"
-                and (existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
+                and (existing_ids[f"{lang}_{date_str}_{slot}"].get("archive_scan_pending") is True
+                     or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
                      or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION))
         }
         if slot1_exists and slot2_exists and not stale_pending_ids:
@@ -8291,11 +8315,14 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
         all_selected_history = build_selected_history(pending_posts, lang=lang)
         archive_reserve = []
         external_suggestions = []
+        discovery_status = {}
         options_list = rank_all_stories_for_day(
             matching_news, lang, selected_history=all_selected_history, current_date=current_date,
             discovery_batches=waves,
             suggestion_reserve=archive_reserve,
             suggestion_results=external_suggestions,
+            allow_partial_pool=True,
+            discovery_status=discovery_status,
             existing_options=[o for entry in pending_posts if entry.get("date") == date_str and entry.get("lang") == lang
                               and is_calendar_edition(entry)
                               and entry.get("id") not in stale_pending_ids
@@ -8380,6 +8407,9 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                     "shadow_recommendation_pending": shadow_by_slot is None,
                     "shadow_recommendation_error": "comparison_unavailable" if shadow_by_slot is None else "",
                     "shadow_critical_error": False,
+                    "archive_scan_complete": discovery_status.get("archive_scan_complete", True),
+                    "archive_scan_pending": discovery_status.get("archive_scan_complete") is False,
+                    "archive_scan_error": discovery_status.get("archive_scan_error", ""),
                     "external_suggestions": clone_options(external_suggestions),
                     "options": clone_options(slot_options),
                 }

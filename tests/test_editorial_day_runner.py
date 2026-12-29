@@ -35,6 +35,46 @@ def test_incomplete_generation_keeps_queue_untouched(tmp_path, monkeypatch):
     assert state["started_at"].endswith("+00:00")
 
 
+def test_verified_review_is_ready_but_schedules_archive_retry(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
+
+    def generate(posts, *args, **kwargs):
+        posts.extend({"id": f"pt_2026-12-15_{slot}", "date": "2026-12-15", "lang": "pt",
+                      "slot": slot, "status": "pending", "archive_scan_pending": True,
+                      "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+                      "editorial_selection_version": EDITORIAL_SELECTION_VERSION}
+                     for slot in (1, 2))
+
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", generate)
+    monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": True, "entries": 2})
+    assert generate_editorial_day.main() == 0
+    state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
+    queue = json.loads((tmp_path / "pending_posts.json").read_text(encoding="utf-8"))
+    assert state["status"] == "ready"
+    assert state["archive_scan_complete"] is False
+    assert state["archive_retry"] is True
+    assert state["retry_after"]
+    assert all(post["archive_scan_pending"] is True for post in queue if post.get("date") == "2026-12-15")
+
+
+def test_ready_partial_archive_scan_respects_cooldown_on_direct_run(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    state_path = tmp_path / "editorial_runs/2026-12-15.json"
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    from datetime import datetime, timedelta, timezone
+
+    state_path.write_text(json.dumps({
+        "date": "2026-12-15", "status": "ready", "archive_retry": True,
+        "retry_after": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+    }), encoding="utf-8")
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("must respect cooldown")))
+    assert generate_editorial_day.main() == 0
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert state["archive_retry"] is True
+
+
 def test_transient_failure_retries_in_same_run(tmp_path, monkeypatch):
     setup_runner(tmp_path, monkeypatch)
     calls = []

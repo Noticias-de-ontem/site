@@ -135,6 +135,18 @@ def main():
     state_path = ROOT / "editorial_runs" / (day.isoformat() + ".json")
     original = json.loads(queue.read_text(encoding="utf-8"))
     previous = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+    if (previous.get("status") == "ready" and previous.get("archive_retry") is True
+            and not args.regenerate_pending):
+        try:
+            retry_time = datetime.fromisoformat(str(previous.get("retry_after") or ""))
+            if retry_time.tzinfo is None:
+                retry_time = retry_time.replace(tzinfo=timezone.utc)
+            retry_time = retry_time.astimezone(timezone.utc)
+        except ValueError:
+            retry_time = datetime.now(timezone.utc)
+        if retry_time > datetime.now(timezone.utc):
+            print(f"{day}: nova pesquisa do arquivo adiada até {retry_time.isoformat()}.", flush=True)
+            return 0
     os.environ["EDITORIAL_REUSE_DISCOVERY"] = "1" if can_reuse_discovery(previous, day) else "0"
     regenerate_pending = args.regenerate_pending or previous.get("regenerate_pending") is True
     if previous:
@@ -144,7 +156,8 @@ def main():
                                  and p.get("status", "pending") == "pending"
                                  and p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
                                  for p in original)
-        if previous.get("status") == "ready" and not regenerate_pending and not requested and not outdated_selection:
+        if (previous.get("status") == "ready" and previous.get("archive_retry") is not True
+                and not regenerate_pending and not requested and not outdated_selection):
             report = audit_day(original, day, project_root=ROOT)
             if report["complete"]:
                 # Older ready states may lack the audit expected by the attempt runner.
@@ -189,7 +202,8 @@ def main():
                     break
                 # The existing generator preserves approved/published slots.
                 outdated_selection = any(p.get("status", "pending") == "pending"
-                                         and p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
+                                         and (p.get("archive_scan_pending") is True
+                                              or p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION)
                                          for p in targets)
                 refreshing = regenerate_pending or outdated_selection or needs_day_quality_refresh(targets)
                 if refreshing:
@@ -229,6 +243,20 @@ def main():
                 state.pop("error", None)
                 state.pop("regenerate_pending", None)
                 state["stage"] = "ready"
+                archive_pending = any(
+                    p.get("date") == str(day) and p.get("lang", "pt") == "pt"
+                    and is_calendar_edition(p) and p.get("archive_scan_pending") is True
+                    for p in posts
+                )
+                state["archive_scan_complete"] = not archive_pending
+                if archive_pending:
+                    state["archive_retry"] = True
+                    state["retry_after"] = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+                    print("[Arquivo.pt] Revisão pronta com artigos verificados; capturas pendentes ficam para a próxima execução.",
+                          flush=True)
+                else:
+                    state.pop("archive_retry", None)
+                    state.pop("retry_after", None)
                 break
             except RuntimeError as exc:
                 cause = provider_failure_in_chain(exc)

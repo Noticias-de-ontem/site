@@ -121,23 +121,42 @@ def scheduled_start(today):
     return today + timedelta(days=1)
 
 
-def select(posts, states, today, recovery=False):
+def select(posts, states, today, recovery=False, *, now=None):
     recover_interrupted_runs(states)
     end = today + timedelta(days=RESERVE_DAYS)
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+    current_time = current_time.astimezone(timezone.utc)
     if recovery:
         for day in sorted(states):
             if not today <= day < end:
                 continue
             state = states[day]
-            if state.get("status") != "recovery_pending":
+            retryable_ready = (state.get("status") == "ready" and state.get("archive_retry") is True)
+            if state.get("status") != "recovery_pending" and not retryable_ready:
                 continue
             try:
                 due = datetime.fromisoformat(state["retry_after"])
             except (KeyError, ValueError):
                 continue
-            if due <= datetime.now(timezone.utc):
+            if due <= current_time:
                 return day
         return None
+    # A verified-only review can be shown while unavailable Archive.pt
+    # captures remain queued. Retry that edition once the persisted cooldown
+    # has elapsed so new verified articles can replace its pending options.
+    for day, state in sorted(states.items()):
+        if (today <= day < end and state.get("status") == "ready"
+                and state.get("archive_retry") is True):
+            try:
+                due = datetime.fromisoformat(str(state.get("retry_after") or ""))
+            except ValueError:
+                due = current_time
+            if due.tzinfo is None:
+                due = due.replace(tzinfo=timezone.utc)
+            if due <= current_time:
+                return day
     requested = sorted({date.fromisoformat(p["date"]) for p in posts
                         if p.get("lang", "pt") == "pt"
                         and is_calendar_edition(p)

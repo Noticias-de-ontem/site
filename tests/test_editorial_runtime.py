@@ -1131,6 +1131,26 @@ def test_scheduler_prioritizes_requests_and_retries_only_when_due():
     assert select(posts, {today: state}, today, recovery=True) == today
 
 
+def test_scheduler_retries_ready_verified_review_only_after_archive_cooldown(monkeypatch):
+    from scripts import select_editorial_day as scheduler
+    monkeypatch.setattr(scheduler, "needs_day_quality_refresh", lambda _posts: False)
+    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
+    today = date(2026, 12, 16)
+    now = datetime(2026, 12, 16, 10, tzinfo=timezone.utc)
+    posts = [
+        {"id": f"pt_{today}_{slot}", "date": str(today), "lang": "pt", "slot": slot,
+         "status": "pending", "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+         "editorial_selection_version": EDITORIAL_SELECTION_VERSION, "archive_scan_pending": True,
+         "options": [{"title": f"Opção {slot}-{i}", "editorial_tier": "high"} for i in range(5)],
+         "external_suggestions": [{"title": f"Sugestão {i}"} for i in range(3)]}
+        for slot in (1, 2)
+    ]
+    state = {"status": "ready", "archive_retry": True,
+             "retry_after": (now + timedelta(minutes=30)).isoformat()}
+    assert select(posts, {today: state}, today, now=now) != today
+    assert select(posts, {today: state}, today, now=now + timedelta(minutes=31)) == today
+
+
 def test_scheduled_recovery_does_not_block_next_edition():
     today = date(2026, 12, 16)
     state = {"status": "recovery_pending",

@@ -276,6 +276,8 @@ def _article_identity(value):
 
 def _recommended_option(post, options, edition, mode):
     """Resolve the persisted comparative recommendation without guessing."""
+    if post.get("archive_scan_pending") is True:
+        return None, "archive_scan_incomplete"
     recommendation = post.get("shadow_recommendation")
     if not isinstance(recommendation, dict):
         return None, "shadow_recommendation_missing"
@@ -405,6 +407,11 @@ def approval_plan(posts, edition, mode, refresh, recover=None, *, max_recovery_r
             and p.get("date") == edition.isoformat() and is_calendar_edition(p)
             and p.get("status") in {"pending", "approved", "published"}]
     if {p.get("slot") for p in rows} != {1, 2} or len(rows) != 2:
+        return []
+    if any(post.get("archive_scan_pending") is True for post in rows):
+        for post in rows:
+            if post.get("status") == "pending":
+                post["automatic_revalidation_error"] = "archive_scan_incomplete"
         return []
     choices, used = [], set()
     for post in rows:

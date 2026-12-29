@@ -9,7 +9,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pregenerator as p
-from editorial_approval import APPROVAL_ALGORITHM, approval_mode, approval_plan, eligible_option
+from editorial_approval import (APPROVAL_ALGORITHM, _recommended_option, approval_mode,
+                                approval_plan, eligible_option)
 from scripts.audit_editorial_day import audit_day
 
 
@@ -81,6 +82,14 @@ def _pending_posts(with_images=False):
         posts[-1]["shadow_recommendation"]["title"] = posts[-1]["options"][0]["title"]
         posts[-1]["shadow_recommendation"]["article_url"] = posts[-1]["options"][0]["article_url"]
     return posts
+
+
+def test_incomplete_archive_coverage_cannot_auto_approve_shadow_recommendation():
+    post = {"archive_scan_pending": True,
+            "shadow_recommendation": {"title": "Recomendação válida"}}
+    resolved, reason = _recommended_option(post, [_option(0)], date(2026, 12, 15), "automatic")
+    assert resolved is None
+    assert reason == "archive_scan_incomplete"
 
 
 class FixedReviewDateTime(datetime):
@@ -239,6 +248,17 @@ def test_approval_plan_requires_authorization_for_partial_and_autonomous():
             "EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "",
         }, clear=False), patch("editorial_approval.summarize", side_effect=AssertionError("must stay shadow")):
             assert approval_plan(posts, date(2026, 12, 15), mode, lambda *_: [0]) == []
+
+
+def test_partial_archive_scan_blocks_approval_for_the_whole_edition():
+    posts = _pending_posts()
+    posts[1]["archive_scan_pending"] = True
+    refresh = lambda *_args: (_ for _ in ()).throw(AssertionError("refresh must not run"))
+    with patch.dict(os.environ, {"EDITORIAL_AUTO_APPROVAL_AUTHORIZED": "1"}, clear=False):
+        with patch("editorial_approval.summarize", return_value={"meets_experimental_threshold": True}):
+            choices = approval_plan(posts, date(2026, 12, 15), "partial", refresh)
+    assert choices == []
+    assert all(post["automatic_revalidation_error"] == "archive_scan_incomplete" for post in posts)
 
 
 def test_approval_plan_revalidates_saved_recommendation_without_score_fallback():
