@@ -3447,6 +3447,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     lane_counts = {}
     analyzed_count = 0
     reviewed_count = 0
+    promoted_exceptional_count = 0
     discovery_complete = True
     discovery_error = ""
     def count_lanes(items):
@@ -3460,6 +3461,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             path.write_text(json.dumps({"edition": current_date.isoformat(), "verified_sources": len(seen_titles),
                                         "externally_triaged": sum(lane_counts.values()), "lanes": lane_counts,
                                         "deep_analyses": analyzed_count, "independent_reviews": reviewed_count,
+                                        "exceptional_reserve_promoted": promoted_exceptional_count,
                                         "drafts": len(drafted), "complete": complete,
                                         "archive_scan_complete": discovery_complete,
                                         "archive_scan_error": discovery_error}, indent=2) + "\n", encoding="utf-8")
@@ -3569,22 +3571,57 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     def reuse_scored(batch):
         return [dict(row, idx=index) for index, row in enumerate(batch)]
 
+    finalist_limit = batch_size("PREGENERATOR_EXTERNAL_TRIAGE_FINALISTS", 100, 10, 1200)
+    exceptional_priority_floor = batch_size(
+        "PREGENERATOR_EXCEPTIONAL_PRIORITY_MIN", 90, 90, 100)
     queue, deferred_candidates = rank_verified_candidates(
         triaged_sources, reuse_scored, batch_size=group_size, per_batch=6,
-        limit=batch_size("PREGENERATOR_EXTERNAL_TRIAGE_FINALISTS", 100, 10, 1200),
+        limit=finalist_limit,
         propagate_errors=True, global_order=True)
     if (len(queue) + len(deferred_candidates) != len(triaged_sources)
             or any(not item.get("_triage_reason") for item in deferred_candidates)):
         raise ProviderFailure("invalid_json")
     ordered = refine_triage_priority(nvidia_pool, queue, lang, current_date,
                                     profile, evidence_fn=_source_evidence_text)
+    # The first pass has already scored every date-verified headline. Preserve
+    # exceptional candidates outside the ordinary deep-review shortlist so
+    # they can compete in the final editorial choice without reviewing the
+    # entire archive in depth. This uses only the generic scoring contract.
+    exceptional_reserve = [
+        item for item in deferred_candidates
+        if type(item.get("_editorial_priority_score")) is int
+        and item["_editorial_priority_score"] >= exceptional_priority_floor
+    ]
+    if exceptional_reserve:
+        exceptional_urls = {
+            canonical_article_url(item.get("canonical_url") or item.get("article_url")
+                                  or item.get("source_url") or item.get("url"))
+            for item in exceptional_reserve
+        }
+        exceptional_urls.discard("")
+        deferred_candidates = [
+            item for item in deferred_candidates
+            if canonical_article_url(item.get("canonical_url") or item.get("article_url")
+                                     or item.get("source_url") or item.get("url"))
+            not in exceptional_urls
+        ]
+        ordered = refine_triage_priority(
+            nvidia_pool, [*queue, *exceptional_reserve], lang, current_date,
+            profile, evidence_fn=_source_evidence_text,
+        )
+        promoted_exceptional_count = len(exceptional_reserve)
+        print(f"[Cobertura] {promoted_exceptional_count} candidatos excecionais da reserva "
+              "incluídos na análise aprofundada.", flush=True)
     if (os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
             and os.getenv("EDITORIAL_DIAGNOSTIC_TRACE_QUERY")):
         _trace_isolated_decisions("priority_queue", current_date,
             [{"headline": item.get("title", "")} for item in ordered],
             {i: {"rank": i + 1, "triage_score": item.get("_triage_score"),
                  "priority_score": item.get("_editorial_priority_score"),
-                 "selection_status": "finalist" if i < 100 else "reserve"}
+                 "selection_status": (
+                     "finalist" if i < finalist_limit else
+                     "exceptional_reserve" if item.get("_editorial_priority_score", 0) >= exceptional_priority_floor
+                     else "reserve")}
              for i, item in enumerate(ordered)})
     queue = ordered
     report(False)
