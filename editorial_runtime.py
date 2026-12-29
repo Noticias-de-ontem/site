@@ -11,8 +11,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
-from editorial_budget import (stage_limits, gemma_budget_day, recorded_gemma_day,
-                              cloudflare_output_limit)
+
+from editorial_budget import (
+    cloudflare_output_limit,
+    gemma_budget_day,
+    recorded_gemma_day,
+    stage_limits,
+)
 
 CONFIG = json.loads(Path(__file__).with_name("editorial_models.json").read_text(encoding="utf-8"))
 GEMMA_MODEL = "gemma-4-26b-a4b-it"
@@ -343,7 +348,7 @@ class EditorialRuntime:
             return ProviderFailure("record_timeout")
         limit = self._cpu_run_limit("max_cpu_requests_per_run", 40)
         bulk_limit = self._cpu_run_limit("max_cpu_bulk_requests_per_run", 24)
-        stage_key = "max_cpu_{}_requests_per_run".format(stage)
+        stage_key = f"max_cpu_{stage}_requests_per_run"
         stage_limit = self._cpu_run_limit(stage_key, bulk_limit)
         if self.run_cpu_requests >= limit:
             reason = "total"
@@ -392,7 +397,8 @@ class EditorialRuntime:
         entries = list(CONFIG["models"][role])
         if only_provider:
             entries = [entry for entry in entries if entry.split(":", 1)[0] == only_provider]
-        from editorial_cpu import MODEL as CPU_MODEL, enabled as cpu_enabled
+        from editorial_cpu import MODEL as CPU_MODEL
+        from editorial_cpu import enabled as cpu_enabled
         # Use the free runner when remote providers cannot supply suggestions.
         # The small local model has repeatedly timed out on global editorial
         # comparisons. Keep it available for explicit CPU diagnostics, but do
@@ -453,7 +459,12 @@ class EditorialRuntime:
                     raise ProviderFailure("budget_exhausted")
                 reservation = 0
                 if provider == "cpu":
-                    from editorial_cpu import FINISH_RESERVE_SECONDS, max_items, prompt_item_count, seconds_remaining
+                    from editorial_cpu import (
+                        FINISH_RESERVE_SECONDS,
+                        max_items,
+                        prompt_item_count,
+                        seconds_remaining,
+                    )
                     if stage not in {"suggestions", "draft_article"} and prompt_item_count(prompt) > max_items(stage):
                         # This is a routing decision, not an inference failure:
                         # the caller will split the unresolved records and
@@ -520,10 +531,7 @@ class EditorialRuntime:
                 elif (self.shared["requests"] - self.shared["cloudflare_requests"]
                       - self.shared["gemini_hydrogen_requests"] - self.shared["gemma_requests"]
                       - self.shared.get("cpu_requests", 0)
-                      >= CONFIG["max_requests_per_day"]):
-                    failures.append(ProviderFailure("budget_exhausted"))
-                    continue
-                elif (self.shared["provider_requests"].get(provider, 0)
+                      >= CONFIG["max_requests_per_day"]) or (self.shared["provider_requests"].get(provider, 0)
                       >= CONFIG["provider_daily_request_limits"].get(provider, 0)):
                     failures.append(ProviderFailure("budget_exhausted"))
                     continue
@@ -597,7 +605,7 @@ class EditorialRuntime:
                         parsed_result = json.loads(result)
                     except (ValueError, TypeError):
                         from nvidia_client import _repair_model_json
-                        result = _repair_model_json(re.sub(r"<think>.*?</think>", "", result or "", flags=re.S))
+                        result = _repair_model_json(re.sub(r"<think>.*?</think>", "", result or "", flags=re.DOTALL))
                         parsed_result = json.loads(result)
                     if response_validator is not None:
                         try:
