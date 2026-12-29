@@ -136,6 +136,20 @@ def _read_generation_state(path: Path) -> dict:
         return {}
 
 
+def _generation_budget_seconds(env: dict[str, str]) -> int:
+    """Honor the configured attempt budget while preserving job cleanup time."""
+    raw = env.get("EDITORIAL_ISOLATED_MAX_GENERATION_SECONDS")
+    if raw is None:
+        raw = env.get("EDITORIAL_ATTEMPT_SECONDS", "16200")
+    try:
+        requested = int(raw)
+    except (TypeError, ValueError):
+        requested = 16200
+    # The workflow has a 330-minute timeout. Keep at least one hour for
+    # artifact/cache persistence and job cleanup, even if an input asks for more.
+    return min(16200, max(60, requested))
+
+
 def _run_generation_until_ready(
     command: list[str], *, cwd: Path, env: dict[str, str], state_path: Path,
 ) -> tuple[subprocess.CompletedProcess[str], int, list[dict]]:
@@ -143,7 +157,7 @@ def _run_generation_until_ready(
     # Leave room for setup, artifact saving, and cleanup inside the workflow's
     # 330-minute job timeout. A pause longer than this remains durable for a
     # later manual/ scheduled run instead of letting Actions kill the job.
-    max_seconds = max(60, int(env.get("EDITORIAL_ISOLATED_MAX_GENERATION_SECONDS", "16200")))
+    max_seconds = _generation_budget_seconds(env)
     deadline = time.monotonic() + max_seconds
     attempts = 0
     waits: list[dict] = []

@@ -7,6 +7,12 @@ from scripts import run_isolated_editorial_test as isolated
 from scripts.run_isolated_editorial_test import _seed_shared_budget
 
 
+def test_isolated_generation_budget_honors_attempt_input_and_preserves_cleanup_time():
+    assert isolated._generation_budget_seconds({"EDITORIAL_ATTEMPT_SECONDS": "600"}) == 600
+    assert isolated._generation_budget_seconds({"EDITORIAL_ATTEMPT_SECONDS": "18000"}) == 16200
+    assert isolated._generation_budget_seconds({"EDITORIAL_ATTEMPT_SECONDS": "invalid"}) == 16200
+
+
 def test_isolated_budget_accounts_for_production_and_prior_tests(tmp_path):
     source, sandbox = tmp_path / "source", tmp_path / "sandbox"
     for root in (source, sandbox):
