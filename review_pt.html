@@ -196,6 +196,7 @@
         .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
         .source-ok { color: var(--success); }
         .source-warn { color: var(--warning); }
+        .source-disclosure .source-verify-card { margin-top: 0.55rem; }
         .source-links { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin-top: 0.35rem; }
         .btn-link { font-size: 0.82rem; font-weight: 700; }
 
@@ -617,8 +618,25 @@
             const recommendationIndex = Number.isInteger(Number(shadow.selected_option))
                 ? Number(shadow.selected_option) : -1;
             const recommendationOption = (post.options || [])[recommendationIndex] || null;
-            const hasShadowRecommendation = Boolean(shadow.title && recommendationOption
-                && shadow.article_url && shadow.article_url === recommendationOption.article_url);
+            // A title alone is not evidence that the comparative selector
+            // completed.  Keep the recommendation visible in every card, but
+            // only badge an option after the persisted comparison has the same
+            // edition, contract, option identity and factual evidence as the
+            // publication validator.  This prevents stale or partial provider
+            // output from looking like an AI decision.
+            const hasShadowRecommendation = Boolean(
+                shadow.mode === "shadow"
+                && shadow.algorithm_version === "independent-interest-v2"
+                && shadow.comparison_algorithm_version === "comparative-selection-v2"
+                && shadow.edition === dateStr
+                && typeof shadow.title === "string" && shadow.title.trim()
+                && recommendationOption
+                && typeof shadow.article_url === "string" && shadow.article_url.trim()
+                && shadow.article_url === recommendationOption.article_url
+                && shadow.title === recommendationOption.title
+                && typeof shadow.reason === "string" && shadow.reason.trim()
+                && typeof shadow.factual_justification === "string" && shadow.factual_justification.trim()
+            );
             const recommendationTitle = hasShadowRecommendation
                 ? shadow.title : "Recomendação da IA pendente";
             const recommendationYear = shadow.year || recommendationOption?.year || "";
@@ -645,17 +663,20 @@
             const articleUrl = String(option?.article_url || "");
             const hasWayback = articleUrl.toLowerCase().includes("arquivo.pt/wayback/");
             const sourceVerifyMarkup = `
-                <div class="source-verify-card">
-                    <div class="source-status-line">
-                        <span class="${hasWayback ? "source-ok" : "source-warn"}">
-                            ${hasWayback ? "✓ Notícia preservada no Arquivo.pt" : (articleUrl ? "ℹ Fonte web direta (sem captura wayback)" : "⚠ Efeméride histórica sem link web")}
-                        </span>
-                        <span>${escapeHtml(option?.year || "")}</span>
+                <details class="disclosure source-disclosure">
+                    <summary>Fonte e data da notícia selecionada</summary>
+                    <div class="source-verify-card">
+                        <div class="source-status-line">
+                            <span class="${hasWayback ? "source-ok" : "source-warn"}">
+                                ${hasWayback ? "✓ Notícia preservada no Arquivo.pt" : (articleUrl ? "ℹ Fonte web direta (sem captura wayback)" : "⚠ Efeméride histórica sem link web")}
+                            </span>
+                            <span>${escapeHtml(option?.year || "")}</span>
+                        </div>
+                        <div class="source-links">
+                            ${articleUrl ? `<a class="btn-link" href="${escapeHtml(articleUrl)}" target="_blank" rel="noreferrer">🔗 Ver notícia original ↗</a>` : ""}
+                        </div>
                     </div>
-                    <div class="source-links">
-                        ${articleUrl ? `<a class="btn-link" href="${escapeHtml(articleUrl)}" target="_blank" rel="noreferrer">🔗 Ver notícia original ↗</a>` : ""}
-                    </div>
-                </div>
+                </details>
             `;
 
             const activeCapTab = uiState.captionPlatformByPost[postIndex] || "ig";
