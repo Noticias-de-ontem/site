@@ -53718,7 +53718,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-29_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 29 de dezembro verificadas. Ele escolheu a 2 e a 4 as 13:04 de 29 de dezembro. Slot 2 tarde: a 4 (Presidente das Filipinas helicoptero 2016). Fundo manual: skyline de Manila.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -53918,8 +53918,8 @@
                 ],
                 "highlight_text_en": "helicopter",
                 "caption_narrative_en": "The President of the Philippines boasted about the incident, threatening corrupt officials with the same.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/SwbMgr3B/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/3m2jbzCc/c78b2aad5ac89f6562846e1b5d303ab4",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -54242,7 +54242,14 @@
                 "caption_en": "The 30-year-old Portuguese international, who plays for Al-Khor in Qatar, was detained at home accused of domestic violence. He will appear in court.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justica",
                 "score": 55.7
             }
-        ]
+        ],
+        "instagram_id": "18163788658520014",
+        "instagram_url": "https://www.instagram.com/p/DhilvvqIAns/",
+        "published_at": "2026-12-29T17:15:46.742056",
+        "instagram_story_id": "18122773652099761",
+        "facebook_id": "6b33ea9a131484acae126c26",
+        "facebook_url": "https://www.facebook.com/noticiasdeontempt",
+        "facebook_story_id": "1126111920440997"
     },
     {
         "id": "en_2026-12-29_2",
@@ -54255,7 +54262,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-29_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-29_2 (manual, EN prep workflow disabled)",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
@@ -54301,8 +54308,8 @@
                 ],
                 "highlight_text_en": "helicopter",
                 "caption_narrative_en": "The President of the Philippines boasted about the incident, threatening corrupt officials with the same.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/Q3SnvSmP/post-en.jpg",
+                "image_delete_url": "https://ibb.co/C3CvKC0b/0b04ef1f94f1bf8bada9ed77caa708b7",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -54324,7 +54331,14 @@
                 "source_news_date": "",
                 "source_news_date_verified": false
             }
-        ]
+        ],
+        "instagram_id": "18176946124464844",
+        "instagram_url": "https://www.instagram.com/p/Dhil5wUIYd_/",
+        "published_at": "2026-12-29T17:16:37.672314",
+        "instagram_story_id": "17986402305158206",
+        "facebook_id": "1318455601360516_122123021853541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122123021853541219",
+        "facebook_story_id": "1670090821558327"
     },
     {
         "id": "pt_2026-12-30_1",
