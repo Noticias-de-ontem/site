@@ -9294,6 +9294,78 @@
       "provenance_sources": [
         "durable_ledger"
       ]
+    },
+    {
+      "post_id": "pt_2026-12-29_1",
+      "locale": "pt",
+      "edition_date": "2026-12-29",
+      "calendar_date": "2026-12-29",
+      "slot": "morning",
+      "display_title": "Antigo primeiro-ministro e antigo Presidente da República trocam correspondência na prisão",
+      "summary": "Cartas trocadas na prisão.",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20150101001449id_/http://observador.pt/2014/12/29/jose-socrates-e-mario-soares-trocam-correspondencia-na-prisao",
+      "source_news_date": "",
+      "published_at": "2026-12-29T13:11:06.530132",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "17900026680432036",
+          "url": "https://www.instagram.com/p/DhiJz_6G8Pw/"
+        },
+        "facebook": {
+          "id": "1030669413467151_122144399174824703",
+          "url": "https://www.facebook.com/122136509126824703/posts/122144399174824703"
+        }
+      },
+      "lang": "pt",
+      "id": "pt_2026-12-29_1",
+      "date": "2026-12-29",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20150101001449id_/http://observador.pt/2014/12/29/jose-socrates-e-mario-soares-trocam-correspondencia-na-prisao",
+      "identity": "pt:pt_2026-12-29_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
+    },
+    {
+      "post_id": "en_2026-12-29_1",
+      "locale": "en",
+      "edition_date": "2026-12-29",
+      "calendar_date": "2026-12-29",
+      "slot": "morning",
+      "display_title": "Former prime minister and former President of the Republic exchange letters in prison",
+      "summary": "Letters exchanged in prison.",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20150101001449id_/http://observador.pt/2014/12/29/jose-socrates-e-mario-soares-trocam-correspondencia-na-prisao",
+      "source_news_date": "",
+      "published_at": "2026-12-29T13:12:20.560980",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18060048251812958",
+          "url": "https://www.instagram.com/p/DhiJ_aWoIZJ/"
+        },
+        "facebook": {
+          "id": "1318455601360516_122122974651541219",
+          "url": "https://www.facebook.com/122096313699541219/posts/122122974651541219"
+        }
+      },
+      "lang": "en",
+      "id": "en_2026-12-29_1",
+      "date": "2026-12-29",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20150101001449id_/http://observador.pt/2014/12/29/jose-socrates-e-mario-soares-trocam-correspondencia-na-prisao",
+      "identity": "en:en_2026-12-29_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
     }
   ]
 }

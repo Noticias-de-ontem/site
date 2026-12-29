@@ -53085,7 +53085,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-29_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 29 de dezembro verificadas. Ele escolheu a 2 e a 4 as 13:04 de 29 de dezembro. Slot 1 manha: a 2 (correspondencia na prisao 2014), cargo sem nomes. Fundo manual: Palacio de Belem.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -53182,8 +53182,8 @@
                 "body": "O antigo primeiro-ministro escreveu ao antigo Presidente da República nos seus 90 anos e este respondeu-lhe no Natal. Disse ao antigo primeiro-ministro detido que cada vez o admira mais.",
                 "highlight_text_en": "letters in prison",
                 "caption_narrative_en": "The former prime minister wrote to the former President of the Republic on his 90th birthday and he replied at Christmas. He told the detained former prime minister that he admires him more and more.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/8LstJfTb/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/tTKFSvkz/b767274a1710c93b26840f5cdf3ac271",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -53609,7 +53609,14 @@
                 "caption_en": "The 30-year-old Portuguese international, who plays for Al-Khor in Qatar, was detained at home accused of domestic violence. He will appear in court.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2024.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Justica",
                 "score": 55.7
             }
-        ]
+        ],
+        "instagram_id": "17900026680432036",
+        "instagram_url": "https://www.instagram.com/p/DhiJz_6G8Pw/",
+        "published_at": "2026-12-29T13:11:51.302090",
+        "instagram_story_id": "18165627166509080",
+        "facebook_id": "1030669413467151_122144399174824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144399174824703",
+        "facebook_story_id": "1205815001958956"
     },
     {
         "id": "en_2026-12-29_1",
@@ -53622,7 +53629,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-29_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-29_1 (manual, EN prep workflow disabled)",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -53669,8 +53676,8 @@
                 "body": "The former prime minister wrote to the former President of the Republic on his 90th birthday and he replied at Christmas. He told the detained former prime minister that he admires him more and more.",
                 "highlight_text_en": "letters in prison",
                 "caption_narrative_en": "The former prime minister wrote to the former President of the Republic on his 90th birthday and he replied at Christmas. He told the detained former prime minister that he admires him more and more.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/PZF4zvKG/post-en.jpg",
+                "image_delete_url": "https://ibb.co/99c23k6H/2eb80b3f840bd1f17f2d38994cd8b75c",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -53691,7 +53698,14 @@
                 "source_news_date": "",
                 "source_news_date_verified": false
             }
-        ]
+        ],
+        "instagram_id": "18060048251812958",
+        "instagram_url": "https://www.instagram.com/p/DhiJ_aWoIZJ/",
+        "published_at": "2026-12-29T13:13:26.161596",
+        "instagram_story_id": "18186509497445114",
+        "facebook_id": "1318455601360516_122122974651541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122122974651541219",
+        "facebook_story_id": "2372312536944007"
     },
     {
         "id": "pt_2026-12-29_2",
