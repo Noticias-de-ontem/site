@@ -53691,7 +53691,9 @@
                 "source_news_date": "2014-12-29",
                 "source_news_date_verified": false
             }
-        ]
+        ],
+        "publication_revalidation_status": "blocked",
+        "publication_revalidation_reason": "source evidence is incomplete"
     },
     {
         "id": "pt_2026-12-29_2",
