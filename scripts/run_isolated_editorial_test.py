@@ -293,8 +293,8 @@ def run_isolated(
         hf_restore_ok = restore.returncode == 0
         restore_ok = hf_restore_ok
         # Validate explicit and automatic restores before any model calls.
-        # An invalid default restore is discarded so the edition can rebuild
-        # discovery; an explicitly requested cache fails closed.
+        # Invalid snapshots are discarded and rebuilt from verified archive
+        # records, whether their key was selected automatically or explicitly.
         discovery_check = None
         discovery_cache_discarded = False
         requested_discovery = os.getenv("INPUT_REUSE_DISCOVERY_KEY", "")
@@ -303,8 +303,6 @@ def run_isolated(
             discovery_check, discovery_cache_discarded = _validate_discovery_cache(
                 sandbox, target, env, requested_discovery, matched_discovery
             )
-            if requested_discovery and discovery_check and discovery_check.returncode != 0:
-                restore_ok = False
         if preflight_only:
             check = None
             diagnostics = None

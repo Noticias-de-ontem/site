@@ -278,3 +278,40 @@ def test_missing_explicit_discovery_cache_falls_back_to_fresh_discovery(tmp_path
 
     assert check is None
     assert discarded is False
+
+
+def test_invalid_explicit_discovery_cache_does_not_fail_isolated_preflight(tmp_path, monkeypatch):
+    import json
+
+    source = tmp_path / "source"
+    sandbox = tmp_path / "sandbox"
+    source.mkdir()
+    discovery = sandbox / "temp_pregen" / "editorial_discovery" / "2027-03-12"
+    discovery.mkdir(parents=True)
+    (discovery / "partial.json.gz").write_bytes(b"partial")
+    calls = []
+
+    def run(command, *, cwd, env):
+        calls.append(command)
+        if any("check_editorial_discovery_cache.py" in str(arg) for arg in command):
+            return subprocess.CompletedProcess(command, 1, "", "invalid snapshot")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(isolated_test, "_copy_checkout", lambda *_args: None)
+    monkeypatch.setattr(isolated_test, "_seed_shared_budget", lambda *_args: None)
+    monkeypatch.setattr(isolated_test, "_run", run)
+    monkeypatch.setenv("INPUT_REUSE_DISCOVERY_KEY", "requested-key")
+    monkeypatch.setenv("RESTORED_DISCOVERY_KEY", "requested-key")
+
+    report_path = tmp_path / "report.json"
+    result = isolated_test.run_isolated(
+        date(2027, 3, 12), source_root=source, dataset="test/dataset",
+        report_path=report_path, sandbox_path=sandbox, preflight_only=True,
+    )
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert result == 0
+    assert report["status"] == "preflight"
+    assert report["discovery_cache_discarded"] is True
+    assert any("verify_editorial_index.py" in str(arg) for command in calls for arg in command)
+    assert not discovery.exists()
