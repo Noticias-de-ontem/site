@@ -90,7 +90,7 @@ jobs:
       ARQUIVO_E5_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-e5-small
       ARQUIVO_NER_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-ner
       ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
-      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "600"
+      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "5400"
       ARQUIVO_SEMANTIC_THREADS: "2"
       ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
       EDITORIAL_RUN_SECONDS: "14400"
