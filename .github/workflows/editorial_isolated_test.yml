@@ -305,33 +305,6 @@ jobs:
             exit "$code"
           fi
 
-      - name: Comparar cobertura escolar em 12 e 13 de março
-        if: always() && inputs.preflight_only != true && inputs.target_date == '2027-03-12'
-        shell: bash
-        run: |
-          root="$RUNNER_TEMP/editorial-isolated-sandbox"
-          python scripts/inspect_editorial_sources.py \
-            --edition 2027-03-12 --source-date 2020-03-12 \
-            --query 'escola|aula|ensino' > "$RUNNER_TEMP/schools-2020-03-12.json"
-          python scripts/inspect_editorial_sources.py \
-            --edition 2027-03-12 --source-date 2020-03-13 \
-            --query 'escola|aula|ensino' > "$RUNNER_TEMP/schools-2020-03-13.json"
-          python - "$RUNNER_TEMP" <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          import sys
-          from pathlib import Path
-          root = Path(sys.argv[1])
-          reports = [json.loads((root / f"schools-2020-03-{day}.json").read_text(encoding="utf-8"))
-                     for day in ("12", "13")]
-          combined = {"edition": "2027-03-12", "query": "escola|aula|ensino", "dates": reports}
-          output = root / "school-date-coverage.json"
-          output.write_text(json.dumps(combined, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          print("## Cobertura escolar no arquivo: 12 e 13 de março de 2020")
-          print("```json")
-          print(json.dumps(combined, ensure_ascii=False, indent=2))
-          print("```")
-          PY
-
       - name: Validar pacote CPU antes de guardar
         id: cpu_bundle
         if: always() && inputs.preflight_only != true && inputs.cpu_fallback == true && steps.cpu_cache.outputs.cache-hit != 'true'
