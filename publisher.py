@@ -2342,9 +2342,13 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             recent_overload = recent_overload[-12:]
             overloaded = sum(recent_overload)
             if len(recent_overload) >= 6 and overloaded >= (len(recent_overload) + 1) // 2:
-                workers = max(1, workers // 2)
-                print(f"[Arquivo.pt] {overloaded} pedidos limitados ou demorados. A reduzir para {workers} em simultâneo.")
-                if pos + len(part) < len(batch):
+                reduced_workers = max(1, workers // 2)
+                did_reduce = reduced_workers < workers
+                if did_reduce:
+                    workers = reduced_workers
+                    print(f"[Arquivo.pt] {overloaded} pedidos limitados ou demorados. "
+                          f"A reduzir para {workers} em simultâneo.")
+                if did_reduce and pos + len(part) < len(batch):
                     time.sleep(min(10, max(0, time_limit - (time.monotonic() - replay_started))))
                 recent_overload.clear()
             pos += len(part)

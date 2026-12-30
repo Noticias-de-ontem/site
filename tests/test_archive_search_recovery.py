@@ -1023,14 +1023,15 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         with patch.dict(
             p.os.environ,
             {
-                "ARQUIVO_REPLAY_WORKERS": "6",
+                "ARQUIVO_REPLAY_WORKERS": "1",
                 "ARQUIVO_REPLAY_MAX_PER_EDITION": "100",
                 "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600",
             },
-        ):
+        ), patch("publisher.time.sleep") as sleep:
             list(p._replay_waves(candidates, [], None, disconnected, 12, 16, 100))
 
         self.assertEqual(len(calls), 12)
+        sleep.assert_not_called()
 
     def test_archive_replay_summary_counts_newly_scheduled_retries(self):
         class _ReplayIndex:
