@@ -11,7 +11,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from editorial_steps import decisions, unique_rows
+from editorial_steps import _queue_missing_batches, decisions, unique_rows
 
 
 class StubPool:
@@ -31,6 +31,10 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_cooling_records_keep_remote_fallback_without_splitting_healthy_batches(self):
+        batches = _queue_missing_batches(list(range(8)), 4, {1: 1, 6: 1})
+        self.assertEqual(batches, [[0, 2, 3, 4], [5, 7], [1, 6]])
+
     def test_retry_progress_logs_suppress_unchanged_batches(self):
         class NoProgressPool:
             models = ["local-test"]

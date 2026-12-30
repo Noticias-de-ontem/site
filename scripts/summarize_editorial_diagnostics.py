@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 
@@ -62,6 +62,75 @@ def summarize(path, budget_path=None):
         dict(zip(("stage", "model", "result", "http_status"), key), count=count)
         for key, count in sorted(counts.items())
     ]}
+
+
+def summarize_fragmentation(path, waits=()):
+    """Flag repeated splitting, model rotation, or quota recovery pauses."""
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        state = {}
+    if not isinstance(state, dict):
+        state = {}
+
+    tagged_models = defaultdict(list)
+    events = state.get("events", [])
+    for event in events if isinstance(events, list) else []:
+        if not isinstance(event, dict) or not event.get("request_tag"):
+            continue
+        tagged_models[str(event["request_tag"])].append(str(event.get("model") or "unknown"))
+    request_attempts = {tag: len(set(models)) for tag, models in tagged_models.items()}
+    switched_requests = sum(1 for count in request_attempts.values() if count > 1)
+    tagged_count = len(request_attempts)
+    fallback_rate = switched_requests / tagged_count if tagged_count else 0.0
+    model_switches = sum(sum(left != right for left, right in zip(models, models[1:]))
+                         for models in tagged_models.values())
+
+    split_events = 0
+    skip_counts = state.get("routing_skips", {})
+    if isinstance(skip_counts, dict):
+        for models in skip_counts.values():
+            if not isinstance(models, dict):
+                continue
+            for reasons in models.values():
+                if isinstance(reasons, dict):
+                    split_events += int(reasons.get("split_required", 0) or 0)
+    requests = max(1, int(state.get("requests", 0) or 0))
+    split_rate = split_events / requests
+
+    quota_waits = [wait for wait in waits if isinstance(wait, dict)
+                   and str(wait.get("error") or "") in {
+                       "daily_quota", "budget_exhausted", "rate_limit", "quota_pause_loop",
+                   }]
+    pause_seconds = sum(max(0, int(wait.get("seconds", 0) or 0)) for wait in quota_waits)
+    reasons = []
+    if split_events >= 10 and split_rate > 0.10:
+        reasons.append("repeated_batch_splitting")
+    if any(count > 2 for count in request_attempts.values()) or (tagged_count >= 10 and fallback_rate >= 0.20):
+        reasons.append("excessive_model_rotation")
+    if len(quota_waits) >= 3 or pause_seconds >= 1800:
+        reasons.append("repeated_quota_pauses")
+    return {
+        "status": "error" if reasons else "ok",
+        "error": "limits_too_tight" if reasons else None,
+        "reasons": reasons,
+        "split_events": split_events,
+        "split_rate": round(split_rate, 4),
+        "model_switches": model_switches,
+        "requests_with_fallback": switched_requests,
+        "fallback_rate": round(fallback_rate, 4),
+        "max_models_per_request": max(request_attempts.values(), default=0),
+        "quota_pauses": len(quota_waits),
+        "quota_pause_seconds": pause_seconds,
+        "thresholds": {
+            "split_events_minimum": 10,
+            "split_rate_error_above": 0.10,
+            "max_models_per_request": 2,
+            "fallback_rate_error_at_or_above": 0.20,
+            "quota_pause_count_error_at_or_above": 3,
+            "quota_pause_seconds_error_at_or_above": 1800,
+        },
+    }
 
 
 def main():

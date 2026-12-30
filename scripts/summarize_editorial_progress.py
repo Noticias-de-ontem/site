@@ -523,6 +523,16 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             visible_budget = [f"{name} {value}" for name, value in sorted(budget.items())]
             lines.append("- Utilização observada da quota: " + ", ".join(visible_budget) + ".")
     generation = report.get("generation") if isinstance(report.get("generation"), Mapping) else {}
+    quality = report.get("runtime_quality") if isinstance(report.get("runtime_quality"), Mapping) else {}
+    if quality:
+        lines.extend(["", "### Qualidade da execução",
+                      f"- Splits: {quality.get('split_events', 0)} ({quality.get('split_rate', 0):.1%}); "
+                      f"trocas de modelo: {quality.get('model_switches', 0)}; "
+                      f"pausas de quota: {quality.get('quota_pauses', 0)} "
+                      f"({quality.get('quota_pause_seconds', 0)} s)."])
+        if quality.get("error"):
+            lines.append("- Estado: limites/etapas demasiado apertados; "
+                         + ", ".join(str(reason) for reason in quality.get("reasons", [])) + ".")
     if generation:
         lines.extend(["", "### Tentativas de execução",
                       f"- Tentativas: {generation.get('attempts', 0)}; "

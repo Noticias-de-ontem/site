@@ -3,7 +3,9 @@ import json
 import pytest
 
 import editorial_runtime as runtime
-from scripts.summarize_editorial_diagnostics import summarize, summarize_cache
+from scripts.summarize_editorial_diagnostics import (
+    summarize, summarize_cache, summarize_fragmentation,
+)
 
 
 def test_diagnostics_only_exposes_aggregate_provider_outcomes(tmp_path):
@@ -64,3 +66,42 @@ def test_cache_diagnostics_count_decisions_without_exposing_source_text(tmp_path
     assert result == [{"stage": "triage", "model": "cpu:model", "count": 1},
                       {"stage": "triage", "model": "unreadable", "count": 1}]
     assert "private article" not in str(result)
+
+
+def test_fragmentation_diagnostics_flags_repeated_splits_rotations_and_pauses(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    events = [
+        {"stage": "triage", "request_tag": "triage-1", "model": "gemini:first", "result": "temporary"},
+        {"stage": "triage", "request_tag": "triage-1", "model": "cloudflare:second", "result": "temporary"},
+        {"stage": "triage", "request_tag": "triage-1", "model": "cpu:third", "result": "ok"},
+    ]
+    runtime_path.write_text(json.dumps({
+        "requests": 20,
+        "events": events,
+        "routing_skips": {"triage": {"cpu:model": {"split_required": 3}}},
+    }), encoding="utf-8")
+    result = summarize_fragmentation(runtime_path, [
+        {"error": "budget_exhausted", "seconds": 900},
+        {"error": "daily_quota", "seconds": 900},
+    ])
+    assert result["status"] == "error"
+    assert result["error"] == "limits_too_tight"
+    assert "excessive_model_rotation" in result["reasons"]
+    assert "repeated_quota_pauses" in result["reasons"]
+    assert result["max_models_per_request"] == 3
+
+
+def test_one_fallback_and_one_pause_do_not_flag_fragmentation(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(json.dumps({
+        "requests": 20,
+        "events": [
+            {"stage": "triage", "request_tag": "triage-1", "model": "gemini:first", "result": "temporary"},
+            {"stage": "triage", "request_tag": "triage-1", "model": "cloudflare:second", "result": "ok"},
+        ],
+        "routing_skips": {"triage": {"cpu:model": {"split_required": 1}}},
+    }), encoding="utf-8")
+    result = summarize_fragmentation(runtime_path, [{"error": "rate_limit", "seconds": 60}])
+    assert result["status"] == "ok"
+    assert result["model_switches"] == 1
+    assert result["quota_pauses"] == 1

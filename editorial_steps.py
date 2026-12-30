@@ -442,6 +442,21 @@ def unique_rows(payload, expected, valid):
     return {r["idx"]: r for r in rows if counts[r["idx"]] == 1 and valid(r)}
 
 
+def _queue_missing_batches(missing, step, cooling):
+    """Batch healthy and cooling records separately while keeping both batched."""
+    step = max(1, int(step))
+    groups = []
+    if cooling:
+        partitions = ([index for index in missing if index not in cooling],
+                      [index for index in missing if index in cooling])
+    else:
+        partitions = (list(missing),)
+    for partition in partitions:
+        groups.extend(partition[start:start + step]
+                      for start in range(0, len(partition), step))
+    return groups
+
+
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
               allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False, timed_out_indices=None,
               record_valid=None, record_failure_indices=None, log_progress=True, cache_stats=None):
@@ -651,9 +666,7 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         provider_failed = False
         # Invalid/omitted items are never scored as weak. Retry in compact
         # groups, then separately for unresolved audit or writing decisions.
-        if cooling:
-            step = 1
-        elif cpu_split:
+        if cpu_split:
             from editorial_cpu import max_items
             step = 1 if cpu_single else min(max_items(stage), cpu_split_size or max_items(stage))
         elif not attempt:
@@ -663,7 +676,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         else:
             step = 1 if independent or attempt == 2 else max(1, size // 4)
         # Failed CPU groups can be split immediately without repeating siblings.
-        batch_queue = [missing[start:start + step] for start in range(0, len(missing), step)]
+        # Cooled records use remote fallbacks; healthy records retain full batches.
+        batch_queue = _queue_missing_batches(missing, step, cooling)
 
         while batch_queue:
             ids = batch_queue.pop(0)
