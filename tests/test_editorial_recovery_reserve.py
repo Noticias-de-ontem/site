@@ -187,7 +187,7 @@ def test_disputed_stories_are_reconsidered_before_scanning_the_whole_archive(mon
     def analyse(batch, *args):
         analysed.extend(batch)
         return batch
-    def review(batch, *args, reconsider=False):
+    def review(batch, *args, reconsider=False, exclusion_counts=None):
         if reconsider:
             reconsidered_after.append(len(analysed))
         return []

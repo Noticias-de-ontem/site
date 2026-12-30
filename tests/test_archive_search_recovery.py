@@ -902,10 +902,15 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
              patch.object(p, "_hf_capture_files_for_day", return_value=["capture.parquet"]), \
              patch.object(p, "iter_hf_publication_hints_for_day", side_effect=RuntimeError("metadata offline")), \
              patch.object(p, "iter_hf_capture_records_for_day", return_value=[]):
-            first = next(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
-                                                     target_date="2026-12-16"))
+            completion = {}
+            batches = list(p.iter_arquivo_news_batches("pt", 12, 16, max_items=1,
+                                                       target_date="2026-12-16",
+                                                       replay_completion=completion))
 
-        self.assertEqual(first, known)
+        self.assertEqual(batches[0], known)
+        self.assertFalse(completion["complete"])
+        self.assertEqual(completion["stop_reason"], "archive_metadata_incomplete")
+        self.assertIn("capture_metadata_first_pass_failed", completion["metadata_errors"])
 
     def test_publisher_fallback_requires_a_verified_original_article(self):
         article = {"url": "http://www.publico.pt/noticia/arquivo", "timestamp": "20161216120000",

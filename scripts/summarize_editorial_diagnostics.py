@@ -64,7 +64,7 @@ def summarize(path, budget_path=None):
     ]}
 
 
-def summarize_fragmentation(path, waits=()):
+def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=None):
     """Flag repeated splitting, model rotation, or quota recovery pauses."""
     try:
         state = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -75,6 +75,8 @@ def summarize_fragmentation(path, waits=()):
 
     tagged_models = defaultdict(list)
     events = state.get("events", [])
+    if isinstance(events, list) and isinstance(event_start, int) and not isinstance(event_start, bool):
+        events = events[max(0, event_start):]
     for event in events if isinstance(events, list) else []:
         if not isinstance(event, dict) or not event.get("request_tag"):
             continue
@@ -88,13 +90,18 @@ def summarize_fragmentation(path, waits=()):
 
     split_events = 0
     skip_counts = state.get("routing_skips", {})
+    routing_baseline = routing_baseline if isinstance(routing_baseline, dict) else {}
     if isinstance(skip_counts, dict):
-        for models in skip_counts.values():
+        for stage, models in skip_counts.items():
             if not isinstance(models, dict):
                 continue
-            for reasons in models.values():
+            baseline_models = routing_baseline.get(stage, {})
+            for model, reasons in models.items():
                 if isinstance(reasons, dict):
-                    split_events += int(reasons.get("split_required", 0) or 0)
+                    baseline_reasons = baseline_models.get(model, {}) if isinstance(baseline_models, dict) else {}
+                    baseline_count = (int(baseline_reasons.get("split_required", 0) or 0)
+                                      if isinstance(baseline_reasons, dict) else 0)
+                    split_events += max(0, int(reasons.get("split_required", 0) or 0) - baseline_count)
     requests = max(1, int(state.get("requests", 0) or 0))
     split_rate = split_events / requests
 

@@ -330,7 +330,8 @@ def main():
     from editorial_cpu import enabled as cpu_enabled
     today = max(FIRST_EDITION, datetime.now(ZoneInfo("Europe/Lisbon")).date())
     explicit = os.getenv("TARGET_INPUT", "").strip()
-    if generation_paused(datetime.now(timezone.utc)):
+    recovery_only = os.getenv("RECOVERY_ONLY", "").strip().lower() == "true"
+    if generation_paused(datetime.now(timezone.utc)) and not recovery_only:
         print("")
         return
     if explicit:

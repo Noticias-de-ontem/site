@@ -95,7 +95,7 @@ class ReconsiderationTests(unittest.TestCase):
                          article_url=f"https://example.org/{i}", audience_interest_score=80,
                          editorial_tier="high", _triage_score=4) for i in range(10)]
 
-        def review(batch, *args, reconsider=False):
+        def review(batch, *args, reconsider=False, exclusion_counts=None):
             if reconsider:
                 return [dict(item, editorial_tier="lower_relevance") for item in batch]
             return [item for item in batch if int(item["title"].split()[-1]) < 7]

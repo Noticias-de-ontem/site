@@ -437,7 +437,7 @@ def test_progress_date_count_requires_matching_source_date_evidence():
     assert report["progress"]["verified_target_dates"] == 0
 
 
-def test_missing_recommendation_retry_compares_all_pending_slots(monkeypatch):
+def test_missing_recommendation_retry_compares_only_incomplete_slots(monkeypatch):
     import pregenerator as p
     from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
 
@@ -473,9 +473,73 @@ def test_missing_recommendation_retry_compares_all_pending_slots(monkeypatch):
 
     monkeypatch.setattr(p, "compare_shadow_recommendations", compare)
     assert p.retry_pending_shadow_recommendations(posts, target)
-    assert seen == [[1, 2]]
+    assert seen == [[1]]
     assert posts[0]["shadow_recommendation"]["title"] == "Slot 1"
     assert posts[1]["shadow_recommendation"]["title"] == "Slot 2"
+
+
+def test_missing_recommendation_retry_keeps_valid_slot_and_compares_only_incomplete_slot(monkeypatch):
+    import pregenerator as p
+    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
+
+    target = date(2027, 3, 12)
+    valid = {
+        "edition": target.isoformat(), "comparison_algorithm_version": "comparative-selection-v3",
+        "selected_option": 0, "title": "Slot 1", "article_url": "https://example.org/1",
+        "reason": "A ocorrência tem maior alcance.",
+        "factual_justification": "A fonte confirma o facto.",
+    }
+    posts = [
+        {"date": target.isoformat(), "lang": "pt", "slot": 1, "status": "pending",
+         "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+         "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
+         "options": [{"title": "Slot 1", "article_url": "https://example.org/1"}],
+         "shadow_recommendation": valid},
+        {"date": target.isoformat(), "lang": "pt", "slot": 2, "status": "pending",
+         "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+         "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
+         "options": [{"title": "Slot 2", "article_url": "https://example.org/2"}],
+         "shadow_recommendation": None},
+    ]
+    seen = []
+
+    def compare(slot_options, current_date, lang):
+        seen.append(sorted(slot_options))
+        return {2: {"edition": current_date.isoformat(),
+                    "comparison_algorithm_version": "comparative-selection-v3",
+                    "selected_option": 0, "title": "Slot 2",
+                    "article_url": "https://example.org/2",
+                    "reason": "A opção tem maior interesse.",
+                    "factual_justification": "A fonte documenta o acontecimento."}}
+
+    monkeypatch.setattr(p, "compare_shadow_recommendations", compare)
+    assert p.retry_pending_shadow_recommendations(posts, target)
+    assert seen == [[2]]
+    assert posts[0]["shadow_recommendation"] is valid
+    assert posts[1]["shadow_recommendation"]["title"] == "Slot 2"
+
+
+def test_missing_recommendation_failure_does_not_replace_valid_slot(monkeypatch):
+    import pregenerator as p
+    from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
+
+    target = date(2027, 3, 12)
+    valid = {"edition": target.isoformat(), "comparison_algorithm_version": "comparative-selection-v3",
+             "selected_option": 0, "title": "Slot 1", "article_url": "https://example.org/1",
+             "reason": "A ocorrência tem maior alcance.",
+             "factual_justification": "A fonte confirma o facto."}
+    posts = [
+        {"date": target.isoformat(), "lang": "pt", "slot": slot, "status": "pending",
+         "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+         "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
+         "options": [{"title": f"Slot {slot}", "article_url": f"https://example.org/{slot}"}],
+         "shadow_recommendation": valid if slot == 1 else None}
+        for slot in (1, 2)
+    ]
+    monkeypatch.setattr(p, "compare_shadow_recommendations", lambda *args: None)
+    assert not p.retry_pending_shadow_recommendations(posts, target)
+    assert posts[0]["shadow_recommendation"] is valid
+    assert posts[1]["shadow_recommendation"] is None
 
 
 def test_cpu_can_compare_both_slots_with_structured_output():

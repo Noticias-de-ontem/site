@@ -179,6 +179,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_cache_key }}
@@ -195,6 +196,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
             ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_cache_key }}
@@ -215,10 +217,25 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_cache_key }}
             editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-
+            editorial-isolated-v2-${{ inputs.target_date }}-
+
+      # Decision files already carry per-stage prompt, model, date and
+      # contract identities. Restore these independently of unrelated Python
+      # edits so a changed stage keeps its own invalidation boundary.
+      - name: Recuperar decisões editoriais compatíveis
+        id: editorial_decisions_cache
+        if: inputs.preflight_only != true && steps.editorial_cache_explicit.outputs.cache-matched-key == '' && steps.editorial_cache_legacy.outputs.cache-matched-key == '' && steps.editorial_cache.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+          key: editorial-decisions-v1-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            editorial-decisions-v1-${{ inputs.target_date }}-
 
       - name: Recuperar a pesquisa indicada
         id: discovery_cache_explicit
@@ -329,7 +346,15 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Guardar decisões editoriais por etapa
+        if: always() && inputs.preflight_only != true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+          key: editorial-decisions-v1-${{ inputs.target_date }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Confirmar o resultado editorial da data selecionada
         if: always() && inputs.preflight_only != true && (inputs.target_date == '2027-03-12' || inputs.target_date == '2027-04-28')

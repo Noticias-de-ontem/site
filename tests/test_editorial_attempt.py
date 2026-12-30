@@ -624,3 +624,37 @@ def test_provider_failures_are_counted_by_stage(tmp_path):
     )
     assert code == 75
     assert len(calls) == 3
+
+
+def test_repeated_runtime_fragmentation_is_a_hard_error_in_scheduled_attempt(tmp_path):
+    calls = []
+
+    def wave(_day, **_kwargs):
+        calls.append(1)
+        runtime = tmp_path / "temp_pregen" / "editorial_runtime" / f"{DAY.isoformat()}.json"
+        runtime.parent.mkdir(parents=True, exist_ok=True)
+        events = []
+        for index in range(10):
+            events.extend([
+                {"request_tag": f"triage-{index}", "model": "gemini:first", "result": "temporary"},
+                {"request_tag": f"triage-{index}", "model": "cloudflare:second", "result": "ok"},
+            ])
+        runtime.write_text(json.dumps({
+            "requests": 20,
+            "events": events,
+            "routing_skips": {"triage": {"model": {"split_required": 11}}},
+        }), encoding="utf-8")
+        _write_state(tmp_path, status="recovery_pending", error="temporary")
+        return 75
+
+    code = run_editorial_attempt.run_attempt(
+        DAY, root=tmp_path, wave_runner=wave, fingerprint_fn=lambda *_: "progress",
+        now=_fixed_now, monotonic=lambda: 0.0, overall_seconds=1000, wave_limit=6,
+    )
+    state = json.loads(_state_path(tmp_path).read_text(encoding="utf-8"))
+    assert code == 1
+    assert calls == [1]
+    assert state["status"] == "attention_required"
+    assert state["error"] == "runtime_limits_too_tight"
+    assert "repeated_batch_splitting" in state["runtime_quality"]["reasons"]
+    assert "excessive_model_rotation" in state["runtime_quality"]["reasons"]

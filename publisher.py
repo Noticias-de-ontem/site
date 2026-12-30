@@ -858,11 +858,21 @@ def load_arquivo_cdxj_candidates_for_day(year, month, day, sources, seen_urls):
     return candidates
 
 
-def _hf_capture_files_for_day(repo_id, month, day, years, revision):
+def _mark_archive_metadata_error(state, reason):
+    """Keep remote-index failures visible to the caller that owns scan completion."""
+    if not isinstance(state, dict):
+        return
+    errors = state.setdefault("metadata_errors", [])
+    if reason not in errors:
+        errors.append(reason)
+
+
+def _hf_capture_files_for_day(repo_id, month, day, years, revision, *, failure_state=None):
     """List only the public capture-index shards needed for one calendar day."""
     try:
         from huggingface_hub import HfApi
     except ImportError:
+        _mark_archive_metadata_error(failure_state, "capture_index_dependency_missing")
         return []
     api = HfApi(token=os.environ.get("HF_TOKEN") or None)
     prefix = f"captures/source_day={month:02d}-{int(day):02d}/"
@@ -882,6 +892,7 @@ def _hf_capture_files_for_day(repo_id, month, day, years, revision):
         # A missing repository, authentication failure, or network error is
         # handled by the existing local CDXJ and Arquivo.pt fallbacks.
         print(f"[Arquivo.pt][HF] Índice remoto indisponível ({type(exc).__name__}); a usar fontes locais.")
+        _mark_archive_metadata_error(failure_state, "capture_index_listing_failed")
         return []
 
 
@@ -901,7 +912,7 @@ def _hf_metadata_download(repo_id, filename, revision, cache_dir, downloads=None
     return path
 
 
-def iter_hf_publication_hints_for_day(month, day, *, downloads=None):
+def iter_hf_publication_hints_for_day(month, day, *, downloads=None, failure_state=None):
     """Read cross-day URL hints. The fetched page must still prove its date."""
     if not ARQUIVO_CAPTURE_HF_REPO:
         return
@@ -909,6 +920,7 @@ def iter_hf_publication_hints_for_day(month, day, *, downloads=None):
         import duckdb
         from huggingface_hub import HfApi
     except ImportError:
+        _mark_archive_metadata_error(failure_state, "publication_hints_dependency_missing")
         return
     route_day = f"{month:02d}-{day:02d}"
     prefix = f"publication_hints/route_day={route_day}/"
@@ -927,6 +939,7 @@ def iter_hf_publication_hints_for_day(month, day, *, downloads=None):
             revisions.append((ARQUIVO_CAPTURE_HINTS_REVISION, sorted(paths)))
         except Exception as exc:
             print(f"[Arquivo.pt][HF] Atualizações das pistas indisponíveis ({type(exc).__name__}).")
+            _mark_archive_metadata_error(failure_state, "publication_hints_listing_failed")
         local = []
         for revision, paths in revisions:
             for path in paths:
@@ -936,6 +949,7 @@ def iter_hf_publication_hints_for_day(month, day, *, downloads=None):
                     ))
                 except Exception as exc:
                     print(f"[Arquivo.pt][HF] Pista indisponível ({type(exc).__name__}).")
+                    _mark_archive_metadata_error(failure_state, "publication_hints_download_failed")
         if not local:
             return
         with duckdb.connect(":memory:") as db:
@@ -952,9 +966,10 @@ def iter_hf_publication_hints_for_day(month, day, *, downloads=None):
                     yield dict(zip(columns, values), route_day=route_day)
     except Exception as exc:
         print(f"[Arquivo.pt][HF] Pistas de outros dias indisponíveis ({type(exc).__name__}).")
+        _mark_archive_metadata_error(failure_state, "publication_hints_read_failed")
 
 
-def iter_hf_capture_records_for_day(month, day, years, paths=None, *, downloads=None):
+def iter_hf_capture_records_for_day(month, day, years, paths=None, *, downloads=None, failure_state=None):
     """Yield all capture rows for ``MM-DD`` in bounded Parquet batches.
 
     The dataset retains every capture. This reader only selects one replay
@@ -967,10 +982,12 @@ def iter_hf_capture_records_for_day(month, day, years, paths=None, *, downloads=
         import duckdb
         import huggingface_hub
     except ImportError:
+        _mark_archive_metadata_error(failure_state, "capture_records_dependency_missing")
         return
     if paths is None:
         paths = _hf_capture_files_for_day(
-            ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
+            ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION,
+            failure_state=failure_state,
         )
     if not paths:
         return
@@ -983,6 +1000,7 @@ def iter_hf_capture_records_for_day(month, day, years, paths=None, *, downloads=
             ))
         except Exception as exc:
             print(f"[Arquivo.pt][HF] Falha ao obter {path}: {type(exc).__name__}; a continuar.")
+            _mark_archive_metadata_error(failure_state, "capture_records_download_failed")
     if not local_paths:
         return
     quoted = ", ".join("'" + path.replace("'", "''") + "'" for path in local_paths)
@@ -1044,13 +1062,15 @@ def iter_hf_capture_records_for_day(month, day, years, paths=None, *, downloads=
                     yield dict(zip(columns, values))
     except Exception as exc:
         print(f"[Arquivo.pt][HF] Falha ao ler as partições remotas ({type(exc).__name__}); a usar fontes locais.")
+        _mark_archive_metadata_error(failure_state, "capture_records_read_failed")
 
 
-def _hf_news_files_for_day(repo_id, month, day, years, revision):
+def _hf_news_files_for_day(repo_id, month, day, years, revision, *, failure_state=None):
     """List verified-news Parquet partitions for one target calendar day."""
     try:
         from huggingface_hub import HfApi
     except ImportError:
+        _mark_archive_metadata_error(failure_state, "verified_news_dependency_missing")
         return []
     wanted = {
         f"articles/calendar_day={int(month):02d}-{int(day):02d}/year={int(year):04d}.parquet"
@@ -1063,6 +1083,7 @@ def _hf_news_files_for_day(repo_id, month, day, years, revision):
         return sorted(path for path in paths if path in wanted)
     except Exception as exc:
         print(f"[Arquivo.pt][HF] Índice factual remoto indisponível ({type(exc).__name__}); a usar cache local.")
+        _mark_archive_metadata_error(failure_state, "verified_news_listing_failed")
         return []
 
 
@@ -1126,7 +1147,7 @@ def _remote_news_payload(row):
     return payload
 
 
-def iter_hf_verified_news_for_day(month, day, years):
+def iter_hf_verified_news_for_day(month, day, years, *, failure_state=None):
     """Yield all verified public facts for a target day in bounded batches."""
     if not ARQUIVO_NEWS_HF_REPO or not years:
         return
@@ -1134,9 +1155,11 @@ def iter_hf_verified_news_for_day(month, day, years):
         import duckdb
         from huggingface_hub import hf_hub_download
     except ImportError:
+        _mark_archive_metadata_error(failure_state, "verified_news_dependency_missing")
         return
     paths = _hf_news_files_for_day(
-        ARQUIVO_NEWS_HF_REPO, month, day, years, ARQUIVO_NEWS_HF_REVISION
+        ARQUIVO_NEWS_HF_REPO, month, day, years, ARQUIVO_NEWS_HF_REVISION,
+        failure_state=failure_state,
     )
     if not paths:
         return
@@ -1152,6 +1175,7 @@ def iter_hf_verified_news_for_day(month, day, years):
             )))
         except Exception as exc:
             print(f"[Arquivo.pt][HF] Falha ao obter factos {path}: {type(exc).__name__}; a continuar.")
+            _mark_archive_metadata_error(failure_state, "verified_news_download_failed")
     if not local_paths:
         return
     quoted = ", ".join("'" + path.replace("'", "''") + "'" for path in local_paths)
@@ -1188,6 +1212,7 @@ def iter_hf_verified_news_for_day(month, day, years):
                     yield payload
     except Exception as exc:
         print(f"[Arquivo.pt][HF] Falha ao ler factos remotos ({type(exc).__name__}); a usar cache local.")
+        _mark_archive_metadata_error(failure_state, "verified_news_read_failed")
 
 
 def infer_category_from_text(text, lang):
@@ -1386,6 +1411,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                     known.append(article)
         except (OSError, sqlite3.Error) as exc:
             print(f"[Arquivo.pt] Falha ao consultar o índice de publicação: {exc}")
+            _mark_archive_metadata_error(replay_completion, "local_verified_news_index_read_failed")
     # Facts uploaded by the progressive enrichment workflow are available on
     # fresh runners even when the local SQLite cache is empty. Local facts win
     # on the same replay key because they may contain newer entity extraction.
@@ -1394,7 +1420,8 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         for article in known
     }
     remote_known = 0
-    for article in iter_hf_verified_news_for_day(month, day, years):
+    for article in iter_hf_verified_news_for_day(
+            month, day, years, failure_state=replay_completion):
         # The verified-news dataset currently contains the Portuguese source
         # corpus. Match the local cache's language/domain filter before adding
         # remote rows so an English or source-restricted run cannot widen its
@@ -1437,7 +1464,8 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
             candidate_articles.append(item)
 
     capture_paths = _hf_capture_files_for_day(
-        ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION
+        ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION,
+        failure_state=replay_completion,
     ) if ARQUIVO_CAPTURE_HF_REPO and years else []
 
     hf_downloads = {}
@@ -1445,9 +1473,11 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     def _iter_remote_records():
         """Open both HF metadata streams and yield normalized raw records."""
         from itertools import zip_longest
-        hints = iter_hf_publication_hints_for_day(month, day, downloads=hf_downloads)
+        hints = iter_hf_publication_hints_for_day(
+            month, day, downloads=hf_downloads, failure_state=replay_completion)
         captures = iter_hf_capture_records_for_day(
-            month, day, years, paths=capture_paths, downloads=hf_downloads
+            month, day, years, paths=capture_paths, downloads=hf_downloads,
+            failure_state=replay_completion,
         )
         # Cross-day hints and same-day captures share the replay budget.
         for pair in zip_longest(hints, captures):
@@ -1529,6 +1559,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                 consider(item)
         except Exception as exc:
             print(f"[{lang}][Arquivo.pt][HF] Varredura de metadados incompleta ({type(exc).__name__}); a usar o que foi lido.")
+            _mark_archive_metadata_error(replay_completion, "capture_metadata_first_pass_failed")
         candidates_by_lane = {
             lane: [item for _rank, _counter, item in sorted(heap, reverse=True)]
             for lane, heap in lanes.items()
@@ -1578,6 +1609,7 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
                 yield item
         except Exception as exc:
             print(f"[{lang}][Arquivo.pt][HF] Segunda passagem de metadados indisponível ({type(exc).__name__}); a continuar com fontes locais.")
+            _mark_archive_metadata_error(replay_completion, "capture_metadata_remainder_failed")
 
     def remote_candidates():
         """Yield ranked first-wave pointers, then the full lazy remainder."""
@@ -2231,8 +2263,11 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             if pending:
                 yield pending
             if completion_state is not None:
-                completion_state["complete"] = not bool(stop_reason) and deferred == 0
-                completion_state["stop_reason"] = stop_reason
+                metadata_errors = completion_state.get("metadata_errors") or []
+                completion_state["complete"] = not bool(stop_reason) and deferred == 0 and not metadata_errors
+                completion_state["stop_reason"] = (
+                    stop_reason or ("archive_metadata_incomplete" if metadata_errors else "")
+                )
             if stop_reason:
                 print(f"[Arquivo.pt] {stop_reason} atingido após {replayed} novas capturas recuperadas; "
                       "as restantes continuam elegíveis para execuções futuras.", flush=True)
@@ -2329,7 +2364,10 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             stop_reason = "circuito temporário do arquivo aberto"
             if completion_state is not None:
                 completion_state["complete"] = False
-                completion_state["stop_reason"] = stop_reason
+                completion_state["stop_reason"] = (
+                    stop_reason or ("archive_metadata_incomplete"
+                                    if completion_state.get("metadata_errors") else "")
+                )
             return
         pending = []
 

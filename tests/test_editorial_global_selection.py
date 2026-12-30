@@ -149,6 +149,56 @@ def test_all_reserve_waves_keep_scores_and_reused_urls(monkeypatch, tmp_path):
     assert metrics["verified_sources"] == metrics["externally_triaged"] == len(rows)
 
 
+def test_high_priority_candidate_outside_initial_shortlist_is_analyzed_before_ten_close(monkeypatch, tmp_path):
+    import editorial_steps
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(p.nvidia_pool, "has_keys", lambda: True)
+    day = date(2026, 12, 21)
+    reserved = "Reserve strong candidate"
+    analysed = []
+    rows = [
+        {"title": f"Headline {i}", "url": f"https://example.org/{i}",
+         "article_url": f"https://example.org/{i}", "source_url": f"https://example.org/{i}",
+         "year": "2020", "source_published_at": "2020-12-21"}
+        for i in range(250)
+    ]
+    rows[-1]["title"] = reserved
+
+    def triage(batch, *args, **kwargs):
+        result = []
+        for row in batch:
+            priority = (80 if row["title"] == reserved
+                        else 90 if int(row["title"].split()[-1]) < 120 else 60)
+            result.append(dict(row, _triage_score=5, _triage_reason="Fonte verificada",
+                               _editorial_priority_score=priority))
+        return result, []
+
+    def refine(_pool, candidates, *_args, **_kwargs):
+        return sorted(candidates, key=lambda row: row.get("_editorial_priority_score", 0), reverse=True)
+
+    def analyse(batch, *args):
+        analysed.extend(row["title"] for row in batch)
+        return [dict(row, editorial_tier="high", audience_interest_score=90,
+                     independent_editorial_review={"source_match": True, "current_relevance": True,
+                                                   "interest": 90}) for row in batch]
+
+    monkeypatch.setattr(p, "_source_publication_date_matches", lambda *_: "2020-12-21")
+    monkeypatch.setattr(p, "_triage_all_dated_candidates", triage)
+    monkeypatch.setattr(editorial_steps, "refine_triage_priority", refine)
+    monkeypatch.setattr(p, "_analyse_sources", analyse)
+    monkeypatch.setattr(p, "_red_team_editorial_review", lambda batch, *a, **k: batch)
+    monkeypatch.setattr(p, "_distinct_reports", lambda batch: batch)
+    monkeypatch.setattr(p, "_choose_global_editorial_candidates", lambda batch, *a: batch[:10])
+    monkeypatch.setattr(p, "select_diverse_slot_options", lambda batch, *a: {1: batch[:5], 2: batch[5:10]})
+    monkeypatch.setattr(p, "_draft_selected", lambda batch, *a: batch)
+    monkeypatch.setattr(p, "repair_selected_metadata", lambda *a: True)
+
+    chosen = p.rank_all_stories_for_day(rows, "pt", current_date=day)
+    assert len(chosen) == 10
+    assert reserved in analysed
+
+
 def test_partial_triage_cannot_silently_complete(monkeypatch, tmp_path):
     import pytest
     from editorial_runtime import ProviderFailure

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from archive_news_index import ArchiveNewsIndex, INDEX_DATE_PROVENANCE, verified_index_date
-from archive_semantic_index import INDEX_DB, restore_dataset
+from archive_semantic_index import DATASET_DEFAULT, INDEX_DB, restore_dataset
 from pregenerator import _source_publication_date_matches
 
 
@@ -62,7 +62,7 @@ class ArchiveRestoreDateTests(unittest.TestCase):
                              ["articles/calendar_day=12-16/year=*.parquet"])
             self.assertEqual(download.call_args.kwargs["revision"], "revision-1")
             self.assertEqual(api.return_value.list_repo_files.call_args.kwargs["revision"], "revision-1")
-            self.assertEqual(api.return_value.dataset_info.call_args.kwargs["repo_type"], "dataset")
+            self.assertEqual(api.return_value.dataset_info.call_args.kwargs, {"repo_id": DATASET_DEFAULT})
             row, = ArchiveNewsIndex(restored_root / INDEX_DB).for_day(12, 16)
             self.assertEqual(row["source_date_verification"], INDEX_DATE_PROVENANCE)
             row["source_origin"] = "arquivo.pt"

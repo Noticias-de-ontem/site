@@ -239,10 +239,11 @@
         .options-list { display: grid; gap: 0.5rem; }
         .option-item {
             display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; align-items: start;
-            border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; cursor: pointer; background: #fff;
+            border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; cursor: default; background: #fff;
         }
         .option-item.is-selected { border-color: var(--brand-deep); background: var(--brand-soft); }
-        .option-item input[type="radio"] { margin-top: 0.2rem; accent-color: var(--brand-deep); }
+        .option-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.45rem; align-items: start; cursor: pointer; }
+        .option-choice input[type="radio"] { margin-top: 0.2rem; accent-color: var(--brand-deep); }
         .option-copy { display: grid; gap: 0.2rem; min-width: 0; }
         .option-head-line { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.78rem; }
         .option-year { font-weight: 800; }
@@ -449,6 +450,25 @@
             });
         }
 
+        function hasValidShadowRecommendation(post) {
+            const shadow = post?.shadow_recommendation || {};
+            const index = Number(shadow.selected_option);
+            const option = (post?.options || [])[index] || null;
+            return Boolean(
+                shadow.mode === "shadow"
+                && shadow.algorithm_version === "independent-interest-v2"
+                && ["comparative-selection-v3", "comparative-selection-v4"].includes(shadow.comparison_algorithm_version)
+                && shadow.edition === post.date
+                && Number.isInteger(index) && index >= 0 && option
+                && typeof shadow.title === "string" && shadow.title.trim()
+                && typeof shadow.article_url === "string" && shadow.article_url.trim()
+                && shadow.article_url === option.article_url
+                && shadow.title === option.title
+                && typeof shadow.reason === "string" && shadow.reason.trim()
+                && typeof shadow.factual_justification === "string" && shadow.factual_justification.trim()
+            );
+        }
+
         function confirmHumanChoice(post) {
             if (!post || !["approved", "published"].includes(String(post.status || "").toLowerCase())) return;
             post.human_choice_confirmed = true;
@@ -456,8 +476,7 @@
             const shadow = post.shadow_recommendation;
             const decisionTime = Date.parse(post.approved_at || post.published_at || "");
             const recommendationTime = Date.parse(shadow?.created_at || "");
-            post.shadow_review_completed = Boolean(shadow?.title
-                && shadow.algorithm_version === "independent-interest-v2" && shadow.edition === post.date
+            post.shadow_review_completed = Boolean(hasValidShadowRecommendation(post)
                 && Number.isFinite(decisionTime) && Number.isFinite(recommendationTime)
                 && recommendationTime <= decisionTime);
             recordEditorialEvent(post, "human_choice_confirmed");
@@ -640,19 +659,7 @@
             // edition, contract, option identity and factual evidence as the
             // publication validator.  This prevents stale or partial provider
             // output from looking like an AI decision.
-            const hasShadowRecommendation = Boolean(
-                shadow.mode === "shadow"
-                && shadow.algorithm_version === "independent-interest-v2"
-                && ["comparative-selection-v3", "comparative-selection-v4"].includes(shadow.comparison_algorithm_version)
-                && shadow.edition === dateStr
-                && typeof shadow.title === "string" && shadow.title.trim()
-                && recommendationOption
-                && typeof shadow.article_url === "string" && shadow.article_url.trim()
-                && shadow.article_url === recommendationOption.article_url
-                && shadow.title === recommendationOption.title
-                && typeof shadow.reason === "string" && shadow.reason.trim()
-                && typeof shadow.factual_justification === "string" && shadow.factual_justification.trim()
-            );
+            const hasShadowRecommendation = hasValidShadowRecommendation(post);
             const recommendationTitle = hasShadowRecommendation
                 ? shadow.title : "Recomendação da IA pendente";
             const recommendationYear = shadow.year || recommendationOption?.year || "";
@@ -713,8 +720,8 @@
             const slotSwitcherMarkup = `
                 <div class="slot-switcher" role="group" aria-label="Turno da edição">
                     <span class="slot-switcher-label">Turno:</span>
-                    <button type="button" class="secondary ${thisSlot === 1 ? "is-active" : ""}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="1" ${hasMorningSlot ? "" : "disabled"}>Manhã</button>
-                    <button type="button" class="secondary ${thisSlot === 2 ? "is-active" : ""}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="2" ${hasAfternoonSlot ? "" : "disabled"}>Tarde</button>
+                    <button type="button" class="secondary ${thisSlot === 1 ? "is-active" : ""}" aria-pressed="${thisSlot === 1}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="1" ${hasMorningSlot ? "" : "disabled"}>Manhã</button>
+                    <button type="button" class="secondary ${thisSlot === 2 ? "is-active" : ""}" aria-pressed="${thisSlot === 2}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="2" ${hasAfternoonSlot ? "" : "disabled"}>Tarde</button>
                 </div>`;
 
             const optionsMarkup = (post.options || []).map((opt, optionIndex) => {
@@ -723,8 +730,9 @@
                 const radioId = `opt-${postIndex}-${optionIndex}`;
                 const sourceUrl = String(opt?.article_url || "");
                 return `
-                    <label class="option-item ${isSel ? "is-selected" : ""}" for="${radioId}">
-                        <input type="radio" id="${radioId}" name="selected-option-${postIndex}" value="${optionIndex}" ${isSel ? "checked" : ""} data-action="select-option" data-post-index="${postIndex}">
+                    <div class="option-item ${isSel ? "is-selected" : ""}">
+                        <label class="option-choice" for="${radioId}">
+                            <input type="radio" id="${radioId}" name="selected-option-${postIndex}" value="${optionIndex}" ${isSel ? "checked" : ""} data-action="select-option" data-post-index="${postIndex}">
                         <div class="option-copy">
                             <div class="option-head-line">
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
@@ -735,13 +743,14 @@
                             </div>
                             <span class="option-title">${escapeHtml(opt.title || "")}</span>
                             <div class="option-description">${escapeHtml(opt.overlay_description || opt.summary || "")}</div>
-                            <div class="option-actions">
-                                ${sourceUrl ? `<a class="option-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">Ver fonte ↗</a>` : ""}
-                                <button type="button" class="secondary" data-action="reject-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">Registar rejeição</button>
-                                ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
-                            </div>
                         </div>
-                    </label>
+                        </label>
+                        <div class="option-actions">
+                            ${sourceUrl ? `<a class="option-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">Ver fonte ↗</a>` : ""}
+                            <button type="button" class="secondary" data-action="reject-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">Registar rejeição</button>
+                            ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
+                        </div>
+                    </div>
                 `;
             }).join("") || `<div class="empty">Sem opções disponíveis neste slot.</div>`;
 
@@ -800,10 +809,10 @@
                                 </div>
                                 <div class="caption-box">
                                     <div class="caption-tabs" role="tablist" aria-label="Plataforma da legenda">
-                                        <button type="button" class="caption-tab ${activeCapTab === "ig" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="ig">Instagram (bio)</button>
-                                        <button type="button" class="caption-tab ${activeCapTab === "fb" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="fb">Facebook · Buffer (sobre)</button>
+                                        <button type="button" role="tab" aria-selected="${activeCapTab === "ig"}" aria-controls="caption-panel-${postIndex}" class="caption-tab ${activeCapTab === "ig" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="ig">Instagram (bio)</button>
+                                        <button type="button" role="tab" aria-selected="${activeCapTab === "fb"}" aria-controls="caption-panel-${postIndex}" class="caption-tab ${activeCapTab === "fb" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="fb">Facebook · Buffer (sobre)</button>
                                     </div>
-                                    <div class="caption-text">${escapeHtml(shownCaption)}</div>
+                                    <div class="caption-text" id="caption-panel-${postIndex}" role="tabpanel" aria-label="Legenda ${activeCapTab === "fb" ? "Facebook" : "Instagram"}">${escapeHtml(shownCaption)}</div>
                                 </div>
                             </details>
                         ` : `<div class="empty">Sem opção selecionada.</div>`}
@@ -961,9 +970,8 @@
                 if (!matchesFilters(post, opt)) return;
                 if ((post.status || "pending") === "pending" && !post.review_action) {
                     post.status = "approved";
-                    post.human_choice_confirmed = true;
-                    post.approval_source = "human";
-                    post.shadow_review_completed = Boolean(post.shadow_recommendation?.title);
+                    post.approved_at = new Date().toISOString();
+                    confirmHumanChoice(post);
                     recordEditorialEvent(post, "approved");
                     count += 1;
                 }
@@ -1096,9 +1104,8 @@
                 const nextStatus = actionEl.dataset.status;
                 post.status = nextStatus;
                 if (nextStatus === "approved") {
-                    post.human_choice_confirmed = true;
-                    post.approval_source = "human";
-                    post.shadow_review_completed = Boolean(post.shadow_recommendation?.title);
+                    post.approved_at = new Date().toISOString();
+                    confirmHumanChoice(post);
                     recordEditorialEvent(post, "approved");
                 } else if (nextStatus === "skip") {
                     post.approval_source = "human";

@@ -105,3 +105,33 @@ def test_one_fallback_and_one_pause_do_not_flag_fragmentation(tmp_path):
     assert result["status"] == "ok"
     assert result["model_switches"] == 1
     assert result["quota_pauses"] == 1
+
+
+def test_fragmentation_diagnostics_can_ignore_previous_attempt_events(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(json.dumps({
+        "requests": 20,
+        "events": [
+            {"stage": "triage", "request_tag": "old", "model": "gemini:first", "result": "temporary"},
+            {"stage": "triage", "request_tag": "old", "model": "cpu:second", "result": "ok"},
+            {"stage": "audit", "request_tag": "new", "model": "cpu:only", "result": "ok"},
+        ],
+    }), encoding="utf-8")
+    result = summarize_fragmentation(runtime_path, event_start=2)
+    assert result["status"] == "ok"
+    assert result["requests_with_fallback"] == 0
+    assert result["max_models_per_request"] == 1
+
+
+def test_fragmentation_diagnostics_ignore_previous_attempt_split_counts(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(json.dumps({
+        "requests": 20,
+        "events": [],
+        "routing_skips": {"triage": {"cpu:model": {"split_required": 11}}},
+    }), encoding="utf-8")
+    result = summarize_fragmentation(
+        runtime_path, routing_baseline={"triage": {"cpu:model": {"split_required": 11}}},
+    )
+    assert result["status"] == "ok"
+    assert result["split_events"] == 0

@@ -469,6 +469,15 @@ def run_isolated(
         generation = None
         generation_attempts = 0
         generation_waits: list[dict] = []
+        runtime_path = (sandbox / "temp_pregen" / "editorial_runtime"
+                        / f"{target.isoformat()}.json")
+        try:
+            runtime_before = json.loads(runtime_path.read_text(encoding="utf-8"))
+            runtime_event_start = len(runtime_before.get("events", [])) if isinstance(runtime_before, dict) else 0
+            routing_baseline = runtime_before.get("routing_skips", {}) if isinstance(runtime_before, dict) else {}
+        except (OSError, ValueError, TypeError):
+            runtime_event_start = 0
+            routing_baseline = {}
         if restore_ok:
             generation_command = [
                 sys.executable, str(sandbox / "scripts" / "run_editorial_attempt.py"),
@@ -516,17 +525,31 @@ def run_isolated(
         # Render the exact list used by the report.  In recovery runs this can
         # be an isolated draft loaded from editorial_runs, while
         # pending_posts.json still contains the previous (or empty) queue.
-        review_input = sandbox / ".isolated-review-input.json"
-        review_input.write_text(json.dumps(posts, ensure_ascii=False), encoding="utf-8")
-        review_script = (
-            "import json; from pathlib import Path; from pregenerator import generate_review_files; "
-            "posts=json.loads(Path('.isolated-review-input.json').read_text(encoding='utf-8')); "
-            f"generate_review_files(posts, focus_months={{'pt': '{target:%Y-%m}'}}, langs=['pt'])"
+        target_entries = sum(
+            1 for post in posts if isinstance(post, dict)
+            and post.get("lang") == "pt" and post.get("date") == target.isoformat()
         )
-        review_result = _run([sys.executable, "-c", review_script], cwd=sandbox, env=env)
-        review_input.unlink(missing_ok=True)
-        review_rendered = review_result.returncode == 0 and (sandbox / "review_pt.html").is_file()
-        if not review_rendered:
+        review_result = None
+        review_rendered = False
+        review_skip_reason = "no_target_entries" if target_entries == 0 else ""
+        if target_entries:
+            review_input = sandbox / ".isolated-review-input.json"
+            review_input.write_text(json.dumps(posts, ensure_ascii=False), encoding="utf-8")
+            review_script = (
+                "import json; from pathlib import Path; from pregenerator import generate_review_files; "
+                "posts=json.loads(Path('.isolated-review-input.json').read_text(encoding='utf-8')); "
+                f"generate_review_files(posts, focus_months={{'pt': '{target:%Y-%m}'}}, langs=['pt'])"
+            )
+            review_result = _run([sys.executable, "-c", review_script], cwd=sandbox, env=env)
+            review_input.unlink(missing_ok=True)
+            review_rendered = review_result.returncode == 0 and (sandbox / "review_pt.html").is_file()
+            if not review_rendered:
+                workflow_status = "failure"
+        elif workflow_status == "ready":
+            # A successful generation with no entries for the requested date
+            # is a real failure. A pending generation may have saved only a
+            # partial draft, so keep its pending status and never replace the
+            # existing review with an empty page.
             workflow_status = "failure"
         # Importing the report code from this source checkout is safe: it is
         # read-only and receives only sandbox data.
@@ -546,9 +569,11 @@ def run_isolated(
                 "attempts": generation_attempts,
                 "waits": generation_waits,
             },
-            "review": {"rendered": review_rendered},
+            "review": {"rendered": review_rendered, "target_entries": target_entries},
         })
-        if not review_rendered:
+        if review_skip_reason:
+            report["review"]["skipped"] = review_skip_reason
+        if not review_rendered and review_result is not None:
             report["review"]["error_tail"] = _safe_tail(review_result.stderr, env)
         metrics_path = (sandbox / "temp_pregen" / "editorial_batches"
                         / target.isoformat() / "selection_metrics.json")
@@ -558,12 +583,6 @@ def run_isolated(
                 report["selection"] = selection_metrics
         except (OSError, ValueError):
             report["selection"] = {"available": False}
-        report["review"]["target_entries"] = sum(
-            1 for post in posts if isinstance(post, dict)
-            and post.get("lang") == "pt" and post.get("date") == target.isoformat()
-        )
-        runtime_path = (sandbox / "temp_pregen" / "editorial_runtime"
-                        / f"{target.isoformat()}.json")
         budget_path = sandbox / "editorial_runs" / "provider_budget.json"
         try:
             from summarize_editorial_diagnostics import (
@@ -572,7 +591,10 @@ def run_isolated(
                 summarize_fragmentation,
             )
             provider_report = summarize_provider_usage(runtime_path, budget_path)
-            fragmentation = summarize_fragmentation(runtime_path, generation_waits)
+            fragmentation = summarize_fragmentation(
+                runtime_path, generation_waits, event_start=runtime_event_start,
+                routing_baseline=routing_baseline,
+            )
             provider_report["saved_decisions"] = summarize_saved_decisions(
                 sandbox / "temp_pregen" / "editorial_batches", target.isoformat(),
             )

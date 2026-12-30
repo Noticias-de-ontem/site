@@ -3898,7 +3898,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
 
     finalist_limit = batch_size("PREGENERATOR_EXTERNAL_TRIAGE_FINALISTS", 100, 10, 1200)
     exceptional_priority_floor = batch_size(
-        "PREGENERATOR_EXCEPTIONAL_PRIORITY_MIN", 90, 90, 100)
+        "PREGENERATOR_RESERVE_PRIORITY_MIN", 75, 75, 100)
     queue, deferred_candidates = rank_verified_candidates(
         triaged_sources, reuse_scored, batch_size=group_size, per_batch=6,
         limit=finalist_limit,
@@ -3909,9 +3909,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     ordered = refine_triage_priority(nvidia_pool, queue, lang, current_date,
                                     profile, evidence_fn=_source_evidence_text)
     # The first pass has already scored every date-verified headline. Preserve
-    # exceptional candidates outside the ordinary deep-review shortlist so
-    # they can compete in the final editorial choice without reviewing the
-    # entire archive in depth. This uses only the generic scoring contract.
+    # high-priority candidates outside the ordinary deep-review shortlist so
+    # they can compete in the final editorial choice before ten slots close.
+    # This uses only the generic scoring contract, not the target date.
     exceptional_reserve = [
         item for item in deferred_candidates
         if type(item.get("_editorial_priority_score")) is int
@@ -3935,8 +3935,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             profile, evidence_fn=_source_evidence_text,
         )
         promoted_exceptional_count = len(exceptional_reserve)
-        print(f"[Cobertura] {promoted_exceptional_count} candidatos excecionais da reserva "
-              "incluídos na análise aprofundada.", flush=True)
+        print(f"[Cobertura] {promoted_exceptional_count} candidatos fortes da reserva "
+              "incluídos na análise aprofundada antes de fechar as dez opções.", flush=True)
     if (os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
             and os.getenv("EDITORIAL_DIAGNOSTIC_TRACE_QUERY")):
         _trace_isolated_decisions("priority_queue", current_date,
@@ -6642,8 +6642,8 @@ def regenerate_marked_posts(pending_posts, target_date=None):
             slot = int(sibling.get("slot", 1))
             recommendation = shadow_by_slot.get(slot) if shadow_by_slot else None
             sibling["shadow_recommendation"] = recommendation
-            sibling["shadow_recommendation_pending"] = shadow_by_slot is None
-            if shadow_by_slot is None:
+            sibling["shadow_recommendation_pending"] = recommendation is None
+            if recommendation is None:
                 sibling["shadow_recommendation_error"] = "comparison_unavailable"
             else:
                 sibling.pop("shadow_recommendation_error", None)
@@ -6926,10 +6926,11 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         .options-list { display: grid; gap: 0.5rem; }
         .option-item {
             display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; align-items: start;
-            border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; cursor: pointer; background: #fff;
+            border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; cursor: default; background: #fff;
         }
         .option-item.is-selected { border-color: var(--brand-deep); background: var(--brand-soft); }
-        .option-item input[type="radio"] { margin-top: 0.2rem; accent-color: var(--brand-deep); }
+        .option-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.45rem; align-items: start; cursor: pointer; }
+        .option-choice input[type="radio"] { margin-top: 0.2rem; accent-color: var(--brand-deep); }
         .option-copy { display: grid; gap: 0.2rem; min-width: 0; }
         .option-head-line { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.78rem; }
         .option-year { font-weight: 800; }
@@ -7084,6 +7085,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
         const uiState = {
             viewMode: "open",
             monthFilter: initialFocusMonth || "",
+            selectedDay: "",
             search: "",
             captionPlatformByPost: {},
             dirty: false,
@@ -7135,6 +7137,25 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             });
         }
 
+        function hasValidShadowRecommendation(post) {
+            const shadow = post?.shadow_recommendation || {};
+            const index = Number(shadow.selected_option);
+            const option = (post?.options || [])[index] || null;
+            return Boolean(
+                shadow.mode === "shadow"
+                && shadow.algorithm_version === "independent-interest-v2"
+                && ["comparative-selection-v3", "comparative-selection-v4"].includes(shadow.comparison_algorithm_version)
+                && shadow.edition === post.date
+                && Number.isInteger(index) && index >= 0 && option
+                && typeof shadow.title === "string" && shadow.title.trim()
+                && typeof shadow.article_url === "string" && shadow.article_url.trim()
+                && shadow.article_url === option.article_url
+                && shadow.title === option.title
+                && typeof shadow.reason === "string" && shadow.reason.trim()
+                && typeof shadow.factual_justification === "string" && shadow.factual_justification.trim()
+            );
+        }
+
         function confirmHumanChoice(post) {
             if (!post || !["approved", "published"].includes(String(post.status || "").toLowerCase())) return;
             post.human_choice_confirmed = true;
@@ -7142,8 +7163,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             const shadow = post.shadow_recommendation;
             const decisionTime = Date.parse(post.approved_at || post.published_at || "");
             const recommendationTime = Date.parse(shadow?.created_at || "");
-            post.shadow_review_completed = Boolean(shadow?.title
-                && shadow.algorithm_version === "independent-interest-v2" && shadow.edition === post.date
+            post.shadow_review_completed = Boolean(hasValidShadowRecommendation(post)
                 && Number.isFinite(decisionTime) && Number.isFinite(recommendationTime)
                 && recommendationTime <= decisionTime);
             recordEditorialEvent(post, "human_choice_confirmed");
@@ -7163,9 +7183,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             return ["regenerate", "refresh_image"].includes(post.review_action || "") || !["approved", "published", "skip"].includes(status);
         }
 
-        function matchesFilters(post, option) {
+        function matchesFilters(post, option, includeSelectedDay = true) {
             if (hiddenReviewIds.has(post.id)) return false;
             if ((post.lang || "") !== fixedLang) return false;
+            if (includeSelectedDay && uiState.selectedDay && post.date !== uiState.selectedDay) return false;
             const status = post.status || "pending";
             if (String(post.date || "") < reviewToday) return false;
             const finalized = ["approved", "published", "skip"].includes(String(status).toLowerCase());
@@ -7237,7 +7258,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         if (["approved", "published", "skip"].includes(st) && !["regenerate", "refresh_image"].includes(post.review_action || "")) {
                             rec.done += 1;
                         }
-                        if (matchesFilters(post, selectedOption(post))) {
+                        if (matchesFilters(post, selectedOption(post), false)) {
                             rec.visible = true;
                         }
                         byDate.set(d, rec);
@@ -7253,14 +7274,17 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             `;
 
             const dayBar = document.getElementById("day-jump-bar");
-            const list = visibleList();
-            const currentDate = list[uiState.currentIndex]?.post?.date || "";
             const visibleDates = Array.from(byDate.entries()).filter(([, info]) => info.visible);
+            if (!visibleDates.some(([dateStr]) => dateStr === uiState.selectedDay)) {
+                uiState.selectedDay = visibleDates[0]?.[0] || "";
+                uiState.currentIndex = 0;
+            }
             dayBar.innerHTML = visibleDates.map(([dateStr, info]) => {
                 const complete = info.done >= info.total && info.total > 0;
                 const icon = `${complete ? "✓ " : ""}${info.done}/${info.total} revistas`;
-                const current = dateStr === currentDate ? " is-current" : "";
-                return `<button type="button" class="day-chip${complete ? " is-complete" : ""}${current}" data-day="${escapeHtml(dateStr)}">${escapeHtml(formatPtDateShort(dateStr))} · ${icon}</button>`;
+                const current = dateStr === uiState.selectedDay ? " is-current" : "";
+                const pressed = dateStr === uiState.selectedDay ? "true" : "false";
+                return `<button type="button" class="day-chip${complete ? " is-complete" : ""}${current}" data-day="${escapeHtml(dateStr)}" aria-pressed="${pressed}">${escapeHtml(formatPtDateShort(dateStr))} · ${icon}</button>`;
             }).join("");
 
             document.querySelectorAll(".view-tab[data-view-mode]").forEach(btn => {
@@ -7324,19 +7348,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             // edition, contract, option identity and factual evidence as the
             // publication validator. This prevents stale or partial provider
             // output from looking like an AI decision.
-            const hasShadowRecommendation = Boolean(
-                shadow.mode === "shadow"
-                && shadow.algorithm_version === "independent-interest-v2"
-                && ["comparative-selection-v3", "comparative-selection-v4"].includes(shadow.comparison_algorithm_version)
-                && shadow.edition === dateStr
-                && typeof shadow.title === "string" && shadow.title.trim()
-                && recommendationOption
-                && typeof shadow.article_url === "string" && shadow.article_url.trim()
-                && shadow.article_url === recommendationOption.article_url
-                && shadow.title === recommendationOption.title
-                && typeof shadow.reason === "string" && shadow.reason.trim()
-                && typeof shadow.factual_justification === "string" && shadow.factual_justification.trim()
-            );
+            const hasShadowRecommendation = hasValidShadowRecommendation(post);
             const recommendationTitle = hasShadowRecommendation
                 ? shadow.title : "Recomendação da IA pendente";
             const recommendationYear = shadow.year || recommendationOption?.year || "";
@@ -7396,8 +7408,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             const slotSwitcherMarkup = `
                 <div class="slot-switcher" role="group" aria-label="Turno da edição">
                     <span class="slot-switcher-label">Turno:</span>
-                    <button type="button" class="secondary ${thisSlot === 1 ? "is-active" : ""}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="1" ${hasMorningSlot ? "" : "disabled"}>Manhã</button>
-                    <button type="button" class="secondary ${thisSlot === 2 ? "is-active" : ""}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="2" ${hasAfternoonSlot ? "" : "disabled"}>Tarde</button>
+                    <button type="button" class="secondary ${thisSlot === 1 ? "is-active" : ""}" aria-pressed="${thisSlot === 1}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="1" ${hasMorningSlot ? "" : "disabled"}>Manhã</button>
+                    <button type="button" class="secondary ${thisSlot === 2 ? "is-active" : ""}" aria-pressed="${thisSlot === 2}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="2" ${hasAfternoonSlot ? "" : "disabled"}>Tarde</button>
                 </div>`;
 
             const optionsMarkup = (post.options || []).map((opt, optionIndex) => {
@@ -7406,8 +7418,9 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 const radioId = `opt-${postIndex}-${optionIndex}`;
                 const sourceUrl = String(opt?.article_url || "");
                 return `
-                    <label class="option-item ${isSel ? "is-selected" : ""}" for="${radioId}">
-                        <input type="radio" id="${radioId}" name="selected-option-${postIndex}" value="${optionIndex}" ${isSel ? "checked" : ""} data-action="select-option" data-post-index="${postIndex}">
+                    <div class="option-item ${isSel ? "is-selected" : ""}">
+                        <label class="option-choice" for="${radioId}">
+                            <input type="radio" id="${radioId}" name="selected-option-${postIndex}" value="${optionIndex}" ${isSel ? "checked" : ""} data-action="select-option" data-post-index="${postIndex}">
                         <div class="option-copy">
                             <div class="option-head-line">
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
@@ -7418,13 +7431,14 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                             </div>
                             <span class="option-title">${escapeHtml(opt.title || "")}</span>
                             <div class="option-description">${escapeHtml(opt.overlay_description || opt.summary || "")}</div>
-                            <div class="option-actions">
-                                ${sourceUrl ? `<a class="option-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">Ver fonte ↗</a>` : ""}
-                                <button type="button" class="secondary" data-action="reject-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">Registar rejeição</button>
-                                ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
-                            </div>
                         </div>
-                    </label>
+                        </label>
+                        <div class="option-actions">
+                            ${sourceUrl ? `<a class="option-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">Ver fonte ↗</a>` : ""}
+                            <button type="button" class="secondary" data-action="reject-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">Registar rejeição</button>
+                            ${hasSibling ? `<button type="button" class="move-option-btn" data-action="move-option" data-post-index="${postIndex}" data-option-index="${optionIndex}">${moveLabel}</button>` : ""}
+                        </div>
+                    </div>
                 `;
             }).join("") || `<div class="empty">Sem opções disponíveis neste slot.</div>`;
 
@@ -7482,10 +7496,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                                 </div>
                                 <div class="caption-box">
                                     <div class="caption-tabs" role="tablist" aria-label="Plataforma da legenda">
-                                        <button type="button" class="caption-tab ${activeCapTab === "ig" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="ig">Instagram (bio)</button>
-                                        <button type="button" class="caption-tab ${activeCapTab === "fb" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="fb">Facebook · Buffer (sobre)</button>
+                                        <button type="button" role="tab" aria-selected="${activeCapTab === "ig"}" aria-controls="caption-panel-${postIndex}" class="caption-tab ${activeCapTab === "ig" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="ig">Instagram (bio)</button>
+                                        <button type="button" role="tab" aria-selected="${activeCapTab === "fb"}" aria-controls="caption-panel-${postIndex}" class="caption-tab ${activeCapTab === "fb" ? "is-active" : ""}" data-action="switch-caption-tab" data-post-index="${postIndex}" data-tab="fb">Facebook · Buffer (sobre)</button>
                                     </div>
-                                    <div class="caption-text">${escapeHtml(shownCaption)}</div>
+                                    <div class="caption-text" id="caption-panel-${postIndex}" role="tabpanel" aria-label="Legenda ${activeCapTab === "fb" ? "Facebook" : "Instagram"}">${escapeHtml(shownCaption)}</div>
                                 </div>
                             </details>
                         ` : `<div class="empty">Sem opção selecionada.</div>`}
@@ -7643,9 +7657,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 if (!matchesFilters(post, opt)) return;
                 if ((post.status || "pending") === "pending" && !post.review_action) {
                     post.status = "approved";
-                    post.human_choice_confirmed = true;
-                    post.approval_source = "human";
-                    post.shadow_review_completed = Boolean(post.shadow_recommendation?.title);
+                    post.approved_at = new Date().toISOString();
+                    confirmHumanChoice(post);
                     recordEditorialEvent(post, "approved");
                     count += 1;
                 }
@@ -7719,9 +7732,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             }
             const dayChip = e.target.closest(".day-chip[data-day]");
             if (dayChip) {
-                const list = visibleList();
-                const idx = list.findIndex(({ post }) => post.date === dayChip.dataset.day);
-                if (idx >= 0) goTo(idx);
+                uiState.selectedDay = dayChip.dataset.day;
+                uiState.currentIndex = 0;
+                render();
+                window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
                 return;
             }
             const viewBtn = e.target.closest("[data-view-mode]");
@@ -7777,9 +7791,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 const nextStatus = actionEl.dataset.status;
                 post.status = nextStatus;
                 if (nextStatus === "approved") {
-                    post.human_choice_confirmed = true;
-                    post.approval_source = "human";
-                    post.shadow_review_completed = Boolean(post.shadow_recommendation?.title);
+                    post.approved_at = new Date().toISOString();
+                    confirmHumanChoice(post);
                     recordEditorialEvent(post, "approved");
                 } else if (nextStatus === "skip") {
                     post.approval_source = "human";
@@ -8207,6 +8220,48 @@ def _valid_shadow_comparison(payload, slot_options_map):
     return True
 
 
+def _salvage_shadow_recommendations(payload, slot_options_map):
+    """Keep independently valid slot decisions from a partial provider response."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("recommendations"), list):
+        return []
+    expected_slots = {int(slot) for slot in slot_options_map}
+    rows_by_slot = {}
+    duplicate_slots = set()
+    for row in payload["recommendations"]:
+        if not isinstance(row, dict) or type(row.get("slot")) is not int:
+            continue
+        slot = row["slot"]
+        if slot not in expected_slots:
+            continue
+        if slot in rows_by_slot:
+            duplicate_slots.add(slot)
+            continue
+        index = row.get("selected_option")
+        reason = row.get("reason")
+        fact = row.get("fact")
+        options = slot_options_map[slot]
+        if (type(index) is not int or not 0 <= index < len(options)
+                or not isinstance(reason, str) or len(reason.strip()) < 20
+                or not isinstance(fact, str) or len(fact.strip()) < 12
+                or ((len(reason.strip()) >= 300 and has_unfinished_sentence(reason))
+                    or (len(fact.strip()) >= 250 and has_unfinished_sentence(fact)))
+                or not _shadow_fact_supported(options[index], fact)):
+            continue
+        rows_by_slot[slot] = row
+    for slot in duplicate_slots:
+        rows_by_slot.pop(slot, None)
+    valid_rows = list(rows_by_slot.values())
+    if len(valid_rows) > 1:
+        selected = [slot_options_map[row["slot"]][row["selected_option"]] for row in valid_rows]
+        if any((canonical_article_url(left.get("article_url") or left.get("url"))
+                and canonical_article_url(left.get("article_url") or left.get("url"))
+                == canonical_article_url(right.get("article_url") or right.get("url")))
+               or _same_reported_event(left, right)
+               for index, left in enumerate(selected) for right in selected[index + 1:]):
+            return []
+    return valid_rows
+
+
 def compare_shadow_recommendations(slot_options_map, current_date, lang="pt"):
     """Ask one editorial model to compare all slot options together.
 
@@ -8278,6 +8333,10 @@ def compare_shadow_recommendations(slot_options_map, current_date, lang="pt"):
     except (OSError, ValueError, TypeError):
         payload = None
     if not _valid_shadow_comparison(payload, normalized):
+        salvaged = _salvage_shadow_recommendations(payload, normalized)
+        if salvaged:
+            payload = {"recommendations": salvaged}
+    if not _valid_shadow_comparison(payload, normalized) and not _salvage_shadow_recommendations(payload, normalized):
         try:
             from editorial_runtime import ProviderFailure, get_runtime
             use_runtime = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
@@ -8294,7 +8353,11 @@ def compare_shadow_recommendations(slot_options_map, current_date, lang="pt"):
                            if use_runtime else nvidia_pool.chat_json(request_prompt, timeout=180))
                     payload = json.loads(raw) if isinstance(raw, str) else raw
                     if not _valid_shadow_comparison(payload, normalized):
-                        raise ValueError("resposta comparativa incompleta")
+                        salvaged = _salvage_shadow_recommendations(payload, normalized)
+                        if salvaged:
+                            payload = {"recommendations": salvaged}
+                        else:
+                            raise ValueError("resposta comparativa incompleta")
                     break
                 except (ValueError, TypeError, ProviderFailure) as exc:
                     if attempt or (isinstance(exc, ProviderFailure) and exc.kind not in {
@@ -8388,8 +8451,11 @@ def retry_pending_shadow_recommendations(pending_posts, current_date, lang="pt")
 
     if not incomplete_slots:
         return False
+    # Keep a recommendation that already passed the persisted contract. When
+    # only one slot is incomplete, compare that slot on its own; a provider
+    # failure for it must not erase or unnecessarily re-request the other one.
     result = compare_shadow_recommendations(
-        {slot: post["options"] for slot, post in candidates.items()}, current_date, lang,
+        {slot: candidates[slot]["options"] for slot in sorted(incomplete_slots)}, current_date, lang,
     )
     if not result or any(slot not in result for slot in incomplete_slots):
         return False
@@ -9027,7 +9093,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             if approved_previous is not None:
                 approved_previous["options"] = clone_options(slot_options)
                 approved_previous["selected_option"] = 0
-                if shadow_by_slot is not None:
+                if recommendation is not None:
                     approved_previous["shadow_recommendation"] = recommendation
                     approved_previous["shadow_recommendation_pending"] = False
                     approved_previous.pop("shadow_recommendation_error", None)
@@ -9049,7 +9115,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                 approved_previous["external_suggestions"] = clone_options(external_suggestions)
                 approved_previous["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
                 approved_previous["editorial_selection_version"] = EDITORIAL_SELECTION_VERSION
-                if shadow_by_slot is not None:
+                if recommendation is not None:
                     approved_previous["last_reconsidered_at"] = datetime.now(timezone.utc).isoformat()
                 normalize_pending_post(approved_previous)
                 new_entries_added = True
@@ -9077,8 +9143,8 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                     "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
                     "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
                     "shadow_recommendation": recommendation,
-                    "shadow_recommendation_pending": shadow_by_slot is None,
-                    "shadow_recommendation_error": "comparison_unavailable" if shadow_by_slot is None else "",
+                    "shadow_recommendation_pending": recommendation is None,
+                    "shadow_recommendation_error": "comparison_unavailable" if recommendation is None else "",
                     "shadow_critical_error": False,
                     "archive_scan_complete": discovery_status.get("archive_scan_complete", True),
                     "archive_scan_pending": discovery_status.get("archive_scan_complete") is False,
@@ -9087,7 +9153,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                     "options": clone_options(slot_options),
                 }
             )
-            if shadow_by_slot is not None:
+            if recommendation is not None:
                 new_post.pop("shadow_recommendation_error", None)
             previous = stale_entries_to_replace.get(post_id)
             if previous:
@@ -9502,7 +9568,7 @@ def main():
                 if approved_previous is not None:
                     approved_previous["options"] = clone_options(slot_options)
                     approved_previous["selected_option"] = 0
-                    if shadow_by_slot is not None:
+                    if recommendation is not None:
                         approved_previous["shadow_recommendation"] = recommendation
                         approved_previous["shadow_recommendation_pending"] = False
                         approved_previous.pop("shadow_recommendation_error", None)
@@ -9524,7 +9590,7 @@ def main():
                     approved_previous["external_suggestions"] = clone_options(external_suggestions)
                     approved_previous["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
                     approved_previous["editorial_selection_version"] = EDITORIAL_SELECTION_VERSION
-                    if shadow_by_slot is not None:
+                    if recommendation is not None:
                         approved_previous["last_reconsidered_at"] = datetime.now(timezone.utc).isoformat()
                     normalize_pending_post(approved_previous)
                     new_entries_added = True
@@ -9550,14 +9616,14 @@ def main():
                         "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
                         "editorial_selection_version": EDITORIAL_SELECTION_VERSION,
                         "shadow_recommendation": recommendation,
-                        "shadow_recommendation_pending": shadow_by_slot is None,
-                        "shadow_recommendation_error": "comparison_unavailable" if shadow_by_slot is None else "",
+                        "shadow_recommendation_pending": recommendation is None,
+                        "shadow_recommendation_error": "comparison_unavailable" if recommendation is None else "",
                         "shadow_critical_error": False,
                         "external_suggestions": clone_options(external_suggestions),
                         "options": clone_options(slot_options),
                     }
                 )
-                if shadow_by_slot is not None:
+                if recommendation is not None:
                     new_post.pop("shadow_recommendation_error", None)
                 previous = stale_entries_to_replace.get(post_id)
                 if previous:

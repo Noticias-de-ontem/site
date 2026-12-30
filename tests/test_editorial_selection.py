@@ -310,3 +310,35 @@ def test_single_slot_shadow_comparison_does_not_claim_two_slots(tmp_path, monkey
     assert "dois slots" not in recommendation["decision_method"]
     assert "dois slots" not in recommendation["comparison_summary"]
     assert {row["slot"] for row in recommendation["compared_options"]} == {1}
+
+
+def test_joint_shadow_comparison_keeps_valid_slot_from_partial_response(tmp_path, monkeypatch):
+    import json
+    import pregenerator as p
+
+    monkeypatch.chdir(tmp_path)
+    slots = {
+        slot: [{"title": f"Opção {slot}-{index}",
+                "summary": f"A fonte documenta a consequência factual {slot}-{index}.",
+                "article_url": f"https://example.org/{slot}/{index}"}
+               for index in range(5)]
+        for slot in (1, 2)
+    }
+    calls = []
+
+    def provider(prompt, **kwargs):
+        calls.append(prompt)
+        return json.dumps({"recommendations": [{
+            "slot": 1, "selected_option": 2,
+            "reason": "A ocorrência tem consequência clara face às alternativas.",
+            "fact": "A fonte documenta a consequência factual 1-2.",
+        }]})
+
+    monkeypatch.setattr(p.nvidia_pool, "chat_json", provider)
+    result = p.compare_shadow_recommendations(slots, date(2027, 3, 12))
+    assert set(result) == {1}
+    assert result[1]["selected_option"] == 2
+    assert result[1]["comparison_scope"] == "two_slots"
+    cached = p.compare_shadow_recommendations(slots, date(2027, 3, 12))
+    assert cached[1]["selected_option"] == result[1]["selected_option"]
+    assert len(calls) == 1

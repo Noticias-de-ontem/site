@@ -27,6 +27,10 @@ from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
+try:
+    from .summarize_editorial_diagnostics import summarize_fragmentation
+except ImportError:
+    from summarize_editorial_diagnostics import summarize_fragmentation
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -856,6 +860,11 @@ def run_attempt(
     initial_metadata = state.get("multi_wave") if isinstance(state.get("multi_wave"), Mapping) else {}
     prior_total = int(initial_metadata.get("waves_total", 0) or 0)
     initial_decisions = _decision_cache_fingerprint(root, day)
+    initial_runtime_state = _runtime_json(root, day)
+    initial_runtime_events = (len(initial_runtime_state.get("events", []))
+                              if isinstance(initial_runtime_state.get("events", []), list) else 0)
+    initial_routing_skips = initial_runtime_state.get("routing_skips", {})
+    attempt_waits: list[dict[str, Any]] = []
     recorded_decisions = str(initial_metadata.get("decision_cache_fingerprint") or "")
     try:
         cpu_no_progress_waves = int(initial_metadata.get("cpu_no_progress_waves", 0) or 0)
@@ -864,6 +873,26 @@ def run_attempt(
     if not recorded_decisions or recorded_decisions != initial_decisions:
         cpu_no_progress_waves = 0
     provider_block_counts: dict[str, int] = {}
+
+    def fail_on_fragmentation(runtime_state: dict[str, Any], wave: int, current_fingerprint: str) -> bool:
+        runtime_path = root / "temp_pregen" / "editorial_runtime" / f"{day.isoformat()}.json"
+        quality = summarize_fragmentation(
+            runtime_path, attempt_waits, event_start=initial_runtime_events,
+            routing_baseline=initial_routing_skips,
+        )
+        if quality["status"] != "error":
+            return False
+        runtime_state["runtime_quality"] = quality
+        _write_attention(
+            runtime_state,
+            state_path,
+            error="runtime_limits_too_tight",
+            wave=wave,
+            fingerprint=current_fingerprint,
+            reason="repeated batch splitting, model rotation, or quota pauses show that stage limits are too tight",
+        )
+        print("[Editorial] Falha de estabilidade: os limites atuais causaram fragmentação repetida.", flush=True)
+        return True
 
     for local_wave in range(1, limit + 1):
         remaining = deadline - monotonic()
@@ -935,6 +964,9 @@ def run_attempt(
         total_wave = prior_total + local_wave
         print(f"[Editorial] Ronda {local_wave} terminou com código {result.returncode}; "
               f"progresso guardado: {'sim' if progress else 'não'}.", flush=True)
+
+        if fail_on_fragmentation(after_state, local_wave, after):
+            return 1
 
         if _state_ready(after_state) and result.returncode == 0:
             metadata = dict(after_state.get("multi_wave") or {})
@@ -1153,6 +1185,7 @@ def run_attempt(
             # A single exhausted provider does not prevent another provider
             # recovering from a temporary outage during this attempt.
             quota_block = error in {"daily_quota", "budget_exhausted"} and _has_provider_quota_block(root, day, now)
+            wait_started = monotonic()
             short_waited = False if quota_block else _short_cooldown(
                 after_state,
                 now=now,
@@ -1160,6 +1193,11 @@ def run_attempt(
                 max_wait=wait_limit,
                 remaining=deadline - monotonic(),
             )
+            if short_waited:
+                attempt_waits.append({"error": error,
+                                      "seconds": max(0, round(monotonic() - wait_started))})
+                if fail_on_fragmentation(after_state, local_wave, after):
+                    return 1
             if not short_waited:
                 retry_after_value = str(after_state.get("retry_after") or _default_retry_after(error, now))
                 _write_recovery(
