@@ -282,6 +282,10 @@ def summarize_progress(
         })
 
     complete_slots = sum(1 for item in slots if item["options"] >= 5)
+    status_counts: dict[str, int] = {}
+    for item in slots:
+        slot_status = item["status"]
+        status_counts[slot_status] = status_counts.get(slot_status, 0) + 1
     derived_state = state if isinstance(state, Mapping) else {}
     status = classify_status(derived_state, workflow_status=workflow_status)
     slot_numbers = []
@@ -339,6 +343,7 @@ def summarize_progress(
             "slots_with_five_options": complete_slots,
             "slots_remaining": max(0, 2 - len(entries)),
             "slots_ready": ready_slots,
+            "slot_status_counts": status_counts,
             "options_total": option_count,
             "options_expected": 10,
             "options_remaining": max(0, 10 - option_count),
@@ -386,6 +391,11 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         f"{progress.get('verified_target_dates', 0)} datas verificadas",
         f"- Em falta: {progress.get('slots_remaining', 0)} slots e "
         f"{progress.get('options_remaining', 0)} opções",
+        "- Estados dos slots: " + (", ".join(
+            f"{name} {count}" for name, count in sorted(
+                (progress.get("slot_status_counts") or {}).items()
+            )
+        ) or "nenhum slot") + ".",
         f"- Cobertura: {progress.get('source_urls', 0)} opções com fonte e "
         f"{progress.get('valid_recommendations', progress.get('recommendations', 0))} recomendações válidas",
         "",

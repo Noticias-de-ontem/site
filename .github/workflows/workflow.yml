@@ -76,7 +76,6 @@ jobs:
           BUFFER_CHANNEL_ID_PT: "6ae8e746e29c69a1713d9390"
           BUFFER_CHANNEL_ID_EN: "6ae8e746e29c69a1713d938f"
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
-          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

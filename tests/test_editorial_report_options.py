@@ -88,6 +88,16 @@ def test_partial_archive_is_visible_in_github_summary_without_changing_approval(
     assert post["status"] == "approved"
 
 
+def test_workflow_summary_distinguishes_recovery_pending_slot_state():
+    post = {"date": "2027-04-28", "lang": "pt", "slot": 1,
+            "status": "recovery_pending", "options": []}
+    report = summarize_progress([post], "2027-04-28", {"stage": "triage"},
+                                workflow_status="recovery_pending")
+    markdown = render_markdown(report)
+    assert report["progress"]["slot_status_counts"] == {"recovery_pending": 1}
+    assert "recovery_pending 1" in markdown
+
+
 def test_github_summary_includes_selection_coverage_and_provider_retries():
     report = summarize_progress([], "2027-04-28", {"stage": "triage"}, workflow_status="pending")
     report["selection"] = {

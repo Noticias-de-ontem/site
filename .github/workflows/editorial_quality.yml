@@ -22,6 +22,18 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EDITORIAL_GENERATION_PAUSED: ${{ vars.EDITORIAL_GENERATION_PAUSED || vars.EDITORIAL_GENERATION_SUSPENDED || 'false' }}
         run: python scripts/audit_editorial_operations.py --check-site --check-ledger --strict --respect-generation-pause > quality.json
+      - name: Mostrar relatório no resumo do workflow
+        if: always()
+        run: |
+          if [ -s quality.json ]; then
+            echo '## Verificação do estado editorial' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat quality.json >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '## Verificação do estado editorial' >> "$GITHUB_STEP_SUMMARY"
+            echo 'O relatório quality.json não foi produzido.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Guardar relatório da verificação
         if: always()
         uses: actions/upload-artifact@v7

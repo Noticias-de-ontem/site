@@ -451,3 +451,34 @@ def test_finalization_prepares_only_the_selected_pt_cover_after_approval():
     assert unresolved == []
     prep.assert_called_once()
     assert post["options"][0]["image_url"].endswith("pt-cover.jpg")
+
+
+def test_cover_preparation_failure_preserves_approval_and_selected_option():
+    options = [_option(1), _option(2)]
+    post = {
+        "id": "pt_2026-12-15_1", "date": "2026-12-15", "slot": 1,
+        "lang": "pt", "status": "approved", "selected_option": 1,
+        "approval_source": "human", "options": options,
+    }
+
+    def draft(selected, **_):
+        selected.update(
+            body="texto " * 210,
+            body_en="text " * 210 + "end.",
+            title_en="Validated title",
+            summary_en="Validated description",
+            caption_narrative_en="Validated caption",
+        )
+
+    with patch.object(p, "generate_option_body_with_ai", side_effect=draft), \
+            patch.object(p, "prepare_options_for_review", side_effect=RuntimeError("image service down")), \
+            patch.object(p, "sync_approved_pt_to_en") as sync:
+        changed, unresolved = p.finalize_approved_editions([post])
+
+    assert changed is True
+    assert unresolved == [post["id"]]
+    assert post["status"] == "approved"
+    assert post["selected_option"] == 1
+    assert post["options"][1]["title"] == options[1]["title"]
+    assert not post["options"][1].get("image_url")
+    sync.assert_not_called()
