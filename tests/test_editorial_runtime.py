@@ -1166,11 +1166,12 @@ def test_scheduler_retries_ready_verified_review_only_after_archive_cooldown(mon
     from scripts import select_editorial_day as scheduler
     monkeypatch.setattr(scheduler, "needs_day_quality_refresh", lambda _posts: False)
     from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
-    today = date(2026, 12, 16)
-    now = datetime(2026, 12, 16, 10, tzinfo=timezone.utc)
+    today = date(2026, 12, 15)
+    target_day = today + timedelta(days=1)
+    now = datetime(2026, 12, 15, 10, tzinfo=timezone.utc)
     posts = [
-        {"id": f"pt_{today}_{slot}", "date": str(today), "lang": "pt", "slot": slot,
-         "status": "pending", "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
+        {"id": f"pt_{target_day}_{slot}", "date": str(target_day), "lang": "pt", "slot": slot,
+         "status": "approved", "editorial_pipeline_version": EDITORIAL_PIPELINE_VERSION,
          "editorial_selection_version": EDITORIAL_SELECTION_VERSION, "archive_scan_pending": True,
          "options": [{"title": f"Opção {slot}-{i}", "editorial_tier": "high"} for i in range(5)],
          "external_suggestions": [{"title": f"Sugestão {i}"} for i in range(3)]}
@@ -1178,8 +1179,8 @@ def test_scheduler_retries_ready_verified_review_only_after_archive_cooldown(mon
     ]
     state = {"status": "ready", "archive_retry": True,
              "retry_after": (now + timedelta(minutes=30)).isoformat()}
-    assert select(posts, {today: state}, today, now=now) != today
-    assert select(posts, {today: state}, today, now=now + timedelta(minutes=31)) == today
+    assert select(posts, {target_day: state}, today, now=now) != target_day
+    assert select(posts, {target_day: state}, today, now=now + timedelta(minutes=31)) == target_day
 
 
 def test_scheduled_recovery_does_not_block_next_edition():

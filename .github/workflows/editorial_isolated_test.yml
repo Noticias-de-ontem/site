@@ -261,6 +261,30 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Confirmar o resultado editorial da data selecionada
+        if: always() && inputs.preflight_only != true && (inputs.target_date == '2027-03-12' || inputs.target_date == '2027-04-28')
+        shell: bash
+        run: |
+          set +e
+          result=$(python scripts/verify_editorial_acceptance.py \
+            --date "${{ inputs.target_date }}" \
+            --posts "$RUNNER_TEMP/editorial-isolated-sandbox/pending_posts.json" \
+            --state "$RUNNER_TEMP/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json")
+          code=$?
+          printf '%s\n' "$result"
+          if [[ "$code" == '0' ]]; then
+            echo '## Gate de aceitação: aprovado' >> "$GITHUB_STEP_SUMMARY"
+            printf '\n```json\n%s\n```\n' "$result" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$code" == '75' ]]; then
+            echo '## Gate de aceitação: pendente' >> "$GITHUB_STEP_SUMMARY"
+            printf '\n```json\n%s\n```\n' "$result" >> "$GITHUB_STEP_SUMMARY"
+            echo 'A edição ainda não passou pelo gate final; o estado guardado pode ser retomado.'
+          else
+            echo '## Gate de aceitação: falhou' >> "$GITHUB_STEP_SUMMARY"
+            printf '\n```json\n%s\n```\n' "$result" >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
+
       - name: Validar pacote CPU antes de guardar
         id: cpu_bundle
         if: always() && inputs.preflight_only != true && inputs.cpu_fallback == true && steps.cpu_cache.outputs.cache-hit != 'true'

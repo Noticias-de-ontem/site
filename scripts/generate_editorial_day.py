@@ -34,6 +34,48 @@ def write_json(path, value):
     tmp.replace(path)
 
 
+def approval_improvement_alerts(posts, previous_state):
+    """Return once-per-recommendation alerts for approved slots."""
+    from audit_editorial_day import shadow_recommendation_issue
+
+    prior = previous_state.get("approval_improvement_fingerprints")
+    prior = prior if isinstance(prior, dict) else {}
+    fingerprints = dict(prior)
+    alerts = []
+    for post in posts:
+        if (not isinstance(post, dict) or post.get("lang", "pt") != "pt"
+                or post.get("status") != "approved"):
+            continue
+        recommendation = post.get("shadow_recommendation")
+        options = post.get("options") if isinstance(post.get("options"), list) else []
+        try:
+            selected_index = int(post.get("selected_option", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if not (0 <= selected_index < len(options)) or not isinstance(recommendation, dict):
+            continue
+        if shadow_recommendation_issue(recommendation, options, date.fromisoformat(post["date"]),
+                                       slot=post.get("slot")):
+            continue
+        approved = options[selected_index]
+        if not isinstance(approved, dict):
+            continue
+        recommended_url = str(recommendation.get("article_url") or "").strip()
+        approved_url = str(approved.get("article_url") or "").strip()
+        if not recommended_url or not approved_url or recommended_url == approved_url:
+            continue
+        slot_key = f"{post.get('date')}:{post.get('slot')}"
+        fingerprint = recommended_url + "\n" + str(recommendation.get("title") or "")
+        if prior.get(slot_key) != fingerprint:
+            alerts.append({"slot": post.get("slot"), "approved_title": approved.get("title", ""),
+                           "approved_source": approved_url,
+                           "recommendation": {"title": recommendation.get("title", ""),
+                                              "article_url": recommended_url},
+                           "reason": str(recommendation.get("reason") or "").strip()})
+        fingerprints[slot_key] = fingerprint
+    return alerts, fingerprints
+
+
 def can_reuse_discovery(previous, day):
     """Reuse a completed snapshot when retrying a provider or shadow comparison."""
     if (previous.get("date") == str(day) and not previous.get("archive_retry")
@@ -153,8 +195,10 @@ def main():
         requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt" and is_calendar_edition(p)
                         and p.get("review_action") for p in original)
         outdated_selection = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt"
-                                 and p.get("status", "pending") == "pending"
-                                 and p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
+                                 and (p.get("status", "pending") == "pending"
+                                      or p.get("archive_scan_pending") is True)
+                                 and (p.get("archive_scan_pending") is True
+                                      or p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION)
                                  for p in original)
         if (previous.get("status") == "ready" and previous.get("archive_retry") is not True
                 and not regenerate_pending and not requested and not outdated_selection):
@@ -201,7 +245,8 @@ def main():
                     state["error"] = "requested_refresh_incomplete"
                     break
                 # The existing generator preserves approved/published slots.
-                outdated_selection = any(p.get("status", "pending") == "pending"
+                outdated_selection = any((p.get("status", "pending") == "pending"
+                                          or p.get("archive_scan_pending") is True)
                                          and (p.get("archive_scan_pending") is True
                                               or p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION)
                                          for p in targets)
@@ -243,6 +288,9 @@ def main():
                 state.pop("error", None)
                 state.pop("regenerate_pending", None)
                 state["stage"] = "ready"
+                alerts, fingerprints = approval_improvement_alerts(posts, previous)
+                state["approval_improvement_alerts"] = alerts
+                state["approval_improvement_fingerprints"] = fingerprints
                 archive_pending = any(
                     p.get("date") == str(day) and p.get("lang", "pt") == "pt"
                     and is_calendar_edition(p) and p.get("archive_scan_pending") is True

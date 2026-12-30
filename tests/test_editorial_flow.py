@@ -481,6 +481,112 @@ class EditorialFlowTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["article_url"], "https://example.org/1")
 
+    def test_refreshed_approved_slot_keeps_the_human_choice_among_five_options(self):
+        approved = {"selected_option": 2, "options": [
+            {"title": f"Antiga {i}", "article_url": f"https://example.org/old/{i}"}
+            for i in range(5)
+        ], "shadow_recommendation": {"selected_option": 4,
+                                     "article_url": "https://example.org/old/4"}}
+        refreshed = [
+            {"title": f"Nova {i}", "article_url": f"https://example.org/new/{i}"}
+            for i in range(5)
+        ]
+
+        result, selected = p.preserve_approved_option(refreshed, approved)
+
+        self.assertEqual(len(result), 5)
+        self.assertEqual(result[0], approved["options"][2])
+        self.assertEqual(result[1], approved["options"][4])
+        self.assertEqual(selected, 0)
+        self.assertEqual(result[2:], refreshed[:3])
+
+    def test_archive_pending_approved_slots_are_stale_in_monthly_and_daily_flows(self):
+        target = "2027-03-12"
+        existing = {
+            f"pt_{target}_1": {"status": "approved", "archive_scan_pending": True},
+            f"pt_{target}_2": {"status": "approved", "archive_scan_pending": True},
+            "pt_2027-03-13_1": {"status": "approved", "archive_scan_pending": False},
+            "pt_2027-03-13_2": {"status": "pending", "archive_scan_pending": False,
+                                "editorial_pipeline_version": p.EDITORIAL_PIPELINE_VERSION,
+                                "editorial_selection_version": p.EDITORIAL_SELECTION_VERSION},
+        }
+
+        stale = p.stale_editorial_slot_ids(existing, "pt", target)
+
+        self.assertEqual(stale, {f"pt_{target}_1", f"pt_{target}_2"})
+
+    def test_monthly_archive_retry_refreshes_approved_slots_and_keeps_both_prior_picks(self):
+        target = date(2027, 3, 12)
+        posts = []
+        for slot in (1, 2):
+            old_options = [
+                {"title": f"Escolha antiga {slot}-{index}",
+                 "article_url": f"https://example.org/old/{slot}/{index}"}
+                for index in range(5)
+            ]
+            posts.append({
+                "id": f"pt_{target}_{slot}", "date": str(target), "slot": slot, "lang": "pt",
+                "status": "approved", "selected_option": 2, "human_choice_confirmed": True,
+                "options": old_options, "archive_scan_complete": False, "archive_scan_pending": True,
+                "shadow_recommendation": {
+                    "selected_option": 4, "title": old_options[4]["title"],
+                    "article_url": old_options[4]["article_url"], "edition": str(target),
+                    "comparison_algorithm_version": "comparative-selection-v3",
+                    "reason": "A recomendação anterior continua disponível.",
+                    "factual_justification": "A fonte verificou o acontecimento.",
+                },
+            })
+        sources = [{"title": f"Arquivo {index}", "article_url": f"https://example.org/source/{index}"}
+                   for index in range(500)]
+        fresh = [{"title": f"Nova opção {index}", "article_url": f"https://example.org/new/{index}"}
+                 for index in range(10)]
+        captured = {}
+
+        def rank(news_items, _lang, **_kwargs):
+            captured["archive_count"] = len(news_items)
+            return fresh
+
+        def save_queue(_path, value):
+            captured["posts"] = value
+
+        previous_cwd = os.getcwd()
+        temporary = tempfile.TemporaryDirectory()
+        try:
+            os.chdir(temporary.name)
+            with patch("sys.argv", ["pregenerator.py", "--lang", "pt"]), \
+                 patch.object(p, "load_json", return_value=posts), \
+                 patch.object(p, "load_pregeneration_state", return_value={}), \
+                 patch.object(p, "determine_next_target_month", return_value=target), \
+                 patch.object(p, "end_of_month", return_value=target), \
+                 patch.object(p, "_edition_batches", return_value=iter([sources])), \
+                 patch.object(p, "rank_all_stories_for_day", side_effect=rank), \
+                 patch.object(p, "generate_day_suggestions",
+                              return_value=[{"title": f"Sugestão {i}"} for i in range(3)]), \
+                 patch.object(p, "select_diverse_slot_options",
+                              return_value={1: fresh[:5], 2: fresh[5:]}), \
+                 patch.object(p, "prepare_options_for_review", side_effect=lambda options, *_a, **_k: options), \
+                 patch.object(p, "compare_shadow_recommendations", return_value=None), \
+                 patch.object(p, "finalize_approved_editions", return_value=(False, [])), \
+                 patch.object(p, "save_json", side_effect=save_queue), \
+                 patch.object(p, "save_pregeneration_state"), \
+                 patch.object(p, "generate_review_files"):
+                p.main()
+        finally:
+            os.chdir(previous_cwd)
+            temporary.cleanup()
+
+        self.assertEqual(captured["archive_count"], 500)
+        refreshed = {post["slot"]: post for post in captured["posts"]}
+        self.assertEqual(set(refreshed), {1, 2})
+        for slot, post in refreshed.items():
+            self.assertEqual(post["status"], "approved")
+            self.assertEqual(post["selected_option"], 0)
+            self.assertEqual(post["options"][0]["article_url"], f"https://example.org/old/{slot}/2")
+            self.assertEqual(post["options"][1]["article_url"], f"https://example.org/old/{slot}/4")
+            self.assertEqual(post["shadow_recommendation"]["selected_option"], 1)
+            self.assertEqual(post["archive_scan_pending"], False)
+            self.assertTrue(post["shadow_recommendation_pending"])
+
     def test_reserves_are_scanned_before_drafting_and_used_for_replacements(self):
         target = date(2026, 12, 11)
         def article(i):

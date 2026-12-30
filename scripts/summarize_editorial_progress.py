@@ -242,6 +242,17 @@ def summarize_progress(
                 f"slot_{post.get('slot')}_{recommendation_issue}"
             )
         selected_index, selected = _safe_selected(post)
+        approved = _normal_status(post.get("status")) in {"approved", "published"}
+        recommendation_index = None
+        if isinstance(recommendation, Mapping):
+            try:
+                recommendation_index = int(recommendation.get("selected_option"))
+            except (TypeError, ValueError):
+                recommendation_index = None
+        improved_after_approval = bool(
+            approved and recommendation_issue is None and selected is not None
+            and recommendation_index is not None and recommendation_index != selected_index
+        )
         slots.append({
             "slot": post.get("slot"),
             "id": post.get("id"),
@@ -257,6 +268,10 @@ def summarize_progress(
             if isinstance(recommendation, Mapping) else "",
             "recommendation_fact": str(recommendation.get("factual_justification") or "").strip()
             if isinstance(recommendation, Mapping) else "",
+            "approved": approved,
+            "recommendation_improved_after_approval": improved_after_approval,
+            "approved_title": str(selected.get("title") or "") if selected else "",
+            "approved_source": str(selected.get("article_url") or "") if selected else "",
             "recommendation_valid": recommendation_issue is None,
             "recommendation_issue": recommendation_issue,
             "external_suggestions": len(post.get("external_suggestions") or [])
@@ -283,10 +298,14 @@ def summarize_progress(
             integrity_note = "O estado pronto foi rebaixado: faltam recomendações comparativas válidas nos dois slots."
     ready_slots = (len(slots) if status == "ready" else
                    sum(1 for item in slots if item["status"] in {"ready", "approved", "published"}))
+    partial_archive = any(post.get("archive_scan_pending") is True for post in entries)
+    status_label = {"ready": "pronto", "pending": "pendente", "failure": "falha"}[status]
+    if status == "ready" and partial_archive:
+        status_label = "pronto com pesquisa parcial"
     report = {
         "target_date": target_text,
         "status": status,
-        "status_pt": {"ready": "pronto", "pending": "pendente", "failure": "falha"}[status],
+        "status_pt": status_label,
         "state": {
             "status": _normal_status(derived_state.get("status")) or None,
             "error": derived_state.get("error"),
@@ -311,6 +330,7 @@ def summarize_progress(
             "recommendations": recommendations,
             "valid_recommendations": valid_recommendations,
             "recommendation_integrity": recommendation_integrity,
+            "archive_scan_complete": not partial_archive,
         },
         "slots": slots,
         "notes": [
@@ -322,8 +342,14 @@ def summarize_progress(
         report["notes"].append(
             "Recomendações inválidas: " + ", ".join(sorted(set(recommendation_issues))) + "."
         )
+    state_improvements = derived_state.get("approval_improvement_alerts")
+    improvements = state_improvements if isinstance(state_improvements, list) else []
+    if improvements:
+        report["approval_improvements"] = improvements
     if integrity_note:
         report["notes"].append(integrity_note)
+    if partial_archive:
+        report["notes"].append("A pesquisa do arquivo continua; novas notícias verificadas podem atualizar as opções.")
     return report
 
 
@@ -347,6 +373,8 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "### Escolhas e recomendações",
         "",
     ]
+    if progress.get("archive_scan_complete") is False:
+        lines.extend(["A pesquisa do arquivo continua. As escolhas aprovadas permanecem guardadas.", ""])
     slots = report.get("slots") if isinstance(report.get("slots"), list) else []
     if not slots:
         lines.append("Nenhum slot encontrado para esta data.")
@@ -375,6 +403,18 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             if url.startswith(("https://", "http://")):
                 lines.append(f"     - Fonte: {url}")
     state = report.get("state") if isinstance(report.get("state"), Mapping) else {}
+    for improvement in report.get("approval_improvements", []):
+        if not isinstance(improvement, Mapping):
+            continue
+        recommendation = improvement.get("recommendation")
+        title = recommendation.get("title") if isinstance(recommendation, Mapping) else "nova notícia"
+        lines.extend(["", f"### Nova recomendação para o slot {improvement.get('slot')}",
+                      f"- Notícia aprovada: {improvement.get('approved_title') or 'sem título'}",
+                      f"- Nova recomendação: {title}"])
+        if improvement.get("approved_source"):
+            lines.append(f"- Fonte aprovada: {improvement['approved_source']}")
+        if improvement.get("reason"):
+            lines.append(f"- Motivo: {improvement['reason']}")
     stage = str(state.get("stage") or "").strip()
     if stage:
         stage_label = STAGE_LABELS.get(stage, stage.replace("_", " "))
@@ -404,6 +444,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workflow-status", default=os.getenv("EDITORIAL_WORKFLOW_STATUS", ""))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--markdown", type=Path)
+    parser.add_argument("--acknowledge-improvements", action="store_true")
     args = parser.parse_args(argv)
     posts = _read_json(args.posts, [])
     if not isinstance(posts, list):
@@ -422,6 +463,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.markdown:
         args.markdown.parent.mkdir(parents=True, exist_ok=True)
         args.markdown.write_text(markdown, encoding="utf-8")
+    if args.acknowledge_improvements and state_path and state.get("approval_improvement_alerts"):
+        state["approval_improvement_alerts"] = []
+        state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return 0
 
 

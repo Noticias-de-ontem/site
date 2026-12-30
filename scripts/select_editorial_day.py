@@ -173,9 +173,13 @@ def select(posts, states, today, recovery=False, *, now=None):
         except (ValueError, TypeError):
             continue
         if (today <= day < end and post.get("lang", "pt") == "pt" and is_calendar_edition(post)
-                and post.get("status", "pending") == "pending"
-                and post.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION
-                and states.get(day, {}).get("status") not in {"recovery_pending", "attention_required"}):
+                and (post.get("status", "pending") == "pending"
+                     or post.get("archive_scan_pending") is True)
+                and (post.get("archive_scan_pending") is True
+                     or post.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION)
+                and states.get(day, {}).get("status") not in {"recovery_pending", "attention_required"}
+                and not (states.get(day, {}).get("archive_retry") is True
+                         and (_aware_datetime(states[day].get("retry_after")) or current_time) > current_time)):
             return day
     for day, state in sorted(states.items()):
         if today <= day < end and state.get("status") == "ready":
@@ -202,6 +206,20 @@ def select(posts, states, today, recovery=False, *, now=None):
             candidates = [p for p in candidates if p.get("date") != str(day) or p.get("lang") != "pt"]
             candidates.extend({"date": str(day), "lang": "pt", "slot": slot, "status": "skip"}
                               for slot in (1, 2))
+        elif (today <= day < end and state.get("status") == "ready"
+              and state.get("archive_retry") is True):
+            try:
+                due = datetime.fromisoformat(str(state.get("retry_after") or ""))
+            except ValueError:
+                due = current_time
+            if due.tzinfo is None:
+                due = due.replace(tzinfo=timezone.utc)
+            if due > current_time:
+                # Approved slots remain visible, but do not cause the normal
+                # date selector to bypass the archive retry cooldown.
+                candidates = [p for p in candidates if p.get("date") != str(day) or p.get("lang") != "pt"]
+                candidates.extend({"date": str(day), "lang": "pt", "slot": slot, "status": "skip"}
+                                  for slot in (1, 2))
     return next_review_date(candidates, today)
 
 

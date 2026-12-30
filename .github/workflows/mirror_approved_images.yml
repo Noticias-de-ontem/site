@@ -7,10 +7,26 @@ jobs:
   delegate:
     runs-on: ubuntu-latest
     permissions:
-      actions: write
+      contents: write
     steps:
-      - name: Encaminhar para o ciclo editorial diário
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run pregenerate_daily.yml --ref "$GITHUB_REF_NAME" -f approval_review=true
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14.6'
+      - name: Instalar dependência do espelho de imagens
+        run: python -m pip install requests==2.34.2
+      - name: Preparar imagens já aprovadas
+        run: python -u scripts/mirror_approved_images.py
+      - name: Guardar as imagens preparadas
+        run: |
+          git add pending_posts.json site/images/approved site/images/backgrounds
+          if git diff --cached --quiet; then
+            echo 'Nenhuma imagem aprovada precisava de preparação.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Prepare approved editorial images [skip ci]'
+          git push

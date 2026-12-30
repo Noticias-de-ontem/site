@@ -7892,6 +7892,59 @@ def retry_pending_shadow_recommendations(pending_posts, current_date, lang="pt")
     return True
 
 
+def preserve_approved_option(options, approved_post):
+    """Keep the approved story and prior comparative pick in refreshed options."""
+    candidates = list(options or [])
+    previous_options = approved_post.get("options") if isinstance(approved_post, dict) else []
+    previous_options = previous_options if isinstance(previous_options, list) else []
+    try:
+        selected_index = int(approved_post.get("selected_option", 0) or 0)
+    except (TypeError, ValueError):
+        selected_index = 0
+    if not 0 <= selected_index < len(previous_options):
+        return candidates[:5], 0
+    approved_option = previous_options[selected_index]
+    if not isinstance(approved_option, dict):
+        return candidates[:5], 0
+    approved_url = canonical_article_url(approved_option.get("article_url"))
+    required = [approved_option]
+    recommendation = approved_post.get("shadow_recommendation")
+    if isinstance(recommendation, dict):
+        recommended_url = canonical_article_url(recommendation.get("article_url"))
+        recommended_option = next((option for option in previous_options
+                                   if isinstance(option, dict) and recommended_url
+                                   and canonical_article_url(option.get("article_url")) == recommended_url), None)
+        if recommended_option is None:
+            try:
+                recommended_index = int(recommendation.get("selected_option", -1))
+            except (TypeError, ValueError):
+                recommended_index = -1
+            if 0 <= recommended_index < len(previous_options):
+                candidate = previous_options[recommended_index]
+                recommended_option = candidate if isinstance(candidate, dict) else None
+        if recommended_option is not None and canonical_article_url(recommended_option.get("article_url")) != approved_url:
+            required.append(recommended_option)
+    required_urls = {canonical_article_url(option.get("article_url")) for option in required}
+    refreshed = list(required)
+    refreshed.extend(option for option in candidates
+                     if canonical_article_url(option.get("article_url")) not in required_urls)
+    return refreshed[:5], 0
+
+
+def stale_editorial_slot_ids(existing_ids, lang, date_str):
+    """Return pending outdated slots plus approved slots awaiting archive completion."""
+    return {
+        f"{lang}_{date_str}_{slot}"
+        for slot in (1, 2)
+        if (f"{lang}_{date_str}_{slot}" in existing_ids
+            and (str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "pending")).lower() == "pending"
+                 or existing_ids[f"{lang}_{date_str}_{slot}"].get("archive_scan_pending") is True)
+            and (existing_ids[f"{lang}_{date_str}_{slot}"].get("archive_scan_pending") is True
+                 or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
+                 or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION))
+    }
+
+
 def select_diverse_slot_options(options_list, current_date, all_selected_history, slots_to_create):
     """Ordena pelo interesse avaliado para a edição e diversifica os dois slots."""
     day_selected_tokens = []
@@ -8347,15 +8400,7 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
 
         slot1_exists = f"{lang}_{date_str}_{1}" in existing_ids
         slot2_exists = f"{lang}_{date_str}_{2}" in existing_ids
-        stale_pending_ids = {
-            f"{lang}_{date_str}_{slot}"
-            for slot in (1, 2)
-            if (f"{lang}_{date_str}_{slot}" in existing_ids
-                and str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "pending")).lower() == "pending"
-                and (existing_ids[f"{lang}_{date_str}_{slot}"].get("archive_scan_pending") is True
-                     or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
-                     or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION))
-        }
+        stale_pending_ids = stale_editorial_slot_ids(existing_ids, lang, date_str)
         if slot1_exists and slot2_exists and not stale_pending_ids:
             if retry_pending_shadow_recommendations(pending_posts, current_date, lang):
                 new_entries_added = True
@@ -8424,12 +8469,16 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             current_date += timedelta(days=1)
             continue
 
-        # Only replace old unapproved entries after the new options pass every
-        # completeness gate; if discovery fails, the existing queue stays intact.
+        # Replace pending entries after every completeness gate. Approved
+        # entries keep their decision and are refreshed in place below.
         stale_entries_to_replace = {}
+        approved_entries_to_refresh = {}
         for stale_id in stale_pending_ids:
-            old_entry = existing_ids.pop(stale_id, None)
-            if old_entry is not None:
+            old_entry = existing_ids.get(stale_id)
+            if old_entry is not None and str(old_entry.get("status", "pending")).lower() == "approved":
+                approved_entries_to_refresh[stale_id] = old_entry
+            elif old_entry is not None:
+                existing_ids.pop(stale_id, None)
                 pending_posts.remove(old_entry)
                 stale_entries_to_replace[stale_id] = old_entry
 
@@ -8438,17 +8487,56 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             base_options = slot_options_map.get(slot, [])
             if not base_options:
                 continue
+            post_id = f"{lang}_{date_str}_{slot}"
+            approved_previous = approved_entries_to_refresh.get(post_id)
+            selected_index = 0
+            if approved_previous:
+                base_options, selected_index = preserve_approved_option(base_options, approved_previous)
             prepared_slots[slot] = prepare_options_for_review(
                 base_options, lang, date_str, matching_news=matching_news,
-                selected_option_index=0, render_all=False, render_images=False,
+                selected_option_index=selected_index, render_all=False, render_images=False,
             )
         shadow_by_slot = compare_shadow_recommendations(prepared_slots, current_date, lang)
         for slot in slots_to_create:
             post_id = f"{lang}_{date_str}_{slot}"
-            if post_id in existing_ids or slot not in prepared_slots:
+            if slot not in prepared_slots:
                 continue
             slot_options = prepared_slots[slot]
             recommendation = shadow_by_slot.get(slot) if shadow_by_slot else None
+            approved_previous = approved_entries_to_refresh.get(post_id)
+            if approved_previous is not None:
+                approved_previous["options"] = clone_options(slot_options)
+                approved_previous["selected_option"] = 0
+                if shadow_by_slot is not None:
+                    approved_previous["shadow_recommendation"] = recommendation
+                    approved_previous["shadow_recommendation_pending"] = False
+                    approved_previous.pop("shadow_recommendation_error", None)
+                else:
+                    previous_recommendation = approved_previous.get("shadow_recommendation")
+                    if isinstance(previous_recommendation, dict):
+                        previous_url = canonical_article_url(previous_recommendation.get("article_url"))
+                        previous_index = next((index for index, option in enumerate(slot_options)
+                                               if canonical_article_url(option.get("article_url")) == previous_url), None)
+                        if previous_index is None:
+                            approved_previous["shadow_recommendation"] = None
+                        else:
+                            previous_recommendation["selected_option"] = previous_index
+                    approved_previous["shadow_recommendation_pending"] = True
+                    approved_previous["shadow_recommendation_error"] = "comparison_unavailable"
+                approved_previous["archive_scan_complete"] = discovery_status.get("archive_scan_complete", True)
+                approved_previous["archive_scan_pending"] = discovery_status.get("archive_scan_complete") is False
+                approved_previous["archive_scan_error"] = discovery_status.get("archive_scan_error", "")
+                approved_previous["external_suggestions"] = clone_options(external_suggestions)
+                approved_previous["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
+                approved_previous["editorial_selection_version"] = EDITORIAL_SELECTION_VERSION
+                approved_previous["last_reconsidered_at"] = datetime.now().isoformat()
+                normalize_pending_post(approved_previous)
+                new_entries_added = True
+                day_entries_added = True
+                print(f"[{lang}] Slot {slot}: alternativas e recomendação atualizadas; aprovação preservada.")
+                continue
+            if post_id in existing_ids:
+                continue
             new_post = normalize_pending_post(
                 {
                     "id": post_id,
@@ -8812,14 +8900,7 @@ def main():
 
             slot1_exists = f"{lang}_{date_str}_{1}" in existing_ids
             slot2_exists = f"{lang}_{date_str}_{2}" in existing_ids
-            stale_pending_ids = {
-                f"{lang}_{date_str}_{slot}"
-                for slot in (1, 2)
-                if (f"{lang}_{date_str}_{slot}" in existing_ids
-                    and str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "pending")).lower() == "pending"
-                    and (existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
-                         or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION))
-            }
+            stale_pending_ids = stale_editorial_slot_ids(existing_ids, lang, date_str)
             if slot1_exists and slot2_exists and not stale_pending_ids:
                 if retry_pending_shadow_recommendations(pending_posts, current_date, lang):
                     new_entries_added = True
@@ -8862,28 +8943,74 @@ def main():
                 slots_to_create,
             )
 
+            approved_entries_to_refresh = {
+                stale_id: existing_ids[stale_id]
+                for stale_id in stale_pending_ids
+                if stale_id in existing_ids
+                and str(existing_ids[stale_id].get("status", "pending")).lower() == "approved"
+            }
             prepared_slots = {}
             for slot in slots_to_create:
                 base_options = slot_options_map.get(slot, [])
                 if not base_options:
                     continue
+                post_id = f"{lang}_{date_str}_{slot}"
+                approved_previous = approved_entries_to_refresh.get(post_id)
+                selected_index = 0
+                if approved_previous is not None:
+                    base_options, selected_index = preserve_approved_option(base_options, approved_previous)
                 prepared_slots[slot] = prepare_options_for_review(
                     base_options, lang, date_str, matching_news=matching_news,
-                    selected_option_index=0, render_all=False, render_images=False,
+                    selected_option_index=selected_index, render_all=False, render_images=False,
                 )
             shadow_by_slot = compare_shadow_recommendations(prepared_slots, current_date, lang)
             stale_entries_to_replace = {}
             for stale_id in stale_pending_ids:
-                old_entry = existing_ids.pop(stale_id, None)
-                if old_entry is not None:
+                old_entry = existing_ids.get(stale_id)
+                if old_entry is not None and str(old_entry.get("status", "pending")).lower() != "approved":
+                    existing_ids.pop(stale_id, None)
                     pending_posts.remove(old_entry)
                     stale_entries_to_replace[stale_id] = old_entry
             for slot in slots_to_create:
                 post_id = f"{lang}_{date_str}_{slot}"
-                if post_id in existing_ids or slot not in prepared_slots:
+                if slot not in prepared_slots:
                     continue
                 slot_options = prepared_slots[slot]
                 recommendation = shadow_by_slot.get(slot) if shadow_by_slot else None
+                approved_previous = approved_entries_to_refresh.get(post_id)
+                if approved_previous is not None:
+                    approved_previous["options"] = clone_options(slot_options)
+                    approved_previous["selected_option"] = 0
+                    if shadow_by_slot is not None:
+                        approved_previous["shadow_recommendation"] = recommendation
+                        approved_previous["shadow_recommendation_pending"] = False
+                        approved_previous.pop("shadow_recommendation_error", None)
+                    else:
+                        previous_recommendation = approved_previous.get("shadow_recommendation")
+                        if isinstance(previous_recommendation, dict):
+                            previous_url = canonical_article_url(previous_recommendation.get("article_url"))
+                            previous_index = next((index for index, option in enumerate(slot_options)
+                                                   if canonical_article_url(option.get("article_url")) == previous_url), None)
+                            if previous_index is None:
+                                approved_previous["shadow_recommendation"] = None
+                            else:
+                                previous_recommendation["selected_option"] = previous_index
+                        approved_previous["shadow_recommendation_pending"] = True
+                        approved_previous["shadow_recommendation_error"] = "comparison_unavailable"
+                    approved_previous["archive_scan_complete"] = True
+                    approved_previous["archive_scan_pending"] = False
+                    approved_previous["archive_scan_error"] = ""
+                    approved_previous["external_suggestions"] = clone_options(external_suggestions)
+                    approved_previous["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
+                    approved_previous["editorial_selection_version"] = EDITORIAL_SELECTION_VERSION
+                    approved_previous["last_reconsidered_at"] = datetime.now().isoformat()
+                    normalize_pending_post(approved_previous)
+                    new_entries_added = True
+                    new_entries_by_lang[lang] = True
+                    print(f"[{lang}] Slot {slot}: alternativas e recomendação atualizadas; aprovação preservada.")
+                    continue
+                if post_id in existing_ids:
+                    continue
                 new_post = normalize_pending_post(
                     {
                         "id": post_id,

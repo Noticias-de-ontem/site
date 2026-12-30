@@ -383,7 +383,8 @@ jobs:
           if [[ -z "$status" ]]; then status=pending; fi
           args=(--posts pending_posts.json --workflow-status "$status" \
             --output "$RUNNER_TEMP/editorial-progress.json" \
-            --markdown "$RUNNER_TEMP/editorial-progress.md")
+            --markdown "$RUNNER_TEMP/editorial-progress.md" \
+            --acknowledge-improvements)
           if [[ -n "$TARGET_DATE" ]]; then
             args+=(--date "$TARGET_DATE" --state "editorial_runs/$TARGET_DATE.json")
           fi
