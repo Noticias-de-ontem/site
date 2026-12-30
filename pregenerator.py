@@ -7652,10 +7652,15 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
 
         function approveAllVisible() {
             let count = 0;
+            let incomplete = 0;
             posts.forEach(post => {
                 const opt = selectedOption(post);
                 if (!matchesFilters(post, opt)) return;
                 if ((post.status || "pending") === "pending" && !post.review_action) {
+                    if (!Array.isArray(post.options) || post.options.length !== 5) {
+                        incomplete += 1;
+                        return;
+                    }
                     post.status = "approved";
                     post.approved_at = new Date().toISOString();
                     confirmHumanChoice(post);
@@ -7664,12 +7669,16 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 }
             });
             if (!count) {
-                showToast("Não há slots pendentes visíveis para aprovar.");
+                showToast(incomplete
+                    ? `${incomplete} slot(s) visível(is) ficaram pendentes: cada um precisa de exatamente cinco opções.`
+                    : "Não há slots pendentes visíveis para aprovar.");
                 return;
             }
             markDirty(true);
             render();
-            showToast(`✓ ${count} slot(s) marcados como aprovados. Clica em Guardar!`);
+            showToast(incomplete
+                ? `✓ ${count} slot(s) marcados como aprovados; ${incomplete} ficaram pendentes por não terem exatamente cinco opções. Clica em Guardar!`
+                : `✓ ${count} slot(s) marcados como aprovados. Clica em Guardar!`);
         }
 
         function moveOptionToSibling(postIndex, optionIndex) {
@@ -7789,6 +7798,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             } else if (action === "quick-status" && !Number.isNaN(postIndex)) {
                 const post = posts[postIndex];
                 const nextStatus = actionEl.dataset.status;
+                if (nextStatus === "approved" && (!Array.isArray(post.options) || post.options.length !== 5)) {
+                    showToast("Este slot não pode ser aprovado: precisa de exatamente cinco opções.");
+                    return;
+                }
                 post.status = nextStatus;
                 if (nextStatus === "approved") {
                     post.approved_at = new Date().toISOString();

@@ -143,4 +143,47 @@ def test_confirming_human_choice_only_counts_a_prior_shadow_recommendation():
         confirmHumanChoice(base);
         assert.equal(base.shadow_review_completed, false);
     """
-    subprocess.run(["node", "-"], input=script, text=True, check=True, capture_output=True)
+    subprocess.run(["node", "-"], input=script, text=True, encoding="utf-8", check=True, capture_output=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node is required to test the review UI")
+def test_bulk_review_approval_skips_slots_without_exactly_five_options():
+    source = (Path(__file__).resolve().parents[1] / "pregenerator.py").read_text(encoding="utf-8")
+    function = source.split("function approveAllVisible() {", 1)[1].split(
+        "function moveOptionToSibling(postIndex, optionIndex)", 1
+    )[0]
+    script = """const assert = require('node:assert/strict');
+        const posts = [
+          {status:'pending', options:[{title:'a'}, {title:'b'}, {title:'c'}, {title:'d'}]},
+          {status:'pending', options:[{title:'a'}, {title:'b'}, {title:'c'}, {title:'d'}, {title:'e'}]}
+        ];
+        const selectedOption = () => null;
+        const matchesFilters = () => true;
+        const confirmHumanChoice = () => {};
+        const recordEditorialEvent = () => {};
+        const markDirty = () => {};
+        const render = () => {};
+        const messages = [];
+        const showToast = message => messages.push(message);
+        function approveAllVisible() {""" + function + """
+        approveAllVisible();
+        assert.equal(posts[0].status, 'pending');
+        assert.equal(posts[1].status, 'approved');
+        assert.match(messages.at(-1), /1 ficaram pendentes por não terem exatamente cinco opções/);
+    """
+    subprocess.run(["node", "-"], input=script, text=True, encoding="utf-8", check=True, capture_output=True)
+
+
+def test_generated_review_matches_bulk_approval_guard():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "pregenerator.py").read_text(encoding="utf-8")
+    generated = (root / "review_pt.html").read_text(encoding="utf-8")
+    source_function = source.split("function approveAllVisible() {", 1)[1].split(
+        "function moveOptionToSibling(postIndex, optionIndex)", 1
+    )[0]
+    generated_function = generated.split("function approveAllVisible() {", 1)[1].split(
+        "function moveOptionToSibling(postIndex, optionIndex)", 1
+    )[0]
+    assert generated_function == source_function
+    assert 'nextStatus === "approved" && (!Array.isArray(post.options) || post.options.length !== 5)' in source
+    assert 'nextStatus === "approved" && (!Array.isArray(post.options) || post.options.length !== 5)' in generated
