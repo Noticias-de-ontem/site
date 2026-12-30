@@ -35,7 +35,7 @@ def test_incomplete_generation_keeps_queue_untouched(tmp_path, monkeypatch):
     assert state["started_at"].endswith("+00:00")
 
 
-def test_verified_review_is_ready_but_schedules_archive_retry(tmp_path, monkeypatch):
+def test_verified_review_remains_pending_until_archive_retry_completes(tmp_path, monkeypatch):
     setup_runner(tmp_path, monkeypatch)
     from editorial_calendar import EDITORIAL_PIPELINE_VERSION, EDITORIAL_SELECTION_VERSION
 
@@ -48,10 +48,11 @@ def test_verified_review_is_ready_but_schedules_archive_retry(tmp_path, monkeypa
 
     monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", generate)
     monkeypatch.setattr(audit_editorial_day, "audit_day", lambda *a, **k: {"complete": True, "entries": 2})
-    assert generate_editorial_day.main() == 0
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
     state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
     queue = json.loads((tmp_path / "pending_posts.json").read_text(encoding="utf-8"))
-    assert state["status"] == "ready"
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "archive_scan_incomplete"
     assert state["archive_scan_complete"] is False
     assert state["archive_retry"] is True
     assert state["retry_after"]

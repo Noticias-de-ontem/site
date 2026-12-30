@@ -382,8 +382,10 @@ jobs:
           status="$WORKFLOW_STATUS"
           if [[ -z "$status" && "$GENERATE_OUTCOME" == 'failure' ]]; then status=failure; fi
           if [[ -z "$status" && "$DATE_PAUSED" == 'true' ]]; then status=paused; fi
+          if [[ -z "$status" && "$GENERATE_OUTCOME" == 'skipped' ]]; then status=skipped; fi
           if [[ -z "$status" ]]; then status=pending; fi
           args=(--posts pending_posts.json --workflow-status "$status" \
+            --workflow-outcome "$GENERATE_OUTCOME" \
             --output "$RUNNER_TEMP/editorial-progress.json" \
             --markdown "$RUNNER_TEMP/editorial-progress.md" \
             --acknowledge-improvements)

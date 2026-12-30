@@ -224,7 +224,8 @@ def main():
     state = {"date": str(day), "version": 1, "status": "in_progress", "stage": "discovery",
              "started_on": previous.get("started_on") or started_at.astimezone(
                  ZoneInfo("Europe/Lisbon")).date().isoformat(),
-             "started_at": started_at.isoformat()}
+             "started_at": previous.get("started_at") or started_at.isoformat(),
+             "attempt_started_at": started_at.isoformat()}
     if regenerate_pending:
         state["regenerate_pending"] = True
         # The request time stays stable across waves and scheduled recoveries.
@@ -312,9 +313,12 @@ def main():
                 )
                 state["archive_scan_complete"] = not archive_pending
                 if archive_pending:
+                    state["status"] = "recovery_pending"
+                    state["stage"] = "discovery"
+                    state["error"] = "archive_scan_incomplete"
                     state["archive_retry"] = True
                     state["retry_after"] = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
-                    print("[Arquivo.pt] Revisão pronta com artigos verificados; capturas pendentes ficam para a próxima execução.",
+                    print("[Arquivo.pt] Revisão parcial disponível; a edição permanece pendente até concluir as capturas.",
                           flush=True)
                 else:
                     state.pop("archive_retry", None)
@@ -346,6 +350,11 @@ def main():
             signal.alarm(0)
         if state["status"] == "recovery_pending":
             state["retry_after"] = retry_after(state, runtime, datetime.now(timezone.utc)).isoformat()
+        finished_at = datetime.now(timezone.utc)
+        state["finished_at"] = finished_at.isoformat()
+        state["elapsed_seconds"] = max(
+            0, int((finished_at - started_at).total_seconds())
+        )
         state["requests"] = runtime.state["requests"]
         state["cpu_requests"] = runtime.state.get("cpu_requests", 0)
         if state["status"] != "ready":

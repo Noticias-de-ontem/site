@@ -28,6 +28,23 @@ def test_progress_report_distinguishes_ready_pending_and_failure():
     assert classify_status(failed) == "failure"
 
 
+def test_ready_with_incomplete_archive_is_not_accepted():
+    state = {"status": "ready", "archive_scan_complete": False,
+             "archive_retry": True, "audit": {"complete": True}}
+    assert classify_status(state) == "pending"
+    assert classify_status(state, workflow_status="ready") == "pending"
+
+
+def test_progress_report_shows_paused_workflow_and_elapsed_time():
+    report = summarize_progress([], "2027-03-12", {
+        "status": "recovery_pending", "elapsed_seconds": 125,
+    }, workflow_status="paused")
+    markdown = __import__("scripts.summarize_editorial_progress", fromlist=["render_markdown"]).render_markdown(report)
+    assert report["status_pt"] == "pausado"
+    assert "Workflow: **pausado**" in markdown
+    assert "Duração da tentativa: **2 min 5 s**" in markdown
+
+
 def test_progress_report_includes_choices_recommendations_and_coverage():
     posts = [{
         "date": "2026-12-20", "lang": "pt", "slot": 1, "status": "pending",

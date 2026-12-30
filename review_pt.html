@@ -716,7 +716,7 @@
                         <div class="option-copy">
                             <div class="option-head-line">
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
-                                ${isSel ? '<span class="pill selected-choice-badge">Escolha atual</span>' : ""}
+                                ${isSel ? `<span class="pill selected-choice-badge">${post.human_choice_confirmed === true && post.approval_source !== "automatic" ? "Escolha do editor" : "Pré-seleção"}</span>` : ""}
                                 ${opt.editorial_tier === "lower_relevance" ? '<span class="pill">Interesse moderado · revisão manual</span>' : ""}
                                 ${opt.editorial_source_fallback ? '<span class="pill">Texto da fonte · revisão manual</span>' : ""}
                                 ${isRecommendation ? '<span class="pill recommendation-badge">★ Recomendação IA</span>' : ""}

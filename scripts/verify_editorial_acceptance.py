@@ -65,9 +65,11 @@ def check_acceptance(posts: list[Any], target: date | str,
     selection = selection if isinstance(selection, dict) else {}
     verified_sources = selection.get("verified_sources")
     externally_triaged = selection.get("externally_triaged")
+    occupied_sources_reused = selection.get("occupied_sources_reused", 0)
     if (selection.get("complete") is not True or selection.get("archive_scan_complete") is not True
             or type(verified_sources) is not int or type(externally_triaged) is not int
-            or verified_sources != externally_triaged):
+            or type(occupied_sources_reused) is not int
+            or verified_sources != externally_triaged + occupied_sources_reused):
         failures.append("A triagem não confirma cobertura de todos os títulos elegíveis do arquivo.")
     matched_slots: list[int] = []
     try:
@@ -113,7 +115,8 @@ def check_acceptance(posts: list[Any], target: date | str,
     return {"date": target_text, "applicable": True, "passed": not failures,
             "event": requirement["label"], "recommended_slots": matched_slots,
             "archive_coverage": {"verified_sources": verified_sources,
-                                 "externally_triaged": externally_triaged},
+                                 "externally_triaged": externally_triaged,
+                                 "occupied_sources_reused": occupied_sources_reused},
             "failures": failures}
 
 

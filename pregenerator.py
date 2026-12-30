@@ -3457,6 +3457,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     analyzed_count = 0
     reviewed_count = 0
     promoted_exceptional_count = 0
+    occupied_sources_reused = 0
     discovery_complete = True
     discovery_error = ""
     def count_lanes(items):
@@ -3472,6 +3473,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"edition": current_date.isoformat(), "verified_sources": len(seen_titles),
                                         "externally_triaged": sum(lane_counts.values()), "lanes": lane_counts,
+                                        "occupied_sources_reused": occupied_sources_reused,
                                         "triage_scores": triage_score_counts,
                                         "triage_lots_completed": triage_lots_done,
                                         "discovery_filters": discovery_filter_counts,
@@ -3561,6 +3563,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     fresh_buffer.append(source)
                     sources_seen += 1
                 else:
+                    occupied_sources_reused += 1
                     discovery_filter_counts["already_in_slot_options"] = (
                         discovery_filter_counts.get("already_in_slot_options", 0) + 1
                     )

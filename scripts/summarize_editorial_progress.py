@@ -74,19 +74,22 @@ def classify_status(state: Mapping[str, Any] | None, *, workflow_status: str = "
     a caller omitted the workflow status.
     """
 
+    state = state if isinstance(state, Mapping) else {}
     explicit = _normal_status(workflow_status)
     if explicit in {"failure", "failed", "error"}:
         return "failure"
+    if explicit == "skipped":
+        return "pending"
     if explicit in {"pending", "recovery_pending", "in_progress", "paused"}:
         return "pending"
+    archive_complete = state.get("archive_scan_complete") is not False and state.get("archive_retry") is not True
     if explicit in {"ready", "completed"}:
-        return "ready"
-    state = state if isinstance(state, Mapping) else {}
+        return "ready" if archive_complete else "pending"
     status = _normal_status(state.get("status"))
     if status in FAILURE_STATES:
         return "failure"
     audit = state.get("audit") if isinstance(state.get("audit"), Mapping) else {}
-    if status in READY_STATES and audit.get("complete") is True:
+    if status in READY_STATES and audit.get("complete") is True and archive_complete:
         return "ready"
     if status in READY_STATES:
         # A legacy ready state without an audit is still useful context, but
@@ -289,7 +292,14 @@ def summarize_progress(
         and sorted(slot_numbers) == [1, 2]
     )
     recommendation_integrity = target_slots_complete and valid_recommendations == 2
+    partial_archive = (any(post.get("archive_scan_pending") is True for post in entries)
+                       or derived_state.get("archive_scan_complete") is False
+                       or derived_state.get("archive_retry") is True)
     integrity_note = ""
+    if status == "ready" and (partial_archive or derived_state.get("archive_scan_complete") is False
+                               or derived_state.get("archive_retry") is True):
+        status = "pending"
+        integrity_note = "O estado pronto foi rebaixado: a pesquisa do arquivo ainda está incompleta."
     if status == "ready" and not recommendation_integrity:
         status = "pending"
         if not target_slots_complete:
@@ -298,10 +308,12 @@ def summarize_progress(
             integrity_note = "O estado pronto foi rebaixado: faltam recomendações comparativas válidas nos dois slots."
     ready_slots = (len(slots) if status == "ready" else
                    sum(1 for item in slots if item["status"] in {"ready", "approved", "published"}))
-    partial_archive = any(post.get("archive_scan_pending") is True for post in entries)
     status_label = {"ready": "pronto", "pending": "pendente", "failure": "falha"}[status]
-    if status == "ready" and partial_archive:
-        status_label = "pronto com pesquisa parcial"
+    execution_status = _normal_status(workflow_status)
+    if execution_status == "paused":
+        status_label = "pausado"
+    elif execution_status == "skipped":
+        status_label = "dispensado"
     report = {
         "target_date": target_text,
         "status": status,
@@ -310,7 +322,10 @@ def summarize_progress(
             "status": _normal_status(derived_state.get("status")) or None,
             "error": derived_state.get("error"),
             "stage": derived_state.get("stage"),
+            "execution_status": execution_status or None,
             "retry_after": derived_state.get("retry_after"),
+            "finished_at": derived_state.get("finished_at"),
+            "elapsed_seconds": derived_state.get("elapsed_seconds"),
             "audit_complete": (derived_state.get("audit") or {}).get("complete") is True
             if isinstance(derived_state.get("audit"), Mapping) else False,
             "audit_issues": list((derived_state.get("audit") or {}).get("issues") or [])
@@ -377,6 +392,13 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "### Escolhas e recomendações",
         "",
     ]
+    state = report.get("state") if isinstance(report.get("state"), Mapping) else {}
+    if state.get("execution_status") in {"paused", "skipped"}:
+        execution_label = "pausado" if state["execution_status"] == "paused" else "dispensado"
+        lines.insert(4, f"- Workflow: **{execution_label}**")
+    if isinstance(state.get("elapsed_seconds"), int):
+        seconds = max(0, state["elapsed_seconds"])
+        lines.insert(4, f"- Duração da tentativa: **{seconds // 60} min {seconds % 60} s**")
     if progress.get("archive_scan_complete") is False:
         lines.extend(["A pesquisa do arquivo continua. As escolhas aprovadas permanecem guardadas.", ""])
     slots = report.get("slots") if isinstance(report.get("slots"), list) else []
@@ -413,6 +435,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             "### Pesquisa e seleção",
             f"- Fontes verificadas: {selection.get('verified_sources', 0)}; "
             f"títulos triados: {selection.get('externally_triaged', 0)}; "
+            f"opções reutilizadas: {selection.get('occupied_sources_reused', 0)}; "
             f"lotes concluídos: {selection.get('triage_lots_completed', 0)}.",
             f"- Análises aprofundadas: {selection.get('deep_analyses', 0)}; "
             f"revisões independentes: {selection.get('independent_reviews', 0)}; "
@@ -519,6 +542,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--posts", default="pending_posts.json", type=Path)
     parser.add_argument("--state", type=Path)
     parser.add_argument("--workflow-status", default=os.getenv("EDITORIAL_WORKFLOW_STATUS", ""))
+    parser.add_argument("--workflow-outcome", default=os.getenv("EDITORIAL_WORKFLOW_OUTCOME", ""))
     parser.add_argument("--selection-metrics", type=Path)
     parser.add_argument("--provider-runtime", type=Path)
     parser.add_argument("--provider-budget", type=Path)
@@ -534,6 +558,8 @@ def main(argv: list[str] | None = None) -> int:
     state_path = args.state or (args.posts.parent / "editorial_runs" / f"{target.isoformat()}.json" if target else None)
     state = _read_json(state_path, {}) if state_path else {}
     report = summarize_progress(posts, target, state, workflow_status=args.workflow_status)
+    report["state"]["execution_status"] = (_normal_status(args.workflow_status)
+                                             or _normal_status(args.workflow_outcome) or None)
     if args.selection_metrics:
         metrics = _read_json(args.selection_metrics, {})
         report["selection"] = metrics if isinstance(metrics, Mapping) else {"available": False}

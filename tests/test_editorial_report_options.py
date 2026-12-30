@@ -138,18 +138,20 @@ def test_selected_day_acceptance_requires_final_recommendation_with_verified_dat
          "shadow_recommendation": {"selected_option": 0, "title": other["title"]}},
     ]
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
-    assert check_acceptance(posts, target, state)["passed"] is True
+    selection = {"complete": True, "archive_scan_complete": True,
+                 "verified_sources": 1, "externally_triaged": 1}
+    assert check_acceptance(posts, target, state, selection)["passed"] is True
     posts[0]["shadow_recommendation"]["reason"] = "O fecho nacional altera o acesso às aulas."
-    assert check_acceptance(posts, target, state)["passed"] is True
+    assert check_acceptance(posts, target, state, selection)["passed"] is True
     posts[0]["shadow_recommendation"]["reason"] = "O anúncio do fecho nacional mudou o acesso às aulas."
     posts[0]["shadow_recommendation"]["selected_option"] = 0
-    assert check_acceptance(posts, target, state)["passed"] is False
+    assert check_acceptance(posts, target, state, selection)["passed"] is False
     posts[0]["shadow_recommendation"]["selected_option"] = 1
     posts[0]["shadow_recommendation"]["article_url"] = "https://example.org/stale"
-    assert check_acceptance(posts, target, state)["passed"] is False
+    assert check_acceptance(posts, target, state, selection)["passed"] is False
     posts[0]["shadow_recommendation"]["article_url"] = event["article_url"]
     event["source_news_date_verified"] = False
-    assert check_acceptance(posts, target, state)["passed"] is False
+    assert check_acceptance(posts, target, state, selection)["passed"] is False
 
 
 def test_selected_day_acceptance_rejects_partial_archive_even_when_event_is_recommended():
@@ -175,7 +177,9 @@ def test_selected_day_acceptance_rejects_partial_archive_even_when_event_is_reco
     ]
     partial_state = {"status": "ready", "archive_scan_complete": False,
                      "audit": {"complete": True}}
-    result = check_acceptance(posts, target, partial_state)
+    result = check_acceptance(posts, target, partial_state,
+                              {"complete": True, "archive_scan_complete": True,
+                               "verified_sources": 1, "externally_triaged": 1})
     assert result["passed"] is False
     assert any("pesquisa do arquivo" in item for item in result["failures"])
 
@@ -202,7 +206,9 @@ def test_selected_day_acceptance_rejects_march_16_in_person_classes_suspension()
         {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other]},
     ]
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
-    assert check_acceptance(posts, target, state)["passed"] is False
+    assert check_acceptance(posts, target, state,
+                            {"complete": True, "archive_scan_complete": True,
+                             "verified_sources": 1, "externally_triaged": 1})["passed"] is False
 
 
 def test_selected_day_acceptance_rejects_local_power_cut_for_national_blackout():
@@ -227,7 +233,9 @@ def test_selected_day_acceptance_rejects_local_power_cut_for_national_blackout()
         {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other]},
     ]
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
-    assert check_acceptance(posts, target, state)["passed"] is False
+    assert check_acceptance(posts, target, state,
+                            {"complete": True, "archive_scan_complete": True,
+                             "verified_sources": 1, "externally_triaged": 1})["passed"] is False
 
 
 def test_selected_day_acceptance_recognizes_the_national_iberian_blackout():
@@ -252,7 +260,9 @@ def test_selected_day_acceptance_recognizes_the_national_iberian_blackout():
         {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other]},
     ]
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
-    assert check_acceptance(posts, target, state)["passed"] is True
+    assert check_acceptance(posts, target, state,
+                            {"complete": True, "archive_scan_complete": True,
+                             "verified_sources": 1, "externally_triaged": 1})["passed"] is True
 
 
 def test_selected_day_acceptance_cli_keeps_recovery_pending_distinct_from_failure(tmp_path):
@@ -261,11 +271,14 @@ def test_selected_day_acceptance_cli_keeps_recovery_pending_distinct_from_failur
 
     posts_path = tmp_path / "pending_posts.json"
     state_path = tmp_path / "state.json"
+    metrics_path = tmp_path / "selection.json"
     posts_path.write_text("[]", encoding="utf-8")
     state_path.write_text(json.dumps({"status": "recovery_pending"}), encoding="utf-8")
+    metrics_path.write_text(json.dumps({"complete": True, "archive_scan_complete": True,
+                                        "verified_sources": 0, "externally_triaged": 0}), encoding="utf-8")
 
     assert main(["--date", "2027-03-12", "--posts", str(posts_path),
-                 "--state", str(state_path)]) == 75
+                 "--state", str(state_path), "--selection-metrics", str(metrics_path)]) == 75
 
 
 def test_selected_day_acceptance_cli_keeps_ready_partial_archive_pending(tmp_path):
@@ -274,12 +287,15 @@ def test_selected_day_acceptance_cli_keeps_ready_partial_archive_pending(tmp_pat
 
     posts_path = tmp_path / "pending_posts.json"
     state_path = tmp_path / "state.json"
+    metrics_path = tmp_path / "selection.json"
     posts_path.write_text("[]", encoding="utf-8")
     state_path.write_text(json.dumps({"status": "ready", "archive_scan_complete": False,
                                       "archive_retry": True}), encoding="utf-8")
+    metrics_path.write_text(json.dumps({"complete": True, "archive_scan_complete": False,
+                                        "verified_sources": 0, "externally_triaged": 0}), encoding="utf-8")
 
     assert main(["--date", "2027-03-12", "--posts", str(posts_path),
-                 "--state", str(state_path)]) == 75
+                 "--state", str(state_path), "--selection-metrics", str(metrics_path)]) == 75
 
 
 def test_report_explains_current_stage_and_retry_time_in_portuguese():
