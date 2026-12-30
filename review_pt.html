@@ -183,6 +183,10 @@
         .status-badge.skip { background: var(--soft); color: var(--muted); }
         .quick-status-group { display: flex; flex-wrap: wrap; gap: 0.35rem; }
         .quick-status-group .secondary { min-height: 36px; font-size: 0.8rem; padding: 0.35rem 0.6rem; }
+        .slot-switcher { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+        .slot-switcher-label { color: var(--muted); font-size: 0.74rem; font-weight: 700; }
+        .slot-switcher .secondary { min-height: 32px; padding: 0.3rem 0.55rem; font-size: 0.76rem; }
+        .slot-switcher .secondary.is-active { background: var(--ink-deep); border-color: var(--ink-deep); color: #fff; }
 
         .post-body { padding: 1.2rem; display: grid; gap: 1rem; }
         .review-recommendation { display: grid; gap: 0.3rem; padding: 0.85rem 0.95rem; border: 2px solid #8bdde2; border-radius: 10px; background: var(--brand-soft); }
@@ -223,6 +227,10 @@
         .option-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.4rem; }
         .option-actions .secondary { min-height: 32px; padding: 0.32rem 0.55rem; font-size: 0.74rem; }
         .option-source-link { font-size: 0.76rem; font-weight: 700; }
+        .external-suggestions { display: grid; gap: 0.65rem; }
+        .external-suggestions-heading { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; justify-content: space-between; }
+        .external-suggestions-heading h3 { margin: 0; font-size: 0.9rem; }
+        .external-suggestion-item { grid-template-columns: minmax(0, 1fr) auto; cursor: default; }
 
         .slot-controls { display: grid; gap: 0.6rem; }
         .options-fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem; margin: 0; }
@@ -686,8 +694,16 @@
 
             const thisSlot = Number(post.slot || 1);
             const targetSlot = thisSlot === 1 ? 2 : 1;
+            const hasMorningSlot = posts.some(p => p.lang === post.lang && p.date === post.date && Number(p.slot || 1) === 1);
+            const hasAfternoonSlot = posts.some(p => p.lang === post.lang && p.date === post.date && Number(p.slot || 1) === 2);
             const hasSibling = posts.some(p => p.lang === post.lang && p.date === post.date && Number(p.slot || 1) === targetSlot);
             const moveLabel = targetSlot === 1 ? "Mover para a manhã" : "Mover para a tarde";
+            const slotSwitcherMarkup = `
+                <div class="slot-switcher" role="group" aria-label="Turno da edição">
+                    <span class="slot-switcher-label">Turno:</span>
+                    <button type="button" class="secondary ${thisSlot === 1 ? "is-active" : ""}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="1" ${hasMorningSlot ? "" : "disabled"}>Manhã</button>
+                    <button type="button" class="secondary ${thisSlot === 2 ? "is-active" : ""}" data-action="switch-slot" data-day="${escapeHtml(dateStr)}" data-slot="2" ${hasAfternoonSlot ? "" : "disabled"}>Tarde</button>
+                </div>`;
 
             const optionsMarkup = (post.options || []).map((opt, optionIndex) => {
                 const isSel = optionIndex === Number(post.selected_option || 0);
@@ -720,7 +736,7 @@
             const hasCustomOverrides = Boolean(post.review_note || post.review_action);
 
             const externalSuggestionsMarkup = (post.external_suggestions || []).map((suggestion, suggestionIndex) => `
-                <div class="option-item" style="grid-template-columns: minmax(0, 1fr) auto; cursor:default;">
+                <div class="option-item external-suggestion-item">
                     <div class="option-copy">
                         <div class="option-head-line">
                             <span class="option-year">${escapeHtml(suggestion.suggestion_type === "contextual" ? (suggestion.historical_date || suggestion.year || "") : (suggestion.year || ""))}</span>
@@ -732,7 +748,7 @@
                         ${suggestion.current_event_title ? `<div style="margin-top:0.3rem;">Contexto: <a href="${escapeHtml(suggestion.current_event_url || "#")}" target="_blank" rel="noopener">${escapeHtml(suggestion.current_event_title)}</a>${suggestion.current_context_seen_date ? ` · registo publicado/observado em ${escapeHtml(suggestion.current_context_seen_date)}` : ""}</div>` : ""}
                         ${suggestion.suggestion_type === "contextual" && !suggestion.context_evidence ? `<div style="margin-top:0.3rem; color:var(--muted);">Ligação antiga por verificar.</div>` : ""}
                     </div>
-                    <button type="button" class="secondary" style="min-height:38px; font-size:0.78rem;" data-action="use-external" data-post-index="${postIndex}" data-sug-index="${suggestionIndex}">Usar sugestão</button>
+                    <button type="button" class="secondary" data-action="use-external" data-post-index="${postIndex}" data-sug-index="${suggestionIndex}">Usar sugestão</button>
                 </div>
             `).join("") || `<div style="color:var(--muted); font-size:0.84rem;">Sem sugestões externas guardadas para este dia.</div>`;
 
@@ -744,6 +760,7 @@
                             <span class="slot-num-badge">${Number(post.slot || 1) === 1 ? "Manhã" : "Tarde"} · Slot ${escapeHtml(post.slot || 1)}/2</span>
                             <span class="status-badge ${badgeClass}">${badgeText}</span>
                         </div>
+                        ${slotSwitcherMarkup}
                         <div class="quick-status-group" role="group" aria-label="Decisão editorial rápida">
                             <button type="button" class="secondary approve-btn ${statusVal === "approved" && !post.review_action ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="approved">✓ Aprovar</button>
                             <button type="button" class="secondary pending-btn ${statusVal === "pending" && !post.review_action ? "is-active" : ""}" data-action="quick-status" data-post-index="${postIndex}" data-status="pending">⏳ Pendente</button>
@@ -819,12 +836,15 @@
                             </details>
                             ` : ""}
 
-                            <details class="disclosure">
-                                <summary>Sugestões externas e ligações à atualidade (${(post.external_suggestions || []).length})</summary>
+                            <section class="disclosure external-suggestions" aria-labelledby="external-suggestions-title-${postIndex}">
+                                <div class="external-suggestions-heading">
+                                    <h3 id="external-suggestions-title-${postIndex}">Sugestões externas e ligações à atualidade</h3>
+                                    <span class="pill">${(post.external_suggestions || []).length} disponíveis</span>
+                                </div>
                                 <div class="options-list">
                                     ${externalSuggestionsMarkup}
                                 </div>
-                            </details>
+                            </section>
                         </form>
                     </div>
                 </article>
@@ -1021,6 +1041,25 @@
             if (!actionEl) return;
             const action = actionEl.dataset.action;
             const postIndex = Number(actionEl.dataset.postIndex);
+
+            if (action === "switch-slot") {
+                const day = actionEl.dataset.day || "";
+                const slot = Number(actionEl.dataset.slot || 0);
+                const previousViewMode = uiState.viewMode;
+                let list = visibleList();
+                let idx = list.findIndex(({ post }) => post.date === day && Number(post.slot || 1) === slot);
+                // A slot can already be approved while the default view shows only
+                // pending work. The explicit morning/afternoon control should still
+                // let the editor inspect that slot and its approval state.
+                if (idx < 0 && uiState.viewMode !== "all") {
+                    uiState.viewMode = "all";
+                    list = visibleList();
+                    idx = list.findIndex(({ post }) => post.date === day && Number(post.slot || 1) === slot);
+                }
+                if (idx < 0) uiState.viewMode = previousViewMode;
+                if (idx >= 0) goTo(idx);
+                return;
+            }
 
             if (action === "reject-option" && !Number.isNaN(postIndex)) {
                 e.preventDefault();
