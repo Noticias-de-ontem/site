@@ -403,7 +403,7 @@ def test_invalid_explicit_discovery_cache_does_not_fail_isolated_preflight(tmp_p
     (discovery / "partial.json.gz").write_bytes(b"partial")
     calls = []
 
-    def run(command, *, cwd, env):
+    def run(command, *, cwd, env, capture_stdout=False):
         calls.append(command)
         if any("check_editorial_discovery_cache.py" in str(arg) for arg in command):
             return subprocess.CompletedProcess(command, 1, "", "invalid snapshot")
