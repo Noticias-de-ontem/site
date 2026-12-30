@@ -44,6 +44,23 @@ def download_model(root):
     )
 
 
+def model_status(root):
+    """Describe whether the pinned E5 model is fully present and usable."""
+    directory = _model_dir(root) / "onnx"
+    required = (directory / MODEL_FILE, directory / "tokenizer.json")
+    files = {
+        path.name: path.stat().st_size if path.is_file() else 0
+        for path in required
+    }
+    missing = [name for name, size in files.items() if size <= 0]
+    return {
+        "ready": not missing,
+        "model_version": MODEL_VERSION,
+        "files": files,
+        "missing": missing,
+    }
+
+
 def _open_encoder(root, threads=1):
     import onnxruntime as ort
     from tokenizers import Tokenizer
@@ -680,6 +697,8 @@ def main():
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--download-model", action="store_true")
+    parser.add_argument("--check-model", action="store_true",
+                        help="Validar os ficheiros E5 fixados sem iniciar a análise.")
     parser.add_argument("--export-day", help="Exportar embeddings e factos para MM-DD.")
     parser.add_argument("--export-dir", type=Path, default=Path("archive_news_export"))
     parser.add_argument("--query", help="Consultar o índice semântico local.")
@@ -692,6 +711,14 @@ def main():
     parser.add_argument("--dataset", default=DATASET_DEFAULT)
     parser.add_argument("--skip-embeddings", action="store_true")
     args = parser.parse_args()
+    if args.check_model:
+        status = model_status(args.root)
+        print(json.dumps(status, ensure_ascii=False))
+        if not status["ready"]:
+            print("[E5] Modelo incompleto; o ranking semântico não está disponível.", flush=True)
+            return 1
+        print("[E5] Modelo fixado disponível.", flush=True)
+        return 0
     if args.restore_dataset:
         restore_dataset(args.root, dataset=args.dataset, calendar_day=args.restore_day)
     if args.download_model:
@@ -712,4 +739,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

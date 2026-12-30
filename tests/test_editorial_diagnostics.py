@@ -135,3 +135,39 @@ def test_fragmentation_diagnostics_ignore_previous_attempt_split_counts(tmp_path
     )
     assert result["status"] == "ok"
     assert result["split_events"] == 0
+
+
+def test_fragmentation_counts_durable_quota_blocks_and_ignores_old_blocks(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    baseline = {"triage": {"gemini:model": {"budget_exhausted": 3}}}
+    runtime_path.write_text(json.dumps({
+        "requests": 15,
+        "events": [],
+        "routing_skips": {
+            "triage": {
+                "gemini:model": {"budget_exhausted": 23},
+                "cloudflare:model": {"daily_budget_exhausted": 2},
+            },
+        },
+    }), encoding="utf-8")
+
+    result = summarize_fragmentation(runtime_path, routing_baseline=baseline)
+
+    assert result["durable_quota_blocks"] == 22
+    assert result["quota_pauses"] == 22
+    assert "repeated_quota_pauses" in result["reasons"]
+
+
+def test_fragmentation_split_rate_uses_only_requests_from_current_attempt(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(json.dumps({
+        "requests": 1010,
+        "events": [],
+        "routing_skips": {"triage": {"cpu:model": {"split_required": 10}}},
+    }), encoding="utf-8")
+
+    result = summarize_fragmentation(runtime_path, request_baseline=1000)
+
+    assert result["split_events"] == 10
+    assert result["split_rate"] == 1.0
+    assert "repeated_batch_splitting" in result["reasons"]

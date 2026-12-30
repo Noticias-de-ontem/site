@@ -410,6 +410,10 @@ def run_isolated(
         ], cwd=sandbox, env=env)
         hf_restore_ok = restore.returncode == 0
         restore_ok = hf_restore_ok
+        from archive_semantic_index import model_status
+        e5_status = model_status(sandbox / "arquivo_cdxj")
+        print(f"[E5] Modelo fixado {'disponível' if e5_status['ready'] else 'indisponível'}; "
+              f"ficheiros em falta: {', '.join(e5_status['missing']) or 'nenhum'}.", flush=True)
         # Validate explicit and automatic restores before any model calls.
         # Invalid snapshots are discarded and rebuilt from verified archive
         # records, whether their key was selected automatically or explicitly.
@@ -456,6 +460,7 @@ def run_isolated(
             report = {"target_date": target.isoformat(), "status": "preflight" if ok else "failure",
                       "isolated": True, "source_checkout_unchanged": before == _manifest(source_root),
                       "hf_restore_ok": hf_restore_ok, "index_check_ok": bool(check and check.returncode == 0),
+                      "semantic_model": e5_status,
                       "discovery_cache_ok": (discovery_check.returncode == 0 if discovery_check else None),
                       "provider_calls": 0}
             if discovery_cache_discarded:
@@ -566,6 +571,7 @@ def run_isolated(
             "draft_only": draft_only,
             "source_checkout_unchanged": True,
             "cache_restore": {"editorial": editorial_cache, "discovery": discovery_cache},
+            "semantic_model": e5_status,
             "hf_restore": {"returncode": restore.returncode, "ok": hf_restore_ok},
             "generation": {
                 "returncode": generation.returncode if generation else None,

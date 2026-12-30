@@ -254,6 +254,23 @@ jobs:
           python archive_semantic_index.py --root arquivo_cdxj \
             --dataset "$HF_DATASET" --restore-dataset --restore-day "${target:5:5}" --skip-embeddings
 
+      - name: Verificar modelo E5 restaurado
+        id: e5_check
+        if: steps.date.outputs.value != ''
+        continue-on-error: true
+        run: python archive_semantic_index.py --root arquivo_cdxj --check-model
+
+      - name: Registar disponibilidade do modelo E5
+        if: steps.date.outputs.value != ''
+        env:
+          E5_CHECK_OUTCOME: ${{ steps.e5_check.outcome }}
+        run: |
+          if [ "$E5_CHECK_OUTCOME" = "success" ]; then
+            echo "- Modelo E5 fixado: disponível." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Modelo E5 fixado: indisponível ou incompleto; o ranking semântico não foi aplicado nesta execução." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Validar o índice da edição
         id: verify
         if: steps.restore.outcome == 'success'

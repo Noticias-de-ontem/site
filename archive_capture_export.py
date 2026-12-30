@@ -190,7 +190,14 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
         source_file_count, complete_file_count = db.execute(
             "SELECT count(*),sum(complete) FROM source_files"
         ).fetchone()
-    coverage_complete = bool(source_file_count and source_file_count == (complete_file_count or 0))
+    # A bounded checkpoint can contain only complete rows while still omitting
+    # source files from the global inventory. Keep it explicitly partial; only
+    # a strict export is allowed to certify complete inventory coverage.
+    coverage_complete = bool(
+        not allow_incomplete
+        and source_file_count
+        and source_file_count == (complete_file_count or 0)
+    )
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "captures").mkdir(exist_ok=True)
@@ -272,6 +279,8 @@ def manifest_regresses(local_manifest, remote_manifest):
     """Return whether an upload would replace a more complete checkpoint."""
     if not isinstance(remote_manifest, dict):
         return False
+    if remote_manifest.get("complete") is True and (local_manifest or {}).get("complete") is not True:
+        return True
     for field in ("source_files", "complete_source_files", "captures"):
         try:
             local_value = int((local_manifest or {}).get(field, 0) or 0)

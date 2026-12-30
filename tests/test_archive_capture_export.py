@@ -50,6 +50,25 @@ class CaptureIndexExportTests(unittest.TestCase):
         summary = _complete(database, require_complete=False)
         self.assertEqual(summary, (4, 0, 0))
 
+    def test_bounded_export_never_declares_inventory_coverage_complete(self):
+        try:
+            import duckdb  # noqa: F401
+        except ImportError:
+            self.skipTest("Parquet dependency is not installed")
+        extra = self.root / "2015/01-02.cdxj"
+        extra.write_text(
+            'https://publico.pt/2015/01/02/outra 20150102000000 '
+            '{"url":"https://publico.pt/2015/01/02/outra","digest":"E","mime":"text/html"}\n',
+            encoding="utf-8",
+        )
+        inventory(self.root, workers=1)
+
+        with tempfile.TemporaryDirectory() as output:
+            destination = export_parquet(self.root, output, allow_incomplete=True)
+            manifest = json.loads((Path(destination) / "index_manifest.json").read_text(encoding="utf-8"))
+
+        self.assertIs(manifest["complete"], False)
+
     def test_publication_hints_are_partitioned_by_url_date_and_exclude_same_capture_day(self):
         try:
             import duckdb  # noqa: F401
@@ -110,6 +129,11 @@ class CaptureIndexExportTests(unittest.TestCase):
         self.assertFalse(manifest_regresses(
             {"source_files": 10, "complete_source_files": 8, "captures": 200}, remote
         ))
+
+    def test_partial_checkpoint_cannot_replace_a_complete_remote_manifest(self):
+        remote = {"complete": True, "source_files": 10, "complete_source_files": 10, "captures": 200}
+        local = {"complete": False, "source_files": 12, "complete_source_files": 12, "captures": 300}
+        self.assertTrue(manifest_regresses(local, remote))
 
     def test_upload_staging_never_reuses_legacy_partition_names(self):
         with tempfile.TemporaryDirectory() as work:

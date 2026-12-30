@@ -864,6 +864,10 @@ def run_attempt(
     initial_runtime_events = (len(initial_runtime_state.get("events", []))
                               if isinstance(initial_runtime_state.get("events", []), list) else 0)
     initial_routing_skips = initial_runtime_state.get("routing_skips", {})
+    try:
+        initial_runtime_requests = max(0, int(initial_runtime_state.get("requests", 0) or 0))
+    except (TypeError, ValueError):
+        initial_runtime_requests = 0
     attempt_waits: list[dict[str, Any]] = []
     recorded_decisions = str(initial_metadata.get("decision_cache_fingerprint") or "")
     try:
@@ -879,6 +883,7 @@ def run_attempt(
         quality = summarize_fragmentation(
             runtime_path, attempt_waits, event_start=initial_runtime_events,
             routing_baseline=initial_routing_skips,
+            request_baseline=initial_runtime_requests,
         )
         if quality["status"] != "error":
             return False

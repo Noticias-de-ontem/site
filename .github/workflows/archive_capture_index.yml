@@ -106,11 +106,16 @@ jobs:
           --max-files "$MAX_FILES"
 
       - name: Export and publish the resumable checkpoint
+        if: ${{ always() }}
         env:
           # An explicit false must survive. The schedule has no input and
           # therefore receives the safe default in the shell below.
           ALLOW_INCOMPLETE: ${{ inputs.allow_incomplete }}
         run: |
+          if [ ! -f arquivo_cdxj/archive_capture_state.sqlite ]; then
+            echo "Sem índice local para guardar nesta execução." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           export_dir="$RUNNER_TEMP/archive-capture-index"
           rm -rf "$export_dir"
           args=(--db arquivo_cdxj --output "$export_dir" --dataset "$HF_DATASET" --upload)
@@ -119,7 +124,7 @@ jobs:
           python -u archive_capture_export.py "${args[@]}"
 
       - name: Save resumable CDXJ and capture state
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/cache/save@v6
         with:
           path: |

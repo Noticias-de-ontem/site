@@ -64,7 +64,8 @@ def summarize(path, budget_path=None):
     ]}
 
 
-def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=None):
+def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=None,
+                            request_baseline=0):
     """Flag repeated splitting, model rotation, or quota recovery pauses."""
     try:
         state = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -89,8 +90,13 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
                          for models in tagged_models.values())
 
     split_events = 0
+    durable_quota_blocks = 0
     skip_counts = state.get("routing_skips", {})
     routing_baseline = routing_baseline if isinstance(routing_baseline, dict) else {}
+    quota_skip_reasons = {
+        "daily_quota", "budget_exhausted", "daily_budget_exhausted",
+        "rate_limit", "quota_pause_loop",
+    }
     if isinstance(skip_counts, dict):
         for stage, models in skip_counts.items():
             if not isinstance(models, dict):
@@ -102,7 +108,17 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
                     baseline_count = (int(baseline_reasons.get("split_required", 0) or 0)
                                       if isinstance(baseline_reasons, dict) else 0)
                     split_events += max(0, int(reasons.get("split_required", 0) or 0) - baseline_count)
-    requests = max(1, int(state.get("requests", 0) or 0))
+                    for reason in quota_skip_reasons:
+                        current_count = int(reasons.get(reason, 0) or 0)
+                        baseline_count = (int(baseline_reasons.get(reason, 0) or 0)
+                                          if isinstance(baseline_reasons, dict) else 0)
+                        durable_quota_blocks += max(0, current_count - baseline_count)
+    try:
+        request_count = max(0, int(state.get("requests", 0) or 0))
+        request_baseline = max(0, int(request_baseline or 0))
+    except (TypeError, ValueError):
+        request_count, request_baseline = 0, 0
+    requests = max(1, request_count - request_baseline)
     split_rate = split_events / requests
 
     quota_waits = [wait for wait in waits if isinstance(wait, dict)
@@ -115,7 +131,10 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
         reasons.append("repeated_batch_splitting")
     if any(count > 2 for count in request_attempts.values()) or (tagged_count >= 10 and fallback_rate >= 0.20):
         reasons.append("excessive_model_rotation")
-    if len(quota_waits) >= 3 or pause_seconds >= 1800:
+    # Durable provider skips are persisted across workflow runs. They can cause
+    # repeated recovery pauses without any in-process sleep to measure.
+    quota_pause_count = max(len(quota_waits), durable_quota_blocks)
+    if quota_pause_count >= 3 or pause_seconds >= 1800:
         reasons.append("repeated_quota_pauses")
     return {
         "status": "error" if reasons else "ok",
@@ -127,7 +146,8 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
         "requests_with_fallback": switched_requests,
         "fallback_rate": round(fallback_rate, 4),
         "max_models_per_request": max(request_attempts.values(), default=0),
-        "quota_pauses": len(quota_waits),
+        "quota_pauses": quota_pause_count,
+        "durable_quota_blocks": durable_quota_blocks,
         "quota_pause_seconds": pause_seconds,
         "thresholds": {
             "split_events_minimum": 10,
