@@ -513,12 +513,18 @@ def run_isolated(
             workflow_status = "pending"
         else:
             workflow_status = "ready"
+        # Render the exact list used by the report.  In recovery runs this can
+        # be an isolated draft loaded from editorial_runs, while
+        # pending_posts.json still contains the previous (or empty) queue.
+        review_input = sandbox / ".isolated-review-input.json"
+        review_input.write_text(json.dumps(posts, ensure_ascii=False), encoding="utf-8")
         review_script = (
             "import json; from pathlib import Path; from pregenerator import generate_review_files; "
-            "posts=json.loads(Path('pending_posts.json').read_text(encoding='utf-8')); "
+            "posts=json.loads(Path('.isolated-review-input.json').read_text(encoding='utf-8')); "
             f"generate_review_files(posts, focus_months={{'pt': '{target:%Y-%m}'}}, langs=['pt'])"
         )
         review_result = _run([sys.executable, "-c", review_script], cwd=sandbox, env=env)
+        review_input.unlink(missing_ok=True)
         review_rendered = review_result.returncode == 0 and (sandbox / "review_pt.html").is_file()
         if not review_rendered:
             workflow_status = "failure"
