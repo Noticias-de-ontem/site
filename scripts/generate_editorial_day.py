@@ -166,6 +166,7 @@ def main():
     from editorial_runtime import get_runtime, ProviderFailure, provider_failure_in_chain, run_seconds
     from editorial_copy_rules import needs_day_quality_refresh
     from editorial_calendar import is_calendar_edition, EDITORIAL_SELECTION_VERSION
+    from select_editorial_day import needs_approved_recommendation_refresh
     from audit_editorial_day import audit_day
     if day < FIRST_EDITION:
         parser.error("Data anterior ao lançamento.")
@@ -177,6 +178,12 @@ def main():
     state_path = ROOT / "editorial_runs" / (day.isoformat() + ".json")
     original = json.loads(queue.read_text(encoding="utf-8"))
     previous = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+    approved_refresh_due = needs_approved_recommendation_refresh(
+        [p for p in original if p.get("date") == str(day) and p.get("lang") == "pt" and is_calendar_edition(p)]
+    )
+    if approved_refresh_due:
+        print(f"{day}: a próxima pesquisa poderá atualizar a recomendação; a escolha humana fica preservada.",
+              flush=True)
     if (previous.get("status") == "ready" and previous.get("archive_retry") is True
             and not args.regenerate_pending):
         try:
@@ -191,13 +198,16 @@ def main():
             return 0
     os.environ["EDITORIAL_REUSE_DISCOVERY"] = "1" if can_reuse_discovery(previous, day) else "0"
     regenerate_pending = args.regenerate_pending or previous.get("regenerate_pending") is True
+    os.environ["PREGENERATOR_REFRESH_APPROVED_RECOMMENDATIONS"] = "1" if approved_refresh_due else "0"
     if previous:
         requested = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt" and is_calendar_edition(p)
                         and p.get("review_action") for p in original)
         outdated_selection = any(p.get("date") == str(day) and p.get("lang", "pt") == "pt"
                                  and (p.get("status", "pending") == "pending"
-                                      or p.get("archive_scan_pending") is True)
+                                      or p.get("archive_scan_pending") is True
+                                      or (approved_refresh_due and p.get("status") == "approved"))
                                  and (p.get("archive_scan_pending") is True
+                                      or (approved_refresh_due and p.get("status") == "approved")
                                       or p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION)
                                  for p in original)
         if (previous.get("status") == "ready" and previous.get("archive_retry") is not True
@@ -244,13 +254,17 @@ def main():
                     state["status"] = "attention_required"
                     state["error"] = "requested_refresh_incomplete"
                     break
-                # The existing generator preserves approved/published slots.
+                # The generator may refresh an approved recommendation without
+                # changing the editor's approved option or approval state.
                 outdated_selection = any((p.get("status", "pending") == "pending"
-                                          or p.get("archive_scan_pending") is True)
+                                          or p.get("archive_scan_pending") is True
+                                          or (approved_refresh_due and p.get("status") == "approved"))
                                          and (p.get("archive_scan_pending") is True
+                                              or (approved_refresh_due and p.get("status") == "approved")
                                               or p.get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION)
                                          for p in targets)
-                refreshing = regenerate_pending or outdated_selection or needs_day_quality_refresh(targets)
+                refreshing = (regenerate_pending or outdated_selection or approved_refresh_due
+                              or needs_day_quality_refresh(targets))
                 if refreshing:
                     invalidate_pending(targets)
                 generated = generate_pending_posts_for_interval(posts, "pt", day, day, source_mode="arquivo-first")

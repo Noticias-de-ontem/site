@@ -7969,14 +7969,25 @@ def preserve_approved_option(options, approved_post):
 
 
 def stale_editorial_slot_ids(existing_ids, lang, date_str):
-    """Return pending outdated slots plus approved slots awaiting archive completion."""
+    """Return outdated pending slots and approved slots due for safe refresh."""
+    refresh_approved = os.getenv("PREGENERATOR_REFRESH_APPROVED_RECOMMENDATIONS", "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
     return {
         f"{lang}_{date_str}_{slot}"
         for slot in (1, 2)
         if (f"{lang}_{date_str}_{slot}" in existing_ids
             and (str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "pending")).lower() == "pending"
-                 or existing_ids[f"{lang}_{date_str}_{slot}"].get("archive_scan_pending") is True)
+                 or existing_ids[f"{lang}_{date_str}_{slot}"].get("archive_scan_pending") is True
+                 or (refresh_approved and
+                     str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "")).lower() == "approved" and
+                     existing_ids[f"{lang}_{date_str}_{slot}"].get("approval_source") == "human" and
+                     existing_ids[f"{lang}_{date_str}_{slot}"].get("human_choice_confirmed") is True))
             and (existing_ids[f"{lang}_{date_str}_{slot}"].get("archive_scan_pending") is True
+                 or (refresh_approved and
+                     str(existing_ids[f"{lang}_{date_str}_{slot}"].get("status", "")).lower() == "approved" and
+                     existing_ids[f"{lang}_{date_str}_{slot}"].get("approval_source") == "human" and
+                     existing_ids[f"{lang}_{date_str}_{slot}"].get("human_choice_confirmed") is True)
                  or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION
                  or existing_ids[f"{lang}_{date_str}_{slot}"].get("editorial_selection_version") != EDITORIAL_SELECTION_VERSION))
     }
@@ -8566,7 +8577,8 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
                 approved_previous["external_suggestions"] = clone_options(external_suggestions)
                 approved_previous["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
                 approved_previous["editorial_selection_version"] = EDITORIAL_SELECTION_VERSION
-                approved_previous["last_reconsidered_at"] = datetime.now().isoformat()
+                if shadow_by_slot is not None:
+                    approved_previous["last_reconsidered_at"] = datetime.now(timezone.utc).isoformat()
                 normalize_pending_post(approved_previous)
                 new_entries_added = True
                 day_entries_added = True
@@ -9040,7 +9052,8 @@ def main():
                     approved_previous["external_suggestions"] = clone_options(external_suggestions)
                     approved_previous["editorial_pipeline_version"] = EDITORIAL_PIPELINE_VERSION
                     approved_previous["editorial_selection_version"] = EDITORIAL_SELECTION_VERSION
-                    approved_previous["last_reconsidered_at"] = datetime.now().isoformat()
+                    if shadow_by_slot is not None:
+                        approved_previous["last_reconsidered_at"] = datetime.now(timezone.utc).isoformat()
                     normalize_pending_post(approved_previous)
                     new_entries_added = True
                     new_entries_by_lang[lang] = True

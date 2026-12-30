@@ -71,6 +71,35 @@ def _aware_datetime(value):
     return parsed.astimezone(timezone.utc)
 
 
+def needs_approved_recommendation_refresh(edition, now=None):
+    """Revisit approved recommendations at most once per cooldown window."""
+    try:
+        hours = max(1, min(168, int(os.getenv("EDITORIAL_APPROVED_RECOMMENDATION_REFRESH_HOURS", "24"))))
+    except (TypeError, ValueError):
+        hours = 24
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    cutoff = now.astimezone(timezone.utc) - timedelta(hours=hours)
+    for post in edition:
+        if (not isinstance(post, dict) or post.get("status", "pending") != "approved"
+                or post.get("approval_source") != "human" or post.get("human_choice_confirmed") is not True
+                or post.get("review_action")):
+            continue
+        if post.get("shadow_recommendation_pending") is True:
+            return True
+        latest = _aware_datetime(post.get("last_reconsidered_at"))
+        if latest is None:
+            for event in reversed(post.get("review_events") or []):
+                if (isinstance(event, dict) and event.get("action") == "approved"
+                        and event.get("actor") == "human"):
+                    latest = _aware_datetime(event.get("occurred_at"))
+                    break
+        if latest is None or latest <= cutoff:
+            return True
+    return False
+
+
 def _interrupted_due(day, state, now):
     """Calculate a stable retry time for a state left at ``in_progress``.
 
@@ -185,7 +214,8 @@ def select(posts, states, today, recovery=False, *, now=None):
         if today <= day < end and state.get("status") == "ready":
             edition = [post for post in posts if post.get("date") == str(day)
                        and post.get("lang", "pt") == "pt"]
-            if edition and needs_day_quality_refresh(edition):
+            if (edition and (needs_day_quality_refresh(edition)
+                             or needs_approved_recommendation_refresh(edition, current_time))):
                 return day
     pending_days = {}
     for post in posts:
