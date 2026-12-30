@@ -3525,11 +3525,13 @@ of exactly ten distinct integer idx values, each copied from the supplied record
             except (ValueError, AttributeError, TypeError):
                 failure = ProviderFailure("invalid_json")
             if failure:
+                if (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
+                        or os.getenv("EDITORIAL_PRODUCTION") == "1"):
+                    print(f"[Seleção] Comparação não concluída ({failure.kind}); a edição fica pendente "
+                          "para uma nova tentativa.", flush=True)
+                    raise failure
                 indices = reviewed_fallback(group)
                 if indices is None:
-                    if os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1" or os.getenv("EDITORIAL_PRODUCTION") == "1":
-                        print(f"[Seleção] Comparação não concluída ({failure.kind}); a edição fica pendente "
-                              "para uma nova tentativa.", flush=True)
                     raise failure
                 print(f"[Seleção] Comparação por pontuações independentes verificadas após {failure.kind}.",
                       flush=True)
