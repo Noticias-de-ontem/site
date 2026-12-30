@@ -3746,6 +3746,14 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     sources_seen = 0
     profile = _edition_profile(current_date, lang)
 
+    def flush_fresh_buffer():
+        nonlocal fresh_buffer
+        if not fresh_buffer:
+            return
+        sources = fresh_buffer
+        fresh_buffer = []
+        process_discovery_chunk(sources)
+
     def process_discovery_chunk(sources):
         nonlocal triage_lots_done
         if not sources:
@@ -3859,14 +3867,17 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                         discovery_filter_counts.get("already_in_slot_options", 0) + 1
                     )
                 if len(fresh_buffer) >= discovery_chunk_size:
-                    process_discovery_chunk(fresh_buffer)
-                    fresh_buffer = []
-            # Flush at each archive wave boundary so a later network interruption
-            # cannot strand already verified records in a sub-threshold buffer.
-            if fresh_buffer:
-                process_discovery_chunk(fresh_buffer)
-                fresh_buffer = []
+                    flush_fresh_buffer()
+        # Keep each verified-title batch near the configured group size across
+        # archive waves. Flush the remainder after discovery ends; if discovery
+        # fails, the exception path below flushes it before partial-pool review.
+        flush_fresh_buffer()
     except ProviderFailure as exc:
+        # Preserve every date-verified source accumulated since the last full
+        # group before deciding whether an incomplete archive scan can proceed.
+        # Clear the buffer before processing so a triage failure cannot replay
+        # the same partial group implicitly from this handler.
+        flush_fresh_buffer()
         # A failed archive replay does not invalidate facts whose publication
         # date was already verified. Let a human review proceed from those
         # fully triaged facts while preserving the unresolved capture pointers
