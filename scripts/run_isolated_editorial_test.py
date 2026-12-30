@@ -125,12 +125,13 @@ def _seed_shared_budget(source: Path, sandbox: Path) -> None:
     baseline.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
 
 
-def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    # Keep normal progress visible in the Actions log.  Only stderr is held so
-    # an eventual diagnostic can be truncated and scrubbed before it enters
-    # the artifact report.
+def _run(command: list[str], *, cwd: Path, env: dict[str, str],
+         capture_stdout: bool = False) -> subprocess.CompletedProcess[str]:
+    # Keep normal progress visible in the Actions log. Specific checks may
+    # capture stdout when the caller must parse a machine-readable result.
     return subprocess.run(command, cwd=str(cwd), env=env, text=True,
-                          stdout=None, stderr=subprocess.PIPE)
+                          stdout=subprocess.PIPE if capture_stdout else None,
+                          stderr=subprocess.PIPE)
 
 
 def _read_generation_state(path: Path) -> dict:
@@ -301,11 +302,10 @@ def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
     # Actions and parsed below.  `_run` streams stdout directly to the runner,
     # leaving `CompletedProcess.stdout` as None and silently bypassing the
     # partial-checkpoint preservation branch.
-    check = subprocess.run([
+    check = _run([
         sys.executable, str(sandbox / "scripts" / "check_editorial_discovery_cache.py"),
         target.isoformat(),
-    ], cwd=str(sandbox), env=env, text=True,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    ], cwd=sandbox, env=env, capture_stdout=True)
     if check.stdout:
         print(check.stdout, end="" if check.stdout.endswith("\n") else "\n", flush=True)
     if check.returncode == 0:
