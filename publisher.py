@@ -2529,6 +2529,41 @@ def _selected_for_publication(entry):
     return options[idx]
 
 
+def _cover_artifact_ready(option):
+    """Require a usable image reference and traceable image provenance."""
+    from urllib.parse import urlparse
+
+    image_url = str(option.get("image_url") or "").strip()
+    local_image = str(option.get("local_image_path") or "").strip()
+    image_url_ok = False
+    if image_url:
+        parsed = urlparse(image_url)
+        image_url_ok = parsed.scheme == "https" and bool(parsed.netloc)
+    local_image_ok = bool(local_image and Path(local_image).is_file())
+    if not (image_url_ok or local_image_ok):
+        return False
+
+    background = str(option.get("background_source_url") or "").strip()
+    local_background = str(option.get("local_background_path") or "").strip()
+    if background.startswith("generated:"):
+        caption = str(option.get("caption") or "").casefold()
+        return "imagem ilustrativa" in caption or "illustrative image" in caption
+    parsed_background = urlparse(background)
+    background_url_ok = parsed_background.scheme == "https" and bool(parsed_background.netloc)
+    background_file_ok = bool(local_background and Path(local_background).is_file())
+    if not (background_url_ok or background_file_ok):
+        return False
+
+    credit = option.get("image_credit")
+    if not isinstance(credit, dict):
+        return False
+    required = ("author", "license", "license_url", "source_url")
+    if not all(str(credit.get(key) or "").strip() for key in required):
+        return False
+    caption = str(option.get("caption") or "")
+    return all(str(credit[key]) in caption for key in ("author", "license_url", "source_url"))
+
+
 def _archive_pair_ready(posts, date_str, slot_idx):
     """Keep an intermediate write of the PT draft out of both publication queues."""
     from en_sync import english_copy_complete
@@ -2536,6 +2571,7 @@ def _archive_pair_ready(posts, date_str, slot_idx):
     by_id = {entry.get("id"): entry for entry in posts if isinstance(entry, dict)}
     pair = [by_id.get(f"{lang}_{date_str}_{slot_idx}", {}) for lang in ("pt", "en")]
     pt, en = map(_selected_for_publication, pair)
+    current_pipeline = any(entry.get("editorial_pipeline_version") for entry in pair)
     if any(entry.get("approval_source") == "automatic" for entry in pair):
         from editorial_approval import translation_fingerprint
         fingerprint = translation_fingerprint(pt, en)
@@ -2557,7 +2593,9 @@ def _archive_pair_ready(posts, date_str, slot_idx):
         and all(pt[key + "_en"].strip() == str(en.get(key) or "").strip() == en[key + "_en"].strip()
                 for key in ("title", "summary", "body"))
         and pt["caption_narrative_en"].strip() == en["caption_narrative_en"].strip()
-        and all(item.get("image_url") and item.get("title") and item.get("caption") for item in (pt, en))
+        and all(item.get("title") and item.get("caption") for item in (pt, en))
+        and all(_cover_artifact_ready(item) if current_pipeline else item.get("image_url")
+                for item in (pt, en))
     )
 
 

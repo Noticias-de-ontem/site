@@ -14,6 +14,32 @@ from editorial_approval import (APPROVAL_ALGORITHM, _recommended_option, approva
 from scripts.audit_editorial_day import audit_day
 
 
+def test_current_pipeline_publication_cover_requires_provenance_and_credit():
+    from publisher import _cover_artifact_ready
+
+    illustration = {
+        "image_url": "https://example.test/cover.jpg",
+        "background_source_url": "generated:editorial-illustration-v2",
+        "caption": "Imagem ilustrativa. Legenda factual.",
+    }
+    assert _cover_artifact_ready(illustration) is True
+
+    photo = {
+        "image_url": "https://example.test/cover.jpg",
+        "background_source_url": "https://example.test/photo.jpg",
+        "caption": "Foto de exemplo. Autora · CC BY · https://example.test/license · https://example.test/source",
+        "image_credit": {
+            "author": "Autora", "license": "CC BY",
+            "license_url": "https://example.test/license",
+            "source_url": "https://example.test/source",
+        },
+    }
+    assert _cover_artifact_ready(photo) is True
+    assert _cover_artifact_ready({**photo, "image_url": "file://example.test/cover.jpg"}) is False
+    assert _cover_artifact_ready({**photo, "image_credit": {"author": "Autora"}}) is False
+    assert _cover_artifact_ready({**photo, "background_source_url": ""}) is False
+
+
 def _option(index, *, with_image=False):
     option = {
         "title": f"Título factual validado {index}",
