@@ -444,7 +444,7 @@ def unique_rows(payload, expected, valid):
 
 def decisions(pool, stage, date, lang, instruction, records, valid, size, *, independent=False,
               allow_unresolved=False, unresolved_indices=None, defer_provider_failure=False, timed_out_indices=None,
-              record_valid=None, record_failure_indices=None, log_progress=True):
+              record_valid=None, record_failure_indices=None, log_progress=True, cache_stats=None):
     """Reuse validated rows, retry only unresolved IDs and isolate ambiguous reviews."""
     runtime_enabled = (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
                        or os.getenv("EDITORIAL_PRODUCTION") == "1")
@@ -582,6 +582,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         return ",".join(paths[i].stem[:10] for i in indices)
 
     missing = [i for i in range(len(records)) if i not in results]
+    if cache_stats is not None:
+        cache_stats.update({"cache_hits": len(results), "cache_misses": len(missing)})
     if missing and os.getenv("EDITORIAL_DIAGNOSTIC_CACHE_ONLY") == "1":
         raise RuntimeError(f"{stage}: {len(missing)} decisões ausentes no diagnóstico sem IA.")
     skipped, cooling = set(), {}
@@ -957,11 +959,14 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         except (OSError, ValueError, TypeError):
             pass
     _trace_isolated_decisions(stage, date, records, results)
-    return [results[i] for i in range(len(records)) if i in results]
+    returned = [results[i] for i in range(len(records)) if i in results]
+    if cache_stats is not None:
+        cache_stats["returned"] = len(returned)
+    return returned
 
 
 def triage(pool, dated, lang, date, profile, *, group_limit=LOCAL_TRIAGE_BATCH,
-           already_prepared=False, headline_only=False, evidence_fn=None):
+           already_prepared=False, headline_only=False, evidence_fn=None, cache_stats=None):
     """Locally rank candidates, then externally triage the selected batch."""
     prepared = ([dict(item) for item in dated] if already_prepared else
                 _prepare_local_candidates(dated, profile, date))
@@ -1036,12 +1041,15 @@ available for deeper review. The source evidence will be assessed in the
 following stage. A clipped or malformed headline is a presentation limitation,
 not evidence that the underlying occurrence is unimportant; do not lower its
 editorial priority for that reason alone."""
+    decision_kwargs = {"log_progress": not already_prepared}
+    if cache_stats is not None:
+        decision_kwargs["cache_stats"] = cache_stats
     rows = decisions(pool, "triage", date, lang, instruction, records,
                      lambda r: type(r.get("score")) is int and 1 <= r["score"] <= 5
                      and type(r.get("priority_score")) is int and 0 <= r["priority_score"] <= 100
                      and isinstance(r.get("reason"), str) and bool(r["reason"].strip()),
                      batch_size("PREGENERATOR_TRIAGE_BATCH_SIZE", EDITORIAL_CONFIG["triage_batch"], 8, 8),
-                     log_progress=not already_prepared)
+                     **decision_kwargs)
     for row in rows:
         prior_scores[_article_identity(selected[row["idx"]])] = {"edition": date.isoformat(), "score": row["score"]}
     if rows:

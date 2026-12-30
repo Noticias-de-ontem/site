@@ -119,9 +119,7 @@ jobs:
           python -u archive_capture_export.py "${args[@]}"
 
       - name: Save resumable CDXJ and capture state
-        # This cache is immutable per run/attempt, so cancellation can safely
-        # preserve the partial CDXJ and state without replacing an earlier run.
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/cache/save@v6
         with:
           path: |

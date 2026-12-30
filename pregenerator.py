@@ -3025,7 +3025,7 @@ def _historical_assessment_profile(day, lang):
 
 
 def _triage_all_dated_candidates(dated_items, lang, current_date, *,
-                                already_prepared=False):
+                                already_prepared=False, cache_stats=None):
     unique = []
     seen_urls, seen_titles, seen_exact = set(), set(), set()
     for item in dated_items:
@@ -3048,10 +3048,14 @@ def _triage_all_dated_candidates(dated_items, lang, current_date, *,
         if exact_key:
             seen_exact.add((day, exact_key))
         unique.append(item)
+    triage_kwargs = {}
+    if cache_stats is not None:
+        triage_kwargs["cache_stats"] = cache_stats
     return triage(
         nvidia_pool, unique, lang, current_date, _edition_profile(current_date, lang),
         group_limit=batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120),
         already_prepared=already_prepared, headline_only=True, evidence_fn=_source_evidence_text,
+        **triage_kwargs,
     )
 
 
@@ -3756,12 +3760,17 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             batch = to_triage[offset:offset + group_size]
             lot_index = triage_lots_done + 1
             lot_started = time.monotonic()
+            isolated_cache_diagnostics = os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
+            cache_stats = {} if isolated_cache_diagnostics else None
+            cache_kwargs = {"cache_stats": cache_stats} if cache_stats is not None else {}
             print(f"[Escolha] A iniciar lote {lot_index} ({len(batch)} títulos verificados).",
                   flush=True)
             try:
                 scored, deferred = (
-                    _triage_all_dated_candidates(batch, lang, current_date, already_prepared=True)
-                    if prepared_chunk else _triage_all_dated_candidates(batch, lang, current_date)
+                    _triage_all_dated_candidates(batch, lang, current_date, already_prepared=True,
+                                                 **cache_kwargs)
+                    if prepared_chunk else _triage_all_dated_candidates(
+                        batch, lang, current_date, **cache_kwargs)
                 )
             except Exception as exc:
                 print(f"[Escolha] Lote {lot_index} interrompido após "
@@ -3769,11 +3778,22 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 raise
             if deferred or len(scored) != len(batch):
                 raise ProviderFailure("invalid_json")
+            cache_hits = min(len(scored), int((cache_stats or {}).get("cache_hits", 0)))
+            fresh_results = len(scored) - cache_hits
+            if isolated_cache_diagnostics and cache_hits:
+                print(f"[Cache isolada] Lote {lot_index}: {cache_hits} decisões reutilizadas; "
+                      f"{fresh_results} resultados novos nesta tentativa. Logs antigos do lote omitidos.",
+                      flush=True)
             triage_lots_done = lot_index
             count_lanes(scored)
             triaged_sources.extend({k: v for k, v in row.items() if k != "idx"} for row in scored)
-            print(f"[Escolha] Lote {lot_index} concluído: {len(scored)} títulos avaliados "
-                  f"em {time.monotonic() - lot_started:.1f}s.", flush=True)
+            if isolated_cache_diagnostics:
+                print(f"[Escolha] Lote {lot_index} concluído: {len(scored)} resultados válidos; "
+                      f"{cache_hits} da cache, {fresh_results} calculados nesta tentativa "
+                      f"em {time.monotonic() - lot_started:.1f}s.", flush=True)
+            else:
+                print(f"[Escolha] Lote {lot_index} concluído: {len(scored)} títulos avaliados "
+                      f"em {time.monotonic() - lot_started:.1f}s.", flush=True)
             report(False)
 
     try:

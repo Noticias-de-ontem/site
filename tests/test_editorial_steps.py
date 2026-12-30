@@ -592,15 +592,18 @@ class EditorialStepsTests(unittest.TestCase):
             dict(first[1], source_excerpt="refreshed B", lead="new lead B", source="new source"),
             dict(first[0], source_excerpt="refreshed A", lead="new lead A", source="new source"),
         ]
+        cache_stats = {}
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
             first_rows = decisions(pool, "triage", date(2026, 12, 16), "pt", "rank",
                                    first, lambda row: row.get("score") == 4, 10)
             second_rows = decisions(pool, "triage", date(2026, 12, 16), "pt", "rank",
-                                    second, lambda row: row.get("score") == 4, 10)
+                                    second, lambda row: row.get("score") == 4, 10,
+                                    cache_stats=cache_stats)
 
         self.assertEqual(len(pool.calls), 1)
         self.assertEqual([row["reason"] for row in first_rows], ["A", "B"])
         self.assertEqual([row["reason"] for row in second_rows], ["B", "A"])
+        self.assertEqual(cache_stats, {"cache_hits": 2, "cache_misses": 0})
         self.assertTrue(all(not key.startswith("_cache_") for key in pool.calls[0][0]))
 
     def test_triage_cache_rejects_changed_identity_prompt_and_cpu_prompt_version(self):

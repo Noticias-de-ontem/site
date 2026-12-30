@@ -330,6 +330,13 @@ def _write_report(path: Path, report: dict, markdown: str | None = None,
         markdown_path.write_text(markdown, encoding="utf-8")
 
 
+def _cache_restore_summary(root: Path, key: str) -> dict:
+    """Describe files already present from an explicitly restored isolated cache."""
+    files = [path for path in root.rglob("*") if path.is_file()] if root.is_dir() else []
+    return {"key": key or None, "files": len(files),
+            "bytes": sum(path.stat().st_size for path in files)}
+
+
 def run_isolated(
     target: date,
     *,
@@ -350,6 +357,18 @@ def run_isolated(
     try:
         _copy_checkout(source_root, sandbox)
         _seed_shared_budget(source_root, sandbox)
+        editorial_cache = _cache_restore_summary(
+            sandbox / "temp_pregen" / "editorial_batches", os.getenv("RESTORED_EDITORIAL_KEY", ""))
+        discovery_cache = _cache_restore_summary(
+            sandbox / "temp_pregen" / "editorial_discovery", os.getenv("RESTORED_DISCOVERY_KEY", ""))
+        if editorial_cache["key"]:
+            print(f"[Cache isolada] Decisões editoriais restauradas: {editorial_cache['files']} ficheiros, "
+                  f"{editorial_cache['bytes']} bytes. Os logs dos passos antigos não serão repetidos.",
+                  flush=True)
+        if discovery_cache["key"]:
+            print(f"[Cache isolada] Pesquisa de arquivo restaurada: {discovery_cache['files']} ficheiros, "
+                  f"{discovery_cache['bytes']} bytes. Só serão registados passos executados nesta tentativa.",
+                  flush=True)
         env = os.environ.copy()
         env.update({
             "EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE": "1",
@@ -496,6 +515,7 @@ def run_isolated(
             "isolated": True,
             "draft_only": draft_only,
             "source_checkout_unchanged": True,
+            "cache_restore": {"editorial": editorial_cache, "discovery": discovery_cache},
             "hf_restore": {"returncode": restore.returncode, "ok": hf_restore_ok},
             "generation": {
                 "returncode": generation.returncode if generation else None,
@@ -549,6 +569,16 @@ def run_isolated(
         if generation is not None and generation.stderr:
             report["generation"]["error_tail"] = _safe_tail(generation.stderr, env)
         markdown = render_markdown(report)
+        cache_lines = ["", "### Cache reutilizada nesta execução isolada", ""]
+        for label, item in (("Decisões editoriais", editorial_cache),
+                            ("Pesquisa de arquivo", discovery_cache)):
+            if item["key"]:
+                cache_lines.append(
+                    f"- {label}: {item['files']} ficheiros, {item['bytes']} bytes; "
+                    f"chave `{item['key']}`. Os logs dos passos antigos foram omitidos."
+                )
+        if len(cache_lines) > 3:
+            markdown += "\n".join(cache_lines) + "\n"
         after = _manifest(source_root)
         if before != after:
             report["source_checkout_unchanged"] = False
