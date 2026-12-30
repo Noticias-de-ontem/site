@@ -297,10 +297,17 @@ def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
             print(f"[isolated] Requested discovery cache is unavailable for {target}; starting fresh.")
         return None, False
 
-    check = _run([
+    # This check is the one isolated step whose stdout must be both visible in
+    # Actions and parsed below.  `_run` streams stdout directly to the runner,
+    # leaving `CompletedProcess.stdout` as None and silently bypassing the
+    # partial-checkpoint preservation branch.
+    check = subprocess.run([
         sys.executable, str(sandbox / "scripts" / "check_editorial_discovery_cache.py"),
         target.isoformat(),
-    ], cwd=sandbox, env=env)
+    ], cwd=str(sandbox), env=env, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if check.stdout:
+        print(check.stdout, end="" if check.stdout.endswith("\n") else "\n", flush=True)
     if check.returncode == 0:
         return check, False
 
