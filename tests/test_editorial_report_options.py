@@ -95,6 +95,7 @@ def test_github_summary_includes_selection_coverage_and_provider_retries():
         "deep_analyses": 36, "independent_reviews": 16, "finalists": 40, "reserve": 1160,
         "lanes": {"strong": 40, "reserve": 1160},
         "discovery_filters": {"date_unverified": 4, "duplicate_or_missing_url": 2},
+        "editorial_exclusions": {"relevancia": 5, "pontuacao": 2},
         "archive_scan_complete": True,
     }
     report["provider_diagnostics"] = {
@@ -110,6 +111,7 @@ def test_github_summary_includes_selection_coverage_and_provider_retries():
     markdown = render_markdown(report)
     assert "1200" in markdown and "lotes concluídos: 9" in markdown
     assert "Registos não enviados à triagem" in markdown
+    assert "Exclusões editoriais após análise: pontuacao 2, relevancia 5" in markdown
     assert "Modelos e tentativas" in markdown and "daily_quota" in markdown
     assert "Decisões guardadas na cache: 1200" in markdown
     assert "2; esperas aplicadas: 1" in markdown and "rate_limit" in markdown

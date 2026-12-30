@@ -451,6 +451,110 @@ def _article_archive_reference(article):
     return source, "", original
 
 
+_ARCHIVE_TITLE_RECOVERY_LIMIT = 24
+
+
+def _url_only_title(value):
+    """Return whether a title is only a URL pointer and needs recovery."""
+    text = normalize_text(value)
+    return not text or text.casefold().startswith(("http://", "https://"))
+
+
+def _recover_url_only_source(source, current_date, recovery_state):
+    """Recover a headline/date from a bounded archived-page replay.
+
+    URL slugs and capture timestamps are pointers only. They are never turned
+    into a verified headline or publication date. A record enters selection
+    only when a page supplies both a usable title and recognized date evidence.
+    """
+    if not isinstance(source, dict):
+        return source, "not_a_record"
+    title_is_pointer = (
+        _url_only_title(source.get("title"))
+        or source.get("title_source") == "url"
+        or source.get("title_from_url") is True
+    )
+    if not title_is_pointer:
+        return source, "not_needed"
+
+    cache = recovery_state.setdefault("cache", {})
+    _, reference_capture, reference_original = _article_archive_reference(source)
+    source_url = normalize_text(
+        source.get("original_article_url") or reference_original or source.get("canonical_url")
+        or source.get("url") or source.get("source_url")
+    )
+    capture = normalize_text(
+        source.get("archive_capture_at") or source.get("archive_capture_timestamp")
+        or source.get("timestamp")
+    )
+    if reference_capture:
+        capture = reference_capture
+    cache_key = f"{source_url}\n{capture}\n{normalize_text(source.get('title'))}"
+    if cache_key in cache:
+        cached_source, cached_reason = cache[cache_key]
+        return dict(cached_source), cached_reason
+
+    def remember(item, reason):
+        cache[cache_key] = (dict(item), reason)
+        return item, reason
+
+    # An explicit source headline is safe to reuse; a slug is not evidence.
+    for field in ("_source_headline", "source_headline", "headline"):
+        candidate = normalize_text(source.get(field))
+        if not _url_only_title(candidate) and len(candidate) >= 12:
+            recovered = dict(source, title=candidate, title_source="recovered_evidence",
+                             title_recovered_from=field)
+            if _source_publication_date_matches(recovered, current_date):
+                recovery_state["reused_explicit"] = recovery_state.get("reused_explicit", 0) + 1
+                return remember(recovered, "reused_explicit")
+
+    limit = recovery_state.get("limit", _ARCHIVE_TITLE_RECOVERY_LIMIT)
+    if recovery_state.get("attempted", 0) >= limit:
+        recovery_state["skipped_limit"] = recovery_state.get("skipped_limit", 0) + 1
+        return remember(source, "recovery_limit")
+    recovery_state["attempted"] = recovery_state.get("attempted", 0) + 1
+    if not source_url or not re.fullmatch(r"\d{14}", capture):
+        recovery_state["unresolved"] = recovery_state.get("unresolved", 0) + 1
+        return remember(source, "missing_capture_reference")
+
+    try:
+        from publisher import fetch_archive_page
+        page, outcome = fetch_archive_page({
+            "url": source_url, "timestamp": capture,
+            "domain": source.get("domain") or source.get("source_profile") or "",
+        })
+    except Exception as exc:
+        page, outcome = None, type(exc).__name__
+    if not isinstance(page, dict):
+        recovery_state["unresolved"] = recovery_state.get("unresolved", 0) + 1
+        return remember(source, f"recovery_{normalize_text(outcome) or 'unavailable'}")
+
+    recovered_title = normalize_text(page.get("title"))
+    if _url_only_title(recovered_title) or len(recovered_title) < 12:
+        recovery_state["unresolved"] = recovery_state.get("unresolved", 0) + 1
+        return remember(source, "recovered_title_invalid")
+    recovered = dict(source)
+    for field in (
+        "url", "source_url", "canonical_url", "global_context", "summary", "ai_summary",
+        "archive_capture_at", "archive_capture_date", "source_published_at",
+        "source_date_evidence", "publication_evidence", "source_date_status",
+        "source_platform", "source_access_method", "source_profile", "domain",
+        "people_candidates", "institution_candidates", "topic_terms", "duplicate_key",
+        "content_mode",
+    ):
+        if page.get(field) not in (None, ""):
+            recovered[field] = page[field]
+    recovered["title"] = recovered_title
+    recovered["title_source"] = "recovered_archive"
+    recovered["title_recovered_from"] = "archive_page"
+    recovered["source_title_verified"] = True
+    if not _source_publication_date_matches(recovered, current_date):
+        recovery_state["unresolved"] = recovery_state.get("unresolved", 0) + 1
+        return remember(recovered, "recovered_date_unverified")
+    recovery_state["recovered"] = recovery_state.get("recovered", 0) + 1
+    return remember(recovered, "recovered_archive")
+
+
 def _source_supports_generated_headline(option, *, allow_semantic_match=False):
     """Reject headlines whose central claims cannot be traced to their source."""
     headline = normalize_text(option.get("_source_headline", ""))
@@ -2157,6 +2261,7 @@ Apply the editorial criteria consistently without treating prior story titles as
                       archive_capture_at=capture, original_article_url=original_url,
                       source_access_method=article.get("source_access_method") or ("archive" if capture else "publisher"),
                       _source_headline=article["title"], _source_context=_source_evidence_text(article),
+                      related_sources=list(article.get("related_sources") or []),
                       _risk=row.get("risk", ""),
                       # Keep a compact, versioned E5 vector with the selected
                       # option so weekly preference training works on cloud
@@ -2197,7 +2302,8 @@ def _wrong_edition_reference(reason, edition):
     return any(int(year) != edition.year for year in references)
 
 
-def _red_team_editorial_review(options, lang, current_date, *, reconsider=False):
+def _red_team_editorial_review(options, lang, current_date, *, reconsider=False,
+                               exclusion_counts=None):
     """Separate evidence for each story. Reconsider uncertainty one source at a time."""
     if not options:
         return []
@@ -2329,6 +2435,10 @@ thresholds. Reject routine updates and unsupported claims."""
             if not high and not lower:
                 failed.append("pontuacao")
             outcomes.update(failed)
+    if isinstance(exclusion_counts, dict):
+        for reason, count in outcomes.items():
+            if reason != "aceite":
+                exclusion_counts[reason] = exclusion_counts.get(reason, 0) + count
     rejected_count = max(0, len(rows) - len(accepted))
     if accepted or rejected_count:
         reason_labels = {
@@ -2804,6 +2914,69 @@ reject), source_match (boolean), copy_supported (boolean) and reason."""
 
 def _edition_profile(current_date, lang):
     return editorial_target_date_prompt(current_date, lang) + "\n" + get_editorial_profile(lang)
+
+
+_DUPLICATE_PROVENANCE_FIELDS = (
+    "canonical_url", "url", "source_url", "article_url", "archive_capture_at",
+    "archive_capture_date", "source_file", "byte_offset", "digest", "source_origin",
+    "source_platform", "source_access_method",
+)
+
+
+def _source_provenance_record(source):
+    """Keep bounded source references attached to a deduplicated story."""
+    if not isinstance(source, dict):
+        return {}
+    payload = {}
+    for field in _DUPLICATE_PROVENANCE_FIELDS:
+        value = source.get(field)
+        if value in (None, ""):
+            continue
+        if field == "byte_offset":
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                continue
+        elif not isinstance(value, (str, int, float, bool)):
+            value = str(value)
+        payload[field] = value
+    urls = []
+    for field in ("canonical_url", "article_url", "url", "source_url"):
+        value = str(source.get(field) or "").strip()
+        if value and value not in urls:
+            urls.append(value)
+    if urls:
+        payload["urls"] = urls
+    return payload
+
+
+def _append_source_provenance(representative, source):
+    """Attach one unique capture/source record to a story representative."""
+    if not isinstance(representative, dict):
+        return
+    provenance = _source_provenance_record(source)
+    if not provenance:
+        return
+    related = representative.setdefault("related_sources", [])
+    if not isinstance(related, list):
+        related = []
+        representative["related_sources"] = related
+    identity = json.dumps(provenance, ensure_ascii=False, sort_keys=True)
+    if not any(json.dumps(item, ensure_ascii=False, sort_keys=True) == identity
+               for item in related if isinstance(item, dict)):
+        related.append(provenance)
+
+
+def _duplicate_identity_keys(source, day, url, title_key, exact_key):
+    """Return same-day identities used to group duplicate captures."""
+    keys = []
+    if url:
+        keys.append((day, "url", canonical_article_url(url)))
+    if title_key and title_key[1]:
+        keys.append((title_key[0], "title", title_key[1]))
+    if exact_key:
+        keys.append((day, "exact", exact_key))
+    return tuple(dict.fromkeys(keys))
 
 
 def _historical_assessment_profile(day, lang):
@@ -3453,11 +3626,22 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     lane_counts = {}
     triage_score_counts = {}
     discovery_filter_counts = {}
+    editorial_exclusion_counts = {}
+    duplicate_representatives = {}
+    duplicate_copies = 0
+    discovered_records = 0
     triage_lots_done = 0
     analyzed_count = 0
     reviewed_count = 0
     promoted_exceptional_count = 0
     occupied_sources_reused = 0
+    title_recovery = {"limit": _ARCHIVE_TITLE_RECOVERY_LIMIT, "cache": {}}
+    try:
+        title_recovery["limit"] = max(0, min(
+            100, int(os.environ.get("PREGENERATOR_ARCHIVE_TITLE_RECOVERY_LIMIT",
+                                   str(_ARCHIVE_TITLE_RECOVERY_LIMIT)))))
+    except (TypeError, ValueError):
+        pass
     discovery_complete = True
     discovery_error = ""
     def count_lanes(items):
@@ -3472,11 +3656,20 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"edition": current_date.isoformat(), "verified_sources": len(seen_titles),
+                                        "discovered_records": discovered_records,
+                                        "duplicate_groups": len({id(representative) for representative in
+                                            duplicate_representatives.values()
+                                            if isinstance(representative, dict)
+                                            and len(representative.get("related_sources", [])) > 1}),
+                                        "duplicate_copies": duplicate_copies,
                                         "externally_triaged": sum(lane_counts.values()), "lanes": lane_counts,
                                         "occupied_sources_reused": occupied_sources_reused,
                                         "triage_scores": triage_score_counts,
                                         "triage_lots_completed": triage_lots_done,
                                         "discovery_filters": discovery_filter_counts,
+                                        "editorial_exclusions": editorial_exclusion_counts,
+                                        "title_recovery": {key: value for key, value in title_recovery.items()
+                                                            if key != "cache"},
                                         "finalists": len(queue),
                                         "reserve": len(deferred_candidates),
                                         "deep_analyses": analyzed_count, "independent_reviews": reviewed_count,
@@ -3539,6 +3732,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     try:
         for wave in chain((news_items,), further_batches, discovery_batches):
             for source in wave:
+                source, recovery_reason = _recover_url_only_source(
+                    source, current_date, title_recovery)
+                if recovery_reason not in {"not_needed", "not_a_record", "recovered_archive",
+                                           "reused_explicit"}:
+                    metric = f"title_recovery_{recovery_reason}"
+                    discovery_filter_counts[metric] = discovery_filter_counts.get(metric, 0) + 1
                 day = _source_publication_date_matches(source, current_date)
                 title_text = str(source.get("title") or "").strip()
                 if (not day or not title_text or title_text.lower().startswith(("http://", "https://"))
@@ -3546,9 +3745,20 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     reason = "date_unverified" if not day else "missing_verified_title"
                     discovery_filter_counts[reason] = discovery_filter_counts.get(reason, 0) + 1
                     continue
+                discovered_records += 1
                 url = source.get("canonical_url") or canonical_article_url(source.get("url") or source.get("source_url"))
                 exact_key = exact_duplicate_key(source)
                 title = (day, source.get("duplicate_key") or _fold_search_token(title_text))
+                identity_keys = _duplicate_identity_keys(source, day, url, title, exact_key)
+                representative = next((duplicate_representatives[key] for key in identity_keys
+                                       if key in duplicate_representatives), None)
+                if representative is not None:
+                    _append_source_provenance(representative, source)
+                    duplicate_copies += 1
+                    discovery_filter_counts["duplicate_source"] = (
+                        discovery_filter_counts.get("duplicate_source", 0) + 1
+                    )
+                    continue
                 if (not url or (day, url) in seen_urls or title in seen_titles
                         or (exact_key and (day, exact_key) in seen_exact)):
                     discovery_filter_counts["duplicate_or_missing_url"] = (
@@ -3559,6 +3769,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 seen_titles.add(title)
                 if exact_key:
                     seen_exact.add((day, exact_key))
+                _append_source_provenance(source, source)
+                for identity_key in identity_keys:
+                    duplicate_representatives[identity_key] = source
                 if canonical_article_url(url) not in occupied_urls:
                     fresh_buffer.append(source)
                     sources_seen += 1
@@ -3682,7 +3895,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         reconsider = [a for a in reconsider if not any(
             _same_reported_event(a, old) for old in (*audited, *existing_options))]
         if reconsider:
-            audited.extend(_red_team_editorial_review(reconsider, lang, current_date, reconsider=True))
+            audited.extend(_red_team_editorial_review(
+                reconsider, lang, current_date, reconsider=True,
+                exclusion_counts=editorial_exclusion_counts))
 
     while True:
         report(False)
@@ -3822,7 +4037,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 del awaiting_independent_review[:take]
                 if batch_to_review:
                     reviewed_count += len(batch_to_review)
-                    reviewed = _red_team_editorial_review(batch_to_review, lang, current_date)
+                    reviewed = _red_team_editorial_review(
+                        batch_to_review, lang, current_date,
+                        exclusion_counts=editorial_exclusion_counts)
                     accepted_urls = {a["article_url"] for a in reviewed}
                     reconsideration_queue.extend(a for a in batch_to_review
                         if a["article_url"] not in accepted_urls and (a.get("audience_interest_score", 0) >= 75 or _safe_lower_interest(a)))

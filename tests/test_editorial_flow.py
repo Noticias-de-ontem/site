@@ -601,7 +601,7 @@ class EditorialFlowTests(unittest.TestCase):
         with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
              patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*a,**kw: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], [])) as triage, \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
-             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a,**_kw: batch), \
              patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda batch, *a: batch[:10]), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
              patch.object(p, "_draft_selected", side_effect=draft) as writing:
@@ -632,7 +632,7 @@ class EditorialFlowTests(unittest.TestCase):
              patch.dict(p.os.environ, {"PREGENERATOR_REVIEW_BATCH_SIZE": "12", "PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE": "24"}), \
              patch.object(p, "_triage_all_dated_candidates", side_effect=lambda batch,*args,**kw: ([dict(x, _triage_score=x.get("_triage_score", 4), _triage_reason="Fonte verificada") for x in batch], [])) as triage, \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*args: batch) as analysis, \
-             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*args: batch), \
+             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*args,**_kw: batch), \
              patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda batch, *a: batch[:10]), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
              patch.object(p, "_draft_selected", side_effect=lambda batch,*args: batch):
@@ -696,7 +696,7 @@ class EditorialFlowTests(unittest.TestCase):
                           side_effect=lambda batch,*a,**kw: ([dict(x, _triage_score=4,
                                                                     _triage_reason="Fonte verificada") for x in batch], [])), \
              patch.object(p, "_analyse_sources", side_effect=lambda batch,*a: batch), \
-             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a: batch), \
+             patch.object(p, "_red_team_editorial_review", side_effect=lambda batch,*a,**_kw: batch), \
              patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda batch,*a: batch[:10]), \
              patch.object(p, "select_diverse_slot_options", side_effect=choose), \
              patch.object(p, "_draft_selected", side_effect=lambda batch,*a: batch):

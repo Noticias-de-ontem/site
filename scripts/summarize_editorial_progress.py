@@ -456,6 +456,12 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             lines.append("- Registos não enviados à triagem: " + ", ".join(
                 f"{str(reason)} {count}" for reason, count in sorted(filters.items())
             ) + ".")
+        editorial_exclusions = (selection.get("editorial_exclusions")
+                                if isinstance(selection.get("editorial_exclusions"), Mapping) else {})
+        if editorial_exclusions:
+            lines.append("- Exclusões editoriais após análise: " + ", ".join(
+                f"{str(reason)} {count}" for reason, count in sorted(editorial_exclusions.items())
+            ) + ".")
         if selection.get("archive_scan_complete") is False:
             lines.append(f"- Pesquisa do arquivo incompleta: `{selection.get('archive_scan_error') or 'motivo não registado'}`.")
     provider = report.get("provider_diagnostics") if isinstance(report.get("provider_diagnostics"), Mapping) else {}
