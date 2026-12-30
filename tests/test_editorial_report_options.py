@@ -62,10 +62,11 @@ def test_approval_improvement_alert_is_emitted_once_per_recommendation():
     options = [{"title": "Aprovada", "article_url": "https://example.org/approved"},
                {"title": "Recomendada", "article_url": "https://example.org/better"}]
     post = {"date": target.isoformat(), "lang": "pt", "slot": 1, "status": "approved",
-            "selected_option": 0, "options": options,
+            "approved_at": "2027-03-11T12:00:00+00:00", "selected_option": 0, "options": options,
             "shadow_recommendation": {
                 **options[1], "edition": target.isoformat(),
                 "comparison_algorithm_version": "comparative-selection-v3", "selected_option": 1,
+                "created_at": "2027-03-12T12:00:00+00:00",
                 "reason": "Maior consequência pública.", "factual_justification": "Fonte confirmada.",
             }}
     alerts, fingerprints = approval_improvement_alerts([post], {})
