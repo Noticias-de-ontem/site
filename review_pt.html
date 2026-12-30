@@ -193,7 +193,6 @@
         .review-recommendation.recommendation-pending { border-color: var(--line-strong); background: var(--canvas); }
         .review-recommendation strong { font-size: 0.88rem; }
         .review-recommendation small { color: var(--muted); font-size: 0.78rem; }
-        .coverage-notice { padding: 0.65rem 0.8rem; border: 1px solid #e2bd72; border-radius: 10px; background: #fff8e8; color: #694d13; font-size: 0.8rem; line-height: 1.45; }
         .recommendation-badge { background: var(--brand-soft); border-color: var(--brand-deep); color: var(--brand-deep); }
         .selected-choice-badge { background: var(--ink-deep); border-color: var(--ink-deep); color: #fff; }
         .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
@@ -666,9 +665,7 @@
                         ? `Modo sombra · recomendação informativa, sem aprovação automática.${post.shadow_critical_error ? " Erro crítico assinalado." : ""}`
                         : "A recomendação aparece aqui quando a comparação editorial terminar."}</small>
                 </div>`;
-            const coverageMarkup = post.archive_scan_pending
-                ? '<div class="coverage-notice" role="status">Pesquisa parcial: todas as opções abaixo têm data verificada. Capturas remotas adiadas podem acrescentar opções numa próxima execução.</div>'
-                : "";
+            const coverageMarkup = "";
             const cardClasses = [
                 "post-card",
                 statusVal === "approved" ? "status-approved" : "",
