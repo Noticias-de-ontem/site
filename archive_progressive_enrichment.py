@@ -489,6 +489,32 @@ def _write_state_part(con, output_path, updates):
     """)
 
 
+def _persist_state_checkpoint(con, updates, target, output_dir, prefix, run_id, *,
+                             more_due, retry_at, complete=False, reason=""):
+    """Atomically persist this run's latest state and its cursor guard.
+
+    The runner can be interrupted between replay windows.  Keep the latest
+    completed windows in a run-specific shard so a later workflow can upload
+    and resume them.  The summary deliberately disables cursor advancement for
+    partial checkpoints; only the final successful call may opt in.
+    """
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        _write_state_part(con, temporary, updates)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    _write_prefix_summary(
+        output_dir, prefix, run_id,
+        more_due=more_due, retry_at=retry_at,
+        advance_cursor=bool(complete),
+        reason=reason if not complete else "",
+    )
+    return target
+
+
 def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
                    run_id, news_db=None, workers=1, requests_per_second=1.0):
     import duckdb
@@ -505,7 +531,10 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
         return 0
     if not reps:
         print(f"[Enriquecimento] Prefixo {prefix}: nenhuma partição encontrada; a adiar.", flush=True)
-        _write_prefix_summary(output_dir, prefix, run_id, more_due=False, retry_at=0)
+        _write_prefix_summary(
+            output_dir, prefix, run_id, more_due=False, retry_at=0,
+            advance_cursor=False, reason="no_representatives",
+        )
         return 0
     with tempfile.TemporaryDirectory(prefix=f"archive-enrich-{prefix}-") as temp:
         temp_dir = Path(temp)
@@ -601,17 +630,24 @@ def process_prefix(api, dataset, prefix, *, max_items, pause, output_dir, now,
                         terminal = "no_article" if status == "no_article" else "unavailable"
                         updates.append(_state_row(item, terminal, attempts, retry_at, error=status))
                 processed = min(start + len(window), len(rows))
+                checkpoint_retry_at = _minimum_retry_at(con, updates, has_state, now)
+                checkpoint_target = Path(output_dir) / f"prefix={prefix}" / f"part={run_id}.parquet"
+                _persist_state_checkpoint(
+                    con, updates, checkpoint_target, output_dir, prefix, run_id,
+                    more_due=bool(more_due or processed < len(rows)),
+                    retry_at=checkpoint_retry_at,
+                    complete=False, reason="partial_checkpoint",
+                )
                 print(f"[Enriquecimento] Prefixo {prefix}: {processed}/{len(rows)}", flush=True)
         state_counts = Counter(row[6] for row in updates)
         print(f"[Enriquecimento] Prefixo {prefix}: resultado por estado {dict(state_counts)}.", flush=True)
         retry_at = _minimum_retry_at(con, updates, has_state, now)
-        out_path = temp_dir / "state.parquet"
-        _write_state_part(con, out_path, updates)
-        con.close()
         target = Path(output_dir) / f"prefix={prefix}" / f"part={run_id}.parquet"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(out_path.read_bytes())
-        _write_prefix_summary(output_dir, prefix, run_id, more_due=more_due, retry_at=retry_at)
+        _persist_state_checkpoint(
+            con, updates, target, output_dir, prefix, run_id,
+            more_due=more_due, retry_at=retry_at, complete=True,
+        )
+        con.close()
         print(f"[Enriquecimento] Prefixo {prefix}: {len(updates)} resultados preparados.", flush=True)
         return target
 
@@ -659,6 +695,8 @@ def main(argv=None):
                         help="Guardar shards localmente para publicar depois dos factos e embeddings.")
     parser.add_argument("--upload-state", action="store_true",
                         help="Publicar os shards já existentes em --output-dir e terminar.")
+    parser.add_argument("--advance-cursor-only", action="store_true",
+                        help="Avançar o cursor a partir do resumo final sem reenviar o shard.")
     args = parser.parse_args(argv)
     if (args.max_items < 1 or args.pause < 0 or args.workers < 1
             or args.workers > 16 or args.requests_per_second <= 0
@@ -680,10 +718,19 @@ def main(argv=None):
             parser.error(f"Não foi possível ler o cursor progressivo ({type(exc).__name__}: {exc}).")
         return 0
     try:
-        run_id = _resolve_run_id(args.output_dir, args.run_id, upload_state=args.upload_state)
+        run_id = _resolve_run_id(
+            args.output_dir, args.run_id,
+            upload_state=args.upload_state or args.advance_cursor_only,
+        )
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     prefixes = _prefixes(args.prefixes)
+    if args.advance_cursor_only:
+        if not args.advance_cursor_from:
+            parser.error("--advance-cursor-only exige --advance-cursor-from.")
+        _advance_prefix_cursor(api, args.dataset, args.advance_cursor_from,
+                               args.output_dir, run_id)
+        return 0
     if args.upload_state:
         _upload_state_files(api, args.dataset, prefixes, args.output_dir, run_id,
                             advance_cursor_from=args.advance_cursor_from)

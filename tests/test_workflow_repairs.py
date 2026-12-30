@@ -1,5 +1,8 @@
+import json
 from datetime import date, datetime, timezone
 from pathlib import Path
+
+import pytest
 
 import archive_progressive_enrichment as enrichment
 from scripts.select_editorial_day import generation_paused
@@ -138,3 +141,108 @@ def test_duplicate_cursor_delivery_is_idempotent(tmp_path, monkeypatch):
     api = Api()
     assert enrichment._advance_prefix_cursor(api, "dataset", "22", tmp_path, "run-2") is False
     assert api.uploads == 0
+
+
+def test_partial_replay_checkpoint_is_durable_and_cannot_advance_cursor(tmp_path, monkeypatch):
+    target = tmp_path / "prefix=22" / "part=run-3.parquet"
+
+    def fake_write(_con, path, updates):
+        Path(path).write_bytes(f"rows={len(updates)}".encode())
+
+    monkeypatch.setattr(enrichment, "_write_state_part", fake_write)
+    persisted = enrichment._persist_state_checkpoint(
+        object(), [("digest",)], target, tmp_path, "22", "run-3",
+        more_due=True, retry_at=123, complete=False, reason="replay_interrupted",
+    )
+
+    assert persisted == target
+    assert target.read_bytes() == b"rows=1"
+    summary = json.loads((target.parent / "cursor-summary-run-3.json").read_text())
+    assert summary["advance_cursor"] is False
+    assert summary["reason"] == "replay_interrupted"
+
+    class Api:
+        token = None
+        uploads = 0
+
+        def upload_file(self, **_kwargs):
+            self.uploads += 1
+
+    api = Api()
+    assert enrichment._advance_prefix_cursor(api, "dataset", "22", tmp_path, "run-3") is False
+    assert api.uploads == 0
+
+
+def test_replay_failure_after_a_window_keeps_completed_state_checkpoint(tmp_path, monkeypatch):
+    rows = [
+        (f"digest-{index}", "reps.parquet", index, "20200101000000",
+         f"https://example.test/{index}", "text/html", 0)
+        for index in range(4)
+    ]
+    monkeypatch.setattr(enrichment, "_remote_files", lambda *_: (["reps.parquet"], ()))
+    monkeypatch.setattr(enrichment, "_download", lambda _api, _dataset, _name, directory:
+                        Path(directory) / "reps.parquet")
+    monkeypatch.setattr(enrichment, "_select_due", lambda *_: (rows, False, False))
+    monkeypatch.setattr(enrichment, "_fetch_bulk_page", lambda _item, _limiter: (None, "no_article"))
+
+    def fake_write(_con, path, updates):
+        Path(path).write_bytes(f"rows={len(updates)}".encode())
+
+    monkeypatch.setattr(enrichment, "_write_state_part", fake_write)
+    calls = 0
+
+    def fail_after_first_checkpoint(*_args):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("simulated replay failure")
+        return 0
+
+    monkeypatch.setattr(enrichment, "_minimum_retry_at", fail_after_first_checkpoint)
+    with pytest.raises(RuntimeError, match="simulated replay failure"):
+        enrichment.process_prefix(
+            object(), "dataset", "22", max_items=4, pause=0,
+            output_dir=tmp_path, now=0, run_id="run-5", workers=1,
+            requests_per_second=1,
+        )
+
+    target = tmp_path / "prefix=22" / "part=run-5.parquet"
+    assert target.read_bytes() == b"rows=2"
+    summary = json.loads((target.parent / "cursor-summary-run-5.json").read_text())
+    assert summary["advance_cursor"] is False
+
+
+def test_successful_replay_summary_advances_cursor_once(tmp_path, monkeypatch):
+    enrichment._write_prefix_summary(
+        tmp_path, "22", "run-4", more_due=False, retry_at=0,
+        advance_cursor=True,
+    )
+
+    class Api:
+        token = None
+        uploads = []
+
+        def upload_file(self, **kwargs):
+            self.uploads.append(kwargs)
+
+    monkeypatch.setattr(enrichment, "_load_prefix_cursor", lambda *_: {
+        "next_prefix": "22", "retry_prefixes": {}, "last_prefix": "22",
+    })
+    api = Api()
+    assert enrichment._advance_prefix_cursor(api, "dataset", "22", tmp_path, "run-4") is True
+    assert len(api.uploads) == 1
+    payload = json.loads(api.uploads[0]["path_or_fileobj"].getvalue())
+    assert payload["next_prefix"] == "23"
+    assert payload["last_prefix"] == "22"
+
+
+def test_progressive_workflow_keeps_partial_state_and_separates_cursor_advance():
+    workflow = (Path(__file__).resolve().parents[1]
+                / ".github" / "workflows" / "archive_progressive_enrichment.yml").read_text()
+    assert "REPLAY_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}" in workflow
+    assert "name: Publish replay state checkpoint" in workflow
+    assert "if: always()" in workflow
+    assert "name: Save replay checkpoint artifact" in workflow
+    assert "archive-progressive-checkpoint-${{ github.run_id }}-${{ github.run_attempt }}" in workflow
+    assert "--advance-cursor-only" in workflow
+    assert "steps.embed.outputs.skipped != 'true'" in workflow
