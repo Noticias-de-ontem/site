@@ -68,7 +68,11 @@ jobs:
     if: >-
       github.ref_name == 'main' ||
       github.ref_name == 'teste' ||
-      (inputs.preflight_only == true && startsWith(github.ref_name, 'codex/editorial-goal-'))
+      (startsWith(github.ref_name, 'codex/editorial-goal-') && (
+        inputs.preflight_only == true ||
+        inputs.target_date == '2027-03-12' ||
+        inputs.target_date == '2027-04-28'
+      ))
     runs-on: ubuntu-latest
     timeout-minutes: 330
     env:
