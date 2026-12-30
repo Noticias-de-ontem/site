@@ -94,6 +94,44 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             self.assertIn("capture_index_incomplete", state["metadata_errors"])
             self.assertFalse(state["capture_index_manifest_complete"])
 
+    def test_missing_public_capture_manifest_blocks_remote_shards(self):
+        try:
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Hugging Face dependency is not installed")
+        state = {}
+        with patch.object(huggingface_hub, "HfApi") as api:
+            api.return_value.list_repo_files.return_value = [
+                "captures/source_day=12-16/data.parquet"
+            ]
+            paths = p._hf_capture_files_for_day(
+                "MaNmAxImO/arquivo-pt-capture-index", 12, 16, [2020], "main",
+                failure_state=state,
+            )
+        self.assertEqual(paths, [])
+        self.assertIn("capture_index_manifest_missing", state["metadata_errors"])
+
+    def test_malformed_public_capture_manifest_blocks_remote_shards(self):
+        try:
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Hugging Face dependency is not installed")
+        with tempfile.TemporaryDirectory() as work:
+            manifest = Path(work) / "index_manifest.json"
+            manifest.write_text('{"complete": true,', encoding="utf-8")
+            state = {}
+            with patch.object(huggingface_hub, "HfApi") as api, \
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(manifest)):
+                api.return_value.list_repo_files.return_value = [
+                    "index_manifest.json", "captures/source_day=12-16/data.parquet"
+                ]
+                paths = p._hf_capture_files_for_day(
+                    "MaNmAxImO/arquivo-pt-capture-index", 12, 16, [2020], "main",
+                    failure_state=state,
+                )
+            self.assertEqual(paths, [])
+            self.assertIn("capture_index_manifest_invalid", state["metadata_errors"])
+
     def test_public_capture_manifest_with_bad_checksum_blocks_remote_shards(self):
         try:
             import huggingface_hub
