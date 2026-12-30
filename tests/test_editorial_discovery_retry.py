@@ -1,4 +1,5 @@
 from datetime import date
+import json
 from pathlib import Path
 import subprocess
 
@@ -204,6 +205,60 @@ def test_interrupted_search_never_replaces_discovery_with_partial_results(tmp_pa
     with pytest.raises(RuntimeError, match="archive error"):
         list(p._edition_batches(DAY, "pt", "arquivo-first"))
     assert not list(tmp_path.iterdir())
+
+
+def test_isolated_interrupted_search_saves_partial_but_rescans_before_completion(tmp_path, monkeypatch):
+    calls = []
+
+    def discover(day, lang, mode, *, replay_completion=None):
+        calls.append(day)
+        yield [{"title": f"verified-{len(calls)}", "source_published_at": "2026-12-21"}]
+        if len(calls) == 1:
+            raise RuntimeError("archive error")
+        replay_completion.update(complete=True, stop_reason="")
+
+    monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(tmp_path))
+    monkeypatch.setenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE", "1")
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "0")
+    monkeypatch.setattr(p, "_discover_edition_batches", discover)
+    with pytest.raises(RuntimeError, match="archive error"):
+        list(p._edition_batches(DAY, "pt", "arquivo-first"))
+
+    partial_path = next(tmp_path.glob("*.partial-*.json.gz"))
+    import gzip
+    with gzip.open(partial_path, "rt", encoding="utf-8") as handle:
+        partial = json.load(handle)
+    assert partial["partial"] is True and partial["completed"] is False
+    assert [row["title"] for row in partial["rows"]] == ["verified-1"]
+
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
+    fresh = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
+    assert [row["title"] for row in fresh] == ["verified-2"]
+    assert len(calls) == 2
+    assert not list(tmp_path.glob("*.partial-*.json.gz"))
+
+
+def test_isolated_restore_preserves_valid_partial_checkpoint(tmp_path, monkeypatch):
+    sandbox = tmp_path / "sandbox"
+    day_dir = sandbox / "temp_pregen" / "editorial_discovery" / DAY.isoformat()
+    day_dir.mkdir(parents=True)
+    partial = day_dir / "partial.json.gz"
+    partial.write_bytes(b"valid partial fixture")
+    state = sandbox / "editorial_runs" / f"{DAY.isoformat()}.json"
+    state.parent.mkdir(parents=True)
+    state.write_text('{"status":"recovery_pending"}', encoding="utf-8")
+    payload = {"partial_snapshot": {"valid": True, "rows": 9}}
+    monkeypatch.setattr(
+        isolated_test, "_run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 1, json.dumps(payload), ""),
+    )
+
+    check, discarded = isolated_test._validate_discovery_cache(
+        sandbox, DAY, {}, "requested-key", "matched-key")
+
+    assert check.returncode == 1 and discarded is True
+    assert partial.read_bytes() == b"valid partial fixture"
+    assert not state.exists()
 
 
 def test_isolated_checkout_keeps_restored_discovery_and_target_state(tmp_path):

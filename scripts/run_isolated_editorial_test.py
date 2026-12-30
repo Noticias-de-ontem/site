@@ -299,6 +299,22 @@ def _validate_discovery_cache(sandbox: Path, target: date, env: dict[str, str],
     if check.returncode == 0:
         return check, False
 
+    # A cancellation checkpoint is useful evidence and may retain verified
+    # source rows, but it cannot prove that discovery covered the full archive.
+    # Keep only a structurally valid partial snapshot and discard its stale
+    # run state; the next attempt must perform a complete discovery scan.
+    try:
+        check_payload = json.loads(check.stdout)
+    except (TypeError, ValueError):
+        check_payload = {}
+    partial = check_payload.get("partial_snapshot") if isinstance(check_payload, dict) else None
+    if isinstance(partial, dict) and partial.get("valid") is True:
+        state_path = sandbox / "editorial_runs" / f"{target.isoformat()}.json"
+        state_path.unlink(missing_ok=True)
+        print(f"[Cache isolada] Checkpoint parcial preservado: {partial.get('rows', 0)} "
+              "registos verificados. A pesquisa integral será concluída nesta tentativa.", flush=True)
+        return check, True
+
     # A restored snapshot may be partial, stale, or left by a cancelled run.
     # Remove only this edition's snapshot and state so generation starts a
     # clean discovery pass instead of failing or reusing unverified results.

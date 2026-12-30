@@ -36,6 +36,34 @@ def check_snapshot(root, day, identity, schema):
         return {"valid": False, "error": type(exc).__name__}
 
 
+def check_partial_snapshot(root, day, identity, schema):
+    """Recognize a safe partial checkpoint without treating it as complete."""
+    directory = root / "temp_pregen" / "editorial_discovery" / str(day)
+    paths = sorted(directory.glob(f"{day}-{identity}.partial-*.json.gz"),
+                   key=lambda path: path.stat().st_mtime_ns, reverse=True) if directory.is_dir() else []
+    error = "FileNotFoundError"
+    for path in paths:
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as handle:
+                snapshot = json.load(handle)
+            valid = (isinstance(snapshot, dict) and snapshot.get("partial") is True
+                     and snapshot.get("completed") is False
+                     and snapshot.get("schema") == schema
+                     and snapshot.get("edition") == str(day)
+                     and snapshot.get("identity") == identity
+                     and snapshot.get("lang") == "pt"
+                     and snapshot.get("mode") == "arquivo-first"
+                     and isinstance(snapshot.get("rows"), list)
+                     and all(isinstance(row, dict) for row in snapshot["rows"]))
+            if valid:
+                return {"valid": True, "completed": False, "rows": len(snapshot["rows"]),
+                        "stop_reason": snapshot.get("stop_reason"), "file": path.name}
+            error = "ValueError"
+        except (OSError, EOFError, ValueError, TypeError, AttributeError) as exc:
+            error = type(exc).__name__
+    return {"valid": False, "completed": False, "rows": 0, "error": error}
+
+
 def cache_artifact_counts(root, day):
     """Count cached rationale fields needing repair without invoking a model."""
     from editorial_copy_rules import has_editorial_metadata_artifact
@@ -68,7 +96,9 @@ def main():
     from pregenerator import DISCOVERY_SNAPSHOT_SCHEMA, discovery_snapshot_identity
     identity = discovery_snapshot_identity(day, "pt", "arquivo-first")
     result = check_snapshot(Path.cwd(), day, identity, DISCOVERY_SNAPSHOT_SCHEMA)
-    print(json.dumps({"date": str(day), **result, "cache_artifacts": cache_artifact_counts(Path.cwd(), day)},
+    partial = check_partial_snapshot(Path.cwd(), day, identity, DISCOVERY_SNAPSHOT_SCHEMA)
+    print(json.dumps({"date": str(day), **result, "partial_snapshot": partial,
+                      "cache_artifacts": cache_artifact_counts(Path.cwd(), day)},
                      ensure_ascii=False))
     if not result["valid"]:
         print("A pesquisa restaurada não pode ser reutilizada com segurança.", file=sys.stderr)

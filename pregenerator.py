@@ -4280,6 +4280,7 @@ def _edition_batches(current_date, lang, mode):
         pass
 
     reuse_requested = os.getenv("EDITORIAL_REUSE_DISCOVERY") == "1"
+    isolated_test = os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
     invalid_snapshot = False
     if reuse_requested and path.is_file():
         try:
@@ -4294,6 +4295,9 @@ def _edition_batches(current_date, lang, mode):
                     and cached.get("identity") == identity
                     and isinstance(cached.get("rows"), list)
                     and all(isinstance(item, dict) for item in cached["rows"])):
+                for partial in directory_path.glob(
+                        path.name.removesuffix(".json.gz") + ".partial-*.json.gz"):
+                    partial.unlink(missing_ok=True)
                 print(f"[Arquivo.pt] A retomar a triagem de {len(cached['rows'])} registos da mesma execução.")
                 yield cached["rows"]
                 return
@@ -4306,10 +4310,49 @@ def _edition_batches(current_date, lang, mode):
         path.unlink(missing_ok=True)
     rows = []
     replay_completion = {"complete": False, "stop_reason": "scan not finished"}
-    for batch in _discover_edition_batches(
-            current_date, lang, mode, replay_completion=replay_completion):
-        rows.extend(batch)
-        yield batch
+    try:
+        for batch in _discover_edition_batches(
+                current_date, lang, mode, replay_completion=replay_completion):
+            rows.extend(batch)
+            yield batch
+    except BaseException as exc:
+        # A cancelled isolated workflow still gets an immutable, explicitly
+        # incomplete record of the verified rows emitted so far. It is never
+        # eligible for full-discovery reuse and never replaces a completed
+        # snapshot. Production runs keep the existing complete-only behavior.
+        if isolated_test and rows:
+            run_id = os.getenv("GITHUB_RUN_ID") or str(time.time_ns())
+            run_attempt = os.getenv("GITHUB_RUN_ATTEMPT", "1")
+            partial_path = path.with_name(
+                path.name.removesuffix(".json.gz") + f".partial-{run_id}-{run_attempt}.json.gz")
+            partial_tmp = partial_path.with_name(partial_path.name + ".tmp")
+            try:
+                with gzip.open(partial_tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
+                    json.dump({
+                        "schema": DISCOVERY_SNAPSHOT_SCHEMA,
+                        "completed": False,
+                        "partial": True,
+                        "stop_reason": f"interrupted:{type(exc).__name__}",
+                        "edition": current_date.isoformat(),
+                        "lang": lang,
+                        "mode": mode,
+                        "identity": identity,
+                        "run_id": run_id,
+                        "run_attempt": run_attempt,
+                        "rows": rows,
+                    }, handle, ensure_ascii=False, separators=(",", ":"))
+                os.replace(partial_tmp, partial_path)
+                print(f"[Cache isolada] Pesquisa interrompida: {len(rows)} registos verificados "
+                      "guardados como checkpoint parcial; não contam como pesquisa completa.", flush=True)
+            except (OSError, TypeError, ValueError) as save_exc:
+                print(f"[Cache isolada] Não foi possível guardar o checkpoint parcial "
+                      f"({type(save_exc).__name__}).", flush=True)
+            finally:
+                try:
+                    partial_tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        raise
     # The code below runs only after the source iterator is exhausted.  An
     # exception, cancellation, or process kill therefore cannot publish a
     # partial discovery.  ``completed`` is explicit so a hand-written or old
