@@ -369,11 +369,10 @@ def load_published_history(
     rows = [record_from_pending_post(post) for post in (pending_posts or [])]
     rows = [row for row in rows if row is not None]
     rows = deduplicate_records([*read_ledger(path), *rows])
-    wanted = normalize_locale(lang)
-    # Legacy ledger rows may predate locale tracking.  Their story can still
-    # repeat a published item in either language, so keep unknown-locale rows
-    # available to the semantic comparison instead of silently omitting them.
-    return [row for row in rows if not wanted or not row["locale"] or row["locale"] == wanted]
+    # Publication history is global across locales. PT and EN mirrors count
+    # as one editorial occurrence, and a translated article must not become a
+    # loophole for reselecting a story on a later edition date.
+    return rows
 
 
 def make_publication_record(

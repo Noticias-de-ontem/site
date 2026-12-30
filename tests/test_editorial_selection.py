@@ -161,14 +161,15 @@ def test_recent_coverage_requires_real_distinct_publications():
     assert [row["post_id"] for row in recent] == ["published-1", "published-2", "published-3"]
 
 
-def test_shadow_comparison_keeps_each_slot_independent_and_cached(tmp_path, monkeypatch):
+def test_shadow_comparison_compares_both_slots_together_and_caches(tmp_path, monkeypatch):
     import pregenerator as p
 
     monkeypatch.chdir(tmp_path)
     slot_options = {
         slot: [
             {
-                "title": f"Ocorrência concreta {slot}-{index}",
+                "title": (f"Inauguração do viaduto central {index}" if slot == 1
+                          else f"Reforma do código civil {index}"),
                 "summary": f"A fonte documenta a consequência factual {slot}-{index}.",
                 "year": str(2000 + index),
                 "article_url": f"https://news.invalid/{slot}/{index}",
@@ -184,16 +185,14 @@ def test_shadow_comparison_keeps_each_slot_independent_and_cached(tmp_path, monk
         calls.append(prompt)
         assert "Reassess phase and reach from the source and verified fact" in prompt
         assert "without implying that it remains active" in prompt
-        slots_in_prompt = [slot for slot, options in slot_options.items()
-                           if any(option["title"] in prompt for option in options)]
-        assert len(slots_in_prompt) == 1
-        slot = slots_in_prompt[0]
-        selected = 4 if slot == 1 else 2
+        assert "Compare every supplied option from both slots as one editorial set" in prompt
+        assert "describe distinct events" in prompt
         return json.dumps({
             "recommendations": [
                 {"slot": slot, "selected_option": selected,
                  "reason": "A ocorrência tem consequência mais clara que as alternativas.",
-                 "fact": f"A fonte documenta a consequência factual {slot}-{selected}."},
+                 "fact": f"A fonte documenta a consequência factual {slot}-{selected}."}
+                for slot, selected in ((1, 4), (2, 2))
             ],
         })
 
@@ -203,9 +202,9 @@ def test_shadow_comparison_keeps_each_slot_independent_and_cached(tmp_path, monk
     assert result[2]["selected_option"] == 2
     assert result[1]["approved"] is False
     assert result[1]["human_approval_required"] is True
-    assert result[1]["comparison_algorithm_version"] == "comparative-selection-v3"
+    assert result[1]["comparison_algorithm_version"] == "comparative-selection-v4"
     assert result[1]["factual_justification"]
-    assert len(result[1]["compared_options"]) == 5
+    assert len(result[1]["compared_options"]) == 10
     from scripts.audit_editorial_day import shadow_recommendation_issue
     for slot in (1, 2):
         assert shadow_recommendation_issue(result[slot], slot_options[slot], date(2027, 3, 12), slot=slot) is None
@@ -213,11 +212,30 @@ def test_shadow_comparison_keeps_each_slot_independent_and_cached(tmp_path, monk
     assert shadow_recommendation_issue(duplicate, slot_options[1], date(2027, 3, 12), slot=1) == "invalid_comparative_scope"
     missing = dict(result[1], compared_options=result[1]["compared_options"][1:])
     assert shadow_recommendation_issue(missing, slot_options[1], date(2027, 3, 12), slot=1) == "invalid_comparative_scope"
-    assert len(calls) == 2
+    assert len(calls) == 1
 
     cached = p.compare_shadow_recommendations(slot_options, date(2027, 3, 12))
     assert cached[1]["selected_option"] == 4
-    assert len(calls) == 2
+    assert len(calls) == 1
+
+
+def test_joint_shadow_comparison_rejects_duplicate_event_across_slots():
+    import pregenerator as p
+
+    event = {
+        "title": "Decisão nacional altera o funcionamento das escolas",
+        "summary": "A decisão suspende as aulas presenciais em todo o país.",
+        "article_url": "https://news.invalid/escolas",
+    }
+    options = {1: [event], 2: [{**event, "title": "Governo suspende aulas em todas as escolas"}]}
+    payload = {"recommendations": [
+        {"slot": 1, "selected_option": 0, "reason": "A decisão muda a rotina nacional.",
+         "fact": "A decisão suspende as aulas presenciais em todo o país."},
+        {"slot": 2, "selected_option": 0, "reason": "A decisão muda a rotina nacional.",
+         "fact": "A decisão suspende as aulas presenciais em todo o país."},
+    ]}
+
+    assert not p._valid_shadow_comparison(payload, options)
 
 
 def test_shadow_comparison_failure_is_pending_without_local_fallback(tmp_path, monkeypatch):
@@ -248,16 +266,17 @@ def test_shadow_comparison_retries_incomplete_decision_once(tmp_path, monkeypatc
         calls.append(prompt)
         if len(calls) == 1:
             return json.dumps({"recommendations": [{"slot": 1, "selected_option": 0}]})
-        slot = 1 if "Documento 1-4" in prompt else 2
         return json.dumps({"recommendations": [
             {"slot": slot, "selected_option": 2, "reason": "A consequência documentada é mais ampla.",
-             "fact": "A fonte confirma a decisão pública documentada."}]})
+             "fact": "A fonte confirma a decisão pública documentada."}
+            for slot in (1, 2)]})
 
     monkeypatch.setattr(p.nvidia_pool, "chat_json", provider)
     result = p.compare_shadow_recommendations(options, date(2027, 3, 12))
-    assert len(calls) == 3 and result[1]["selected_option"] == 2
-    assert "Documento 2-4" not in calls[1]
-    assert "Documento 2-4" in calls[2]
+    assert len(calls) == 2 and result[1]["selected_option"] == 2
+    assert "Documento 2-4" in calls[0]
+    assert "Documento 2-4" in calls[1]
+    assert "complete decision for every supplied slot" in calls[1]
 
 
 def test_single_slot_shadow_comparison_does_not_claim_two_slots(tmp_path, monkeypatch):

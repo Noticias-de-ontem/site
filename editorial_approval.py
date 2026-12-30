@@ -289,7 +289,8 @@ def _recommended_option(post, options, edition, mode):
         return None, "shadow_recommendation_mode_mismatch"
     if recommendation.get("algorithm_version") != APPROVAL_ALGORITHM:
         return None, "shadow_recommendation_algorithm_mismatch"
-    if recommendation.get("comparison_algorithm_version") != "comparative-selection-v3":
+    if recommendation.get("comparison_algorithm_version") not in {
+            "comparative-selection-v3", "comparative-selection-v4"}:
         return None, "shadow_recommendation_comparison_algorithm_mismatch"
     if recommendation.get("edition") != edition.isoformat():
         return None, "shadow_recommendation_edition_mismatch"

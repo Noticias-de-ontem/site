@@ -11,6 +11,7 @@ from published_history import (
     persist_published_queue,
     read_ledger,
     read_published_history,
+    write_ledger,
 )
 
 
@@ -166,6 +167,29 @@ def test_moved_post_uses_edition_identity_from_post_id():
     assert rows[0]["date"] == "2026-10-31"
     assert rows[0]["calendar_date"] == "2026-01-31"
     assert rows[0]["source_news_date"] == ""
+
+
+def test_history_filter_is_global_and_counts_pt_en_mirror_once(tmp_path, monkeypatch):
+    ledger = tmp_path / "published_history.json"
+    monkeypatch.chdir(tmp_path)
+    pt = make_publication_record(
+        {"id": "pt_2026-12-20_1", "lang": "pt", "date": "2026-12-20"},
+        {"title": "Início de uma mudança nacional", "summary": "A medida altera os serviços.",
+         "article_url": "https://example.test/noticia-123?lang=pt"},
+        locale="pt", edition_date="2026-12-20", slot=1,
+    )
+    en = make_publication_record(
+        {"id": "en_2026-12-20_1", "lang": "en", "date": "2026-12-20"},
+        {"title": "Start of a nationwide change", "summary": "The measure changes services.",
+         "article_url": "https://example.test/noticia-123?lang=pt"},
+        locale="en", edition_date="2026-12-20", slot=1,
+    )
+    write_ledger([pt, en], ledger)
+
+    assert {row["locale"] for row in load_published_history([], lang="pt", path=ledger)} == {"pt", "en"}
+    assert {row["locale"] for row in load_published_history([], lang="en", path=ledger)} == {"pt", "en"}
+    from pregenerator import build_selected_history
+    assert len(build_selected_history([], lang="pt")) == 1
 
 
 def test_cleanup_migrates_published_rows_before_deleting_them(tmp_path, monkeypatch):
