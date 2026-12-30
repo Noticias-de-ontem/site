@@ -31,8 +31,11 @@ class ArchiveFactsTests(unittest.TestCase):
             self.assertEqual(retry_time("no_article"), 0)
             self.assertEqual(retry_time("ReadTimeout"), 3700)
             self.assertEqual(retry_time("http_403"), 86500)
+            self.assertEqual(retry_time("archive_http_403"), 86500)
+            self.assertEqual(retry_time("publisher_http_403"), 86500)
             self.assertEqual(retry_time("publisher_blocked"), 86500)
             self.assertEqual(retry_time("http_404"), 100 + 86400 * http_cache.CACHE_EXPIRY_DAYS)
+            self.assertEqual(retry_time("archive_http_404"), 100 + 86400 * http_cache.CACHE_EXPIRY_DAYS)
         path = self.root / "cache.db"
         with patch.object(http_cache, "CACHE_DB", str(path)), \
              patch.object(http_cache.requests, "get") as fetch, patch.object(http_cache, "random_chance_prune", return_value=False):
@@ -348,7 +351,7 @@ class ArchiveFactsTests(unittest.TestCase):
         calls = []
         def limited(article):
             calls.append(article)
-            return None, "http_429"
+            return None, "archive_http_429"
         with patch("time.sleep"), patch.dict("os.environ", {"ARQUIVO_REPLAY_WORKERS": "3"}):
             waves = iter(_replay_waves(items, known, None, limited, 1, 5, 5))
             self.assertEqual(next(waves), known)

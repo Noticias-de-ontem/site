@@ -1340,7 +1340,7 @@ def fetch_publisher_page(art):
         with requests.get(original, timeout=(4, 8), stream=True, allow_redirects=False,
                           headers={"User-Agent": "NoticiasDeOntem/1.0 (article verification)"}) as response:
             if response.status_code != 200:
-                return None, f"http_{response.status_code}"
+                return None, f"publisher_http_{response.status_code}"
             if "html" not in response.headers.get("Content-Type", "").lower():
                 return None, "publisher_unavailable"
             chunks, length = [], 0
@@ -1356,7 +1356,7 @@ def fetch_publisher_page(art):
         page.update(source_url=original, source_access_method="publisher")
         return ArchiveNewsIndex.describe(page), ""
     except (requests.RequestException, OSError) as exc:
-        return None, type(exc).__name__
+        return None, f"publisher_{type(exc).__name__}"
     except (ValueError, UnicodeError, ParserError):
         return None, "publisher_unavailable"
 
@@ -1368,24 +1368,26 @@ def fetch_archive_page(art):
     try:
         response = cached_get(f"https://arquivo.pt/noFrame/replay/{stamp}/{url}", timeout=6)
         if response.status_code != 200:
+            archive_failure = f"archive_http_{response.status_code}"
             fallback, _ = fetch_publisher_page(art)
             if fallback:
-                fallback["_archive_replay_failure"] = f"http_{response.status_code}"
+                fallback["_archive_replay_failure"] = archive_failure
                 return fallback, ""
-            return None, f"http_{response.status_code}"
+            return None, archive_failure
         page = extract_article(response.content, url, stamp, art["domain"],
                                max_bytes=ARQUIVO_REPLAY_HTML_MAX_BYTES)
         if not page:
             return None, "no_article"
         return ArchiveNewsIndex.describe(page), ""
     except (requests.RequestException, OSError) as exc:
+        archive_failure = f"archive_{type(exc).__name__}"
         fallback, _ = fetch_publisher_page(art)
         if fallback:
-            fallback["_archive_replay_failure"] = type(exc).__name__
+            fallback["_archive_replay_failure"] = archive_failure
             return fallback, ""
-        return None, type(exc).__name__
-    except (ValueError, UnicodeError, ParserError) as exc:
-        return None, type(exc).__name__
+        return None, archive_failure
+    except (ValueError, UnicodeError, ParserError):
+        return None, "archive_invalid_response"
 
 
 def archive_replay_fetcher():
@@ -1405,9 +1407,10 @@ def archive_replay_fetcher():
         page, outcome = fetch_archive_page(art)
         failure = (page or {}).get("_archive_replay_failure") or outcome
         unavailable = failure in {
-            "ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "SSLError",
-            "ProxyError", "ChunkedEncodingError", "http_408", "http_429",
-            "http_500", "http_502", "http_503", "http_504",
+            "archive_ConnectionError", "archive_ConnectTimeout", "archive_ReadTimeout",
+            "archive_Timeout", "archive_SSLError", "archive_ProxyError",
+            "archive_ChunkedEncodingError", "archive_http_408", "archive_http_429",
+            "archive_http_500", "archive_http_502", "archive_http_503", "archive_http_504",
         }
         with lock:
             failures = failures + 1 if unavailable else 0
@@ -2253,6 +2256,12 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
     stop_reason = ""
     recent_overload = []
     consecutive_overload = 0
+    archive_overload_statuses = {
+        "archive_ConnectionError", "archive_ConnectTimeout", "archive_ReadTimeout",
+        "archive_Timeout", "archive_SSLError", "archive_ProxyError",
+        "archive_ChunkedEncodingError", "archive_http_408", "archive_http_429",
+        "archive_http_500", "archive_http_502", "archive_http_503", "archive_http_504",
+    }
     blocked_publishers = set()
     blocked_publishers_lock = threading.Lock()
 
@@ -2281,7 +2290,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             if host and host in blocked_publishers:
                 return None, "publisher_blocked"
         page, outcome = fetch(candidate)
-        if outcome == "http_403" and host:
+        if outcome == "publisher_http_403" and host:
             with blocked_publishers_lock:
                 blocked_publishers.add(host)
         return page, outcome
@@ -2386,9 +2395,9 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                     else:
                         if outcome == "no_article":
                             empty += 1
-                        elif outcome == "http_404":
+                        elif outcome in {"archive_http_404", "publisher_http_404", "http_404"}:
                             missing += 1
-                        elif outcome == "http_403":
+                        elif outcome in {"archive_http_403", "publisher_http_403", "http_403"}:
                             forbidden += 1
                             failures += 1
                         elif outcome == "publisher_blocked":
@@ -2416,13 +2425,10 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 # still become available later.
                 on_replay_persisted(persisted)
             pending.extend(page for page in pages if page["source_published_at"][5:10] == wanted)
-            # Treat every retryable miss as a failed request for circuit-breaker
-            # purposes. A closed list of HTTP and requests exception names let
-            # new statuses (for example 400 or a new transport error) bypass the
-            # guard and trigger hundreds of identical requests. These outcomes
-            # are terminal for this capture and must not count as overload.
-            failed_keys = {key for key, status, _ in attempts
-                           if status not in {"no_article", "http_404", "publisher_blocked"}}
+            # Only explicit Archive.pt transport/overload responses contribute
+            # to archive-wide backoff. Publisher and capture-specific failures
+            # must not collapse the global replay pool.
+            failed_keys = {key for key, status, _ in attempts if status in archive_overload_statuses}
             for key, _ in part:
                 consecutive_overload = consecutive_overload + 1 if key in failed_keys else 0
             if consecutive_overload >= 12:

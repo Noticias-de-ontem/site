@@ -37,10 +37,10 @@ def retry_time(outcome):
     """Recheck missing snapshots after the HTTP cache expires, transient failures sooner."""
     if outcome == "no_article":
         return 0
-    if outcome == "http_404":
+    if outcome in {"http_404", "archive_http_404", "publisher_http_404"}:
         from http_cache import CACHE_EXPIRY_DAYS
         return int(time.time()) + 86400 * CACHE_EXPIRY_DAYS
-    if outcome in ("http_403", "publisher_blocked"):
+    if outcome in {"http_403", "archive_http_403", "publisher_http_403", "publisher_blocked"}:
         return int(time.time()) + 86400
     return int(time.time()) + 3600
 

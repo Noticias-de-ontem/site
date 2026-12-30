@@ -471,7 +471,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             self.assertTrue(p._save_arquivo_live_candidates(index, cursor_key, [candidate]))
 
             def unavailable(_candidate):
-                return None, "ConnectionError"
+                return None, "archive_ConnectionError"
 
             list(p._replay_waves(
                 [candidate], [], index, unavailable, 12, 16, 1,
@@ -1072,13 +1072,30 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
              patch.object(p, "fetch_publisher_page", return_value=(fallback, "")):
             self.assertEqual(p.fetch_archive_page(article), (fallback, ""))
 
+    def test_archive_403_failure_keeps_origin_and_does_not_quarantine_publisher(self):
+        article = {"url": "https://www.publico.pt/noticia/arquivo", "timestamp": "20161216120000"}
+        response = MagicMock(status_code=403)
+        with patch.object(p, "cached_get", return_value=response), \
+             patch.object(p, "fetch_publisher_page", return_value=(None, "publisher_http_403")):
+            self.assertEqual(p.fetch_archive_page(article), (None, "archive_http_403"))
+
     def test_replay_circuit_switches_to_publishers_after_network_failures(self):
         fetch = p.archive_replay_fetcher()
-        with patch.object(p, "fetch_archive_page", return_value=(None, "ConnectionError")) as archive, \
+        with patch.object(p, "fetch_archive_page", return_value=(None, "archive_ConnectionError")) as archive, \
              patch.object(p, "fetch_publisher_page", return_value=({"title": "Original"}, "")) as publisher:
             for _ in range(6):
                 fetch({})
             self.assertEqual(fetch({}), ({"title": "Original"}, ""))
+            self.assertEqual(archive.call_count, 6)
+            publisher.assert_called_once()
+
+    def test_archive_replay_uses_overload_only_for_archive_origin(self):
+        fetch = p.archive_replay_fetcher()
+        with patch.object(p, "fetch_archive_page", return_value=(None, "archive_http_503")) as archive, \
+             patch.object(p, "fetch_publisher_page", return_value=(None, "publisher_http_403")) as publisher:
+            for _ in range(6):
+                fetch({})
+            self.assertEqual(fetch({}), (None, "publisher_http_403"))
             self.assertEqual(archive.call_count, 6)
             publisher.assert_called_once()
 
@@ -1136,7 +1153,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         def disconnected(_candidate):
             with lock:
                 calls.append(True)
-            return None, "ConnectionError"
+            return None, "archive_ConnectionError"
 
         candidates = [
             {"url": f"https://example.org/article/{i}",
@@ -1184,7 +1201,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         ), redirect_stdout(output):
             list(p._replay_waves(
                 candidates, [], index,
-                lambda _candidate: (None, "ConnectionError"), 12, 16, 3,
+                lambda _candidate: (None, "archive_ConnectionError"), 12, 16, 3,
                 completion_state=completion,
             ))
 
@@ -1218,15 +1235,15 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             ):
                 batches = list(p._replay_waves(candidates, [verified], None, unavailable, 12, 16, 100))
 
-            self.assertEqual(len(calls), 12)
+            self.assertEqual(len(calls), 30)
             self.assertIn(verified, [row for batch in batches for row in batch])
 
-    def test_archive_replay_stops_after_consecutive_403s_and_keeps_verified_pages(self):
+    def test_archive_403_does_not_open_global_circuit_or_drop_verified_pages(self):
         calls = []
 
         def forbidden(candidate):
             calls.append(candidate["url"])
-            return None, "http_403"
+            return None, "archive_http_403"
 
         candidates = [
             {"url": f"https://publisher-{i}.example/article", "domain": f"publisher-{i}.example",
@@ -1248,10 +1265,10 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         ), patch("publisher.time.sleep"):
             batches = list(p._replay_waves(candidates, [verified], None, forbidden, 12, 16, 100))
 
-        self.assertEqual(len(calls), 12)
+        self.assertEqual(len(calls), 30)
         self.assertIn(verified, [row for batch in batches for row in batch])
 
-    def test_archive_replay_circuit_covers_unexpected_retryable_statuses(self):
+    def test_archive_replay_does_not_open_global_circuit_for_unknown_capture_status(self):
         calls = []
 
         def unexpected_status(candidate):
@@ -1269,7 +1286,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         ), patch("publisher.time.sleep"):
             list(p._replay_waves(candidates, [], None, unexpected_status, 12, 16, 100))
 
-        self.assertEqual(len(calls), 12)
+        self.assertEqual(len(calls), 30)
 
     def test_archive_replay_quarantines_only_a_publisher_returning_403(self):
         calls = []
@@ -1277,7 +1294,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         def fetch(candidate):
             calls.append(candidate["url"])
             if candidate["url"].endswith("blocked-first"):
-                return None, "http_403"
+                return None, "publisher_http_403"
             if candidate["domain"] == "other.example":
                 return None, "no_article"
             raise AssertionError(f"Quarantined publisher was requested again: {candidate['url']}")

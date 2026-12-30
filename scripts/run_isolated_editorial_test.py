@@ -341,6 +341,19 @@ def _safe_tail(value: str | None, env: dict[str, str], limit: int = 2000) -> str
     return text[-limit:]
 
 
+def _file_signature(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
+def _file_was_updated(path: Path, previous: tuple[int, int] | None) -> bool:
+    current = _file_signature(path)
+    return current is not None and current != previous
+
+
 def _write_report(path: Path, report: dict, markdown: str | None = None,
                   markdown_path: Path | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -479,6 +492,8 @@ def run_isolated(
         generation = None
         generation_attempts = 0
         generation_waits: list[dict] = []
+        draft_path = sandbox / "editorial_runs" / f"{target.isoformat()}-isolated-draft.json"
+        draft_before = _file_signature(draft_path)
         runtime_path = (sandbox / "temp_pregen" / "editorial_runtime"
                         / f"{target.isoformat()}.json")
         try:
@@ -512,8 +527,8 @@ def run_isolated(
         if not isinstance(posts, list):
             posts = []
         draft_only = False
-        draft_path = sandbox / "editorial_runs" / f"{target.isoformat()}-isolated-draft.json"
-        if draft_path.is_file() and (generation is None or generation.returncode != 0):
+        draft_updated = _file_was_updated(draft_path, draft_before)
+        if (generation is not None and generation.returncode != 0 and draft_updated):
             try:
                 draft_posts = json.loads(draft_path.read_text(encoding="utf-8"))
                 if isinstance(draft_posts, list):
