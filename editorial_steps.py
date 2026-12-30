@@ -16,6 +16,31 @@ from editorial_runtime import (CONFIG as EDITORIAL_CONFIG, GEMMA_MODELS,
 # Preserve the identity of validated rows when only provider routing or quotas
 # change. The snapshot is used exclusively to retain existing cache paths.
 _CACHE_COMPAT = json.loads(Path(__file__).with_name("editorial_cache_compat_v1.json").read_text(encoding="utf-8"))
+# Increment only the affected stage when its validation or decision logic
+# changes. Prompt text, model and CPU prompt versions are already in the
+# identity; version 1 deliberately keeps the existing cache paths compatible.
+_STAGE_CACHE_CONTRACT_VERSION = {
+    "triage": 1,
+    "triage_priority": 1,
+    "analysis": 1,
+    "analysis_relevance": 1,
+    "audit": 1,
+    "audit_single": 1,
+    "audit_reconsider": 1,
+    "audit_reconsider_single": 1,
+    "historical_dedup": 1,
+    "proofread": 1,
+    "draft": 1,
+    "draft_repair": 1,
+    "headline_audit": 1,
+    "global_coverage": 1,
+    "audit_metadata_repair": 1,
+    "anniversary_audit": 1,
+    "anniversary_reconsider": 1,
+    "conditional_audit": 1,
+    "suggestions_context": 1,
+    "translation_audit": 1,
+}
 CPU_RECORD_TIMEOUT_COOLDOWN = 3600
 CPU_RECORD_INVALID_COOLDOWN = 600
 CPU_RECORD_TIMEOUT_STAGES = {"analysis", "analysis_relevance", "historical_dedup", "audit", "audit_single", "audit_reconsider", "audit_reconsider_single", "audit_metadata_repair",
@@ -472,6 +497,9 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
         parts = [4, _CACHE_COMPAT, os.getenv("EDITORIAL_RUNTIME_ENABLED"), stage, date.isoformat(), lang, text, provider,
                  _cache_pool_models(pool), os.getenv("NVIDIA_MODEL"),
                  os.getenv("EDITORIAL_GEMINI_MODELS"), secondary]
+        stage_contract = _STAGE_CACHE_CONTRACT_VERSION.get(stage, 1)
+        if stage_contract > 1:
+            parts.append(["stage-contract", stage_contract])
         if cpu_prompt_version:
             parts.append(cpu_prompt_version)
         return _digest(parts)
@@ -537,7 +565,10 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                 if migrated_cpu or cached != path or (source_identity is not None and saved_identity is None):
                     if source_identity is not None:
                         row["_cache_identity"] = source_identity
-                    path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
+                    with NamedTemporaryFile(mode="w", dir=root, prefix=path.name + ".",
+                                            suffix=".tmp", delete=False, encoding="utf-8") as tmp:
+                        json.dump(row, tmp, ensure_ascii=False)
+                    os.replace(tmp.name, path)
                 break
             except (OSError, ValueError, TypeError):
                 cache_rejections.append("unreadable")

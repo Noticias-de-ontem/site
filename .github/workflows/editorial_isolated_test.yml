@@ -172,6 +172,9 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
             ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_cache_key }}
@@ -185,12 +188,10 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
-            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
-          key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py', 'arquivo_cdxj_state.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_discovery_key }}
-            editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
-            editorial-discovery-v1-${{ inputs.target_date }}-
+            editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py', 'arquivo_cdxj_state.json') }}-
 
       - name: Recuperar pesquisa de arquivo e progresso
         id: discovery_cache
@@ -199,12 +200,10 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
-            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
-          key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py', 'arquivo_cdxj_state.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_discovery_key }}
-            editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
-            editorial-discovery-v1-${{ inputs.target_date }}-
+            editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py', 'arquivo_cdxj_state.json') }}-
 
       - name: Recuperar estado de utilização dos modelos
         uses: actions/cache/restore@v6
@@ -269,7 +268,17 @@ jobs:
             exit "$code"
           fi
 
+      - name: Preparar checkpoint seguro da cache
+        if: always() && inputs.preflight_only != true
+        run: >-
+          python scripts/prepare_editorial_cache.py
+          --root "$RUNNER_TEMP/editorial-isolated-sandbox"
+          --date "$EDITORIAL_ISOLATED_TARGET_DATE"
+
       - name: Guardar resultados editoriais
+        # Cache keys include this run's ID and attempt. A cancelled or failed
+        # run therefore publishes a separate partial checkpoint and never
+        # overwrites an earlier successful cache.
         if: always() && inputs.preflight_only != true
         uses: actions/cache/save@v6
         with:
@@ -278,6 +287,9 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
             ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Confirmar o resultado editorial da data selecionada
@@ -342,8 +354,7 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
-            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
-          key: editorial-discovery-v1-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py', 'arquivo_cdxj_state.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Resumir disponibilidade e utilização dos modelos
         if: always()

@@ -90,6 +90,12 @@ def approval_improvement_alerts(posts, previous_state):
 
 def can_reuse_discovery(previous, day):
     """Reuse a completed snapshot when retrying a provider or shadow comparison."""
+    # A completed edition may still reuse its archive discovery when an
+    # isolated run refreshes the same date. The snapshot itself is checked
+    # for completion and current archive identity by the caller.
+    if (previous.get("status") == "ready" and previous.get("date") == str(day)
+            and not previous.get("archive_retry")):
+        return True
     if (previous.get("date") == str(day) and not previous.get("archive_retry")
             and previous.get("error") == "quality_audit_failed"
             and previous.get("stage") == "shadow_comparison"
