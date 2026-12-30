@@ -7,7 +7,8 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from archive_capture_export import _complete, export_parquet, manifest_regresses, prepare_append_only_export
+from archive_capture_export import (_complete, export_parquet, manifest_regresses,
+                                    manifest_sha256, prepare_append_only_export)
 from archive_digest_index import INDEX_NAME, build
 from archive_inventory import inventory
 from archive_progressive_enrichment import _select_due
@@ -68,6 +69,18 @@ class CaptureIndexExportTests(unittest.TestCase):
             manifest = json.loads((Path(destination) / "index_manifest.json").read_text(encoding="utf-8"))
 
         self.assertIs(manifest["complete"], False)
+
+    def test_export_manifest_contains_revision_and_cache_digest(self):
+        try:
+            import duckdb  # noqa: F401
+        except ImportError:
+            self.skipTest("Parquet dependency is not installed")
+        with tempfile.TemporaryDirectory() as output:
+            destination = export_parquet(self.root, output)
+            manifest = json.loads((Path(destination) / "index_manifest.json").read_text(encoding="utf-8"))
+        self.assertTrue(manifest["manifest_revision"])
+        self.assertRegex(manifest["manifest_sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(manifest["manifest_sha256"], manifest_sha256(manifest))
 
     def test_publication_hints_are_partitioned_by_url_date_and_exclude_same_capture_day(self):
         try:

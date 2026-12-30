@@ -1,6 +1,7 @@
 import tempfile
 import threading
 import unittest
+import json
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -48,6 +49,90 @@ def _coverage_metadata_index(known):
 
 
 class ArchiveSearchRecoveryTests(unittest.TestCase):
+    def test_public_capture_index_requires_complete_manifest(self):
+        try:
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Hugging Face dependency is not installed")
+        with tempfile.TemporaryDirectory() as work:
+            manifest = Path(work) / "index_manifest.json"
+            manifest.write_text(json.dumps({"complete": True, "captures": 4}), encoding="utf-8")
+            state = {}
+            with patch.object(huggingface_hub, "HfApi") as api, \
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(manifest)):
+                api.return_value.list_repo_files.return_value = [
+                    "index_manifest.json", "captures/source_day=12-16/data.parquet"
+                ]
+                paths = p._hf_capture_files_for_day(
+                    "MaNmAxImO/arquivo-pt-capture-index", 12, 16, [2020], "main",
+                    failure_state=state,
+                )
+            self.assertEqual(paths, ["captures/source_day=12-16/data.parquet"])
+            self.assertEqual(state["capture_index_manifest_complete"], True)
+            self.assertRegex(state["capture_index_cache_identity"], r"^main:[0-9a-f]{64}$")
+            self.assertNotIn("metadata_errors", state)
+
+    def test_partial_public_capture_manifest_blocks_remote_shards(self):
+        try:
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Hugging Face dependency is not installed")
+        with tempfile.TemporaryDirectory() as work:
+            manifest = Path(work) / "index_manifest.json"
+            manifest.write_text(json.dumps({"complete": False, "captures": 4}), encoding="utf-8")
+            state = {}
+            with patch.object(huggingface_hub, "HfApi") as api, \
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(manifest)):
+                api.return_value.list_repo_files.return_value = [
+                    "index_manifest.json", "captures/source_day=12-16/data.parquet"
+                ]
+                paths = p._hf_capture_files_for_day(
+                    "MaNmAxImO/arquivo-pt-capture-index", 12, 16, [2020], "main",
+                    failure_state=state,
+                )
+            self.assertEqual(paths, [])
+            self.assertIn("capture_index_incomplete", state["metadata_errors"])
+            self.assertFalse(state["capture_index_manifest_complete"])
+
+    def test_public_capture_manifest_with_bad_checksum_blocks_remote_shards(self):
+        try:
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Hugging Face dependency is not installed")
+        with tempfile.TemporaryDirectory() as work:
+            manifest = Path(work) / "index_manifest.json"
+            manifest.write_text(json.dumps({
+                "complete": True, "captures": 4, "manifest_sha256": "0" * 64,
+            }), encoding="utf-8")
+            state = {}
+            with patch.object(huggingface_hub, "HfApi") as api, \
+                 patch.object(huggingface_hub, "hf_hub_download", return_value=str(manifest)):
+                api.return_value.list_repo_files.return_value = [
+                    "index_manifest.json", "captures/source_day=12-16/data.parquet"
+                ]
+                paths = p._hf_capture_files_for_day(
+                    "MaNmAxImO/arquivo-pt-capture-index", 12, 16, [2020], "main",
+                    failure_state=state,
+                )
+            self.assertEqual(paths, [])
+            self.assertIn("capture_index_manifest_checksum_invalid", state["metadata_errors"])
+
+    def test_custom_capture_repository_without_manifest_keeps_legacy_behavior(self):
+        try:
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Hugging Face dependency is not installed")
+        state = {}
+        with patch.object(huggingface_hub, "HfApi") as api:
+            api.return_value.list_repo_files.return_value = [
+                "captures/source_day=12-16/data.parquet"
+            ]
+            paths = p._hf_capture_files_for_day(
+                "local/test-capture-index", 12, 16, [2020], "main", failure_state=state
+            )
+        self.assertEqual(paths, ["captures/source_day=12-16/data.parquet"])
+        self.assertNotIn("metadata_errors", state)
+
     def test_live_discovery_rotation_changes_year_and_term_order(self):
         years = [2010, 2011, 2012]
         terms = ["a", "b", "c"]

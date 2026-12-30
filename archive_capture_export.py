@@ -15,6 +15,15 @@ DEFAULT_DATASET = "MaNmAxImO/arquivo-pt-capture-index"
 INDEX_NAME = "archive_capture_state.sqlite"
 
 
+def manifest_sha256(manifest):
+    """Hash the manifest payload independently of its self-referential digest."""
+    payload = dict(manifest or {})
+    payload.pop("manifest_sha256", None)
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _read_token():
     token = os.getenv("HF_TOKEN")
     if token:
@@ -248,9 +257,14 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
                    digests, duplicates, invalid, complete
             FROM capture_db.main.source_files
         ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)""", [str(output_dir / "manifests" / "source_files.parquet")])
+    generated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     manifest = {
         "schema_version": 1,
-        "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "generated_at": generated_at,
+        # A caller can pin this to the source export commit.  The timestamp
+        # fallback still makes every newly published snapshot distinct.
+        "manifest_revision": (os.environ.get("ARQUIVO_CAPTURE_MANIFEST_REVISION", "").strip()
+                               or generated_at),
         "complete": coverage_complete,
         "source_files": source_file_count,
         "complete_source_files": complete_file_count or 0,
@@ -264,6 +278,7 @@ def export_parquet(db_path, output_dir, *, allow_incomplete=False):
         },
         "description": "Índice de todas as capturas processadas até este checkpoint; complete indica cobertura integral dos ficheiros disponíveis.",
     }
+    manifest["manifest_sha256"] = manifest_sha256(manifest)
     # Keep the completeness declaration next to the public partitions. A
     # resumed workflow can therefore publish a bounded checkpoint without
     # presenting it as the final inventory.

@@ -867,7 +867,90 @@ def _mark_archive_metadata_error(state, reason):
         errors.append(reason)
 
 
-def _hf_capture_files_for_day(repo_id, month, day, years, revision, *, failure_state=None):
+def _capture_manifest_identity(payload, raw_bytes, revision):
+    """Return a stable cache identity for the public capture-index manifest.
+
+    The manifest is served from a mutable HF branch in normal operation.  The
+    branch name alone therefore cannot identify the set of shards that a
+    restored local cache belongs to.  Prefer the exporter-provided digest and
+    fall back to the exact downloaded bytes for older manifests.
+    """
+    declared = str((payload or {}).get("manifest_sha256") or "").strip().lower()
+    if re.fullmatch(r"[0-9a-f]{64}", declared):
+        canonical = dict(payload)
+        canonical.pop("manifest_sha256", None)
+        expected = hashlib.sha256(json.dumps(
+            canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+        if declared != expected:
+            return ""
+        digest = declared
+    else:
+        # Older complete manifests have no self-declared digest.  Their exact
+        # bytes still make a safe identity for cache invalidation.
+        digest = hashlib.sha256(raw_bytes).hexdigest()
+    return f"{revision}:{digest}"
+
+
+def _capture_cache_dir(cache_identity=""):
+    """Use a manifest-specific directory for remote capture shards."""
+    digest = str(cache_identity or "").rsplit(":", 1)[-1].strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        return ARQUIVO_CAPTURE_HF_CACHE
+    return str(Path(ARQUIVO_CAPTURE_HF_CACHE) / f"manifest-{digest}")
+
+
+def _validate_hf_capture_manifest(repo_id, paths, revision, *, failure_state=None, downloads=None):
+    """Validate the public capture index before returning any shard paths.
+
+    Custom repositories used for local development may predate the manifest;
+    they retain the legacy behavior.  The production capture-index repository
+    is required to publish one, and an absent or partial manifest is a hard
+    metadata error so the caller cannot certify a complete archive scan.
+    """
+    is_public_capture_repo = repo_id == "MaNmAxImO/arquivo-pt-capture-index"
+    manifest_name = "index_manifest.json"
+    if manifest_name not in paths:
+        if is_public_capture_repo:
+            _mark_archive_metadata_error(failure_state, "capture_index_manifest_missing")
+            return False
+        return True
+    try:
+        raw_path = _hf_metadata_download(
+            repo_id, manifest_name, revision, ARQUIVO_CAPTURE_HF_CACHE, downloads
+        )
+        raw_bytes = Path(raw_path).read_bytes()
+        payload = json.loads(raw_bytes.decode("utf-8"))
+    except Exception as exc:
+        print(f"[Arquivo.pt][HF] Manifesto do índice inválido ({type(exc).__name__}).")
+        _mark_archive_metadata_error(failure_state, "capture_index_manifest_invalid")
+        return False
+    if not isinstance(payload, dict):
+        _mark_archive_metadata_error(failure_state, "capture_index_manifest_invalid")
+        return False
+    identity = _capture_manifest_identity(payload, raw_bytes, revision)
+    if not identity:
+        _mark_archive_metadata_error(failure_state, "capture_index_manifest_checksum_invalid")
+        return False
+    if isinstance(failure_state, dict):
+        failure_state["capture_index_manifest_revision"] = revision
+        failure_state["capture_index_manifest_sha256"] = identity.split(":", 1)[1]
+        failure_state["capture_index_cache_identity"] = identity
+        failure_state["capture_index_manifest_complete"] = payload.get("complete") is True
+    if isinstance(downloads, dict):
+        # A private marker avoids changing the public download API while
+        # making every shard fetched in this run use the validated snapshot.
+        downloads["__capture_index_cache_identity__"] = identity
+    if payload.get("complete") is not True:
+        _mark_archive_metadata_error(failure_state, "capture_index_incomplete")
+        print("[Arquivo.pt][HF] O manifesto do índice declara cobertura incompleta; "
+              "a pesquisa ficará pendente.", flush=True)
+        return False
+    return True
+
+
+def _hf_capture_files_for_day(repo_id, month, day, years, revision, *, failure_state=None,
+                              downloads=None):
     """List only the public capture-index shards needed for one calendar day."""
     try:
         from huggingface_hub import HfApi
@@ -879,15 +962,19 @@ def _hf_capture_files_for_day(repo_id, month, day, years, revision, *, failure_s
     try:
         # List the repository once. A day can be absent for some years, and
         # that is a normal empty partition rather than a remote-source error.
-        paths = api.list_repo_files(
+        all_paths = api.list_repo_files(
             repo_id=repo_id,
             revision=revision,
             repo_type="dataset",
         )
-        return sorted({
-            path for path in paths
+        paths = sorted({
+            path for path in all_paths
             if path.endswith(".parquet") and path.startswith(prefix)
         })
+        if not _validate_hf_capture_manifest(
+                repo_id, all_paths, revision, failure_state=failure_state, downloads=downloads):
+            return []
+        return paths
     except Exception as exc:
         # A missing repository, authentication failure, or network error is
         # handled by the existing local CDXJ and Arquivo.pt fallbacks.
@@ -900,12 +987,14 @@ def _hf_metadata_download(repo_id, filename, revision, cache_dir, downloads=None
     """Reuse a downloaded shard across the metadata scan and its lazy replay."""
     from huggingface_hub import hf_hub_download
 
-    key = (repo_id, filename, revision, cache_dir)
+    cache_identity = downloads.get("__capture_index_cache_identity__", "") if downloads else ""
+    effective_cache_dir = _capture_cache_dir(cache_identity) if repo_id == ARQUIVO_CAPTURE_HF_REPO else cache_dir
+    key = (repo_id, filename, revision, effective_cache_dir)
     if downloads is not None and key in downloads:
         return downloads[key]
     path = str(hf_hub_download(
         repo_id=repo_id, filename=filename, repo_type="dataset",
-        revision=revision, cache_dir=cache_dir,
+        revision=revision, cache_dir=effective_cache_dir,
     ))
     if downloads is not None:
         downloads[key] = path
@@ -1463,12 +1552,11 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
         if item and item["year"] in years:
             candidate_articles.append(item)
 
+    hf_downloads = {}
     capture_paths = _hf_capture_files_for_day(
         ARQUIVO_CAPTURE_HF_REPO, month, day, years, ARQUIVO_CAPTURE_HF_REVISION,
-        failure_state=replay_completion,
+        failure_state=replay_completion, downloads=hf_downloads,
     ) if ARQUIVO_CAPTURE_HF_REPO and years else []
-
-    hf_downloads = {}
 
     def _iter_remote_records():
         """Open both HF metadata streams and yield normalized raw records."""
