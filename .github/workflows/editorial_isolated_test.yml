@@ -65,7 +65,10 @@ concurrency:
 
 jobs:
   isolated:
-    if: github.ref_name == 'main' || github.ref_name == 'teste'
+    if: >-
+      github.ref_name == 'main' ||
+      github.ref_name == 'teste' ||
+      (inputs.preflight_only == true && startsWith(github.ref_name, 'codex/editorial-goal-'))
     runs-on: ubuntu-latest
     timeout-minutes: 330
     env:
