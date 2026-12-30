@@ -2371,7 +2371,11 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 break
             # Bound in-flight work to one request per worker. Slow archive
             # responses must not keep an entire wave alive past the deadline.
-            part = batch[pos:pos + workers]
+            # Do not dispatch extra requests past the circuit-breaker limit.
+            # When failures are consecutive, cap the next concurrent part to
+            # the number of failures still needed to open the circuit.
+            until_circuit = max(1, 12 - consecutive_overload)
+            part = batch[pos:pos + min(workers, until_circuit)]
             pages, attempts = [], []
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 for (key, _), (page, outcome) in zip(
