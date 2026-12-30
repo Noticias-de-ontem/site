@@ -181,6 +181,25 @@ jobs:
             editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
             editorial-isolated-v2-${{ inputs.target_date }}-
 
+      # Caches saved by older runs used exactly these paths. GitHub includes
+      # the path list in the cache version, so restore that format separately
+      # before trying the expanded checkpoint format below.
+      - name: Recuperar cache editorial anterior
+        id: editorial_cache_legacy
+        if: steps.editorial_cache.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
+            ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
+          key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ inputs.reuse_cache_key }}
+            editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-
+            editorial-isolated-v2-${{ inputs.target_date }}-
+
       - name: Recuperar a pesquisa indicada
         id: discovery_cache_explicit
         if: inputs.reuse_discovery_key != ''
@@ -236,7 +255,7 @@ jobs:
           INPUT_DIAGNOSTIC_SOURCE_DATE: ${{ inputs.diagnostic_source_date }}
           INPUT_DIAGNOSTIC_RANK: ${{ inputs.diagnostic_rank }}
           INPUT_REUSE_CACHE_KEY: ${{ inputs.reuse_cache_key }}
-          RESTORED_EDITORIAL_KEY: ${{ steps.editorial_cache.outputs.cache-matched-key }}
+          RESTORED_EDITORIAL_KEY: ${{ steps.editorial_cache.outputs.cache-matched-key || steps.editorial_cache_legacy.outputs.cache-matched-key }}
           EDITORIAL_DIAGNOSTIC_TRACE_QUERY: ${{ inputs.trace_query }}
         run: |
           set +e
