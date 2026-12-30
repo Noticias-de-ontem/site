@@ -383,6 +383,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-report.json
             ${{ runner.temp }}/editorial-isolated-report.md
             ${{ runner.temp }}/editorial-provider-diagnostics.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/review_pt.html
             ${{ runner.temp }}/editorial-cpu/server.log
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-trace.jsonl
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
