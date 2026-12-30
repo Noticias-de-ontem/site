@@ -1665,7 +1665,9 @@ def _filter_historical_duplicates(options, current_date, lang, history, *, purpo
     # remain grouped, while a separate cache stores each candidate/chunk result
     # so replacing one finalist does not invalidate its unchanged siblings.
     finalist_group_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_GROUP", 4, 1, 4)
-    chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 8, 8, 24)
+    # Keep provider history blocks at the CPU fallback's verified limit so
+    # common requests do not need a recovery split before they can be cached.
+    chunk_size = batch_size("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", 4, 4, 24)
     prompt = f"""Historical duplicate review for the target edition {current_date.isoformat()}.
 Compare every finalist in this small group with the published-history records supplied in its bounded input chunk.
 Mark same_event=true only when both records describe the same specific

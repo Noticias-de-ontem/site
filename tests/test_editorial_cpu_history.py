@@ -111,7 +111,7 @@ def test_cpu_history_compares_every_history_record_in_compact_chunks():
         wire = json_module.loads(json["messages"][0]["content"].rsplit("\n", 1)[-1])
         calls.append(len(wire[0]["published"]))
         chunk_number = len(calls)
-        matches = ["H1"] if chunk_number == 1 else ["H0"]
+        matches = {1: ["H1"], 3: ["H0"]}.get(chunk_number, [])
         body = {"items": [{"g": 0, "c": [
             {"id": "C0", "m": matches if chunk_number in {1, 3} else []},
             {"id": "C1", "m": ["H0"] if chunk_number == 2 else []},
@@ -126,9 +126,9 @@ def test_cpu_history_compares_every_history_record_in_compact_chunks():
         result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
 
     comparisons = result["items"][0]["comparisons"]
-    assert calls == [8, 8, 1]
-    assert comparisons[0]["matches"] == [101, 116]
-    assert comparisons[1]["matches"] == [108]
+    assert calls == [4, 4, 4, 4, 1]
+    assert comparisons[0]["matches"] == [101, 108]
+    assert comparisons[1]["matches"] == [104]
     assert all(row["same_event"] and row["same_central_information"] for row in comparisons)
 
 
@@ -150,7 +150,7 @@ def test_cpu_history_retries_only_the_invalid_history_chunk_as_smaller_groups():
         published = wire[0]["published"]
         calls.append([row["h"] for row in published])
         response = Mock()
-        if len(published) == 8:
+        if len(published) >= 4:
             response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
         else:
             response.json.return_value = {"choices": [{"message": {"content": json_module.dumps({
@@ -163,9 +163,9 @@ def test_cpu_history_retries_only_the_invalid_history_chunk_as_smaller_groups():
             patch("requests.post", side_effect=post):
         result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
 
-    assert [len(group) for group in calls] == [8, 4, 4]
+    assert [len(group) for group in calls] == [4, 2, 2, 4, 2, 2]
     assert calls[1] + calls[2] == calls[0]
-    assert calls[0] == [f"Registo histórico {i}" for i in range(8)]
+    assert calls[3] == [f"Registo histórico {i}" for i in range(4, 8)]
     assert result["items"][0]["comparisons"][0]["matches"] == []
 
 
@@ -185,7 +185,7 @@ def test_cpu_history_retry_log_identifies_request_and_stable_branch(capsys):
         wire = json_module.loads(json["messages"][0]["content"].rsplit("\n", 1)[-1])
         published_count = len(wire[0]["published"])
         response = Mock()
-        if published_count >= 4:
+        if published_count >= 2:
             response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
         else:
             response.json.return_value = {"choices": [{"message": {"content": json_module.dumps({
@@ -204,7 +204,7 @@ def test_cpu_history_retry_log_identifies_request_and_stable_branch(capsys):
     assert len(lines) == 1
     assert "pedido=historical_dedup-042-n1" in lines[0]
     assert "grupo=1/1" in lines[0]
-    assert "bloco inicial 8 registos" in lines[0]
+    assert "bloco inicial 4 registos" in lines[0]
     assert "divisão limitada tentada" in lines[0]
     assert "caminho=" not in lines[0]
 
@@ -253,7 +253,8 @@ def test_cpu_history_keeps_complete_sibling_groups_when_one_group_is_unresolved(
 
     assert [item["idx"] for item in result["items"]] == [1]
     assert [(headline, size) for headline, size, _timeout in calls] == [
-        ("Primeiro título", 8), ("Primeiro título", 4), ("Grupo confirmado", 8)
+        ("Primeiro título", 4), ("Primeiro título", 2),
+        ("Grupo confirmado", 4), ("Grupo confirmado", 4),
     ]
 
 
@@ -303,9 +304,11 @@ def test_cpu_history_discards_earlier_chunk_when_a_later_chunk_fails():
     assert [item["idx"] for item in result["items"]] == [1]
     assert calls == [
         ("Grupo parcial", "Parcial 0"),
+        ("Grupo parcial", "Parcial 4"),
         ("Grupo parcial", "Parcial 8"),
         ("Grupo parcial", "Parcial 8"),
         ("Grupo completo", "Completo 0"),
+        ("Grupo completo", "Completo 4"),
     ]
 
 

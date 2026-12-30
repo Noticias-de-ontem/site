@@ -22,11 +22,11 @@ ARCHIVE_SHA256 = "8e847516eed1f63fdb10921594470212d9c62cedcbeda764b3d0e4914c559d
 MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
 CPU_EDITORIAL_PROMPT_VERSION = 6
 CPU_AUDIT_PROMPT_VERSION = 2
-CPU_HISTORY_PROMPT_VERSION = 1
-HISTORICAL_CPU_HISTORY_BATCH_SIZE = 8
+CPU_HISTORY_PROMPT_VERSION = 2
+HISTORICAL_CPU_HISTORY_BATCH_SIZE = 4
 # A malformed historical response is recoverable by trying one split into
 # smaller evidence blocks.  Going all the way to single-record leaves created
-# a serial 8 -> 4 -> 2 -> 1 tree that could occupy most of the workflow while
+# a serial 4 -> 2 -> 1 tree that could occupy most of the workflow while
 # still producing no validated decision.  A failed block remains unresolved
 # and is retried by a later workflow instead of being treated as non-repeated.
 HISTORICAL_CPU_MAX_SPLIT_DEPTH = 1

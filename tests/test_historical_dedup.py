@@ -204,9 +204,9 @@ def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatc
     assert result == candidates
     assert len(calls) == 1
     records = calls[0]["records"]
-    assert len(records) == 49  # ceil(25 / 4) * ceil(50 / 8)
+    assert len(records) == 91  # ceil(25 / 4) * ceil(50 / 4)
     assert all(len(record["finalists"]) <= 4 for record in records)
-    assert all(len(record["published_history"]) <= 8 for record in records)
+    assert all(len(record["published_history"]) <= 4 for record in records)
 
 
 def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypatch):
@@ -238,7 +238,7 @@ def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypa
     assert len(calls) == 1
     size, records = calls[0]
     assert size == 2
-    assert all(len(record["finalists"]) <= 4 and len(record["published_history"]) <= 8
+    assert all(len(record["finalists"]) <= 4 and len(record["published_history"]) <= 4
                for record in records)
     pairs = set()
     for record in records:
@@ -275,13 +275,15 @@ def test_historical_pair_cache_reuses_unchanged_candidates_after_replacement(mon
     first = [_candidate(title=f"Finalista {index}") for index in range(4)]
     history = [_history(title=f"Histórico {index}", year=str(1980 + index)) for index in range(8)]
     assert p._filter_historical_duplicates(first, date(2027, 3, 12), "pt", history) == first
-    assert len(calls) == 1 and len(calls[0]) == 1
+    assert len(calls) == 1 and len(calls[0]) == 2
 
     second = [first[2], first[0], first[1], _candidate(title="Finalista substituto")]
     assert p._filter_historical_duplicates(second, date(2027, 3, 12), "pt", history) == second
     assert len(calls) == 2
-    assert len(calls[1]) == 1
-    assert [item["record"]["headline"] for item in calls[1][0]["finalists"]] == ["Finalista substituto"]
+    assert len(calls[1]) == 2
+    assert [item["record"]["headline"] for record in calls[1] for item in record["finalists"]] == [
+        "Finalista substituto", "Finalista substituto",
+    ]
 
 
 def test_provider_timeout_defers_only_the_unknown_candidate(monkeypatch):

@@ -174,7 +174,7 @@ def test_cpu_relevance_prompt_version_is_stage_specific():
     assert cpu.CPU_RELEVANCE_PROMPT_VERSION == 1
     assert cpu.CPU_EDITORIAL_PROMPT_VERSION == 6
     assert cpu.CPU_AUDIT_PROMPT_VERSION == 2
-    assert cpu.CPU_HISTORY_PROMPT_VERSION == 1
+    assert cpu.CPU_HISTORY_PROMPT_VERSION == 2
 
 
 def test_cpu_triage_scores_every_source_in_order_without_generated_explanations():
