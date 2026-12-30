@@ -197,6 +197,8 @@
         .recommendation-badge { background: var(--brand-soft); border-color: var(--brand-deep); color: var(--brand-deep); }
         .selected-choice-badge { background: var(--ink-deep); border-color: var(--ink-deep); color: #fff; }
         .source-verify-card { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; background: var(--canvas); font-size: 0.84rem; }
+        .source-date-evidence { display: grid; gap: 0.25rem; margin-top: 0.55rem; }
+        .source-date-evidence blockquote { margin: 0.2rem 0 0; padding-left: 0.65rem; border-left: 2px solid var(--line-strong); color: var(--muted); }
         .source-status-line { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
         .source-ok { color: var(--success); }
         .source-warn { color: var(--warning); }
@@ -679,6 +681,12 @@
                                 ${hasWayback ? "✓ Notícia preservada no Arquivo.pt" : (articleUrl ? "ℹ Fonte web direta (sem captura wayback)" : "⚠ Efeméride histórica sem link web")}
                             </span>
                             <span>${escapeHtml(option?.year || "")}</span>
+                        </div>
+                        <div class="source-date-evidence">
+                            <strong>Data original da notícia:</strong>
+                            <span>${escapeHtml(option?.source_news_date || "Sem data original confirmada")}</span>
+                            <span class="${option?.source_news_date_verified === true ? "source-ok" : "source-warn"}">${option?.source_news_date_verified === true ? "Data verificada" : "Data por confirmar"}</span>
+                            ${option?.source_date_evidence ? `<blockquote>${escapeHtml(option.source_date_evidence)}</blockquote>` : ""}
                         </div>
                         <div class="source-links">
                             ${articleUrl ? `<a class="btn-link" href="${escapeHtml(articleUrl)}" target="_blank" rel="noreferrer">🔗 Ver notícia original ↗</a>` : ""}

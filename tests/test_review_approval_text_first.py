@@ -148,6 +148,10 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
     assert 'details class="disclosure selected-preview"' in html
     assert "Pré-visualizar inglês e legendas" in html
     assert "Ver fonte ↗" in html
+    assert "Data original da notícia:" in html
+    assert "option?.source_news_date" in html
+    assert "option.source_date_evidence" in html
+    assert "Data verificada" in html
     assert "Manhã" in html and "Tarde" in html
     assert 'data-refresh="refresh_image"' not in html
     assert "Personalizar template" not in html
