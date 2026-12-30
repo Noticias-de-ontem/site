@@ -55051,7 +55051,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-30_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Lote de 10 opcoes de 30 de dezembro verificadas, mais condicionais 11 a 13. Ele escolheu a 1 e a 13 as 11:34 de 30 de dezembro, sem referencia a Supertaca. Slot 2 tarde: a 13 condicional (Benfica goleia Sporting 5-0, 2019), sem Supertaca. Fundo manual: Estadio da Luz.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -55720,8 +55720,8 @@
                 "body": "O Benfica goleou o Sporting por 5-0. Os encarnados foram para o intervalo a ganhar pela margem mínima e marcaram quatro golos na segunda parte.",
                 "highlight_text_en": "thrash Sporting 5-0",
                 "caption_narrative_en": "Benfica thrashed Sporting 5-0. They went into half-time leading by the narrowest margin and scored four goals in the second half.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/MDWKH7Bz/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/BVdvJBnh/e4f5c8a6a9141463d90443762b4ed84f",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -55731,7 +55731,14 @@
                 "caption_en": "Benfica thrashed Sporting 5-0. They went into half-time leading by the narrowest margin and scored four goals in the second half.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sport",
                 "score": 64.3
             }
-        ]
+        ],
+        "instagram_id": "17922740955514991",
+        "instagram_url": "https://www.instagram.com/p/DhlKWJRj8-8/",
+        "published_at": "2026-12-30T17:13:57.433175",
+        "instagram_story_id": "18179983993399575",
+        "facebook_id": "1030669413467151_122144541110824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144541110824703",
+        "facebook_story_id": "4233019183665326"
     },
     {
         "id": "pt_2026-12-31_1",
@@ -72383,7 +72390,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-30_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-30_2 (manual, EN prep workflow disabled)",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "observador.pt",
@@ -72430,8 +72437,8 @@
                 "body": "Benfica thrashed Sporting 5-0. They went into half-time leading by the narrowest margin and scored four goals in the second half.",
                 "highlight_text_en": "thrash Sporting 5-0",
                 "caption_narrative_en": "Benfica thrashed Sporting 5-0. They went into half-time leading by the narrowest margin and scored four goals in the second half.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/Dftcw3gg/post-en.jpg",
+                "image_delete_url": "https://ibb.co/Xxb0Fmkk/865cc29fecd0f8a9f408e6d6ab35a8fe",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -72441,6 +72448,13 @@
                 "caption_en": "Benfica thrashed Sporting 5-0. They went into half-time leading by the narrowest margin and scored four goals in the second half.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2019.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Sport",
                 "score": 64.3
             }
-        ]
+        ],
+        "instagram_id": "17942029242416542",
+        "instagram_url": "https://www.instagram.com/p/DhlKfWhD-W4/",
+        "published_at": "2026-12-30T17:15:00.653097",
+        "instagram_story_id": "17929128540529879",
+        "facebook_id": "1318455601360516_122123226249541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122123226249541219",
+        "facebook_story_id": "1504275121879153"
     }
 ]
