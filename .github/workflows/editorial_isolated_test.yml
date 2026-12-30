@@ -99,11 +99,16 @@ jobs:
       EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
       ARQUIVO_E5_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-e5-small
       ARQUIVO_NER_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-ner
-      ARQUIVO_REPLAY_MAX_PER_EDITION: "12000"
-      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "5400"
+      # The isolated run already has a four-hour end-to-end budget. Let the
+      # archive replay use that full window instead of stopping at 90 minutes
+      # and forcing another expensive run with the same test data.
+      ARQUIVO_REPLAY_MAX_PER_EDITION: "24000"
+      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "14400"
       ARQUIVO_SEMANTIC_THREADS: "2"
       ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
-      EDITORIAL_RUN_SECONDS: "14400"
+      # Keep one hour after the archive replay budget for editorial selection,
+      # final checks, and durable artifact uploads.
+      EDITORIAL_RUN_SECONDS: "18000"
       EDITORIAL_ATTEMPT_SECONDS: ${{ inputs.attempt_seconds }}
       EDITORIAL_ATTEMPT_MAX_WAVES: "16"
       EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "900"
