@@ -37,6 +37,8 @@ test("the scheduled worker honors the configured global pause before dispatch", 
   let called = false;
   await worker.scheduled({ cron: "15 7 * * *", scheduledTime: "2026-12-19T07:15:00Z" },
     { EDITORIAL_GENERATION_PAUSED: "true" });
+  await worker.scheduled({ cron: "15 7 * * *", scheduledTime: "2026-12-19T07:15:00Z" },
+    { EDITORIAL_GENERATION_SUSPENDED: "on" });
   assert.equal(called, false);
 });
 

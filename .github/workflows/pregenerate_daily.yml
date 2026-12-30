@@ -237,10 +237,9 @@ jobs:
           path: |
             temp_pregen/editorial_discovery/
             editorial_runs/${{ steps.date.outputs.value }}.json
-          key: editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-
-            editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-
+            editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-
 
       - name: Recuperar notícias verificadas do Hugging Face
         id: restore
@@ -476,7 +475,7 @@ jobs:
           path: |
             temp_pregen/editorial_discovery/
             editorial_runs/${{ steps.date.outputs.value }}.json
-          key: editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: editorial-discovery-v1-${{ runner.os }}-${{ github.ref_name }}-${{ steps.date.outputs.value }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Guardar a revisão gerada
         if: always() && steps.date.outputs.value != ''

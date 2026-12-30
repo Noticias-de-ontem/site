@@ -44,11 +44,11 @@ export async function dispatch(cron, token, fetcher = fetch) {
 export default {
   async scheduled(controller, env) {
     console.log(JSON.stringify({ event: "scheduled", cron: controller.cron }));
-    if (!shouldDispatch(controller.cron, controller.scheduledTime,
-      env?.EDITORIAL_GENERATION_PAUSED)) {
+    const generationPaused = isPaused(env?.EDITORIAL_GENERATION_PAUSED)
+      || isPaused(env?.EDITORIAL_GENERATION_SUSPENDED);
+    if (!shouldDispatch(controller.cron, controller.scheduledTime, generationPaused)) {
       console.log(JSON.stringify({ event: "skipped", cron: controller.cron,
-        reason: isPaused(env?.EDITORIAL_GENERATION_PAUSED)
-          ? "generation_paused" : "outside_resume_window" }));
+        reason: generationPaused ? "generation_paused" : "outside_resume_window" }));
       return;
     }
     await dispatch(controller.cron, await githubToken(env));

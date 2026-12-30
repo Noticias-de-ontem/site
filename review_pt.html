@@ -484,7 +484,8 @@
             const status = post.status || "pending";
             if (String(post.date || "") < reviewToday) return false;
             const finalized = ["approved", "published", "skip"].includes(String(status).toLowerCase());
-            if (!finalized && post.editorial_pipeline_version !== "2026-12-25.1") return false;
+            if (!finalized && (post.editorial_pipeline_version !== "2026-12-25.1"
+                || post.editorial_selection_version !== "2026-12-28.1")) return false;
             if (uiState.viewMode === "open" && !isOpenPost(post)) return false;
             if (uiState.viewMode === "approved" && status !== "approved") return false;
             if (uiState.monthFilter && monthKey(post) !== uiState.monthFilter) return false;
@@ -535,7 +536,8 @@
                 const st = post.status || "pending";
                 if (String(post.date || "") < reviewToday) return;
                 if (!["approved", "published", "skip"].includes(String(st).toLowerCase())
-                    && post.editorial_pipeline_version !== "2026-12-25.1") return;
+                    && (post.editorial_pipeline_version !== "2026-12-25.1"
+                        || post.editorial_selection_version !== "2026-12-28.1")) return;
                 counts.total += 1;
                 if (isOpenPost(post)) counts.open += 1;
                 if (st === "approved") counts.approved += 1;

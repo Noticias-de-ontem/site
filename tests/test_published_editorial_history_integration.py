@@ -10,13 +10,15 @@ def test_published_history_survives_queue_cleanup(tmp_path, monkeypatch):
         "post_id": "pt_2026-11-20_1", "lang": "pt", "edition_date": "2026-11-20", "slot": 1,
         "display_title": "Título publicado", "summary": "Facto central publicado.",
         "source_headline": "Manchete original", "source_url": "https://example.org/article",
-        "source_news_date": "2020-03-12", "status": "published",
+        "source_news_date": "2020-03-12", "published_at": "2026-11-20T14:35:00+00:00",
+        "status": "published",
     }])
     history = p.build_selected_history([], lang="pt")
     assert len(history) == 1
     assert history[0]["source_headline"] == "Manchete original"
     assert history[0]["source_news_date"] == "2020-03-12"
     assert history[0]["date"] == date(2026, 11, 20)
+    assert history[0]["published_at"] == "2026-11-20T14:35:00+00:00"
     assert history[0]["published"] is True
 
 

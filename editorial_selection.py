@@ -427,7 +427,10 @@ def real_recent_publications(history: Iterable[Mapping[str, Any]], current_date:
         status = str(item.get("status") or "").casefold()
         if status and status != "published":
             continue
-        day = _coerce_day(item.get("date") or item.get("edition") or item.get("published_at"))
+        # Saturation is about what was actually published during the rolling
+        # window. The edition date can be corrected or moved in the calendar,
+        # so prefer the publication timestamp when it is available.
+        day = _coerce_day(item.get("published_at") or item.get("date") or item.get("edition"))
         if not day or not (start <= day < current_date):
             continue
         title = str(item.get("title") or "").strip()
@@ -440,7 +443,7 @@ def real_recent_publications(history: Iterable[Mapping[str, Any]], current_date:
             continue
         seen.add(identity)
         result.append(dict(item))
-    result.sort(key=lambda row: (_coerce_day(row.get("date") or row.get("edition")) or date.min,
+    result.sort(key=lambda row: (_coerce_day(row.get("published_at") or row.get("date") or row.get("edition")) or date.min,
                                 str(row.get("slot") or ""), str(row.get("post_id") or row.get("id") or "")))
     return result
 

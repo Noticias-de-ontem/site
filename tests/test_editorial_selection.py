@@ -155,10 +155,16 @@ def test_recent_coverage_requires_real_distinct_publications():
         {"post_id": "approved", "date": date(2027, 2, 21), "title": "B", "published": False},
         {"post_id": "published-2", "date": date(2027, 2, 22), "title": "C", "published": True},
         {"post_id": "published-3", "date": date(2027, 2, 23), "title": "D", "published": True},
+        {"post_id": "calendar-moved", "date": date(2027, 2, 1),
+         "published_at": "2027-02-25T18:00:00+00:00", "title": "F", "published": True},
+        {"post_id": "published-outside-window", "date": date(2027, 2, 20),
+         "published_at": "2027-02-09T18:00:00+00:00", "title": "G", "published": True},
         {"post_id": "old", "date": date(2027, 1, 1), "title": "E", "published": True},
     ]
     recent = real_recent_publications(history, day)
-    assert [row["post_id"] for row in recent] == ["published-1", "published-2", "published-3"]
+    assert [row["post_id"] for row in recent] == [
+        "published-1", "published-2", "published-3", "calendar-moved",
+    ]
 
 
 def test_shadow_comparison_compares_both_slots_together_and_caches(tmp_path, monkeypatch):

@@ -7905,6 +7905,7 @@ def build_selected_history(pending_posts, lang="pt"):
             slot = 1
         history.append({
             "post_id": row.get("post_id") or identity, "date": p_date,
+            "published_at": row.get("published_at") or "",
             "slot": slot, "year": source_date[:4],
             "category": normalize_text(row.get("category", ""), uppercase=True),
             "tokens": _story_tokens(title), "title": title,
