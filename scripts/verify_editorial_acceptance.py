@@ -44,6 +44,18 @@ def _has_scope(text: str, groups: tuple[tuple[str, ...], ...]) -> bool:
     return any(all(_fold(term) in text for term in group) for group in groups)
 
 
+def _recommendation_identity(recommendation: dict[str, Any], option: dict[str, Any]) -> tuple[str, ...]:
+    """Return stable source identity signals for a persisted recommendation."""
+    url = str(option.get("article_url") or option.get("canonical_url") or "").strip()
+    url = re.sub(r"[?#].*$", "", url).rstrip("/").casefold()
+    duplicate = _fold(option.get("duplicate_key") or option.get("source_duplicate_key"))
+    headline = _fold(option.get("source_headline") or option.get("_source_headline")
+                     or option.get("title") or recommendation.get("title"))
+    return tuple(value for value in ("url:" + url if url else "",
+                                     "duplicate:" + duplicate if duplicate else "",
+                                     "headline:" + headline if headline else "") if value)
+
+
 def check_acceptance(posts: list[Any], target: date | str,
                      state: dict[str, Any] | None = None,
                      selection: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -72,6 +84,7 @@ def check_acceptance(posts: list[Any], target: date | str,
             or verified_sources != externally_triaged + occupied_sources_reused):
         failures.append("A triagem não confirma cobertura de todos os títulos elegíveis do arquivo.")
     matched_slots: list[int] = []
+    recommended_stories: dict[int, tuple[str, ...]] = {}
     try:
         from audit_editorial_day import has_verified_target_date, shadow_recommendation_issue
     except ModuleNotFoundError:
@@ -90,6 +103,7 @@ def check_acceptance(posts: list[Any], target: date | str,
         option = options[index]
         if not isinstance(option, dict):
             continue
+        recommended_stories[int(post["slot"])] = _recommendation_identity(recommendation, option)
         if not has_verified_target_date(option, target_day):
             continue
         source_date = str(option.get("source_news_date") or "")[:10]
@@ -112,6 +126,10 @@ def check_acceptance(posts: list[Any], target: date | str,
             matched_slots.append(int(post["slot"]))
     if not matched_slots:
         failures.append(f"A notícia sobre {requirement['label']} não foi recomendada num turno.")
+    first_story = set(recommended_stories.get(1, ()))
+    second_story = set(recommended_stories.get(2, ()))
+    if first_story & second_story:
+        failures.append("Os dois turnos recomendam a mesma notícia.")
     return {"date": target_text, "applicable": True, "passed": not failures,
             "event": requirement["label"], "recommended_slots": matched_slots,
             "archive_coverage": {"verified_sources": verified_sources,
