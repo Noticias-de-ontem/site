@@ -403,6 +403,7 @@
             dirty: false,
             fileHandle: null,
             currentIndex: 0,
+            selectedDay: "",
         };
 
         function escapeHtml(value) {
@@ -477,9 +478,10 @@
             return ["regenerate", "refresh_image"].includes(post.review_action || "") || !["approved", "published", "skip"].includes(status);
         }
 
-        function matchesFilters(post, option) {
+        function matchesFilters(post, option, includeSelectedDay = true) {
             if (hiddenReviewIds.has(post.id)) return false;
             if ((post.lang || "") !== fixedLang) return false;
+            if (includeSelectedDay && uiState.selectedDay && post.date !== uiState.selectedDay) return false;
             const status = post.status || "pending";
             if (String(post.date || "") < reviewToday) return false;
             const finalized = ["approved", "published", "skip"].includes(String(status).toLowerCase());
@@ -549,7 +551,7 @@
                         if (["approved", "published", "skip"].includes(st) && !["regenerate", "refresh_image"].includes(post.review_action || "")) {
                             rec.done += 1;
                         }
-                        if (matchesFilters(post, selectedOption(post))) {
+                        if (matchesFilters(post, selectedOption(post), false)) {
                             rec.visible = true;
                         }
                         byDate.set(d, rec);
@@ -565,14 +567,17 @@
             `;
 
             const dayBar = document.getElementById("day-jump-bar");
-            const list = visibleList();
-            const currentDate = list[uiState.currentIndex]?.post?.date || "";
             const visibleDates = Array.from(byDate.entries()).filter(([, info]) => info.visible);
+            if (!visibleDates.some(([dateStr]) => dateStr === uiState.selectedDay)) {
+                uiState.selectedDay = visibleDates[0]?.[0] || "";
+                uiState.currentIndex = 0;
+            }
             dayBar.innerHTML = visibleDates.map(([dateStr, info]) => {
                 const complete = info.done >= info.total && info.total > 0;
                 const icon = `${complete ? "✓ " : ""}${info.done}/${info.total} revistas`;
-                const current = dateStr === currentDate ? " is-current" : "";
-                return `<button type="button" class="day-chip${complete ? " is-complete" : ""}${current}" data-day="${escapeHtml(dateStr)}">${escapeHtml(formatPtDateShort(dateStr))} · ${icon}</button>`;
+                const current = dateStr === uiState.selectedDay ? " is-current" : "";
+                const pressed = dateStr === uiState.selectedDay ? "true" : "false";
+                return `<button type="button" class="day-chip${complete ? " is-complete" : ""}${current}" data-day="${escapeHtml(dateStr)}" aria-pressed="${pressed}">${escapeHtml(formatPtDateShort(dateStr))} · ${icon}</button>`;
             }).join("");
 
             document.querySelectorAll(".view-tab[data-view-mode]").forEach(btn => {
@@ -1033,9 +1038,10 @@
             }
             const dayChip = e.target.closest(".day-chip[data-day]");
             if (dayChip) {
-                const list = visibleList();
-                const idx = list.findIndex(({ post }) => post.date === dayChip.dataset.day);
-                if (idx >= 0) goTo(idx);
+                uiState.selectedDay = dayChip.dataset.day;
+                uiState.currentIndex = 0;
+                render();
+                window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
                 return;
             }
             const viewBtn = e.target.closest("[data-view-mode]");

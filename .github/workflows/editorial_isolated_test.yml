@@ -112,6 +112,15 @@ jobs:
       - name: Preparar o código
         uses: actions/checkout@v7
 
+      - name: Registar a data-alvo no resumo
+        run: |
+          {
+            echo '## Execução editorial isolada'
+            echo
+            echo "- Data-alvo: $EDITORIAL_ISOLATED_TARGET_DATE"
+            echo '- Cobertura mínima de aceitação: 500 fontes verificadas'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Preparar Python
         uses: actions/setup-python@v7
         with:

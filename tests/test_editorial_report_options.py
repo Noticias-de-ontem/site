@@ -141,8 +141,15 @@ def test_selected_day_acceptance_requires_final_recommendation_with_verified_dat
     ]
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
     selection = {"complete": True, "archive_scan_complete": True,
-                 "verified_sources": 1, "externally_triaged": 1}
+                 "verified_sources": 500, "externally_triaged": 500}
     assert check_acceptance(posts, target, state, selection)["passed"] is True
+    selection["verified_sources"] = 499
+    selection["externally_triaged"] = 499
+    low_coverage = check_acceptance(posts, target, state, selection)
+    assert low_coverage["passed"] is False
+    assert any("pelo menos 500" in item for item in low_coverage["failures"])
+    selection["verified_sources"] = 500
+    selection["externally_triaged"] = 500
     posts[0]["shadow_recommendation"]["reason"] = "O fecho nacional altera o acesso às aulas."
     assert check_acceptance(posts, target, state, selection)["passed"] is True
     posts[0]["shadow_recommendation"]["reason"] = "O anúncio do fecho nacional mudou o acesso às aulas."
@@ -181,7 +188,7 @@ def test_selected_day_acceptance_rejects_partial_archive_even_when_event_is_reco
                      "audit": {"complete": True}}
     result = check_acceptance(posts, target, partial_state,
                               {"complete": True, "archive_scan_complete": True,
-                               "verified_sources": 1, "externally_triaged": 1})
+                               "verified_sources": 500, "externally_triaged": 500})
     assert result["passed"] is False
     assert any("pesquisa do arquivo" in item for item in result["failures"])
 
@@ -210,7 +217,7 @@ def test_selected_day_acceptance_rejects_march_16_in_person_classes_suspension()
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
     assert check_acceptance(posts, target, state,
                             {"complete": True, "archive_scan_complete": True,
-                             "verified_sources": 1, "externally_triaged": 1})["passed"] is False
+                             "verified_sources": 500, "externally_triaged": 500})["passed"] is False
 
 
 def test_selected_day_acceptance_rejects_local_power_cut_for_national_blackout():
@@ -237,7 +244,7 @@ def test_selected_day_acceptance_rejects_local_power_cut_for_national_blackout()
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
     assert check_acceptance(posts, target, state,
                             {"complete": True, "archive_scan_complete": True,
-                             "verified_sources": 1, "externally_triaged": 1})["passed"] is False
+                             "verified_sources": 500, "externally_triaged": 500})["passed"] is False
 
 
 def test_selected_day_acceptance_recognizes_the_national_iberian_blackout():
@@ -264,7 +271,7 @@ def test_selected_day_acceptance_recognizes_the_national_iberian_blackout():
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
     assert check_acceptance(posts, target, state,
                             {"complete": True, "archive_scan_complete": True,
-                             "verified_sources": 1, "externally_triaged": 1})["passed"] is True
+                             "verified_sources": 500, "externally_triaged": 500})["passed"] is True
 
 
 def test_selected_day_acceptance_rejects_same_recommendation_in_both_slots():
@@ -291,7 +298,7 @@ def test_selected_day_acceptance_rejects_same_recommendation_in_both_slots():
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
     result = check_acceptance(posts, target, state,
                               {"complete": True, "archive_scan_complete": True,
-                               "verified_sources": 1, "externally_triaged": 1})
+                               "verified_sources": 500, "externally_triaged": 500})
 
     assert result["passed"] is False
     assert "Os dois turnos recomendam a mesma notícia." in result["failures"]
