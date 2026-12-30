@@ -3451,6 +3451,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     reconsideration_queue = []
     low_triage_reserve = []
     lane_counts = {}
+    triage_score_counts = {}
+    discovery_filter_counts = {}
+    triage_lots_done = 0
     analyzed_count = 0
     reviewed_count = 0
     promoted_exceptional_count = 0
@@ -3460,12 +3463,20 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         for item in items:
             lane = item.get("_triage_lane", "strong")
             lane_counts[lane] = lane_counts.get(lane, 0) + 1
+            score = item.get("_triage_score")
+            if type(score) is int:
+                triage_score_counts[str(score)] = triage_score_counts.get(str(score), 0) + 1
     def report(complete):
         path = Path("temp_pregen/editorial_batches") / current_date.isoformat() / "selection_metrics.json"
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"edition": current_date.isoformat(), "verified_sources": len(seen_titles),
                                         "externally_triaged": sum(lane_counts.values()), "lanes": lane_counts,
+                                        "triage_scores": triage_score_counts,
+                                        "triage_lots_completed": triage_lots_done,
+                                        "discovery_filters": discovery_filter_counts,
+                                        "finalists": len(queue),
+                                        "reserve": len(deferred_candidates),
                                         "deep_analyses": analyzed_count, "independent_reviews": reviewed_count,
                                         "exceptional_reserve_promoted": promoted_exceptional_count,
                                         "drafts": len(drafted), "complete": complete,
@@ -3487,7 +3498,6 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     fresh_buffer = []
     triaged_sources = []
     sources_seen = 0
-    triage_lots_done = 0
     profile = _edition_profile(current_date, lang)
 
     def process_discovery_chunk(sources):
@@ -3531,12 +3541,17 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 title_text = str(source.get("title") or "").strip()
                 if (not day or not title_text or title_text.lower().startswith(("http://", "https://"))
                         or source.get("title_source") == "url" or source.get("title_from_url") is True):
+                    reason = "date_unverified" if not day else "missing_verified_title"
+                    discovery_filter_counts[reason] = discovery_filter_counts.get(reason, 0) + 1
                     continue
                 url = source.get("canonical_url") or canonical_article_url(source.get("url") or source.get("source_url"))
                 exact_key = exact_duplicate_key(source)
                 title = (day, source.get("duplicate_key") or _fold_search_token(title_text))
                 if (not url or (day, url) in seen_urls or title in seen_titles
                         or (exact_key and (day, exact_key) in seen_exact)):
+                    discovery_filter_counts["duplicate_or_missing_url"] = (
+                        discovery_filter_counts.get("duplicate_or_missing_url", 0) + 1
+                    )
                     continue
                 seen_urls.add((day, url))
                 seen_titles.add(title)
@@ -3545,6 +3560,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 if canonical_article_url(url) not in occupied_urls:
                     fresh_buffer.append(source)
                     sources_seen += 1
+                else:
+                    discovery_filter_counts["already_in_slot_options"] = (
+                        discovery_filter_counts.get("already_in_slot_options", 0) + 1
+                    )
                 if len(fresh_buffer) >= discovery_chunk_size:
                     process_discovery_chunk(fresh_buffer)
                     fresh_buffer = []
@@ -6855,6 +6874,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             const dateStr = post.date || "";
             const [badgeText, badgeClass] = statusLabelAndClass(post);
             const statusVal = post.status || "pending";
+            const hasHumanChoice = post.human_choice_confirmed === true
+                && post.approval_source !== "automatic";
             const needsChoiceConfirmation = fixedLang === "pt"
                 && String(post.date || "") >= "2026-10-23"
                 && ["approved", "published"].includes(String(statusVal).toLowerCase())
@@ -6942,7 +6963,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                         <div class="option-copy">
                             <div class="option-head-line">
                                 <span class="option-year">Opção ${optionIndex + 1} · ${escapeHtml(opt.year || "")}</span>
-                                ${isSel ? '<span class="pill selected-choice-badge">Escolha atual</span>' : ""}
+                                ${isSel ? `<span class="pill selected-choice-badge">${hasHumanChoice ? "Escolha do editor" : "Pré-seleção"}</span>` : ""}
                                 ${opt.editorial_tier === "lower_relevance" ? '<span class="pill">Interesse moderado · revisão manual</span>' : ""}
                                 ${opt.editorial_source_fallback ? '<span class="pill">Texto da fonte · revisão manual</span>' : ""}
                                 ${isRecommendation ? '<span class="pill recommendation-badge">★ Recomendação IA</span>' : ""}

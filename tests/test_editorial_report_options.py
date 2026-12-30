@@ -88,6 +88,33 @@ def test_partial_archive_is_visible_in_github_summary_without_changing_approval(
     assert post["status"] == "approved"
 
 
+def test_github_summary_includes_selection_coverage_and_provider_retries():
+    report = summarize_progress([], "2027-04-28", {"stage": "triage"}, workflow_status="pending")
+    report["selection"] = {
+        "verified_sources": 1200, "externally_triaged": 1200, "triage_lots_completed": 9,
+        "deep_analyses": 36, "independent_reviews": 16, "finalists": 40, "reserve": 1160,
+        "lanes": {"strong": 40, "reserve": 1160},
+        "discovery_filters": {"date_unverified": 4, "duplicate_or_missing_url": 2},
+        "archive_scan_complete": True,
+    }
+    report["provider_diagnostics"] = {
+        "available": True,
+        "outcomes": [{"stage": "triage", "model": "gemini-flash", "result": "success",
+                      "http_status": "200", "count": 9}],
+        "routing_skips": [{"stage": "triage", "model": "cf-model", "reason": "daily_quota",
+                            "count": 1}],
+        "saved_decisions": [{"stage": "triage", "model": "gemini-flash", "count": 1200}],
+    }
+    report["generation"] = {"attempts": 2, "waits": [{"seconds": 300, "error": "rate_limit"}]}
+
+    markdown = render_markdown(report)
+    assert "1200" in markdown and "lotes concluídos: 9" in markdown
+    assert "Registos não enviados à triagem" in markdown
+    assert "Modelos e tentativas" in markdown and "daily_quota" in markdown
+    assert "Decisões guardadas na cache: 1200" in markdown
+    assert "2; esperas aplicadas: 1" in markdown and "rate_limit" in markdown
+
+
 def test_selected_day_acceptance_requires_final_recommendation_with_verified_date():
     from scripts.verify_editorial_acceptance import check_acceptance
 

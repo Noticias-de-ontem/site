@@ -7,6 +7,7 @@ It operates on extracted, date-verified article records, not raw CDXJ captures.
 import argparse
 from contextlib import closing
 from datetime import datetime
+import fnmatch
 import hashlib
 import json
 import os
@@ -560,7 +561,7 @@ def upload_partitions(root, *, dataset=DATASET_DEFAULT, token=None, only_day=Non
 def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None, calendar_day=None):
     """Restore factual rows and any stored vectors from the public Parquet shards."""
     import duckdb
-    from huggingface_hub import snapshot_download
+    from huggingface_hub import HfApi, snapshot_download
     from archive_news_index import (ArchiveNewsIndex, INDEX_DATE_PROVENANCE, SCHEMA_VERSION,
                                     verified_index_date)
 
@@ -570,13 +571,31 @@ def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None, calendar_day=N
         datetime.strptime("2000-" + calendar_day, "%Y-%m-%d")
     pattern = f"articles/calendar_day={calendar_day}/year=*.parquet" if calendar_day else "articles/calendar_day=*/year=*.parquet"
     token = _read_dataset_token(token)
+    api = HfApi(token=token)
+    info = api.dataset_info(repo_id=dataset, repo_type="dataset")
+    revision = getattr(info, "sha", None)
+    if not revision:
+        raise RuntimeError(f"Não foi possível fixar a revisão do dataset {dataset}.")
+    expected_files = sorted(
+        name for name in api.list_repo_files(repo_id=dataset, repo_type="dataset", revision=revision)
+        if fnmatch.fnmatchcase(name, pattern)
+    )
+    if not expected_files:
+        raise FileNotFoundError(f"O dataset {dataset} não lista shards para {calendar_day or 'o arquivo completo'}.")
     snapshot = Path(snapshot_download(
         repo_id=dataset, repo_type="dataset", token=token,
-        allow_patterns=[pattern], max_workers=8,
+        revision=revision, allow_patterns=[pattern], max_workers=8,
     ))
     files = sorted(snapshot.glob(pattern))
-    if not files:
-        raise FileNotFoundError(f"O dataset {dataset} ainda não contém partições articles/*.parquet.")
+    restored_names = {path.relative_to(snapshot).as_posix() for path in files}
+    missing_files = [name for name in expected_files if name not in restored_names]
+    if missing_files:
+        preview = ", ".join(missing_files[:5])
+        suffix = f" e mais {len(missing_files) - 5}" if len(missing_files) > 5 else ""
+        raise FileNotFoundError(
+            f"Restauro incompleto do dataset {dataset}: faltam {len(missing_files)} shards "
+            f"da revisão {revision} ({preview}{suffix})."
+        )
     root = Path(root)
     database = root / INDEX_DB
     ArchiveNewsIndex(database)

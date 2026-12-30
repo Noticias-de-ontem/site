@@ -10,7 +10,12 @@ const schedules = new Map([
   ["0 10 * * *", { recovery_only: "true" }],
 ]);
 
-export function shouldDispatch(cron, scheduledTime) {
+function isPaused(value) {
+  return value === true || ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
+}
+
+export function shouldDispatch(cron, scheduledTime, paused = false) {
+  if (isPaused(paused)) return false;
   if (cron !== "0 10 * * *") return true;
   const scheduled = new Date(scheduledTime);
   const resumeAt = new Date(resume.resume_at);
@@ -39,7 +44,13 @@ export async function dispatch(cron, token, fetcher = fetch) {
 export default {
   async scheduled(controller, env) {
     console.log(JSON.stringify({ event: "scheduled", cron: controller.cron }));
-    if (!shouldDispatch(controller.cron, controller.scheduledTime)) return;
+    if (!shouldDispatch(controller.cron, controller.scheduledTime,
+      env?.EDITORIAL_GENERATION_PAUSED)) {
+      console.log(JSON.stringify({ event: "skipped", cron: controller.cron,
+        reason: isPaused(env?.EDITORIAL_GENERATION_PAUSED)
+          ? "generation_paused" : "outside_resume_window" }));
+      return;
+    }
     await dispatch(controller.cron, await githubToken(env));
     console.log(JSON.stringify({ event: "dispatched", cron: controller.cron }));
   },

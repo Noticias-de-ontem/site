@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from archive_news_index import ArchiveNewsIndex, INDEX_DATE_PROVENANCE, verified_index_date
@@ -49,14 +50,42 @@ class ArchiveRestoreDateTests(unittest.TestCase):
             restored_root = root / "restored"
             restored_root.mkdir()
             with patch.object(huggingface_hub, "snapshot_download", return_value=str(snapshot)) as download, \
+                 patch.object(huggingface_hub, "HfApi") as api, \
                  patch("archive_semantic_index._read_dataset_token", return_value=None):
+                api.return_value.dataset_info.return_value = SimpleNamespace(sha="revision-1")
+                api.return_value.list_repo_files.return_value = [
+                    "articles/calendar_day=12-16/year=2015.parquet",
+                    "articles/calendar_day=12-17/year=2015.parquet",
+                ]
                 self.assertEqual(restore_dataset(restored_root, calendar_day="12-16"), 1)
             self.assertEqual(download.call_args.kwargs["allow_patterns"],
                              ["articles/calendar_day=12-16/year=*.parquet"])
+            self.assertEqual(download.call_args.kwargs["revision"], "revision-1")
+            self.assertEqual(api.return_value.list_repo_files.call_args.kwargs["revision"], "revision-1")
+            self.assertEqual(api.return_value.dataset_info.call_args.kwargs["repo_type"], "dataset")
             row, = ArchiveNewsIndex(restored_root / INDEX_DB).for_day(12, 16)
             self.assertEqual(row["source_date_verification"], INDEX_DATE_PROVENANCE)
             row["source_origin"] = "arquivo.pt"
             self.assertEqual(_source_publication_date_matches(row, date(2026, 12, 16)), "2015-12-16")
+
+    def test_restore_rejects_missing_shards_from_pinned_repository_snapshot(self):
+        try:
+            import huggingface_hub
+        except ImportError:
+            self.skipTest("Parquet dependencies are not installed")
+        with tempfile.TemporaryDirectory() as temp:
+            snapshot = Path(temp) / "snapshot"
+            snapshot.mkdir()
+            with patch.object(huggingface_hub, "snapshot_download", return_value=str(snapshot)), \
+                 patch.object(huggingface_hub, "HfApi") as api, \
+                 patch("archive_semantic_index._read_dataset_token", return_value=None):
+                api.return_value.dataset_info.return_value = SimpleNamespace(sha="revision-1")
+                api.return_value.list_repo_files.return_value = [
+                    "articles/calendar_day=12-16/year=2015.parquet",
+                    "articles/calendar_day=12-16/year=2016.parquet",
+                ]
+                with self.assertRaisesRegex(FileNotFoundError, "faltam 2 shards"):
+                    restore_dataset(Path(temp) / "restored", calendar_day="12-16")
 
     def test_restore_rejects_invalid_calendar_days_before_download(self):
         try:

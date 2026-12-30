@@ -143,6 +143,8 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
     assert "review-recommendation" in html
     assert "Recomendação IA" in html
     assert "Nova seleção IA" in html
+    assert "Pré-seleção" in html
+    assert "Escolha atual" not in html
     assert 'details class="disclosure selected-preview"' in html
     assert "Pré-visualizar inglês e legendas" in html
     assert "Ver fonte ↗" in html
@@ -159,6 +161,21 @@ def test_review_html_has_no_cover_markup_and_keeps_recommendation_reason(tmp_pat
         f"Título factual validado {i}" for i in range(5, 15)
     ]
     assert decoded == posts
+
+
+def test_review_labels_a_confirmed_human_choice_separately_from_preselection(tmp_path):
+    posts = _pending_posts()
+    post = posts[0]
+    post["human_choice_confirmed"] = True
+    post["approval_source"] = "human"
+    output = tmp_path / "review.html"
+    with patch("editorial_copy_rules.needs_day_quality_refresh", return_value=False), \
+            patch.object(p, "datetime", FixedReviewDateTime), \
+            patch.object(p, "REVIEW_HTML_FILES", {"pt": str(output)}):
+        p.generate_review_html(posts, lang_filter="pt")
+    html = output.read_text(encoding="utf-8")
+    assert "Escolha do editor" in html
+    assert "Pré-seleção" in html
 
 
 def test_review_does_not_label_missing_ai_recommendation_as_editorial_decision(tmp_path):

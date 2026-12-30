@@ -496,6 +496,29 @@ def run_isolated(
                 "waits": generation_waits,
             },
         })
+        metrics_path = (sandbox / "temp_pregen" / "editorial_batches"
+                        / target.isoformat() / "selection_metrics.json")
+        try:
+            selection_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+            if isinstance(selection_metrics, dict):
+                report["selection"] = selection_metrics
+        except (OSError, ValueError):
+            report["selection"] = {"available": False}
+        runtime_path = (sandbox / "temp_pregen" / "editorial_runtime"
+                        / f"{target.isoformat()}.json")
+        budget_path = sandbox / "editorial_runs" / "provider_budget.json"
+        try:
+            from summarize_editorial_diagnostics import (
+                summarize as summarize_provider_usage,
+                summarize_cache as summarize_saved_decisions,
+            )
+            provider_report = summarize_provider_usage(runtime_path, budget_path)
+            provider_report["saved_decisions"] = summarize_saved_decisions(
+                sandbox / "temp_pregen" / "editorial_batches", target.isoformat(),
+            )
+            report["provider_diagnostics"] = provider_report
+        except (OSError, ValueError, TypeError):
+            report["provider_diagnostics"] = {"available": False, "outcomes": []}
         # Optional diagnostics are collected only in the disposable sandbox.
         # The query is never supplied to an editorial prompt or selection rule.
         trace_path = sandbox / "editorial_runs" / f"{target.isoformat()}-isolated-trace.jsonl"

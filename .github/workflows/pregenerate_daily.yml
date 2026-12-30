@@ -386,7 +386,11 @@ jobs:
             --markdown "$RUNNER_TEMP/editorial-progress.md" \
             --acknowledge-improvements)
           if [[ -n "$TARGET_DATE" ]]; then
-            args+=(--date "$TARGET_DATE" --state "editorial_runs/$TARGET_DATE.json")
+            args+=(--date "$TARGET_DATE" --state "editorial_runs/$TARGET_DATE.json" \
+              --selection-metrics "temp_pregen/editorial_batches/$TARGET_DATE/selection_metrics.json" \
+              --provider-runtime "temp_pregen/editorial_runtime/$TARGET_DATE.json" \
+              --provider-budget editorial_runs/provider_budget.json \
+              --cache-root temp_pregen/editorial_batches)
           fi
           python scripts/summarize_editorial_progress.py "${args[@]}"
           cat "$RUNNER_TEMP/editorial-progress.md" >> "$GITHUB_STEP_SUMMARY"
@@ -579,7 +583,6 @@ jobs:
     timeout-minutes: 330
     permissions:
       contents: write
-      actions: write
     env:
       EDITORIAL_APPROVAL_MODE: ${{ vars.EDITORIAL_APPROVAL_MODE || 'auto' }}
       EDITORIAL_PUBLICATION_SUSPENDED: ${{ vars.EDITORIAL_PUBLICATION_SUSPENDED || 'false' }}
@@ -685,12 +688,6 @@ jobs:
         env:
           FOCUS_DAY: ${{ steps.gate.outputs.day }}
         run: bash scripts/save_editorial_review_cycle.sh
-      - name: Atualizar o site
-        if: steps.save.outcome == 'success' && steps.save.outputs.site_images_changed == 'true' && github.ref_name == 'main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run pages.yml --ref "$GITHUB_REF_NAME"
       - name: Assinalar etapa pendente
         if: always() && (steps.approval-index.outcome == 'failure' || steps.finalize.outcome == 'failure' || steps.mirror.outcome == 'failure')
         run: |

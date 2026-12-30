@@ -322,9 +322,11 @@ def summarize_progress(
             "slots_found": len(slots),
             "slots_expected": 2,
             "slots_with_five_options": complete_slots,
+            "slots_remaining": max(0, 2 - len(entries)),
             "slots_ready": ready_slots,
             "options_total": option_count,
             "options_expected": 10,
+            "options_remaining": max(0, 10 - option_count),
             "verified_target_dates": verified_dates,
             "source_urls": source_urls,
             "recommendations": recommendations,
@@ -367,6 +369,8 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         f"- Progresso: {progress.get('slots_found', 0)}/{progress.get('slots_expected', 2)} slots; "
         f"{progress.get('options_total', 0)}/{progress.get('options_expected', 10)} opções; "
         f"{progress.get('verified_target_dates', 0)} datas verificadas",
+        f"- Em falta: {progress.get('slots_remaining', 0)} slots e "
+        f"{progress.get('options_remaining', 0)} opções",
         f"- Cobertura: {progress.get('source_urls', 0)} opções com fonte e "
         f"{progress.get('valid_recommendations', progress.get('recommendations', 0))} recomendações válidas",
         "",
@@ -402,6 +406,79 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             lines.append(f"  {index}. {title}" + (f" — {description}" if description else ""))
             if url.startswith(("https://", "http://")):
                 lines.append(f"     - Fonte: {url}")
+    selection = report.get("selection") if isinstance(report.get("selection"), Mapping) else {}
+    if selection:
+        lines.extend([
+            "",
+            "### Pesquisa e seleção",
+            f"- Fontes verificadas: {selection.get('verified_sources', 0)}; "
+            f"títulos triados: {selection.get('externally_triaged', 0)}; "
+            f"lotes concluídos: {selection.get('triage_lots_completed', 0)}.",
+            f"- Análises aprofundadas: {selection.get('deep_analyses', 0)}; "
+            f"revisões independentes: {selection.get('independent_reviews', 0)}; "
+            f"finalistas: {selection.get('finalists', 0)}; reservas: {selection.get('reserve', 0)}.",
+        ])
+        lanes = selection.get("lanes") if isinstance(selection.get("lanes"), Mapping) else {}
+        if lanes:
+            lines.append("- Distribuição da triagem: " + ", ".join(
+                f"{str(name)} {count}" for name, count in sorted(lanes.items())
+            ) + ".")
+        score_counts = selection.get("triage_scores") if isinstance(selection.get("triage_scores"), Mapping) else {}
+        if score_counts:
+            lines.append("- Pontuações da triagem (1–5): " + ", ".join(
+                f"{str(score)}: {count}" for score, count in sorted(score_counts.items())
+            ) + ".")
+        filters = selection.get("discovery_filters") if isinstance(selection.get("discovery_filters"), Mapping) else {}
+        if filters:
+            lines.append("- Registos não enviados à triagem: " + ", ".join(
+                f"{str(reason)} {count}" for reason, count in sorted(filters.items())
+            ) + ".")
+        if selection.get("archive_scan_complete") is False:
+            lines.append(f"- Pesquisa do arquivo incompleta: `{selection.get('archive_scan_error') or 'motivo não registado'}`.")
+    provider = report.get("provider_diagnostics") if isinstance(report.get("provider_diagnostics"), Mapping) else {}
+    if provider:
+        lines.extend(["", "### Modelos e tentativas"])
+        outcomes = provider.get("outcomes") if isinstance(provider.get("outcomes"), list) else []
+        total_requests = sum(int(item.get("count", 0) or 0) for item in outcomes
+                             if isinstance(item, Mapping))
+        lines.append(f"- Chamadas registadas: {total_requests}; eventos por etapa, modelo e resultado:")
+        for item in outcomes:
+            if not isinstance(item, Mapping):
+                continue
+            lines.append(
+                f"  - {item.get('stage', 'desconhecida')} · {item.get('model', 'desconhecido')} · "
+                f"{item.get('result', 'desconhecido')} · HTTP {item.get('http_status', 'n/d')}: "
+                f"{item.get('count', 0)}"
+            )
+        skips = provider.get("routing_skips") if isinstance(provider.get("routing_skips"), list) else []
+        if skips:
+            lines.append("- Modelos ignorados por limite ou configuração:")
+            for item in skips:
+                if isinstance(item, Mapping):
+                    lines.append(
+                        f"  - {item.get('stage', 'desconhecida')} · {item.get('model', 'desconhecido')} · "
+                        f"{item.get('reason', 'motivo desconhecido')}: {item.get('count', 0)}"
+                    )
+        saved = provider.get("saved_decisions") if isinstance(provider.get("saved_decisions"), list) else []
+        cache_total = sum(int(item.get("count", 0) or 0) for item in saved
+                          if isinstance(item, Mapping))
+        if saved:
+            lines.append(f"- Decisões guardadas na cache: {cache_total}.")
+        budget = provider.get("shared_budget") if isinstance(provider.get("shared_budget"), Mapping) else {}
+        if budget:
+            visible_budget = [f"{name} {value}" for name, value in sorted(budget.items())]
+            lines.append("- Utilização observada da quota: " + ", ".join(visible_budget) + ".")
+    generation = report.get("generation") if isinstance(report.get("generation"), Mapping) else {}
+    if generation:
+        lines.extend(["", "### Tentativas de execução",
+                      f"- Tentativas: {generation.get('attempts', 0)}; "
+                      f"esperas aplicadas: {len(generation.get('waits') or [])}."])
+        for wait in generation.get("waits") or []:
+            if isinstance(wait, Mapping):
+                lines.append(
+                    f"  - {wait.get('seconds', 0)} s · "
+                    f"{wait.get('error', wait.get('reason', 'retoma'))}"
+                )
     state = report.get("state") if isinstance(report.get("state"), Mapping) else {}
     for improvement in report.get("approval_improvements", []):
         if not isinstance(improvement, Mapping):
@@ -442,6 +519,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--posts", default="pending_posts.json", type=Path)
     parser.add_argument("--state", type=Path)
     parser.add_argument("--workflow-status", default=os.getenv("EDITORIAL_WORKFLOW_STATUS", ""))
+    parser.add_argument("--selection-metrics", type=Path)
+    parser.add_argument("--provider-runtime", type=Path)
+    parser.add_argument("--provider-budget", type=Path)
+    parser.add_argument("--cache-root", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--markdown", type=Path)
     parser.add_argument("--acknowledge-improvements", action="store_true")
@@ -453,6 +534,20 @@ def main(argv: list[str] | None = None) -> int:
     state_path = args.state or (args.posts.parent / "editorial_runs" / f"{target.isoformat()}.json" if target else None)
     state = _read_json(state_path, {}) if state_path else {}
     report = summarize_progress(posts, target, state, workflow_status=args.workflow_status)
+    if args.selection_metrics:
+        metrics = _read_json(args.selection_metrics, {})
+        report["selection"] = metrics if isinstance(metrics, Mapping) else {"available": False}
+    if args.provider_runtime:
+        try:
+            from summarize_editorial_diagnostics import summarize as summarize_provider_usage
+            from summarize_editorial_diagnostics import summarize_cache as summarize_saved_decisions
+        except ModuleNotFoundError:
+            from scripts.summarize_editorial_diagnostics import summarize as summarize_provider_usage
+            from scripts.summarize_editorial_diagnostics import summarize_cache as summarize_saved_decisions
+        provider_report = summarize_provider_usage(args.provider_runtime, args.provider_budget)
+        if args.cache_root and target_text:
+            provider_report["saved_decisions"] = summarize_saved_decisions(args.cache_root, target_text)
+        report["provider_diagnostics"] = provider_report
     payload = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     markdown = render_markdown(report)
     if args.output:
