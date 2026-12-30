@@ -265,6 +265,36 @@ def test_selected_day_acceptance_recognizes_the_national_iberian_blackout():
                              "verified_sources": 1, "externally_triaged": 1})["passed"] is True
 
 
+def test_selected_day_acceptance_rejects_same_recommendation_in_both_slots():
+    from scripts.verify_editorial_acceptance import check_acceptance
+
+    target = date(2027, 4, 28)
+    event = {"title": "Apagão em Portugal e Espanha",
+             "source_headline": "Falha elétrica deixa a Península Ibérica sem energia",
+             "summary": "O apagão afetou Portugal e Espanha.",
+             "source_news_date": "2025-04-28", "source_news_date_verified": True,
+             "source_date_evidence": "Publicada em 28 de abril de 2025",
+             "article_url": "https://example.org/iberian-blackout"}
+    recommendation = {"selected_option": 0, "title": event["title"],
+                      "article_url": event["article_url"], "edition": target.isoformat(),
+                      "comparison_algorithm_version": "comparative-selection-v3",
+                      "reason": "O apagão nacional atingiu Portugal e Espanha.",
+                      "factual_justification": "As fontes confirmam a falha ibérica."}
+    posts = [
+        {"date": target.isoformat(), "lang": "pt", "slot": 1, "options": [event],
+         "shadow_recommendation": dict(recommendation)},
+        {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [event],
+         "shadow_recommendation": dict(recommendation)},
+    ]
+    state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
+    result = check_acceptance(posts, target, state,
+                              {"complete": True, "archive_scan_complete": True,
+                               "verified_sources": 1, "externally_triaged": 1})
+
+    assert result["passed"] is False
+    assert "Os dois turnos recomendam a mesma notícia." in result["failures"]
+
+
 def test_selected_day_acceptance_cli_keeps_recovery_pending_distinct_from_failure(tmp_path):
     import json
     from scripts.verify_editorial_acceptance import main
