@@ -163,11 +163,31 @@ jobs:
         uses: ./.github/actions/archive-entities
         continue-on-error: true
 
+      # An explicitly selected checkpoint may use either cache path schema.
+      # Try the expanded schema first so a cancelled run's newer checkpoint is
+      # not hidden by an older legacy cache with the same date.
+      - name: Recuperar cache editorial indicada
+        id: editorial_cache_explicit
+        if: inputs.reuse_cache_key != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
+            ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+          key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'scripts/generate_editorial_day.py', 'scripts/run_editorial_attempt.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ inputs.reuse_cache_key }}
+
       # Caches saved by older runs used exactly these paths. Restore that
-      # version first so the more advanced legacy cache (for example run #271)
-      # is selected before newer checkpoints with a different cache version.
+      # version only if an explicit expanded checkpoint was not found.
       - name: Recuperar cache editorial anterior
         id: editorial_cache_legacy
+        if: steps.editorial_cache_explicit.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -185,7 +205,7 @@ jobs:
       # Use it only when no cache exists in the legacy path-list version.
       - name: Recuperar resultados editoriais anteriores
         id: editorial_cache
-        if: steps.editorial_cache_legacy.outputs.cache-matched-key == ''
+        if: steps.editorial_cache_explicit.outputs.cache-matched-key == '' && steps.editorial_cache_legacy.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v6
         with:
           path: |
