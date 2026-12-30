@@ -276,7 +276,8 @@ jobs:
           result=$(python scripts/verify_editorial_acceptance.py \
             --date "${{ inputs.target_date }}" \
             --posts "$RUNNER_TEMP/editorial-isolated-sandbox/pending_posts.json" \
-            --state "$RUNNER_TEMP/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json")
+            --state "$RUNNER_TEMP/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json" \
+            --selection-metrics "$RUNNER_TEMP/editorial-isolated-sandbox/temp_pregen/editorial_batches/${{ inputs.target_date }}/selection_metrics.json")
           code=$?
           printf '%s\n' "$result"
           if [[ "$code" == '0' ]]; then

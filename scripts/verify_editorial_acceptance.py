@@ -45,7 +45,8 @@ def _has_scope(text: str, groups: tuple[tuple[str, ...], ...]) -> bool:
 
 
 def check_acceptance(posts: list[Any], target: date | str,
-                     state: dict[str, Any] | None = None) -> dict[str, Any]:
+                     state: dict[str, Any] | None = None,
+                     selection: dict[str, Any] | None = None) -> dict[str, Any]:
     target_text = target.isoformat() if isinstance(target, date) else str(target)
     requirement = ACCEPTANCE.get(target_text)
     if requirement is None:
@@ -61,6 +62,13 @@ def check_acceptance(posts: list[Any], target: date | str,
         failures.append("A auditoria final da edição não está completa.")
     if state.get("archive_scan_complete") is not True:
         failures.append("A pesquisa do arquivo ainda não está completa.")
+    selection = selection if isinstance(selection, dict) else {}
+    verified_sources = selection.get("verified_sources")
+    externally_triaged = selection.get("externally_triaged")
+    if (selection.get("complete") is not True or selection.get("archive_scan_complete") is not True
+            or type(verified_sources) is not int or type(externally_triaged) is not int
+            or verified_sources != externally_triaged):
+        failures.append("A triagem não confirma cobertura de todos os títulos elegíveis do arquivo.")
     matched_slots: list[int] = []
     try:
         from audit_editorial_day import has_verified_target_date, shadow_recommendation_issue
@@ -104,6 +112,8 @@ def check_acceptance(posts: list[Any], target: date | str,
         failures.append(f"A notícia sobre {requirement['label']} não foi recomendada num turno.")
     return {"date": target_text, "applicable": True, "passed": not failures,
             "event": requirement["label"], "recommended_slots": matched_slots,
+            "archive_coverage": {"verified_sources": verified_sources,
+                                 "externally_triaged": externally_triaged},
             "failures": failures}
 
 
@@ -112,15 +122,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--date", required=True, type=date.fromisoformat)
     parser.add_argument("--posts", required=True, type=Path)
     parser.add_argument("--state", required=True, type=Path)
+    parser.add_argument("--selection-metrics", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
         posts = json.loads(args.posts.read_text(encoding="utf-8"))
         state = json.loads(args.state.read_text(encoding="utf-8"))
+        selection = json.loads(args.selection_metrics.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         print(f"Falha na verificação editorial: não foi possível ler a fila ({type(exc).__name__}).")
         return 1
     result = check_acceptance(posts if isinstance(posts, list) else [], args.date,
-                              state if isinstance(state, dict) else {})
+                              state if isinstance(state, dict) else {},
+                              selection if isinstance(selection, dict) else {})
     state_status = str(state.get("status") or "").lower() if isinstance(state, dict) else ""
     if state_status in {"", "pending", "in_progress", "recovery_pending", "incomplete",
                         "waiting", "paused", "manual_pending", "attention_required"} or (
