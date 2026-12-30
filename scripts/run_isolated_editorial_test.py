@@ -478,6 +478,15 @@ def run_isolated(
             workflow_status = "pending"
         else:
             workflow_status = "ready"
+        review_script = (
+            "import json; from pathlib import Path; from pregenerator import generate_review_files; "
+            "posts=json.loads(Path('pending_posts.json').read_text(encoding='utf-8')); "
+            f"generate_review_files(posts, focus_months={{'pt': '{target:%Y-%m}'}}, langs=['pt'])"
+        )
+        review_result = _run([sys.executable, "-c", review_script], cwd=sandbox, env=env)
+        review_rendered = review_result.returncode == 0 and (sandbox / "review_pt.html").is_file()
+        if not review_rendered:
+            workflow_status = "failure"
         # Importing the report code from this source checkout is safe: it is
         # read-only and receives only sandbox data.
         sys.path.insert(0, str(source_root / "scripts"))
@@ -495,7 +504,10 @@ def run_isolated(
                 "attempts": generation_attempts,
                 "waits": generation_waits,
             },
+            "review": {"rendered": review_rendered},
         })
+        if not review_rendered:
+            report["review"]["error_tail"] = _safe_tail(review_result.stderr, env)
         metrics_path = (sandbox / "temp_pregen" / "editorial_batches"
                         / target.isoformat() / "selection_metrics.json")
         try:

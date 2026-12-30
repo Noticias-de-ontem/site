@@ -64,6 +64,18 @@ def approval_improvement_alerts(posts, previous_state):
         approved_url = str(approved.get("article_url") or "").strip()
         if not recommended_url or not approved_url or recommended_url == approved_url:
             continue
+        try:
+            approved_at = datetime.fromisoformat(
+                str(post.get("approved_at") or post.get("published_at") or "").replace("Z", "+00:00")
+            )
+            recommendation_at = datetime.fromisoformat(
+                str(recommendation.get("created_at") or "").replace("Z", "+00:00")
+            )
+            if (approved_at.tzinfo is None or recommendation_at.tzinfo is None
+                    or recommendation_at <= approved_at):
+                continue
+        except ValueError:
+            continue
         slot_key = f"{post.get('date')}:{post.get('slot')}"
         fingerprint = recommended_url + "\n" + str(recommendation.get("title") or "")
         if prior.get(slot_key) != fingerprint:
