@@ -53,6 +53,21 @@ STAGE_LABELS = {
     "suggestions_context": "preparação das sugestões externas",
     "conditional_audit": "verificação das sugestões externas",
 }
+SLOT_STATUS_LABELS = {
+    "pending": "pendente",
+    "ready": "pronto",
+    "approved": "aprovado",
+    "published": "publicado",
+    "recovery_pending": "recuperação pendente",
+    "manual_pending": "à espera do editor",
+    "incomplete": "incompleto",
+    "in_progress": "em curso",
+    "paused": "pausado",
+    "waiting": "à espera",
+    "failed": "falhou",
+    "failure": "falhou",
+    "skipped": "dispensado",
+}
 
 
 def _read_json(path: Path, default: Any) -> Any:
@@ -392,7 +407,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         f"- Em falta: {progress.get('slots_remaining', 0)} slots e "
         f"{progress.get('options_remaining', 0)} opções",
         "- Estados dos slots: " + (", ".join(
-            f"{name} {count}" for name, count in sorted(
+            f"{SLOT_STATUS_LABELS.get(name, name)} {count}" for name, count in sorted(
                 (progress.get("slot_status_counts") or {}).items()
             )
         ) or "nenhum slot") + ".",

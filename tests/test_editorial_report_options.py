@@ -95,7 +95,7 @@ def test_workflow_summary_distinguishes_recovery_pending_slot_state():
                                 workflow_status="recovery_pending")
     markdown = render_markdown(report)
     assert report["progress"]["slot_status_counts"] == {"recovery_pending": 1}
-    assert "recovery_pending 1" in markdown
+    assert "recuperação pendente 1" in markdown
 
 
 def test_github_summary_includes_selection_coverage_and_provider_retries():
