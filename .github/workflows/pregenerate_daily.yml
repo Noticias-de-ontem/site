@@ -308,7 +308,7 @@ jobs:
           EDITORIAL_RUN_SECONDS: "14400"
           EDITORIAL_ATTEMPT_SECONDS: "18000"
           EDITORIAL_ATTEMPT_MAX_WAVES: "16"
-          EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "900"
+          EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "3600"
           EDITORIAL_CPU_FALLBACK: "1"
           # Recheck human-approved calendar slots after their editorial
           # selection contract changes. The selected approval is preserved;
