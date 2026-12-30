@@ -29,6 +29,7 @@ ACCEPTANCE = {
     },
 }
 MIN_VERIFIED_ARCHIVE_SOURCES = 500
+MIN_EXTERNALLY_TRIAGED_ARCHIVE_SOURCES = 500
 
 
 def _fold(value: Any) -> str:
@@ -89,6 +90,11 @@ def check_acceptance(posts: list[Any], target: date | str,
             f"Foram verificadas apenas {verified_sources} fontes; são necessárias pelo menos "
             f"{MIN_VERIFIED_ARCHIVE_SOURCES} para confirmar a análise alargada."
         )
+    elif externally_triaged < MIN_EXTERNALLY_TRIAGED_ARCHIVE_SOURCES:
+        failures.append(
+            f"Foram analisadas externamente apenas {externally_triaged} fontes; são necessárias pelo menos "
+            f"{MIN_EXTERNALLY_TRIAGED_ARCHIVE_SOURCES} para confirmar a análise alargada."
+        )
     matched_slots: list[int] = []
     recommended_stories: dict[int, tuple[str, ...]] = {}
     try:
@@ -141,7 +147,8 @@ def check_acceptance(posts: list[Any], target: date | str,
             "archive_coverage": {"verified_sources": verified_sources,
                                  "externally_triaged": externally_triaged,
                                  "occupied_sources_reused": occupied_sources_reused,
-                                 "minimum_verified_sources": MIN_VERIFIED_ARCHIVE_SOURCES},
+                                 "minimum_verified_sources": MIN_VERIFIED_ARCHIVE_SOURCES,
+                                 "minimum_externally_triaged_sources": MIN_EXTERNALLY_TRIAGED_ARCHIVE_SOURCES},
             "failures": failures}
 
 

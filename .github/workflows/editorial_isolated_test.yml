@@ -121,7 +121,7 @@ jobs:
             echo '## Execução editorial isolada'
             echo
             echo "- Data-alvo: $EDITORIAL_ISOLATED_TARGET_DATE"
-            echo '- Cobertura mínima de aceitação: 500 fontes verificadas'
+            echo '- Cobertura mínima de aceitação: 500 fontes verificadas e triadas'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Preparar Python
