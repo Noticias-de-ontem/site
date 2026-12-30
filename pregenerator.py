@@ -4312,8 +4312,50 @@ def _edition_batches(current_date, lang, mode):
     replay_completion = {"complete": False, "stop_reason": "scan not finished"}
     checkpoint_run_id = os.getenv("GITHUB_RUN_ID") or str(time.time_ns())
     checkpoint_run_attempt = os.getenv("GITHUB_RUN_ATTEMPT", "1")
+    # One workflow attempt can contain several internal generation waves.
+    # Give each scan its own immutable shard prefix so a later wave cannot
+    # overwrite an earlier wave's verified records.
+    checkpoint_scan_id = str(time.time_ns())
     checkpoint_batches = 0
     checkpoint_rows = 0
+    reused_rows = []
+    seen_row_digests = set()
+
+    if isolated_test:
+        # Reuse verified discovery rows as an early input to the resumed
+        # selection. The complete scan below still runs, so these rows never
+        # stand in for proof that archive coverage finished.
+        partial_prefix = path.name.removesuffix(".json.gz") + ".partial-*.json.gz"
+        for partial_path in sorted(directory_path.glob(partial_prefix),
+                                   key=lambda candidate: candidate.stat().st_mtime_ns):
+            try:
+                with gzip.open(partial_path, "rt", encoding="utf-8") as handle:
+                    partial = json.load(handle)
+                if (not isinstance(partial, dict) or partial.get("partial") is not True
+                        or partial.get("completed") is not False
+                        or partial.get("schema") != DISCOVERY_SNAPSHOT_SCHEMA
+                        or partial.get("edition") != current_date.isoformat()
+                        or partial.get("identity") != identity
+                        or partial.get("lang") != lang or partial.get("mode") != mode
+                        or not isinstance(partial.get("rows"), list)):
+                    continue
+                for row in partial["rows"]:
+                    if not isinstance(row, dict):
+                        continue
+                    digest = hashlib.sha256(json.dumps(
+                        row, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                    ).encode("utf-8")).hexdigest()
+                    if digest not in seen_row_digests:
+                        seen_row_digests.add(digest)
+                        reused_rows.append(row)
+            except (OSError, EOFError, ValueError, TypeError, zlib.error):
+                continue
+        if reused_rows:
+            print(f"[Cache isolada] Reutilizados {len(reused_rows)} registos de descoberta "
+                  "guardados; a pesquisa integral continua para confirmar cobertura.", flush=True)
+            rows.extend(reused_rows)
+            for start in range(0, len(reused_rows), 100):
+                yield reused_rows[start:start + 100]
 
     def save_partial_batch(batch, batch_number):
         """Persist one immutable isolated-only discovery batch atomically."""
@@ -4321,7 +4363,7 @@ def _edition_batches(current_date, lang, mode):
             return False
         partial_path = path.with_name(
             path.name.removesuffix(".json.gz")
-            + f".partial-{checkpoint_run_id}-{checkpoint_run_attempt}-{batch_number:06d}.json.gz")
+            + f".partial-{checkpoint_run_id}-{checkpoint_run_attempt}-{checkpoint_scan_id}-{batch_number:06d}.json.gz")
         partial_tmp = partial_path.with_name(partial_path.name + ".tmp")
         try:
             with gzip.open(partial_tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
@@ -4336,6 +4378,7 @@ def _edition_batches(current_date, lang, mode):
                     "identity": identity,
                     "run_id": checkpoint_run_id,
                     "run_attempt": checkpoint_run_attempt,
+                    "scan_id": checkpoint_scan_id,
                     "checkpoint_batch": batch_number,
                     "rows": batch,
                 }, handle, ensure_ascii=False, separators=(",", ":"))
@@ -4356,10 +4399,20 @@ def _edition_batches(current_date, lang, mode):
         for batch in _discover_edition_batches(
                 current_date, lang, mode, replay_completion=replay_completion):
             batch_number += 1
-            rows.extend(batch)
-            if save_partial_batch(batch, batch_number):
+            fresh_batch = []
+            for row in batch:
+                digest = hashlib.sha256(json.dumps(
+                    row, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                ).encode("utf-8")).hexdigest()
+                if digest not in seen_row_digests:
+                    seen_row_digests.add(digest)
+                    fresh_batch.append(row)
+            if not fresh_batch:
+                continue
+            rows.extend(fresh_batch)
+            if save_partial_batch(fresh_batch, batch_number):
                 checkpoint_batches += 1
-                checkpoint_rows += len(batch)
+                checkpoint_rows += len(fresh_batch)
                 if checkpoint_batches == 1 or checkpoint_batches % 10 == 0:
                     print(f"[Cache isolada] Checkpoint parcial atualizado: {checkpoint_rows} "
                           f"registos em {checkpoint_batches} lotes; a pesquisa continua.", flush=True)
@@ -4368,9 +4421,10 @@ def _edition_batches(current_date, lang, mode):
         # Each verified batch was atomically checkpointed before it was
         # yielded, so a cancellation or crash keeps all completed batches.
         # Partial shards are never eligible for complete-discovery reuse.
-        if isolated_test and checkpoint_rows:
+        if isolated_test and (checkpoint_rows or reused_rows):
             print(f"[Cache isolada] Pesquisa interrompida ({type(exc).__name__}): "
-                  f"{checkpoint_rows} registos preservados em {checkpoint_batches} lotes; "
+                  f"{len(reused_rows) + checkpoint_rows} registos preservados em "
+                  f"{len(list(directory_path.glob(partial_prefix)))} lotes; "
                   "não contam como pesquisa completa.", flush=True)
         raise
     # The canonical snapshot below is written only after the source iterator

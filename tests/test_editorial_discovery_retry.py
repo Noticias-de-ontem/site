@@ -233,7 +233,7 @@ def test_isolated_interrupted_search_saves_partial_but_rescans_before_completion
 
     monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
     fresh = [row for batch in p._edition_batches(DAY, "pt", "arquivo-first") for row in batch]
-    assert [row["title"] for row in fresh] == ["verified-2"]
+    assert [row["title"] for row in fresh] == ["verified-1", "verified-2"]
     assert len(calls) == 2
     assert not list(tmp_path.glob("*.partial-*.json.gz"))
 
@@ -264,6 +264,35 @@ def test_isolated_discovery_checkpoints_each_batch_before_yield(tmp_path, monkey
     assert checked["completed"] is False
     assert checked["rows"] == 2
     assert checked["files"] == 2
+
+
+def test_internal_discovery_retry_does_not_overwrite_prior_partial_shards(tmp_path, monkeypatch):
+    calls = []
+
+    def discover(day, lang, mode, *, replay_completion=None):
+        calls.append(len(calls) + 1)
+        yield [{"title": f"scan-{calls[-1]}"}]
+        raise RuntimeError("archive error")
+
+    discovery_dir = tmp_path / "temp_pregen" / "editorial_discovery" / DAY.isoformat()
+    monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(discovery_dir))
+    monkeypatch.setenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE", "1")
+    monkeypatch.setenv("GITHUB_RUN_ID", "456789")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    monkeypatch.setattr(p, "_discover_edition_batches", discover)
+
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="archive error"):
+            list(p._edition_batches(DAY, "pt", "arquivo-first"))
+
+    shards = sorted(discovery_dir.glob("*.partial-456789-2-*.json.gz"))
+    assert len(shards) == 2
+    import gzip
+    titles = []
+    for shard in shards:
+        with gzip.open(shard, "rt", encoding="utf-8") as handle:
+            titles.extend(row["title"] for row in json.load(handle)["rows"])
+    assert titles == ["scan-1", "scan-2"]
 
 
 def test_isolated_restore_preserves_valid_partial_checkpoint(tmp_path, monkeypatch):
