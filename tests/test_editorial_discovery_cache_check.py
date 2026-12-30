@@ -44,5 +44,5 @@ def test_partial_snapshot_is_reported_but_never_as_complete(tmp_path):
     partial = check_partial_snapshot(tmp_path, day, identity, schema)
 
     assert partial == {"valid": True, "completed": False, "rows": 1,
-                       "stop_reason": None, "file": path.name}
+                       "files": 1, "stop_reason": None}
     assert not check_snapshot(tmp_path, day, identity, schema)["valid"]

@@ -4310,53 +4310,74 @@ def _edition_batches(current_date, lang, mode):
         path.unlink(missing_ok=True)
     rows = []
     replay_completion = {"complete": False, "stop_reason": "scan not finished"}
+    checkpoint_run_id = os.getenv("GITHUB_RUN_ID") or str(time.time_ns())
+    checkpoint_run_attempt = os.getenv("GITHUB_RUN_ATTEMPT", "1")
+    checkpoint_batches = 0
+    checkpoint_rows = 0
+
+    def save_partial_batch(batch, batch_number):
+        """Persist one immutable isolated-only discovery batch atomically."""
+        if not isolated_test or not batch:
+            return False
+        partial_path = path.with_name(
+            path.name.removesuffix(".json.gz")
+            + f".partial-{checkpoint_run_id}-{checkpoint_run_attempt}-{batch_number:06d}.json.gz")
+        partial_tmp = partial_path.with_name(partial_path.name + ".tmp")
+        try:
+            with gzip.open(partial_tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
+                json.dump({
+                    "schema": DISCOVERY_SNAPSHOT_SCHEMA,
+                    "completed": False,
+                    "partial": True,
+                    "stop_reason": "scan in progress",
+                    "edition": current_date.isoformat(),
+                    "lang": lang,
+                    "mode": mode,
+                    "identity": identity,
+                    "run_id": checkpoint_run_id,
+                    "run_attempt": checkpoint_run_attempt,
+                    "checkpoint_batch": batch_number,
+                    "rows": batch,
+                }, handle, ensure_ascii=False, separators=(",", ":"))
+            os.replace(partial_tmp, partial_path)
+            return True
+        except (OSError, TypeError, ValueError) as save_exc:
+            print(f"[Cache isolada] Não foi possível guardar o lote {batch_number} do checkpoint "
+                  f"({type(save_exc).__name__}).", flush=True)
+            return False
+        finally:
+            try:
+                partial_tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
     try:
+        batch_number = 0
         for batch in _discover_edition_batches(
                 current_date, lang, mode, replay_completion=replay_completion):
+            batch_number += 1
             rows.extend(batch)
+            if save_partial_batch(batch, batch_number):
+                checkpoint_batches += 1
+                checkpoint_rows += len(batch)
+                if checkpoint_batches == 1 or checkpoint_batches % 10 == 0:
+                    print(f"[Cache isolada] Checkpoint parcial atualizado: {checkpoint_rows} "
+                          f"registos em {checkpoint_batches} lotes; a pesquisa continua.", flush=True)
             yield batch
     except BaseException as exc:
-        # A cancelled isolated workflow still gets an immutable, explicitly
-        # incomplete record of the verified rows emitted so far. It is never
-        # eligible for full-discovery reuse and never replaces a completed
-        # snapshot. Production runs keep the existing complete-only behavior.
-        if isolated_test and rows:
-            run_id = os.getenv("GITHUB_RUN_ID") or str(time.time_ns())
-            run_attempt = os.getenv("GITHUB_RUN_ATTEMPT", "1")
-            partial_path = path.with_name(
-                path.name.removesuffix(".json.gz") + f".partial-{run_id}-{run_attempt}.json.gz")
-            partial_tmp = partial_path.with_name(partial_path.name + ".tmp")
-            try:
-                with gzip.open(partial_tmp, "wt", encoding="utf-8", compresslevel=1) as handle:
-                    json.dump({
-                        "schema": DISCOVERY_SNAPSHOT_SCHEMA,
-                        "completed": False,
-                        "partial": True,
-                        "stop_reason": f"interrupted:{type(exc).__name__}",
-                        "edition": current_date.isoformat(),
-                        "lang": lang,
-                        "mode": mode,
-                        "identity": identity,
-                        "run_id": run_id,
-                        "run_attempt": run_attempt,
-                        "rows": rows,
-                    }, handle, ensure_ascii=False, separators=(",", ":"))
-                os.replace(partial_tmp, partial_path)
-                print(f"[Cache isolada] Pesquisa interrompida: {len(rows)} registos verificados "
-                      "guardados como checkpoint parcial; não contam como pesquisa completa.", flush=True)
-            except (OSError, TypeError, ValueError) as save_exc:
-                print(f"[Cache isolada] Não foi possível guardar o checkpoint parcial "
-                      f"({type(save_exc).__name__}).", flush=True)
-            finally:
-                try:
-                    partial_tmp.unlink(missing_ok=True)
-                except OSError:
-                    pass
+        # Each verified batch was atomically checkpointed before it was
+        # yielded, so a cancellation or crash keeps all completed batches.
+        # Partial shards are never eligible for complete-discovery reuse.
+        if isolated_test and checkpoint_rows:
+            print(f"[Cache isolada] Pesquisa interrompida ({type(exc).__name__}): "
+                  f"{checkpoint_rows} registos preservados em {checkpoint_batches} lotes; "
+                  "não contam como pesquisa completa.", flush=True)
         raise
-    # The code below runs only after the source iterator is exhausted.  An
-    # exception, cancellation, or process kill therefore cannot publish a
-    # partial discovery.  ``completed`` is explicit so a hand-written or old
-    # cache file cannot become authoritative merely because it has rows.
+    # The canonical snapshot below is written only after the source iterator
+    # is exhausted.  Partial batch shards remain separate and can never be
+    # mistaken for a complete scan.  ``completed`` is explicit so an older or
+    # hand-written cache file cannot become authoritative merely because it
+    # has rows.
     tmp = path.with_name(path.name + ".tmp")
     try:
         with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=1) as handle:

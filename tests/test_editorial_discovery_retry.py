@@ -238,6 +238,34 @@ def test_isolated_interrupted_search_saves_partial_but_rescans_before_completion
     assert not list(tmp_path.glob("*.partial-*.json.gz"))
 
 
+def test_isolated_discovery_checkpoints_each_batch_before_yield(tmp_path, monkeypatch):
+    def discover(day, lang, mode, *, replay_completion=None):
+        yield [{"title": "Lote 1"}]
+        yield [{"title": "Lote 2"}]
+        raise RuntimeError("archive error")
+
+    discovery_dir = tmp_path / "temp_pregen" / "editorial_discovery" / DAY.isoformat()
+    monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(discovery_dir))
+    monkeypatch.setenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE", "1")
+    monkeypatch.setenv("GITHUB_RUN_ID", "456789")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    monkeypatch.setattr(p, "_discover_edition_batches", discover)
+
+    with pytest.raises(RuntimeError, match="archive error"):
+        list(p._edition_batches(DAY, "pt", "arquivo-first"))
+
+    shards = sorted(discovery_dir.glob("*.partial-456789-2-*.json.gz"))
+    assert len(shards) == 2
+    from scripts.check_editorial_discovery_cache import check_partial_snapshot
+    checked = check_partial_snapshot(
+        tmp_path, DAY, p.discovery_snapshot_identity(DAY, "pt", "arquivo-first"),
+        p.DISCOVERY_SNAPSHOT_SCHEMA)
+    assert checked["valid"] is True
+    assert checked["completed"] is False
+    assert checked["rows"] == 2
+    assert checked["files"] == 2
+
+
 def test_isolated_restore_preserves_valid_partial_checkpoint(tmp_path, monkeypatch):
     sandbox = tmp_path / "sandbox"
     day_dir = sandbox / "temp_pregen" / "editorial_discovery" / DAY.isoformat()

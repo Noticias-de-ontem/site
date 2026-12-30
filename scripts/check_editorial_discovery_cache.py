@@ -37,11 +37,12 @@ def check_snapshot(root, day, identity, schema):
 
 
 def check_partial_snapshot(root, day, identity, schema):
-    """Recognize a safe partial checkpoint without treating it as complete."""
+    """Recognize the newest run's partial shards without treating them as complete."""
     directory = root / "temp_pregen" / "editorial_discovery" / str(day)
     paths = sorted(directory.glob(f"{day}-{identity}.partial-*.json.gz"),
-                   key=lambda path: path.stat().st_mtime_ns, reverse=True) if directory.is_dir() else []
+                   key=lambda path: path.stat().st_mtime_ns) if directory.is_dir() else []
     error = "FileNotFoundError"
+    groups = {}
     for path in paths:
         try:
             with gzip.open(path, "rt", encoding="utf-8") as handle:
@@ -56,11 +57,24 @@ def check_partial_snapshot(root, day, identity, schema):
                      and isinstance(snapshot.get("rows"), list)
                      and all(isinstance(row, dict) for row in snapshot["rows"]))
             if valid:
-                return {"valid": True, "completed": False, "rows": len(snapshot["rows"]),
-                        "stop_reason": snapshot.get("stop_reason"), "file": path.name}
-            error = "ValueError"
+                # Shards share one run/attempt identity. Older single-file
+                # partial checkpoints remain valid as a one-file group.
+                run_id = str(snapshot.get("run_id") or path.name)
+                run_attempt = str(snapshot.get("run_attempt") or "1")
+                key = (run_id, run_attempt)
+                group = groups.setdefault(key, {"rows": 0, "files": 0, "mtime": 0,
+                                                 "stop_reason": snapshot.get("stop_reason")})
+                group["rows"] += len(snapshot["rows"])
+                group["files"] += 1
+                group["mtime"] = max(group["mtime"], path.stat().st_mtime_ns)
+            else:
+                error = "ValueError"
         except (OSError, EOFError, ValueError, TypeError, AttributeError) as exc:
             error = type(exc).__name__
+    if groups:
+        group = max(groups.values(), key=lambda value: value["mtime"])
+        return {"valid": True, "completed": False, "rows": group["rows"],
+                "files": group["files"], "stop_reason": group["stop_reason"]}
     return {"valid": False, "completed": False, "rows": 0, "error": error}
 
 
