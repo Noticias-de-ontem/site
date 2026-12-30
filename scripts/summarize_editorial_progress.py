@@ -596,6 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     if not isinstance(posts, list):
         parser.error("pending_posts.json deve conter uma lista")
     target = args.date
+    target_text = target.isoformat() if target else ""
     state_path = args.state or (args.posts.parent / "editorial_runs" / f"{target.isoformat()}.json" if target else None)
     state = _read_json(state_path, {}) if state_path else {}
     report = summarize_progress(posts, target, state, workflow_status=args.workflow_status)
