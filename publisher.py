@@ -2229,6 +2229,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
         workers = min(16, max(1, int(os.environ.get("ARQUIVO_REPLAY_WORKERS", "6"))))
     except ValueError:
         workers = 6
+    worker_floor = min(workers, 3)
     size = max(1, max_items)
     try:
         run_limit = max(1, int(os.environ.get("ARQUIVO_REPLAY_MAX_PER_EDITION", "12000")))
@@ -2429,15 +2430,18 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             recent_overload.extend(key in failed_keys for key, _ in part)
             recent_overload = recent_overload[-12:]
             overloaded = sum(recent_overload)
-            if len(recent_overload) >= 6 and overloaded >= (len(recent_overload) + 1) // 2:
-                reduced_workers = max(1, workers // 2)
+            # A few unrelated publisher failures must not repeatedly collapse
+            # the archive-wide pool. Require sustained failures in a full
+            # window and keep at least three workers unless the run explicitly
+            # configured fewer. The circuit breaker above still stops a truly
+            # unavailable archive after consecutive failures.
+            if len(recent_overload) >= 12 and overloaded >= 9:
+                reduced_workers = max(worker_floor, workers // 2)
                 did_reduce = reduced_workers < workers
                 if did_reduce:
                     workers = reduced_workers
                     print(f"[Arquivo.pt] {overloaded} pedidos limitados ou demorados. "
                           f"A reduzir para {workers} em simultâneo.")
-                if did_reduce and pos + len(part) < len(batch):
-                    time.sleep(min(10, max(0, time_limit - (time.monotonic() - replay_started))))
                 recent_overload.clear()
             pos += len(part)
         summary = (f"[Arquivo.pt] Lote de {pos} capturas: {len(pending)} páginas do dia, "
