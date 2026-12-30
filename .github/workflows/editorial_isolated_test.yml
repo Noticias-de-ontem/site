@@ -367,10 +367,11 @@ jobs:
           key: editorial-cpu-${{ runner.os }}-qwen3-0875a6bd5aa8-llama-b13411-8e847516eed1
 
       - name: Guardar pesquisa de arquivo e progresso
-        # A cancelled child can leave an in-progress target state beside an
-        # older snapshot. Save only after the wrapper recorded a durable
-        # pending/ready outcome, so that pair cannot become a reusable cache.
-        if: always() && inputs.preflight_only != true && (steps.isolated.outputs.status == 'ready' || steps.isolated.outputs.status == 'pending')
+        # Keep partial discovery state even when the child is cancelled or
+        # fails. Each attempt gets an immutable run-specific key, so saving a
+        # partial snapshot cannot replace an earlier checkpoint. The next run
+        # can explicitly select this key after inspecting its run summary.
+        if: always() && inputs.preflight_only != true
         uses: actions/cache/save@v6
         with:
           path: |
