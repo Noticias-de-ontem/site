@@ -572,7 +572,9 @@ def restore_dataset(root, *, dataset=DATASET_DEFAULT, token=None, calendar_day=N
     pattern = f"articles/calendar_day={calendar_day}/year=*.parquet" if calendar_day else "articles/calendar_day=*/year=*.parquet"
     token = _read_dataset_token(token)
     api = HfApi(token=token)
-    info = api.dataset_info(repo_id=dataset, repo_type="dataset")
+    # ``dataset_info`` is already dataset-specific and recent huggingface_hub
+    # releases reject the generic ``repo_type`` keyword here.
+    info = api.dataset_info(repo_id=dataset)
     revision = getattr(info, "sha", None)
     if not revision:
         raise RuntimeError(f"Não foi possível fixar a revisão do dataset {dataset}.")
