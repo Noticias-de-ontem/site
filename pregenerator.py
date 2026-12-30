@@ -1632,7 +1632,7 @@ def _historical_duplicate_payload(item, *, edition_date=""):
 
 
 def _filter_historical_duplicates(options, current_date, lang, history, *, purpose="finalistas",
-                                  unresolved_options=None):
+                                  unresolved_options=None, exclusion_details=None):
     """Remove finalists that repeat a published story's central fact.
 
     Every historical record is compared; there is intentionally no year or
@@ -1652,8 +1652,19 @@ def _filter_historical_duplicates(options, current_date, lang, history, *, purpo
     # A matching source, original publication date and source headline establish
     # an exact repeat without consuming a provider request. Reused URLs alone
     # do not establish that the central information is unchanged.
-    candidates = [candidate for candidate in candidates
-                  if not any(same_published_source(candidate, item) for item in published_sources)]
+    exact_repeats = {}
+    for candidate_index, candidate in enumerate(candidates):
+        matched = next((item for item in published_sources if same_published_source(candidate, item)), None)
+        if matched is not None:
+            exact_repeats[candidate_index] = matched
+            if exclusion_details is not None:
+                exclusion_details.append({
+                    "kind": "published_source_identity",
+                    "candidate": _historical_duplicate_payload(candidate, edition_date=current_date),
+                    "matched_publications": [_historical_duplicate_payload(matched)],
+                    "reason": "A fonte, a data original e o título de origem coincidem com uma publicação confirmada.",
+                })
+    candidates = [candidate for index, candidate in enumerate(candidates) if index not in exact_repeats]
     published_history = _published_history_for_semantic_dedup(history)
     if not candidates or not published_history:
         return candidates
@@ -2061,6 +2072,29 @@ true), and a concise factual reason. A complete reason is required for every fin
                 raise ProviderFailure("invalid_json")
             blocked.add(candidate_index)
     excluded = blocked | unresolved_candidates
+    if exclusion_details is not None:
+        for candidate_index in sorted(blocked):
+            matched_history = []
+            reasons = []
+            for (pair_candidate_index, chunk_number), comparison in sorted(pair_results.items()):
+                if pair_candidate_index != candidate_index:
+                    continue
+                if not (comparison.get("same_event") and comparison.get("same_central_information")):
+                    continue
+                reasons.append(str(comparison.get("reason") or ""))
+                matched_ids = set(comparison.get("matches") or [])
+                history_by_id = {row["history_idx"]: row for row in history_chunks[chunk_number][1]}
+                matched_history.extend(
+                    _historical_duplicate_payload(published_history[history_idx])
+                    for history_idx in sorted(matched_ids)
+                    if history_idx < len(published_history) and history_idx in history_by_id
+                )
+            exclusion_details.append({
+                "kind": "same_published_event_and_central_information",
+                "candidate": candidate_payloads[candidate_index]["record"],
+                "matched_publications": matched_history,
+                "reason": "; ".join(dict.fromkeys(reason for reason in reasons if reason)),
+            })
     if unresolved_options is not None:
         unresolved_options.extend(
             candidate for index, candidate in enumerate(candidates)
@@ -3631,6 +3665,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     triage_score_counts = {}
     discovery_filter_counts = {}
     editorial_exclusion_counts = {}
+    source_origin_counts = {}
+    exclusion_details = []
     duplicate_representatives = {}
     duplicate_copies = 0
     discovered_records = 0
@@ -3650,6 +3686,11 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     discovery_error = ""
     def count_lanes(items):
         for item in items:
+            origin = (item.get("source_origin") or item.get("source_platform")
+                      or item.get("source_access_method") or item.get("domain") or "unknown")
+            origin = str(origin).strip().lower() or "unknown"
+            origin_counts = source_origin_counts.setdefault(origin, {})
+            origin_counts["externally_triaged"] = origin_counts.get("externally_triaged", 0) + 1
             lane = item.get("_triage_lane", "strong")
             lane_counts[lane] = lane_counts.get(lane, 0) + 1
             score = item.get("_triage_score")
@@ -3672,6 +3713,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                                         "triage_lots_completed": triage_lots_done,
                                         "discovery_filters": discovery_filter_counts,
                                         "editorial_exclusions": editorial_exclusion_counts,
+                                        "source_origin_counts": source_origin_counts,
+                                        "historical_exclusions": exclusion_details,
                                         "title_recovery": {key: value for key, value in title_recovery.items()
                                                             if key != "cache"},
                                         "finalists": len(queue),
@@ -3736,6 +3779,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     try:
         for wave in chain((news_items,), further_batches, discovery_batches):
             for source in wave:
+                origin = ((source.get("source_origin") or source.get("source_platform")
+                           or source.get("source_access_method") or source.get("domain") or "unknown")
+                          if isinstance(source, dict) else "unknown")
+                origin = str(origin).strip().lower() or "unknown"
+                origin_counts = source_origin_counts.setdefault(origin, {})
+                origin_counts["discovered_records"] = origin_counts.get("discovered_records", 0) + 1
                 source, recovery_reason = _recover_url_only_source(
                     source, current_date, title_recovery)
                 if recovery_reason not in {"not_needed", "not_a_record", "recovered_archive",
@@ -3748,8 +3797,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                         or source.get("title_source") == "url" or source.get("title_from_url") is True):
                     reason = "date_unverified" if not day else "missing_verified_title"
                     discovery_filter_counts[reason] = discovery_filter_counts.get(reason, 0) + 1
+                    origin_counts[reason] = origin_counts.get(reason, 0) + 1
                     continue
                 discovered_records += 1
+                origin_counts["date_and_title_verified"] = origin_counts.get("date_and_title_verified", 0) + 1
                 url = source.get("canonical_url") or canonical_article_url(source.get("url") or source.get("source_url"))
                 exact_key = exact_duplicate_key(source)
                 title = (day, source.get("duplicate_key") or _fold_search_token(title_text))
@@ -3762,6 +3813,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     discovery_filter_counts["duplicate_source"] = (
                         discovery_filter_counts.get("duplicate_source", 0) + 1
                     )
+                    origin_counts["duplicate_source"] = origin_counts.get("duplicate_source", 0) + 1
                     continue
                 if (not url or (day, url) in seen_urls or title in seen_titles
                         or (exact_key and (day, exact_key) in seen_exact)):
@@ -3779,8 +3831,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 if canonical_article_url(url) not in occupied_urls:
                     fresh_buffer.append(source)
                     sources_seen += 1
+                    origin_counts["unique_verified_sources"] = origin_counts.get("unique_verified_sources", 0) + 1
                 else:
                     occupied_sources_reused += 1
+                    origin_counts["occupied_sources_reused"] = origin_counts.get("occupied_sources_reused", 0) + 1
                     discovery_filter_counts["already_in_slot_options"] = (
                         discovery_filter_counts.get("already_in_slot_options", 0) + 1
                     )
@@ -3804,6 +3858,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         discovery_error = exc.kind
         print(f"[Arquivo.pt] Pesquisa incompleta: {sources_seen} notícias com data verificada já foram triadas; "
               "a revisão será preparada e as capturas adiadas ficam para uma execução futura.", flush=True)
+    unresolved_title_recovery = int(title_recovery.get("unresolved", 0)) + int(
+        title_recovery.get("skipped_limit", 0))
+    if unresolved_title_recovery:
+        discovery_complete = False
+        if not discovery_error:
+            discovery_error = "source_title_recovery_incomplete"
     if discovery_status is not None:
         discovery_status.update({"archive_scan_complete": discovery_complete,
                                  "archive_scan_error": discovery_error,
@@ -3965,6 +4025,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             deduped_pool = _filter_historical_duplicates(
                 global_pool, current_date, lang, history, purpose="finalistas da lista inicial",
                 unresolved_options=unresolved_history,
+                exclusion_details=exclusion_details,
             )
             if deduped_pool is None:
                 raise ProviderFailure("invalid_json")
@@ -3983,6 +4044,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 checked_replacements = _filter_historical_duplicates(
                     replacement_batch, current_date, lang, history,
                     purpose="alternativas para preencher vagas",
+                    exclusion_details=exclusion_details,
                 )
                 if checked_replacements is None:
                     raise ProviderFailure("invalid_json")
