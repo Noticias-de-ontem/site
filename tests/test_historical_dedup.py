@@ -74,6 +74,25 @@ def test_paraphrase_of_same_event_is_removed(monkeypatch):
     assert calls[0]["records"][0]["published_history"][0]["source_date"] == "1980-03-12"
 
 
+def test_semantic_exclusion_persists_candidate_and_matching_publication(monkeypatch):
+    candidate = _candidate()
+    history = _history()
+    exclusion_details = []
+    _provider(monkeypatch, lambda record: (True, True))
+
+    result = p._filter_historical_duplicates(
+        [candidate], date(2027, 3, 12), "pt", [history],
+        exclusion_details=exclusion_details,
+    )
+
+    assert result == []
+    assert len(exclusion_details) == 1
+    assert exclusion_details[0]["kind"] == "same_published_event_and_central_information"
+    assert exclusion_details[0]["candidate"]["headline"] == candidate["_source_headline"]
+    assert exclusion_details[0]["matched_publications"] == [p._historical_duplicate_payload(history)]
+    assert exclusion_details[0]["reason"] == "Comparação factual suficiente entre os registos."
+
+
 def test_same_event_and_information_are_removed_on_another_calendar_date(monkeypatch):
     calls = _provider(monkeypatch, lambda record: (True, True))
     history = _history()
