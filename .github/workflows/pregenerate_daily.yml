@@ -77,7 +77,9 @@ jobs:
       - run: echo 'Agendador autorizado para a branch teste.'
 
   scheduler-setup:
-    if: github.event_name == 'workflow_dispatch' && inputs.scheduler_setup && github.ref_name == 'teste'
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.scheduler_setup &&
+      (github.ref_name == 'teste' || startsWith(github.ref_name, 'codex/editorial-goal-'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
