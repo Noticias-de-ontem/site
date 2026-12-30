@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 import archive_progressive_enrichment as enrichment
 from scripts.select_editorial_day import generation_paused
@@ -42,6 +43,19 @@ def test_isolated_checkout_does_not_reuse_an_old_review(tmp_path):
 
     assert not (sandbox / "review_pt.html").exists()
     assert (sandbox / "pending_posts.json").read_text(encoding="utf-8") == "[]"
+
+
+def test_production_index_cache_contains_no_isolated_editorial_results():
+    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" /
+                "pregenerate_daily.yml").read_text(encoding="utf-8")
+    restore_start = workflow.index("- name: Recuperar índice do arquivo e cache editorial")
+    restore_end = workflow.index("- name: Recuperar progresso da pesquisa de notícias", restore_start)
+    save_start = workflow.index("- name: Guardar índice do arquivo")
+    save_end = workflow.index("- name: Guardar progresso da pesquisa de notícias", save_start)
+    for section in (workflow[restore_start:restore_end], workflow[save_start:save_end]):
+        assert "temp_pregen/editorial_batches" not in section
+        assert "temp_pregen/editorial_runtime" not in section
+        assert "gemini_photo_cache.json" not in section
 
 
 def test_progress_report_distinguishes_ready_pending_and_failure():

@@ -223,9 +223,6 @@ jobs:
             arquivo_cdxj/archive_remote_context.duckdb*
             arquivo_cdxj/models/multilingual-e5-small/
             ~/.cache/huggingface/hub/
-            temp_pregen/editorial_batches/
-            temp_pregen/editorial_runtime/
-            gemini_photo_cache.json
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             archive-metadata-${{ runner.os }}-${{ github.ref_name }}-
@@ -481,9 +478,6 @@ jobs:
             arquivo_cdxj/archive_remote_context.duckdb*
             arquivo_cdxj/models/multilingual-e5-small/
             ~/.cache/huggingface/hub/
-            temp_pregen/editorial_batches/
-            temp_pregen/editorial_runtime/
-            gemini_photo_cache.json
           key: archive-metadata-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Guardar progresso da pesquisa de notícias

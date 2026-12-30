@@ -410,9 +410,13 @@ class EditorialRuntime:
 
         def skipped(entry, reason):
             # Routing decisions are distinct from HTTP requests and never consume
-            # provider allowance. Keep them out of the request event stream.
+            # provider allowance. Keep them out of the request event stream, but
+            # persist them immediately: a quota-only routing pass can otherwise
+            # raise before the next request-level save and lose the evidence
+            # needed by the next workflow attempt.
             counts = self.state.setdefault("routing_skips", {}).setdefault(stage, {}).setdefault(entry, {})
             counts[reason] = counts.get(reason, 0) + 1
+            self.save()
 
         # Use another available provider during long cooldowns. Independent
         # reviews still prefer a provider different from the analysis provider.
@@ -528,6 +532,7 @@ class EditorialRuntime:
                         continue
                 elif provider == "gemini" and model == "gemini-4-hydrogen":
                     if self.shared["gemini_hydrogen_requests"] >= CONFIG["max_gemini_hydrogen_requests_per_day"]:
+                        skipped(entry, "daily_budget_exhausted")
                         failures.append(ProviderFailure("budget_exhausted"))
                         continue
                 elif provider == "gemini" and model == GEMINI_HELIUM_MODEL:
@@ -560,6 +565,7 @@ class EditorialRuntime:
                       - self.shared.get("cpu_requests", 0)
                       >= CONFIG["max_requests_per_day"]) or (self.shared["provider_requests"].get(provider, 0)
                       >= CONFIG["provider_daily_request_limits"].get(provider, 0)):
+                    skipped(entry, "daily_budget_exhausted")
                     failures.append(ProviderFailure("budget_exhausted"))
                     continue
                 if state.get("retry_at", 0) > self.clock():
