@@ -57,10 +57,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Preflight is read-only and can run alongside generation. Keep all actual
-  # generation attempts for a branch in one queue so two CPU fallbacks cannot
-  # download/save the same multi-gigabyte cache concurrently.
-  group: ${{ inputs.preflight_only == true && format('editorial-isolated-preflight-{0}-{1}', github.ref, inputs.target_date) || format('editorial-generation-{0}', github.ref) }}
+  # Preflight is read-only and can run alongside generation. Serialize actual
+  # generations across branches so isolated copies cannot compete for archive
+  # traffic or restore/save the same large CPU cache at the same time.
+  group: ${{ inputs.preflight_only == true && format('editorial-isolated-preflight-{0}-{1}', github.workflow, inputs.target_date) || format('editorial-generation-{0}', github.workflow) }}
   cancel-in-progress: false
 
 jobs:
