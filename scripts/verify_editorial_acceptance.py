@@ -97,6 +97,7 @@ def check_acceptance(posts: list[Any], target: date | str,
         )
     matched_slots: list[int] = []
     recommended_stories: dict[int, tuple[str, ...]] = {}
+    recommended_options: dict[int, dict[str, Any]] = {}
     try:
         from audit_editorial_day import has_verified_target_date, shadow_recommendation_issue
     except ModuleNotFoundError:
@@ -116,6 +117,7 @@ def check_acceptance(posts: list[Any], target: date | str,
         if not isinstance(option, dict):
             continue
         recommended_stories[int(post["slot"])] = _recommendation_identity(recommendation, option)
+        recommended_options[int(post["slot"])] = option
         if not has_verified_target_date(option, target_day):
             continue
         source_date = str(option.get("source_news_date") or "")[:10]
@@ -140,7 +142,14 @@ def check_acceptance(posts: list[Any], target: date | str,
         failures.append(f"A notícia sobre {requirement['label']} não foi recomendada num turno.")
     first_story = set(recommended_stories.get(1, ()))
     second_story = set(recommended_stories.get(2, ()))
-    if first_story & second_story:
+    same_event = False
+    if 1 in recommended_options and 2 in recommended_options:
+        try:
+            from pregenerator import _same_reported_event
+        except ModuleNotFoundError:
+            from ..pregenerator import _same_reported_event
+        same_event = _same_reported_event(recommended_options[1], recommended_options[2])
+    if first_story & second_story or same_event:
         failures.append("Os dois turnos recomendam a mesma notícia.")
     return {"date": target_text, "applicable": True, "passed": not failures,
             "event": requirement["label"], "recommended_slots": matched_slots,

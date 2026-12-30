@@ -9,10 +9,11 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
-from editorial_copy_rules import needs_day_quality_refresh
+from next_review_date import FIRST_EDITION, RESERVE_DAYS, next_review_date
+
 from editorial_budget import minimum_cloudflare_reservation
-from editorial_calendar import is_calendar_edition, EDITORIAL_SELECTION_VERSION
-from next_review_date import next_review_date, FIRST_EDITION, RESERVE_DAYS
+from editorial_calendar import EDITORIAL_SELECTION_VERSION, is_calendar_edition
+from editorial_copy_rules import needs_day_quality_refresh
 
 
 def _env_truthy(name):
@@ -331,8 +332,10 @@ def main():
     today = max(FIRST_EDITION, datetime.now(ZoneInfo("Europe/Lisbon")).date())
     explicit = os.getenv("TARGET_INPUT", "").strip()
     recovery_only = os.getenv("RECOVERY_ONLY", "").strip().lower() == "true"
-    if generation_paused(datetime.now(timezone.utc)) and not recovery_only:
-        print("")
+    # Recovery is still generation work: while the schedule is paused, neither
+    # a new edition nor an incomplete future edition may be regenerated.
+    if generation_paused(datetime.now(timezone.utc)):
+        print()
         return
     if explicit:
         day = date.fromisoformat(explicit)
@@ -358,7 +361,7 @@ def main():
                                   cpu_available=cpu_enabled(),
                                   cpu_limit=models.get("max_cpu_requests_per_day", 300),
                                   production=os.getenv("EDITORIAL_PRODUCTION") == "1"):
-            print("")
+            print()
             return
     except (OSError, ValueError, TypeError, KeyError):
         pass

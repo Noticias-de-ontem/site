@@ -119,13 +119,20 @@ import pytest
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is required to test the review UI")
 def test_confirming_human_choice_only_counts_a_prior_shadow_recommendation():
     source = (Path(__file__).resolve().parents[1] / "pregenerator.py").read_text(encoding="utf-8")
+    helper = source.split("function hasValidShadowRecommendation(post) {", 1)[1].split(
+        "function confirmHumanChoice(post)", 1
+    )[0]
     function = source.split("function confirmHumanChoice(post) {", 1)[1].split("function selectedOption(post)", 1)[0]
     script = """const assert = require('node:assert/strict');
         function recordEditorialEvent() {}
+        function hasValidShadowRecommendation(post) {""" + helper + """
         function confirmHumanChoice(post) {""" + function + """
         const base = {status:'published', date:'2026-12-19', published_at:'2026-12-19T12:00:00Z',
-          shadow_recommendation:{title:'Notícia', edition:'2026-12-19', algorithm_version:'independent-interest-v2',
-            created_at:'2026-12-19T10:00:00Z'}};
+          options:[{title:'Notícia', article_url:'https://example.test/noticia'}],
+          shadow_recommendation:{mode:'shadow', title:'Notícia', article_url:'https://example.test/noticia',
+            selected_option:0, edition:'2026-12-19', algorithm_version:'independent-interest-v2',
+            comparison_algorithm_version:'comparative-selection-v4', reason:'Maior impacto.',
+            factual_justification:'A fonte confirma o facto.', created_at:'2026-12-19T10:00:00Z'}};
         confirmHumanChoice(base);
         assert.equal(base.human_choice_confirmed, true);
         assert.equal(base.shadow_review_completed, true);

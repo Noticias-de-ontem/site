@@ -19,6 +19,31 @@ def test_publication_pause_variable_is_not_used_for_generation(tmp_path, monkeyp
     assert not generation_paused(datetime.now(timezone.utc), tmp_path / "missing-resume.json")
 
 
+def test_generation_pause_blocks_recovery_only_dispatch(monkeypatch, capsys):
+    from scripts import select_editorial_day as scheduler
+
+    monkeypatch.setenv("RECOVERY_ONLY", "true")
+    monkeypatch.setenv("TARGET_INPUT", "")
+    monkeypatch.setattr(scheduler, "generation_paused", lambda _now: True)
+    assert scheduler.main() is None
+    assert capsys.readouterr().out.strip() == ""
+
+
+def test_isolated_checkout_does_not_reuse_an_old_review(tmp_path):
+    from scripts.run_isolated_editorial_test import _copy_checkout
+
+    source = tmp_path / "source"
+    sandbox = tmp_path / "sandbox"
+    source.mkdir()
+    (source / "review_pt.html").write_text("old edition", encoding="utf-8")
+    (source / "pending_posts.json").write_text("[]", encoding="utf-8")
+
+    _copy_checkout(source, sandbox)
+
+    assert not (sandbox / "review_pt.html").exists()
+    assert (sandbox / "pending_posts.json").read_text(encoding="utf-8") == "[]"
+
+
 def test_progress_report_distinguishes_ready_pending_and_failure():
     ready = {"status": "ready", "audit": {"complete": True}}
     pending = {"status": "recovery_pending", "error": "temporary"}

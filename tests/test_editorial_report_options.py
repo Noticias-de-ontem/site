@@ -315,6 +315,37 @@ def test_selected_day_acceptance_rejects_same_recommendation_in_both_slots():
     assert "Os dois turnos recomendam a mesma notícia." in result["failures"]
 
 
+def test_selected_day_acceptance_rejects_same_event_from_different_sources():
+    from scripts.verify_editorial_acceptance import check_acceptance
+
+    target = date(2027, 4, 28)
+    first = {"title": "Apagão em Portugal e Espanha",
+             "source_headline": "Falha elétrica deixa a Península Ibérica sem energia",
+             "summary": "O apagão afetou Portugal e Espanha e interrompeu o fornecimento elétrico.",
+             "source_news_date": "2025-04-28", "source_news_date_verified": True,
+             "source_date_evidence": "Publicada em 28 de abril de 2025",
+             "article_url": "https://example.org/iberian-blackout-a"}
+    second = {**first, "article_url": "https://another.example/iberian-blackout-b"}
+    recommendation = {"selected_option": 0, "title": first["title"],
+                      "edition": target.isoformat(),
+                      "comparison_algorithm_version": "comparative-selection-v3",
+                      "reason": "O apagão nacional atingiu Portugal e Espanha.",
+                      "factual_justification": "As fontes confirmam a falha ibérica."}
+    posts = [
+        {"date": target.isoformat(), "lang": "pt", "slot": 1, "options": [first],
+         "shadow_recommendation": {**recommendation, "article_url": first["article_url"]}},
+        {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [second],
+         "shadow_recommendation": {**recommendation, "article_url": second["article_url"]}},
+    ]
+    state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
+    result = check_acceptance(posts, target, state,
+                              {"complete": True, "archive_scan_complete": True,
+                               "verified_sources": 500, "externally_triaged": 500})
+
+    assert result["passed"] is False
+    assert "Os dois turnos recomendam a mesma notícia." in result["failures"]
+
+
 def test_selected_day_acceptance_cli_keeps_recovery_pending_distinct_from_failure(tmp_path):
     import json
     from scripts.verify_editorial_acceptance import main

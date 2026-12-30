@@ -82,6 +82,11 @@ def _copy_checkout(source: Path, destination: Path) -> None:
         if child.is_dir():
             shutil.copytree(child, target, ignore=_ignore)
         elif child.is_file():
+            # The sandbox report must contain only a review rendered by this
+            # run.  Reusing the checkout's existing file can make a missing
+            # target look like a successful review for an older edition.
+            if child.name == "review_pt.html":
+                continue
             # The workflow may have restored this result cache before the
             # checkout is copied.  Keep it so a pending retry reuses valid
             # batches instead of charging the same provider again.
