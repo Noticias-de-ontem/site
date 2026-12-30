@@ -296,6 +296,10 @@ jobs:
           EDITORIAL_ATTEMPT_MAX_WAVES: "16"
           EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "900"
           EDITORIAL_CPU_FALLBACK: "1"
+          # Recheck human-approved calendar slots after their editorial
+          # selection contract changes. The selected approval is preserved;
+          # a stronger comparison is surfaced in the workflow summary.
+          PREGENERATOR_REFRESH_APPROVED_RECOMMENDATIONS: "1"
           EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
           ARQUIVO_CAPTURE_HINTS_REVISION: main
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}

@@ -89,6 +89,9 @@ jobs:
       EDITORIAL_GENERATION_BYPASS_PAUSE: "1"
       EDITORIAL_PRODUCTION: "1"
       EDITORIAL_RUNTIME_ENABLED: "1"
+      # Preserve advance human approvals while refreshing their options and
+      # shadow recommendation for the selected test date.
+      PREGENERATOR_REFRESH_APPROVED_RECOMMENDATIONS: "1"
       # Full isolated generation keeps the CPU fallback enabled because free
       # cloud providers can exhaust their quotas. It remains an explicit input
       # so quota-free diagnostics can opt out before restoring the large cache.
