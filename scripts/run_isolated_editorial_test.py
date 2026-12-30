@@ -336,35 +336,6 @@ def _safe_tail(value: str | None, env: dict[str, str], limit: int = 2000) -> str
     return text[-limit:]
 
 
-def _annotate_empty_review(review_path: Path, target: date, posts: list,
-                           selection: dict) -> bool:
-    """Explain an empty target-month review using saved progress counts."""
-    if any(isinstance(post, dict) and post.get("lang") == "pt"
-           and post.get("date") == target.isoformat() for post in posts):
-        return False
-    verified = int(selection.get("verified_sources", 0) or 0)
-    deep = int(selection.get("deep_analyses", 0) or 0)
-    scan_complete = selection.get("archive_scan_complete") is True
-    scan_text = ("A pesquisa do arquivo terminou, mas os critérios de seleção ainda não geraram slots."
-                 if scan_complete else
-                 "A pesquisa do arquivo ainda não terminou; a seleção permanece incompleta.")
-    status_section = (
-        "<section class=\"isolated-progress-status\" aria-labelledby=\"isolated-progress-title\">"
-        f"<h1 id=\"isolated-progress-title\">Revisão ainda sem opções para {target:%d-%m-%Y}</h1>"
-        f"<p>{verified} fontes verificadas; {deep} análises aprofundadas. {scan_text} "
-        "Os resultados parciais continuam guardados para retoma.</p></section>"
-    )
-    try:
-        review_html = review_path.read_text(encoding="utf-8")
-        if "<body>" not in review_html:
-            return False
-        review_path.write_text(review_html.replace("<body>", "<body>" + status_section, 1),
-                               encoding="utf-8")
-    except OSError:
-        return False
-    return True
-
-
 def _write_report(path: Path, report: dict, markdown: str | None = None,
                   markdown_path: Path | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -581,10 +552,10 @@ def run_isolated(
                 report["selection"] = selection_metrics
         except (OSError, ValueError):
             report["selection"] = {"available": False}
-        if review_rendered:
-            report["review"]["status_inserted"] = _annotate_empty_review(
-                sandbox / "review_pt.html", target, posts, report.get("selection", {}),
-            )
+        report["review"]["target_entries"] = sum(
+            1 for post in posts if isinstance(post, dict)
+            and post.get("lang") == "pt" and post.get("date") == target.isoformat()
+        )
         runtime_path = (sandbox / "temp_pregen" / "editorial_runtime"
                         / f"{target.isoformat()}.json")
         budget_path = sandbox / "editorial_runs" / "provider_budget.json"

@@ -519,21 +519,3 @@ def test_preflight_restores_and_checks_without_generation(tmp_path, monkeypatch)
     assert calls[0].endswith("archive_semantic_index.py")
     assert calls[1].endswith("verify_editorial_index.py")
     assert '"provider_calls": 0' in report.read_text(encoding="utf-8")
-
-
-def test_empty_isolated_review_explains_incomplete_archive_and_preserved_progress(tmp_path):
-    import scripts.run_isolated_editorial_test as isolated
-
-    review = tmp_path / "review_pt.html"
-    review.write_text("<html><body><main></main></body></html>", encoding="utf-8")
-    inserted = isolated._annotate_empty_review(
-        review, date(2027, 3, 12), [],
-        {"verified_sources": 1834, "deep_analyses": 120, "archive_scan_complete": False},
-    )
-    rendered = review.read_text(encoding="utf-8")
-    assert inserted is True
-    assert "Revisão ainda sem opções para 12-03-2027" in rendered
-    assert "1834 fontes verificadas; 120 análises aprofundadas" in rendered
-    assert "A pesquisa do arquivo ainda não terminou" in rendered
-    assert isolated._annotate_empty_review(review, date(2027, 3, 12),
-                                           [{"lang": "pt", "date": "2027-03-12"}], {}) is False
