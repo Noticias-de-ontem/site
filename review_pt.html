@@ -962,6 +962,10 @@
                 return;
             }
             target.options = target.options || [];
+            if (target.options.length >= 5) {
+                showToast("Este turno já tem cinco opções.");
+                return;
+            }
             target.options.push(JSON.parse(JSON.stringify(opt)));
             markDirty(true);
             render();

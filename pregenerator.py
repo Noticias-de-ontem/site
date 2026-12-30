@@ -7224,6 +7224,10 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
                 return;
             }
             target.options = target.options || [];
+            if (target.options.length >= 5) {
+                showToast("Este turno já tem cinco opções.");
+                return;
+            }
             target.options.push(JSON.parse(JSON.stringify(opt)));
             markDirty(true);
             render();
