@@ -137,7 +137,7 @@ def test_fragmentation_diagnostics_ignore_previous_attempt_split_counts(tmp_path
     assert result["split_events"] == 0
 
 
-def test_fragmentation_counts_durable_quota_blocks_and_ignores_old_blocks(tmp_path):
+def test_fragmentation_distinguishes_durable_quota_blocks_from_actual_pauses(tmp_path):
     runtime_path = tmp_path / "runtime.json"
     baseline = {"triage": {"gemini:model": {"budget_exhausted": 3}}}
     runtime_path.write_text(json.dumps({
@@ -154,8 +154,8 @@ def test_fragmentation_counts_durable_quota_blocks_and_ignores_old_blocks(tmp_pa
     result = summarize_fragmentation(runtime_path, routing_baseline=baseline)
 
     assert result["durable_quota_blocks"] == 22
-    assert result["quota_pauses"] == 22
-    assert "repeated_quota_pauses" in result["reasons"]
+    assert result["quota_pauses"] == 0
+    assert "repeated_quota_pauses" not in result["reasons"]
 
 
 def test_fragmentation_split_rate_uses_only_requests_from_current_attempt(tmp_path):

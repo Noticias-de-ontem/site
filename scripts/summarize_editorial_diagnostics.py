@@ -131,9 +131,8 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
         reasons.append("repeated_batch_splitting")
     if any(count > 2 for count in request_attempts.values()) or (tagged_count >= 10 and fallback_rate >= 0.20):
         reasons.append("excessive_model_rotation")
-    # Durable provider skips are persisted across workflow runs. They can cause
-    # repeated recovery pauses without any in-process sleep to measure.
-    quota_pause_count = max(len(quota_waits), durable_quota_blocks)
+    # Routing skips are not pauses. Only measured waits count as quota pauses.
+    quota_pause_count = len(quota_waits)
     if quota_pause_count >= 3 or pause_seconds >= 1800:
         reasons.append("repeated_quota_pauses")
     return {

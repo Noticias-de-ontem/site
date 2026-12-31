@@ -48,9 +48,9 @@ on:
         default: ""
         type: string
       attempt_seconds:
-        description: "Orçamento máximo desta tentativa (600–18000 segundos)"
+        description: "Orçamento máximo desta tentativa (600–16200 segundos)"
         required: false
-        default: 18000
+        default: 16200
         type: number
 
 permissions:
@@ -74,7 +74,7 @@ jobs:
         inputs.target_date == '2027-04-28'
       ))
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 330
     env:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       HF_DATASET: MaNmAxImO/arquivo-pt-news-index
@@ -99,16 +99,14 @@ jobs:
       EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
       ARQUIVO_E5_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-e5-small
       ARQUIVO_NER_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-ner
-      # The isolated run has five hours for generation inside a six-hour job.
-      # Keep the archive replay capped at four hours so editorial comparison,
-      # checkpointing, and artifact persistence retain a full hour afterward.
+      # Keep at least one hour for editorial output, cache persistence, and cleanup.
       ARQUIVO_REPLAY_MAX_PER_EDITION: "24000"
       ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "14400"
       ARQUIVO_SEMANTIC_THREADS: "2"
       ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
       # Keep a full hour after the archive replay budget for editorial
       # selection, final checks, and durable artifact uploads.
-      EDITORIAL_RUN_SECONDS: "18000"
+      EDITORIAL_RUN_SECONDS: "16200"
       EDITORIAL_ATTEMPT_SECONDS: ${{ inputs.attempt_seconds }}
       EDITORIAL_ATTEMPT_MAX_WAVES: "16"
       EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "3600"
@@ -147,8 +145,8 @@ jobs:
           case "$EDITORIAL_ATTEMPT_SECONDS" in
             ''|*[!0-9]*) echo 'attempt_seconds tem de ser um inteiro.' >&2; exit 1 ;;
           esac
-          if (( EDITORIAL_ATTEMPT_SECONDS < 600 || EDITORIAL_ATTEMPT_SECONDS > 18000 )); then
-            echo 'attempt_seconds tem de estar entre 600 e 18000 segundos.' >&2
+          if (( EDITORIAL_ATTEMPT_SECONDS < 600 || EDITORIAL_ATTEMPT_SECONDS > 16200 )); then
+            echo 'attempt_seconds tem de estar entre 600 e 16200 segundos.' >&2
             exit 1
           fi
 
@@ -184,9 +182,8 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
-          key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            ${{ inputs.reuse_cache_key }}
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
+          key: ${{ inputs.reuse_cache_key != '' && inputs.reuse_cache_key || format('editorial-isolated-v2-{0}-{1}-{2}-{3}', inputs.target_date, hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml'), github.run_id, github.run_attempt) }}
 
       # Caches saved by older runs used exactly these paths. Restore that
       # version only if an explicit expanded checkpoint was not found.
@@ -220,6 +217,7 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
             ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
           key: editorial-isolated-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ${{ inputs.reuse_cache_key }}

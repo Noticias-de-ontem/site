@@ -4427,11 +4427,13 @@ def _edition_batches(current_date, lang, mode):
                 if checkpoint_batches == 1 or checkpoint_batches % 10 == 0:
                     print(f"[Cache isolada] Checkpoint parcial atualizado: {checkpoint_rows} "
                           f"registos em {checkpoint_batches} lotes; a pesquisa continua.", flush=True)
-            yield batch
+            yield fresh_batch
     except BaseException as exc:
         # Each verified batch was atomically checkpointed before it was
         # yielded, so a cancellation or crash keeps all completed batches.
         # Partial shards are never eligible for complete-discovery reuse.
+        discovery_complete = False
+        discovery_error = f"archive_scan_interrupted:{type(exc).__name__}"
         if isolated_test and (checkpoint_rows or reused_rows):
             print(f"[Cache isolada] Pesquisa interrompida ({type(exc).__name__}): "
                   f"{len(reused_rows) + checkpoint_rows} registos preservados em "

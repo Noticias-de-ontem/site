@@ -44,5 +44,22 @@ def test_partial_snapshot_is_reported_but_never_as_complete(tmp_path):
     partial = check_partial_snapshot(tmp_path, day, identity, schema)
 
     assert partial == {"valid": True, "completed": False, "rows": 1,
-                       "files": 1, "stop_reason": None}
+                       "files": 1, "run_groups": 1, "stop_reason": "partial_discovery"}
     assert not check_snapshot(tmp_path, day, identity, schema)["valid"]
+
+
+def test_partial_snapshot_checker_counts_shards_from_all_compatible_runs(tmp_path):
+    day, identity, schema = date(2027, 3, 12), "identity", 3
+    directory = tmp_path / "temp_pregen" / "editorial_discovery" / str(day)
+    directory.mkdir(parents=True)
+    for run_id, rows in (("100", [{"title": "A"}]), ("200", [{"title": "B"}, {"title": "C"}])):
+        path = directory / f"{day}-{identity}.partial-{run_id}-1-scan-000001.json.gz"
+        with gzip.open(path, "wt", encoding="utf-8") as handle:
+            json.dump({"schema": schema, "partial": True, "completed": False,
+                       "edition": str(day), "identity": identity,
+                       "run_id": run_id, "run_attempt": "1", "lang": "pt",
+                       "mode": "arquivo-first", "rows": rows}, handle)
+    assert check_partial_snapshot(tmp_path, day, identity, schema) == {
+        "valid": True, "completed": False, "rows": 3,
+        "files": 2, "run_groups": 2, "stop_reason": "partial_discovery",
+    }

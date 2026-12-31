@@ -151,9 +151,9 @@ def _generation_budget_seconds(env: dict[str, str]) -> int:
         requested = int(raw)
     except (TypeError, ValueError):
         requested = 16200
-    # The workflow has a 360-minute timeout. Keep at least one hour for
+    # The workflow has a 330-minute timeout. Keep at least one hour for
     # artifact/cache persistence and job cleanup, even if an input asks for more.
-    return min(18000, max(60, requested))
+    return min(16200, max(60, requested))
 
 
 _TERMINAL_NO_PROGRESS_REASONS = {

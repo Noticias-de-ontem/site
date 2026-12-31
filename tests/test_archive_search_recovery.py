@@ -1206,7 +1206,7 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
             ))
 
         self.assertEqual(len(index.attempts), 3)
-        self.assertIn("0 capturas já analisadas, 3 adiadas para nova tentativa", output.getvalue())
+        self.assertIn("0 capturas já analisadas e ignoradas pela cache; 3 capturas adiadas para nova tentativa nesta execução.", output.getvalue())
         self.assertFalse(completion["complete"])
         self.assertIn("capturas adiadas", completion["stop_reason"])
 
