@@ -55751,7 +55751,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-31_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Dois lotes de 31 de dezembro; primeiro rejeitado inteiro as 17:23, ele escolheu do segundo lote a 1 e a 10 as 17:28, os dois na janela da tarde. Slot 1: opcao 1 do segundo lote (aumentos nos precos 2011). Fundo manual: carrinho de compras.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2026-12",
         "external_suggestions": [],
         "options": [
@@ -56316,8 +56316,8 @@
                 "body": "A confiança dos portugueses nunca esteve tão em baixo, tal como o consumo privado, que caiu para o pior valor desde que o Banco de Portugal regista o indicador. Na rua, em casa e nas empresas, ouve-se que o ano que chega vai ser mau.",
                 "highlight_text_en": "shower of price rises",
                 "caption_narrative_en": "Portuguese confidence has never been so low, nor private consumption, which fell to the worst value since Banco de Portugal began recording the indicator. On the street, at home and in companies, people say the coming year will be bad.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/YSftCVW/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/6SD4MqZ/a68f882e1616ecf2471e661e609b719f",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -56795,7 +56795,14 @@
                 "caption_en": "Tolls on the A1 between Lisbon and Porto will increase by 45 cents. On the A2 between Lisbon and the Algarve, they rise by 50 cents.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2025.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "score": 61.4
             }
-        ]
+        ],
+        "instagram_id": "18617585821067853",
+        "instagram_url": "https://www.instagram.com/p/DhnxkLtnmH5/",
+        "published_at": "2026-12-31T17:34:48.562412",
+        "instagram_story_id": "17913215373604365",
+        "facebook_id": "1030669413467151_122144662064824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144662064824703",
+        "facebook_story_id": "1832686664467246"
     },
     {
         "id": "pt_2026-12-31_2",
@@ -74080,7 +74087,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2026-12-31_1-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2026-12-31_1 (manual, EN prep workflow disabled)",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2026-12",
         "source_profile": "publico.pt",
@@ -74127,8 +74134,8 @@
                 "body": "Portuguese confidence has never been so low, nor private consumption, which fell to the worst value since Banco de Portugal began recording the indicator. On the street, at home and in companies, people say the coming year will be bad.",
                 "highlight_text_en": "shower of price rises",
                 "caption_narrative_en": "Portuguese confidence has never been so low, nor private consumption, which fell to the worst value since Banco de Portugal began recording the indicator. On the street, at home and in companies, people say the coming year will be bad.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/qMx2xX8N/post-en.jpg",
+                "image_delete_url": "https://ibb.co/svtXtk4K/a22437b4b1b28e4c51dd8a0766322e1c",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -74138,7 +74145,14 @@
                 "caption_en": "Portuguese confidence has never been so low, nor private consumption, which fell to the worst value since Banco de Portugal began recording the indicator. On the street, at home and in companies, people say the coming year will be bad.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2011.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Economy",
                 "score": 66.4
             }
-        ]
+        ],
+        "instagram_id": "18153132316572533",
+        "instagram_url": "https://www.instagram.com/p/DhnxquEF67B/",
+        "published_at": "2026-12-31T17:35:41.236088",
+        "instagram_story_id": "17921572965553819",
+        "facebook_id": "1318455601360516_122123455239541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122123455239541219",
+        "facebook_story_id": "1899816211230917"
     },
     {
         "id": "en_2026-12-31_2",

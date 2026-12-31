@@ -9582,6 +9582,78 @@
       "provenance_sources": [
         "durable_ledger"
       ]
+    },
+    {
+      "post_id": "pt_2026-12-31_1",
+      "locale": "pt",
+      "edition_date": "2026-12-31",
+      "calendar_date": "2026-12-31",
+      "slot": "morning",
+      "display_title": "Ano novo chega com chuva de aumentos nos preços",
+      "summary": "Chuva de aumentos nos preços.",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20170226184036id_/https://www.publico.pt/2011/12/31/economia/noticia/2012-chega-com-chuva-de-aumentos-nos-precos--1527127",
+      "source_news_date": "",
+      "published_at": "2026-12-31T17:34:19.312666",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18617585821067853",
+          "url": "https://www.instagram.com/p/DhnxkLtnmH5/"
+        },
+        "facebook": {
+          "id": "1030669413467151_122144662064824703",
+          "url": "https://www.facebook.com/122136509126824703/posts/122144662064824703"
+        }
+      },
+      "lang": "pt",
+      "id": "pt_2026-12-31_1",
+      "date": "2026-12-31",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20170226184036id_/https://www.publico.pt/2011/12/31/economia/noticia/2012-chega-com-chuva-de-aumentos-nos-precos--1527127",
+      "identity": "pt:pt_2026-12-31_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
+    },
+    {
+      "post_id": "en_2026-12-31_1",
+      "locale": "en",
+      "edition_date": "2026-12-31",
+      "calendar_date": "2026-12-31",
+      "slot": "morning",
+      "display_title": "New year arrives with a shower of price rises",
+      "summary": "Shower of price rises.",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20170226184036id_/https://www.publico.pt/2011/12/31/economia/noticia/2012-chega-com-chuva-de-aumentos-nos-precos--1527127",
+      "source_news_date": "",
+      "published_at": "2026-12-31T17:35:13.926294",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18153132316572533",
+          "url": "https://www.instagram.com/p/DhnxquEF67B/"
+        },
+        "facebook": {
+          "id": "1318455601360516_122123455239541219",
+          "url": "https://www.facebook.com/122096313699541219/posts/122123455239541219"
+        }
+      },
+      "lang": "en",
+      "id": "en_2026-12-31_1",
+      "date": "2026-12-31",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20170226184036id_/https://www.publico.pt/2011/12/31/economia/noticia/2012-chega-com-chuva-de-aumentos-nos-precos--1527127",
+      "identity": "en:en_2026-12-31_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
     }
   ]
 }
