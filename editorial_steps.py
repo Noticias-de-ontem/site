@@ -737,13 +737,13 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                         and os.getenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD") == "1"
                         and isinstance(cause, ProviderFailure)
                         and cause.kind in {"split_required", "temporary", "invalid_json",
-                                           "record_timeout", "record_invalid", "model_unavailable",
+                                           "model_unavailable",
                                            "no_available_provider", "daily_quota", "rate_limit",
                                            "budget_exhausted"}):
-                    # Historical checks fan out over candidate/history chunks.
-                    # Re-splitting a failed CPU group multiplies requests while
-                    # each unresolved pair still blocks that finalist. Keep all
-                    # already cached rows and defer the remaining stage together.
+                    # These failures affect the shared provider route or the
+                    # request shape. Record-level CPU failures are handled
+                    # below so one malformed comparison cannot stop independent
+                    # candidate/history chunks from being evaluated.
                     skipped.update(ids)
                     if record_failure_indices is not None:
                         record_failure_indices.extend(ids)

@@ -368,6 +368,41 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(unresolved, [0, 1])
         self.assertEqual(failures, [0, 1])
 
+    def test_isolated_historical_record_failure_keeps_processing_sibling_groups(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.calls = []
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                row = json.loads(prompt.splitlines()[-1])[0]
+                self.calls.append(row["name"])
+                if row["name"] == "invalid":
+                    raise ProviderFailure("record_invalid")
+                self.state["events"].append({"stage": stage, "model": "cpu:test"})
+                return '{"items":[{"idx":0,"score":4}]}'
+
+        runner, unresolved, failures = Runtime(), [], []
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1",
+                        EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "historical_dedup", date(2027, 3, 12), "pt", "test",
+                             [{"name": "invalid"}, {"name": "valid"}],
+                             lambda row: row.get("score") == 4, 1,
+                             allow_unresolved=True, unresolved_indices=unresolved,
+                             record_failure_indices=failures, defer_provider_failure=True)
+
+        self.assertEqual(runner.calls, ["invalid", "valid"])
+        self.assertEqual([row["idx"] for row in rows], [1])
+        self.assertEqual(unresolved, [0])
+        self.assertEqual(failures, [0])
+
     def test_bare_arrays_still_require_valid_unique_rows(self):
         rows = [{"idx": 0, "score": 4}, {"idx": 1, "score": 4},
                 {"idx": 1, "score": 2}, {"idx": 2, "score": 0}, "invalid"]
