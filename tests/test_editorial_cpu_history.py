@@ -135,7 +135,7 @@ def test_cpu_history_compares_every_history_record_in_compact_chunks():
     assert all(row["same_event"] and row["same_central_information"] for row in comparisons)
 
 
-def test_cpu_history_defers_invalid_history_chunk_without_splitting():
+def test_cpu_history_retries_an_invalid_history_chunk_once_and_merges_halves():
     group = _record()
     group["finalists"] = group["finalists"][:1]
     group["published_history"] = [
@@ -153,21 +153,26 @@ def test_cpu_history_defers_invalid_history_chunk_without_splitting():
         published = wire[0]["published"]
         calls.append([row["h"] for row in published])
         response = Mock()
-        response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+        if len(published) > 4:
+            content = "{}"
+        else:
+            match = "H1" if published[0]["h"].endswith("0") else "H2"
+            content = json_module.dumps({"items": [{"g": 0, "c": [{"id": "C0", "m": [match]}]}]})
+        response.json.return_value = {"choices": [{"message": {"content": content}}]}
         return response
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
             patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 24), \
-            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 1), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
-        with pytest.raises(cpu.CPUInvalidResponse):
-            cpu.ask(prompt, stage="historical_dedup")
+        result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
 
-    assert [len(group) for group in calls] == [8]
+    assert [len(group) for group in calls] == [8, 4, 4]
+    assert result["items"][0]["comparisons"][0]["matches"] == [201, 206]
 
 
-def test_cpu_history_failure_log_identifies_request_without_split(capsys):
+def test_cpu_history_failure_log_identifies_bounded_split(capsys):
     group = _record()
     group["finalists"] = group["finalists"][:1]
     group["published_history"] = [
@@ -193,7 +198,7 @@ def test_cpu_history_failure_log_identifies_request_without_split(capsys):
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
             patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 24), \
-            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 1), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
         with pytest.raises(cpu.CPUInvalidResponse):
@@ -205,7 +210,7 @@ def test_cpu_history_failure_log_identifies_request_without_split(capsys):
     assert "pedido=historical_dedup-042-n1" in lines[0]
     assert "grupo=1/1" in lines[0]
     assert "bloco inicial 8 registos" in lines[0]
-    assert "divisão limitada tentada" not in lines[0]
+    assert "divisão limitada tentada" in lines[0]
     assert "caminho=" not in lines[0]
 
 
@@ -248,14 +253,15 @@ def test_cpu_history_keeps_complete_sibling_groups_when_one_group_is_unresolved(
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
             patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 24), \
-            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 1), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
         result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
 
     assert [item["idx"] for item in result["items"]] == [1]
     assert [(headline, size) for headline, size, _timeout in calls] == [
-        ("Primeiro título", 8), ("Grupo confirmado", 8),
+        ("Primeiro título", 8), ("Primeiro título", 4), ("Primeiro título", 4),
+        ("Grupo confirmado", 8),
     ]
 
 

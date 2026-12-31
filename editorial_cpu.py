@@ -27,9 +27,14 @@ CPU_HISTORY_PROMPT_VERSION = 2
 # Normal publication keeps its current limits and cache contract.
 _ISOLATED_HISTORICAL_DEDUP_BROAD = os.getenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD") == "1"
 HISTORICAL_CPU_HISTORY_BATCH_SIZE = 24 if _ISOLATED_HISTORICAL_DEDUP_BROAD else 4
-# Recursive splitting multiplied slow CPU requests without recovering useful
-# results in the isolated workflow. Normal runs retain their existing recovery.
-HISTORICAL_CPU_MAX_SPLIT_DEPTH = 0 if _ISOLATED_HISTORICAL_DEDUP_BROAD else 1
+# Normal runs retain their existing one-level recovery. The isolated workflow
+# uses the same limit after confirming that unrestricted recursive fan-out was
+# too slow.
+# A broad isolated history block can need one retry at half size when the
+# constrained CPU response omits a comparison. Stop after that bounded retry;
+# deeper fan-out would spend more model time than replacing the affected
+# finalist with another reserve candidate.
+HISTORICAL_CPU_MAX_SPLIT_DEPTH = 1
 # Historical rows are deliberately short, but a constrained CPU model can
 # still stall on a structured response.  Keep the request below the workflow's
 # finish reserve; the value may be tuned for a runner without changing code.
@@ -946,11 +951,19 @@ def _ask_historical_chunks(prompt, url, requests, request_tag=None):
             split_attempted.add(group_index)
             chunk = chunk_records[0]
             split_results = []
+            split_errors = []
             for branch, subset in enumerate((history[:midpoint], history[midpoint:])):
                 smaller = dict(chunk, published_history=subset)
                 smaller_prompt = instructions + "\n" + json.dumps(
                     [smaller], ensure_ascii=False, separators=(",", ":"))
-                split_results.extend(request_chunk((*group_path, branch), smaller_prompt))
+                try:
+                    split_results.extend(request_chunk((*group_path, branch), smaller_prompt))
+                except CPUInvalidResponse as split_exc:
+                    # Try the other half even if this half is still invalid;
+                    # both are useful evidence for a complete merged result.
+                    split_errors.append(split_exc)
+            if split_errors:
+                raise split_errors[0]
             return split_results
         return [(group_index, expanded)]
 
