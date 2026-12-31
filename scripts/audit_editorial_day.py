@@ -259,7 +259,7 @@ def _comparison_issue(post, target):
     )
 
 
-def audit_day(posts, target, *, project_root=None):
+def audit_day(posts, target, *, project_root=None, allow_missing_external_suggestions=False):
     """Audit the two slots for ``target`` without mutating the queue.
 
     ``issues`` are deterministic failures that make an edition unsafe to
@@ -489,7 +489,8 @@ def audit_day(posts, target, *, project_root=None):
             post_status = str(post.get("status", "pending")).strip().lower()
             legacy_terminal = (post_status in {"approved", "published"}
                                and post.get("editorial_pipeline_version") != EDITORIAL_PIPELINE_VERSION)
-            (warnings if legacy_terminal else issues).append(marker)
+            isolated_empty_reserve = count == 0 and allow_missing_external_suggestions
+            (warnings if legacy_terminal or isolated_empty_reserve else issues).append(marker)
         elif len(suggestion_keys) != 3:
             marker = f"slot_{post.get('slot')}_has_duplicate_external_suggestions"
             post_status = str(post.get("status", "pending")).strip().lower()

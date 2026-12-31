@@ -143,6 +143,25 @@ class AuditEditorialDayTests(unittest.TestCase):
         posts = _posts(bad={1: {"article_url": ""}})
         self.assertIn("slot_1_option_missing_valid_source_url", audit_day(posts, self.target)["issues"])
 
+    def test_isolated_500_source_gate_allows_optional_suggestions_to_be_missing(self):
+        posts = _posts()
+        for post in posts:
+            post["external_suggestions"] = []
+
+        ordinary = audit_day(posts, self.target)
+        isolated = audit_day(posts, self.target, allow_missing_external_suggestions=True)
+
+        self.assertIn("slot_1_has_0_external_suggestions", ordinary["issues"])
+        self.assertIn("slot_2_has_0_external_suggestions", ordinary["issues"])
+        self.assertNotIn("slot_1_has_0_external_suggestions", isolated["issues"])
+        self.assertNotIn("slot_2_has_0_external_suggestions", isolated["issues"])
+        self.assertIn("slot_1_has_0_external_suggestions", isolated["warnings"])
+        self.assertIn("slot_2_has_0_external_suggestions", isolated["warnings"])
+
+        posts[0]["external_suggestions"] = [_posts()[0]["external_suggestions"][0]]
+        partial = audit_day(posts, self.target, allow_missing_external_suggestions=True)
+        self.assertIn("slot_1_has_1_external_suggestions", partial["issues"])
+
     def test_missing_provenance_is_a_warning_for_published_legacy_data(self):
         posts = _posts(status="published", bad={1: {"background_source_url": ""}})
         report = audit_day(posts, self.target)
