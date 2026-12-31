@@ -1538,12 +1538,19 @@ def ask(prompt, stage=None, request_tag=None):
                    "temperature": 0.1, "max_tokens": output_tokens(stage), "chat_template_kwargs": {"enable_thinking": False},
                    "response_format": ({"type": "json_schema", "json_schema": {"schema": schema}}
                                        if schema else {"type": "json_object"})}
-        # Global selection compares up to twenty fully evidenced candidates.
-        # On the small CPU fallback model, 120s was too short and produced
-        # repeated record_timeout failures after all cloud providers were
-        # exhausted. Keep the existing batch size and allow the same bounded
-        # five-minute window used by other editorial stages.
-        timeout = 300
+        # A wedged hosted-runner request must not hold an isolated editorial
+        # attempt for five minutes for every unresolved triage record. Keep a
+        # separate, configurable cap for the small triage prompts; the deeper
+        # editorial stages retain their longer window.
+        timeout_env = ("EDITORIAL_CPU_TRIAGE_TIMEOUT_SECONDS"
+                       if stage in {"triage", "triage_priority"}
+                       else "EDITORIAL_CPU_REQUEST_TIMEOUT_SECONDS")
+        default_timeout = 120 if stage in {"triage", "triage_priority"} else 300
+        try:
+            timeout = int(os.getenv(timeout_env, str(default_timeout)))
+        except (TypeError, ValueError):
+            timeout = default_timeout
+        timeout = max(30, min(600, timeout))
         response = requests.post(url + "/v1/chat/completions", timeout=timeout, json=payload)
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]

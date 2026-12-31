@@ -146,14 +146,14 @@ def _generation_budget_seconds(env: dict[str, str]) -> int:
     """Honor the configured attempt budget while preserving job cleanup time."""
     raw = env.get("EDITORIAL_ISOLATED_MAX_GENERATION_SECONDS")
     if raw is None:
-        raw = env.get("EDITORIAL_ATTEMPT_SECONDS", "16200")
+        raw = env.get("EDITORIAL_ATTEMPT_SECONDS", "10800")
     try:
         requested = int(raw)
     except (TypeError, ValueError):
-        requested = 16200
-    # The workflow has a 330-minute timeout. Keep at least one hour for
+        requested = 10800
+    # The workflow has a 240-minute timeout. Keep at least one hour for
     # artifact/cache persistence and job cleanup, even if an input asks for more.
-    return min(16200, max(60, requested))
+    return min(10800, max(60, requested))
 
 
 _TERMINAL_NO_PROGRESS_REASONS = {

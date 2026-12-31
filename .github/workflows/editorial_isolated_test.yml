@@ -48,9 +48,9 @@ on:
         default: ""
         type: string
       attempt_seconds:
-        description: "Orçamento máximo desta tentativa (600–16200 segundos)"
+        description: "Orçamento máximo desta tentativa (600–10800 segundos)"
         required: false
-        default: 16200
+        default: 10800
         type: number
 
 permissions:
@@ -74,7 +74,7 @@ jobs:
         inputs.target_date == '2027-04-28'
       ))
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 240
     env:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       HF_DATASET: MaNmAxImO/arquivo-pt-news-index
@@ -99,20 +99,23 @@ jobs:
       EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
       ARQUIVO_E5_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-e5-small
       ARQUIVO_NER_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-ner
-      # Keep at least one hour for editorial output, cache persistence, and cleanup.
+      # Bound isolated archive replay to three hours and preserve one hour for
+      # editorial output, cache persistence, and cleanup.
       ARQUIVO_REPLAY_MAX_PER_EDITION: "24000"
-      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "14400"
+      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "10800"
       # Persistent replay resume is isolated to these objective runs; regular
       # publication workflows keep their existing replay behavior.
       ARQUIVO_REPLAY_RESUME_CURSOR: "1"
       ARQUIVO_SEMANTIC_THREADS: "2"
       ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
-      # Keep a full hour after the archive replay budget for editorial
-      # selection, final checks, and durable artifact uploads.
-      EDITORIAL_RUN_SECONDS: "16200"
+      # Match the three-hour user-facing attempt budget, with cleanup outside it.
+      EDITORIAL_RUN_SECONDS: "10800"
       EDITORIAL_ATTEMPT_SECONDS: ${{ inputs.attempt_seconds }}
-      EDITORIAL_ATTEMPT_MAX_WAVES: "16"
-      EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "3600"
+      EDITORIAL_ATTEMPT_MAX_WAVES: "8"
+      EDITORIAL_ATTEMPT_MAX_WAIT_SECONDS: "1800"
+      # Triage prompts are small; stop a wedged local-model request promptly so
+      # the record can be checkpointed and the remaining sources can proceed.
+      EDITORIAL_CPU_TRIAGE_TIMEOUT_SECONDS: "120"
       PYTHONUNBUFFERED: "1"
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
       EDITORIAL_ISOLATED_TARGET_DATE: ${{ inputs.target_date }}
@@ -148,8 +151,8 @@ jobs:
           case "$EDITORIAL_ATTEMPT_SECONDS" in
             ''|*[!0-9]*) echo 'attempt_seconds tem de ser um inteiro.' >&2; exit 1 ;;
           esac
-          if (( EDITORIAL_ATTEMPT_SECONDS < 600 || EDITORIAL_ATTEMPT_SECONDS > 16200 )); then
-            echo 'attempt_seconds tem de estar entre 600 e 16200 segundos.' >&2
+          if (( EDITORIAL_ATTEMPT_SECONDS < 600 || EDITORIAL_ATTEMPT_SECONDS > 10800 )); then
+            echo 'attempt_seconds tem de estar entre 600 e 10800 segundos.' >&2
             exit 1
           fi
 
