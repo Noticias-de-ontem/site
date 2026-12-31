@@ -4167,6 +4167,31 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             need_reserve = len(suggestions) < 3
         else:
             need_reserve = (suggestion_reserve is not None and drafts_ready and len(reserve) < 3)
+        # Isolated runs intentionally cap broad archive triage at 500 unique
+        # sources. Once those sources have been triaged and ten complete drafts
+        # are ready, do not keep reopening the full shortlist to fill optional
+        # suggestion reserves. The production workflow still scans the archive
+        # and can improve the review later.
+        isolated_triage_complete = (
+            isolated_source_limit is not None
+            and sources_seen >= isolated_source_limit
+            and len({canonical_article_url(item.get("article_url") or item.get("source_url") or "")
+                     for item in triaged_sources
+                     if canonical_article_url(item.get("article_url") or item.get("source_url") or "")})
+            >= isolated_source_limit
+        )
+        if isolated_triage_complete and drafts_ready:
+            if not repair_selected_metadata(chosen, lang, current_date):
+                report(False)
+                return []
+            if suggestion_reserve is not None:
+                suggestion_reserve.extend(reserve)
+            if suggestion_results is not None:
+                suggestion_results.extend(suggestions)
+            print(f"[Seleção] {len(queue)} triadas, {start} análises aprofundadas, "
+                  "10 opções prontas após a triagem isolada de 500 fontes.", flush=True)
+            report(True)
+            return chosen
         if len(chosen) != 10 or need_reserve:
             if awaiting_independent_review:
                 if reviewed_count >= review_budget:

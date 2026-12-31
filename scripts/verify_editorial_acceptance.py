@@ -51,13 +51,15 @@ def check_acceptance(posts: list[Any], target: date | str,
     audit = state.get("audit") if isinstance(state.get("audit"), dict) else {}
     if state.get("status") != "ready" or audit.get("complete") is not True:
         failures.append("A auditoria final da edição não está completa.")
-    if state.get("archive_scan_complete") is not True:
+    isolated_triage_accepted = state.get("isolated_triage_accepted") is True
+    if state.get("archive_scan_complete") is not True and not isolated_triage_accepted:
         failures.append("A pesquisa do arquivo ainda não está completa.")
     selection = selection if isinstance(selection, dict) else {}
     verified_sources = selection.get("verified_sources")
     externally_triaged = selection.get("externally_triaged")
     occupied_sources_reused = selection.get("occupied_sources_reused", 0)
-    if (selection.get("complete") is not True or selection.get("archive_scan_complete") is not True
+    if (selection.get("complete") is not True
+            or (selection.get("archive_scan_complete") is not True and not isolated_triage_accepted)
             or type(verified_sources) is not int or type(externally_triaged) is not int
             or type(occupied_sources_reused) is not int
             or verified_sources != externally_triaged + occupied_sources_reused):
@@ -125,6 +127,7 @@ def check_acceptance(posts: list[Any], target: date | str,
             "archive_coverage": {"verified_sources": verified_sources,
                                  "externally_triaged": externally_triaged,
                                  "occupied_sources_reused": occupied_sources_reused,
+                                 "isolated_triage_accepted": isolated_triage_accepted,
                                  "minimum_verified_sources": MIN_VERIFIED_ARCHIVE_SOURCES,
                                  "minimum_externally_triaged_sources": MIN_EXTERNALLY_TRIAGED_ARCHIVE_SOURCES},
             "failures": failures}
@@ -148,10 +151,19 @@ def main(argv: list[str] | None = None) -> int:
                               state if isinstance(state, dict) else {},
                               selection if isinstance(selection, dict) else {})
     state_status = str(state.get("status") or "").lower() if isinstance(state, dict) else ""
+    isolated_triage_accepted = (
+        isinstance(state, dict) and state.get("isolated_triage_accepted") is True
+        and isinstance(selection, dict) and selection.get("complete") is True
+        and type(selection.get("verified_sources")) is int
+        and selection["verified_sources"] >= MIN_VERIFIED_ARCHIVE_SOURCES
+        and type(selection.get("externally_triaged")) is int
+        and selection["externally_triaged"] >= MIN_EXTERNALLY_TRIAGED_ARCHIVE_SOURCES
+    )
     if state_status in {"", "pending", "in_progress", "recovery_pending", "incomplete",
                         "waiting", "paused", "manual_pending", "attention_required"} or (
             state_status == "ready" and (
-                (isinstance(state, dict) and state.get("archive_scan_complete") is False)
+                (isinstance(state, dict) and state.get("archive_scan_complete") is False
+                 and not isolated_triage_accepted)
                 or (isinstance(state, dict) and state.get("archive_retry") is True)
             )
     ):

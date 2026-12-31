@@ -201,6 +201,14 @@ def test_acceptance_rejects_partial_archive_and_incomplete_triage():
     selection["archive_scan_complete"] = False
     assert check_acceptance(posts, date(2027, 5, 9), state, selection)["passed"] is False
 
+    posts, state, selection = _generic_acceptance_fixture()
+    state["archive_scan_complete"] = False
+    state["isolated_triage_accepted"] = True
+    selection["archive_scan_complete"] = False
+    result = check_acceptance(posts, date(2027, 5, 9), state, selection)
+    assert result["passed"] is True
+    assert result["archive_coverage"]["isolated_triage_accepted"] is True
+
 
 def test_acceptance_rejects_low_archive_coverage():
     from scripts.verify_editorial_acceptance import check_acceptance

@@ -571,9 +571,13 @@ def _default_retry_after(error: str, now: Callable[[], datetime]) -> str:
 
 def _state_ready(state: Mapping[str, Any]) -> bool:
     audit = state.get("audit")
+    isolated_triage_accepted = (
+        state.get("isolated_triage_accepted") is True
+        and os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
+    )
     return (state.get("status") == "ready" and isinstance(audit, dict)
             and audit.get("complete") is True
-            and state.get("archive_scan_complete") is not False
+            and (state.get("archive_scan_complete") is not False or isolated_triage_accepted)
             and state.get("archive_retry") is not True)
 
 

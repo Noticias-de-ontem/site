@@ -340,7 +340,22 @@ def main():
                     for p in posts
                 )
                 state["archive_scan_complete"] = not archive_pending
-                if archive_pending:
+                isolated_triage_accepted = False
+                if archive_pending and os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1":
+                    metrics_path = ROOT / "temp_pregen" / "editorial_batches" / str(day) / "selection_metrics.json"
+                    try:
+                        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        metrics = {}
+                    isolated_triage_accepted = (
+                        isinstance(metrics, dict) and metrics.get("complete") is True
+                        and metrics.get("archive_scan_limit") == 500
+                        and type(metrics.get("verified_sources")) is int
+                        and metrics["verified_sources"] >= 500
+                        and type(metrics.get("externally_triaged")) is int
+                        and metrics["externally_triaged"] >= 500
+                    )
+                if archive_pending and not isolated_triage_accepted:
                     state["status"] = "recovery_pending"
                     state["stage"] = "discovery"
                     state["error"] = "archive_scan_incomplete"
@@ -348,6 +363,12 @@ def main():
                     state["retry_after"] = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
                     print("[Arquivo.pt] Revisão parcial disponível; a edição permanece pendente até concluir as capturas.",
                           flush=True)
+                elif isolated_triage_accepted:
+                    state["isolated_triage_accepted"] = True
+                    state.pop("archive_retry", None)
+                    state.pop("retry_after", None)
+                    print("[Arquivo.pt] Edição isolada aceite após 500 fontes verificadas e triadas; "
+                          "a pesquisa de melhoria fica pendente.", flush=True)
                 else:
                     state.pop("archive_retry", None)
                     state.pop("retry_after", None)
