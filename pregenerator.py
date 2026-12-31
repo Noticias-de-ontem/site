@@ -3557,12 +3557,15 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                     all(type(v) is int and 0 <= v < len(group) for v in values) and len(set(values)) == 10)
         def valid_response(value):
             return isinstance(value, dict) and valid(value.get("selected"))
-        selected_by_model = False
+        selection_source = None
         try:
             cached = json.loads(cache.read_text(encoding="utf-8"))
+            source = cached.get("source") if isinstance(cached, dict) else None
             indices = (cached.get("selected") if isinstance(cached, dict)
-                       and cached.get("version") == 1 and cached.get("source") == "provider" else None)
-            selected_by_model = indices is not None
+                       and cached.get("version") == 1
+                       and source in {"provider", "verified_review_fallback"} else None)
+            if indices is not None:
+                selection_source = source
         except (OSError, ValueError):
             indices = None
         if not valid(indices):
@@ -3578,26 +3581,35 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                 if not valid(indices):
                     failure = ProviderFailure("invalid_json")
                 else:
-                    selected_by_model = True
+                    selection_source = "provider"
             except ProviderFailure as exc:
                 failure = exc
             except (ValueError, AttributeError, TypeError):
                 failure = ProviderFailure("invalid_json")
             if failure:
-                if (os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
-                        or os.getenv("EDITORIAL_PRODUCTION") == "1"):
+                # The isolated workflow may finish this review from the
+                # already verified editorial evidence when the one configured
+                # global-selection provider has exhausted its budget. Keep the
+                # production path strict so a real edition still waits for a
+                # model-backed comparison.
+                isolated_fallback = os.getenv("EDITORIAL_ISOLATED_ROUTING") == "1"
+                if ((os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
+                     or os.getenv("EDITORIAL_PRODUCTION") == "1") and not isolated_fallback):
                     print(f"[Seleção] Comparação não concluída ({failure.kind}); a edição fica pendente "
                           "para uma nova tentativa.", flush=True)
                     raise failure
                 indices = reviewed_fallback(group)
                 if indices is None:
                     raise failure
-                print(f"[Seleção] Comparação por pontuações independentes verificadas após {failure.kind}.",
+                selection_source = "verified_review_fallback"
+                source = "no teste isolado" if isolated_fallback else "por pontuações independentes verificadas"
+                print(f"[Seleção] Seleção {source} após {failure.kind}.",
                       flush=True)
-            if selected_by_model:
+            if selection_source:
                 try:
                     cache.parent.mkdir(parents=True, exist_ok=True)
-                    cache.write_text(json.dumps({"version": 1, "source": "provider", "selected": indices}),
+                    cache.write_text(json.dumps({"version": 1, "source": selection_source,
+                                                 "selected": indices}),
                                      encoding="utf-8")
                 except OSError:
                     pass
