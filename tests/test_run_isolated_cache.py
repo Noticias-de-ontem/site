@@ -1,7 +1,9 @@
 import re
 from pathlib import Path
 
-from scripts.run_isolated_editorial_test import _file_signature, _file_was_updated
+from scripts.run_isolated_editorial_test import (
+    _file_signature, _file_was_updated, _read_quality_waits, _write_quality_waits,
+)
 
 
 def test_stale_isolated_draft_is_not_mistaken_for_current_output(tmp_path):
@@ -43,3 +45,12 @@ def test_isolated_cache_restore_and_save_paths_match():
     saved = paths("Guardar resultados editoriais")
     assert paths("Recuperar cache editorial indicada") == saved
     assert paths("Recuperar resultados editoriais anteriores") == saved
+
+
+def test_cached_quality_waits_are_preserved_without_replaying_logs(tmp_path):
+    path = tmp_path / "editorial_runtime" / "2027-03-12-quality-waits.json"
+    waits = [{"error": "rate_limit", "seconds": 120}]
+
+    _write_quality_waits(path, waits)
+
+    assert _read_quality_waits(path) == waits

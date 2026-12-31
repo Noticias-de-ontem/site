@@ -378,6 +378,21 @@ def _cache_restore_summary(root: Path, key: str) -> dict:
             "bytes": sum(path.stat().st_size for path in files)}
 
 
+def _read_quality_waits(path: Path) -> list[dict]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    waits = value.get("waits") if isinstance(value, dict) else None
+    return [dict(wait) for wait in waits if isinstance(wait, dict)] if isinstance(waits, list) else []
+
+
+def _write_quality_waits(path: Path, waits: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"waits": waits}, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8")
+
+
 def run_isolated(
     target: date,
     *,
@@ -503,13 +518,9 @@ def run_isolated(
         draft_before = _file_signature(draft_path)
         runtime_path = (sandbox / "temp_pregen" / "editorial_runtime"
                         / f"{target.isoformat()}.json")
-        try:
-            runtime_before = json.loads(runtime_path.read_text(encoding="utf-8"))
-            runtime_event_start = len(runtime_before.get("events", [])) if isinstance(runtime_before, dict) else 0
-            routing_baseline = runtime_before.get("routing_skips", {}) if isinstance(runtime_before, dict) else {}
-        except (OSError, ValueError, TypeError):
-            runtime_event_start = 0
-            routing_baseline = {}
+        quality_waits_path = (sandbox / "temp_pregen" / "editorial_runtime"
+                              / f"{target.isoformat()}-quality-waits.json")
+        cumulative_quality_waits = _read_quality_waits(quality_waits_path)
         if restore_ok:
             generation_command = [
                 sys.executable, str(sandbox / "scripts" / "run_editorial_attempt.py"),
@@ -624,10 +635,14 @@ def run_isolated(
                 summarize_fragmentation,
             )
             provider_report = summarize_provider_usage(runtime_path, budget_path)
+            cumulative_quality_waits.extend(generation_waits)
+            _write_quality_waits(quality_waits_path, cumulative_quality_waits)
             fragmentation = summarize_fragmentation(
-                runtime_path, generation_waits, event_start=runtime_event_start,
-                routing_baseline=routing_baseline,
+                runtime_path, cumulative_quality_waits, event_start=0,
+                routing_baseline={}, request_baseline=0,
             )
+            fragmentation["scope"] = "cumulative_cached_and_current_execution"
+            fragmentation["cached_quota_pause_records"] = len(cumulative_quality_waits) - len(generation_waits)
             provider_report["saved_decisions"] = summarize_saved_decisions(
                 sandbox / "temp_pregen" / "editorial_batches", target.isoformat(),
             )

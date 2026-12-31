@@ -42,6 +42,7 @@ class EditorialFlowTests(unittest.TestCase):
                     selected_before_queue_end = []
                     analyzed_rows = []
                     suggestion_results = []
+                    suggestion_candidate_counts = []
                     verified_suggestions = [
                         {"suggestion_type": "archive", "source_type": "verified_archive",
                          "year": "2020", "source_news_date": f"2020-{target.month:02}-{target.day:02}",
@@ -57,6 +58,10 @@ class EditorialFlowTests(unittest.TestCase):
                     def analyze(rows, *args):
                         analyzed_rows.extend(rows)
                         return [dict(row, editorial_tier="high") for row in rows]
+
+                    def suggestion_reserve_candidates(rows, selected, *args):
+                        suggestion_candidate_counts.append(len(rows))
+                        return verified_suggestions
 
                     sources = [article(i) for i in range(500)]
                     discovery_status = {}
@@ -78,7 +83,8 @@ class EditorialFlowTests(unittest.TestCase):
                          patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda rows, *a: rows[:10]), \
                          patch.object(p, "select_diverse_slot_options", side_effect=choose), \
                          patch.object(p, "_refresh_selected_source_anchors"), \
-                         patch.object(p, "_archive_suggestion_reserves", return_value=verified_suggestions), \
+                         patch.object(p, "_archive_suggestion_reserves",
+                                      side_effect=suggestion_reserve_candidates), \
                          patch.object(p, "generate_day_suggestions", side_effect=AssertionError("não deve chamar modelos opcionais")), \
                          patch.object(p, "_draft_selected", side_effect=lambda rows, *a: rows), \
                          patch.object(p, "repair_selected_metadata", return_value=True):
@@ -95,6 +101,7 @@ class EditorialFlowTests(unittest.TestCase):
                     self.assertEqual(discovery_status["verified_sources"], 500)
                     self.assertEqual(discovery_status["archive_scan_limit"], 500)
                     self.assertEqual(suggestion_results, verified_suggestions)
+                    self.assertGreater(suggestion_candidate_counts[0], 10)
         finally:
             os.chdir(previous_cwd)
 

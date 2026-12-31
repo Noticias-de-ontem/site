@@ -4153,7 +4153,11 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         # A reviewed spare can complete the suggestion list when current
         # context and anniversaries supply fewer than three. Continue through
         # the same eligible archive until one is available or it is exhausted.
-        reserve = (_archive_suggestion_reserves(pool, chosen + list(existing_options), current_date, lang)
+        # ``pool`` has already been narrowed to the ten selected finalists by
+        # this point. Build the suggestion reserve from the reviewed archive
+        # pool instead, so isolated runs can reuse independently reviewed
+        # spares without scanning beyond the 500-source boundary.
+        reserve = (_archive_suggestion_reserves(audited, chosen + list(existing_options), current_date, lang)
                    if suggestion_reserve is not None and len(chosen) == 10 else [])
         drafts_ready = len(chosen) == 10 and all(o["article_url"] in drafted for o in chosen)
         # Isolated runs intentionally cap broad archive triage at 500 unique
