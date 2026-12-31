@@ -18,13 +18,24 @@ def test_diagnostics_only_exposes_aggregate_provider_outcomes(tmp_path):
             {"stage": "triage", "model": "gemini:model", "result": "temporary", "http_status": 503,
              "prompt": "private article"},
             {"stage": "triage", "model": "gemini:model", "result": "temporary", "http_status": 503},
+            {"stage": "analysis_relevance", "model": "cpu:model", "result": "record_timeout"},
+            {"stage": "analysis_relevance", "model": "cpu:model", "result": "record_timeout",
+             "reason": "cpu_stage_circuit_open"},
         ],
     }), encoding="utf-8")
     result = summarize(runtime)
-    assert result["outcomes"] == [{"stage": "triage", "model": "gemini:model", "result": "temporary",
-                                  "http_status": "503", "count": 2}]
+    assert result["outcomes"] == [
+        {"stage": "analysis_relevance", "model": "cpu:model", "result": "record_timeout",
+         "http_status": "unknown", "count": 2},
+        {"stage": "triage", "model": "gemini:model", "result": "temporary",
+         "http_status": "503", "count": 2},
+    ]
     assert result["routing_skips"] == [{"stage": "triage", "model": "cloudflare:model",
                                        "reason": "budget_exhausted", "count": 3}]
+    assert result["cpu_timeout_count"] == 1
+    assert result["cpu_timeout_stages"] == {"analysis_relevance": 1}
+    assert result["cpu_circuit_open_count"] == 1
+    assert result["cpu_circuit_open_stages"] == {"analysis_relevance": 1}
     assert "credential" not in str(result) and "private article" not in str(result)
     assert summarize(tmp_path / "absent.json")["available"] is False
 

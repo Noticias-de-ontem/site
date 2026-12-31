@@ -120,6 +120,9 @@ jobs:
       # Triage prompts are small; stop a wedged local-model request promptly so
       # the record can be checkpointed and the remaining sources can proceed.
       EDITORIAL_CPU_TRIAGE_TIMEOUT_SECONDS: "120"
+      # Deep CPU inference takes 50–140 seconds per request in hosted runners.
+      # Allow one slow response to finish, then leave unresolved rows for cache resume.
+      EDITORIAL_CPU_REQUEST_TIMEOUT_SECONDS: "180"
       PYTHONUNBUFFERED: "1"
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
       EDITORIAL_ISOLATED_TARGET_DATE: ${{ inputs.target_date }}

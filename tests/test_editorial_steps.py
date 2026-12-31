@@ -31,6 +31,39 @@ class StubPool:
 
 
 class EditorialStepsTests(unittest.TestCase):
+    def test_isolated_deep_cpu_batch_timeout_defers_group_without_splitting(self):
+        from editorial_runtime import ProviderFailure
+
+        class Runtime:
+            def __init__(self):
+                self.calls = []
+                self.state = {"events": []}
+
+            def cache_counts(self, *args):
+                pass
+
+            def request(self, stage, prompt, pool, **kwargs):
+                rows = json.loads(prompt.splitlines()[-1])
+                self.calls.append(len(rows))
+                self.state["events"].append({"stage": stage, "model": "cpu:test", "result": "record_timeout"})
+                raise ProviderFailure("record_timeout")
+
+        runner, unresolved, timed_out, failures = Runtime(), [], [], []
+        records = [{"name": "first"}, {"name": "second"}]
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch("editorial_runtime.get_runtime", return_value=runner):
+            rows = decisions(StubPool(), "analysis_relevance", date(2027, 3, 12), "pt", "test",
+                             records, lambda row: row.get("relevant") is True, 2,
+                             allow_unresolved=True, unresolved_indices=unresolved,
+                             timed_out_indices=timed_out, record_failure_indices=failures)
+
+        self.assertEqual(runner.calls, [2])
+        self.assertEqual(rows, [])
+        self.assertEqual(unresolved, [0, 1])
+        self.assertEqual(timed_out, [0, 1])
+        self.assertEqual(failures, [0, 1])
+
     def test_cooling_records_keep_remote_fallback_without_splitting_healthy_batches(self):
         batches = _queue_missing_batches(list(range(8)), 4, {1: 1, 6: 1})
         self.assertEqual(batches, [[0, 2, 3, 4], [5, 7], [1, 6]])

@@ -32,11 +32,18 @@ def summarize(path, budget_path=None):
     if not isinstance(state, dict):
         return {"available": False, "outcomes": []}
     counts = Counter()
+    cpu_timeouts = Counter()
+    cpu_circuits = Counter()
     for event in state.get("events", []):
         if not isinstance(event, dict):
             continue
         key = tuple(str(event.get(field) or "unknown") for field in ("stage", "model", "result", "http_status"))
         counts[key] += 1
+        if str(event.get("model", "")).startswith("cpu:") and event.get("result") == "record_timeout":
+            if event.get("reason") == "cpu_stage_circuit_open":
+                cpu_circuits[str(event.get("stage") or "unknown")] += 1
+            else:
+                cpu_timeouts[str(event.get("stage") or "unknown")] += 1
     skips = []
     for stage, models in (state.get("routing_skips") or {}).items():
         if not isinstance(models, dict):
@@ -58,6 +65,10 @@ def summarize(path, budget_path=None):
         except (OSError, ValueError, AttributeError):
             pass
     return {"available": True, "requests": state.get("requests", 0), "shared_budget": budget,
+            "cpu_timeout_count": sum(cpu_timeouts.values()),
+            "cpu_timeout_stages": dict(sorted(cpu_timeouts.items())),
+            "cpu_circuit_open_count": sum(cpu_circuits.values()),
+            "cpu_circuit_open_stages": dict(sorted(cpu_circuits.items())),
             "routing_skips": skips, "outcomes": [
         dict(zip(("stage", "model", "result", "http_status"), key), count=count)
         for key, count in sorted(counts.items())

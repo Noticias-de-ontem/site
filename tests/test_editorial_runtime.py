@@ -995,7 +995,7 @@ def test_global_selection_cpu_timeout_opens_run_local_circuit(tmp_path, monkeypa
     calls = []
 
     def timeout(*args):
-        calls.append(1)
+        calls.append(args[0])
         raise runtime.ProviderFailure("record_timeout")
 
     with pytest.raises(runtime.ProviderFailure, match="record_timeout"):
@@ -1003,6 +1003,31 @@ def test_global_selection_cpu_timeout_opens_run_local_circuit(tmp_path, monkeypa
     with pytest.raises(runtime.ProviderFailure, match="record_timeout"):
         runner.request("global_selection", "prompt", Pool(), timeout, request_tag="lot_2")
     assert len(calls) == 1
+    assert runner.state["events"][-1]["reason"] == "cpu_stage_circuit_open"
+
+
+def test_isolated_deep_cpu_timeout_opens_stage_circuit(tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("EDITORIAL_ISOLATED_ROUTING", "1")
+    monkeypatch.setattr("editorial_cpu.enabled", lambda: True)
+    cpu_model = "cpu:" + __import__("editorial_cpu").MODEL
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis_relevance", [cpu_model])
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path)
+    calls = []
+
+    def timeout(*args):
+        calls.append(args[0])
+        raise runtime.ProviderFailure("record_timeout")
+
+    with pytest.raises(runtime.ProviderFailure, match="record_timeout"):
+        runner.request("analysis_relevance", "prompt", Pool(), timeout, request_tag="relevance_1")
+    calls_after_timeout = len(calls)
+    cpu_calls_after_timeout = calls.count("cpu")
+    with pytest.raises(runtime.ProviderFailure, match="record_timeout"):
+        runner.request("analysis_relevance", "prompt", Pool(), timeout, request_tag="relevance_2")
+    assert calls_after_timeout > 0
+    assert len(calls) >= calls_after_timeout
+    assert calls.count("cpu") == cpu_calls_after_timeout == 1
     assert runner.state["events"][-1]["reason"] == "cpu_stage_circuit_open"
 
 

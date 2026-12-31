@@ -690,10 +690,19 @@ class EditorialRuntime:
                     return result
                 except ProviderFailure as exc:
                     last = exc
-                    if provider == "cpu" and stage == "global_selection" and exc.kind == "record_timeout":
+                    if (provider == "cpu" and exc.kind == "record_timeout"
+                            and (stage == "global_selection" or (isolated_routing and stage in {
+                                "analysis", "analysis_relevance", "audit", "audit_single",
+                                "audit_reconsider", "audit_reconsider_single", "historical_dedup",
+                                "audit_metadata_repair", "anniversary_audit", "anniversary_reconsider",
+                                "suggestions_context"}))):
                         self.cpu_stage_circuit.add(stage)
-                        print("[Seleção] CPU excedeu o tempo neste passo; os próximos lotes usarão "
-                              "pontuações editoriais verificadas.", flush=True)
+                        if stage == "global_selection":
+                            print("[Seleção] CPU excedeu o tempo neste passo; os próximos lotes usarão "
+                                  "pontuações editoriais verificadas.", flush=True)
+                        else:
+                            print(f"[Editorial] CPU excedeu o tempo em {stage}; os registos pendentes "
+                                  "ficam para a retoma em cache.", flush=True)
                 except (requests.RequestException, TimeoutError):
                     last = ProviderFailure("temporary")
                 except (ValueError, KeyError, TypeError):

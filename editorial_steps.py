@@ -757,6 +757,28 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                         record_failure_indices.extend(ids)
                     print(f"[{stage_label}] Um registo falhou; os restantes continuam a ser avaliados.")
                     continue
+                if (stage in CPU_RECORD_TIMEOUT_STAGES and allow_unresolved and len(ids) > 1
+                        and isinstance(cause, ProviderFailure) and cause.kind == "record_timeout"):
+                    # Deep CPU requests can take minutes on hosted runners.
+                    # Preserve the whole unresolved group and resume it from
+                    # the stage cache later instead of splitting it into more
+                    # CPU calls that each wait for another full timeout.
+                    skipped.update(ids)
+                    cooldown = CPU_RECORD_TIMEOUT_COOLDOWN
+                    defer_cpu_record(cooldown)
+                    until = time.time() + cooldown
+                    for index in ids:
+                        try:
+                            paths[index].with_suffix(".timeout").write_text(str(until), encoding="utf-8")
+                        except OSError:
+                            pass
+                    if timed_out_indices is not None:
+                        timed_out_indices.extend(ids)
+                    if record_failure_indices is not None:
+                        record_failure_indices.extend(ids)
+                    print(f"[{stage_label}] Grupo de {len(ids)} registos adiado após timeout CPU; "
+                          "o trabalho guardado fica disponível para retoma.", flush=True)
+                    continue
                 if isinstance(cause, ProviderFailure) and cause.kind == "split_required":
                     cpu_split = retry_split = cpu_recovery_used = True
                     from editorial_cpu import max_items
