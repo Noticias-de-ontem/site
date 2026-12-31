@@ -113,6 +113,12 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertIn("source evidence will be assessed in the", captured["instruction"])
         self.assertFalse(captured["log_progress"])
 
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
+             patch("editorial_steps.decisions", side_effect=fake_decisions):
+            triage(StubPool(), [article], "pt", date(2026, 1, 1), "perfil",
+                   already_prepared=True, headline_only=True, log_progress=True)
+        self.assertTrue(captured["log_progress"])
+
     def test_invalid_cpu_record_does_not_reject_or_block_other_sources(self):
         from editorial_runtime import ProviderFailure
 

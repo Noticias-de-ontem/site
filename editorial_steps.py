@@ -1029,7 +1029,8 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
 
 
 def triage(pool, dated, lang, date, profile, *, group_limit=LOCAL_TRIAGE_BATCH,
-           already_prepared=False, headline_only=False, evidence_fn=None, cache_stats=None):
+           already_prepared=False, headline_only=False, evidence_fn=None, cache_stats=None,
+           log_progress=None):
     """Locally rank candidates, then externally triage the selected batch."""
     prepared = ([dict(item) for item in dated] if already_prepared else
                 _prepare_local_candidates(dated, profile, date))
@@ -1104,7 +1105,7 @@ available for deeper review. The source evidence will be assessed in the
 following stage. A clipped or malformed headline is a presentation limitation,
 not evidence that the underlying occurrence is unimportant; do not lower its
 editorial priority for that reason alone."""
-    decision_kwargs = {"log_progress": not already_prepared}
+    decision_kwargs = {"log_progress": not already_prepared if log_progress is None else bool(log_progress)}
     if cache_stats is not None:
         decision_kwargs["cache_stats"] = cache_stats
     rows = decisions(pool, "triage", date, lang, instruction, records,

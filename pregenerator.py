@@ -3044,7 +3044,7 @@ def _historical_assessment_profile(day, lang):
 
 
 def _triage_all_dated_candidates(dated_items, lang, current_date, *,
-                                already_prepared=False, cache_stats=None):
+                                already_prepared=False, cache_stats=None, log_progress=None):
     unique = []
     seen_urls, seen_titles, seen_exact = set(), set(), set()
     for item in dated_items:
@@ -3074,7 +3074,7 @@ def _triage_all_dated_candidates(dated_items, lang, current_date, *,
         nvidia_pool, unique, lang, current_date, _edition_profile(current_date, lang),
         group_limit=batch_size("PREGENERATOR_EXTERNAL_TRIAGE_GROUP_SIZE", 120, 10, 120),
         already_prepared=already_prepared, headline_only=True, evidence_fn=_source_evidence_text,
-        **triage_kwargs,
+        log_progress=log_progress, **triage_kwargs,
     )
 
 
@@ -3804,6 +3804,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             try:
                 scored, deferred = (
                     _triage_all_dated_candidates(batch, lang, current_date, already_prepared=True,
+                                                 log_progress=isolated_cache_diagnostics,
                                                  **cache_kwargs)
                     if prepared_chunk else _triage_all_dated_candidates(
                         batch, lang, current_date, **cache_kwargs)
