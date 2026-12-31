@@ -151,9 +151,9 @@ def _generation_budget_seconds(env: dict[str, str]) -> int:
         requested = int(raw)
     except (TypeError, ValueError):
         requested = 16200
-    # The workflow has a 330-minute timeout. Keep at least one hour for
+    # The workflow has a 360-minute timeout. Keep at least one hour for
     # artifact/cache persistence and job cleanup, even if an input asks for more.
-    return min(16200, max(60, requested))
+    return min(18000, max(60, requested))
 
 
 _TERMINAL_NO_PROGRESS_REASONS = {
@@ -209,7 +209,7 @@ def _run_generation_until_ready(
 ) -> tuple[subprocess.CompletedProcess[str], int, list[dict]]:
     """Retry recoverable pauses in this workflow while reusing the sandbox cache."""
     # Leave room for setup, artifact saving, and cleanup inside the workflow's
-    # 330-minute job timeout. A pause longer than this remains durable for a
+    # 360-minute job timeout. A pause longer than this remains durable for a
     # later manual/ scheduled run instead of letting Actions kill the job.
     max_seconds = _generation_budget_seconds(env)
     deadline = time.monotonic() + max_seconds
