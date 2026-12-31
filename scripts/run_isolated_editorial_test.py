@@ -521,6 +521,15 @@ def run_isolated(
         quality_waits_path = (sandbox / "temp_pregen" / "editorial_runtime"
                               / f"{target.isoformat()}-quality-waits.json")
         cumulative_quality_waits = _read_quality_waits(quality_waits_path)
+        try:
+            runtime_before = json.loads(runtime_path.read_text(encoding="utf-8"))
+            runtime_event_start = len(runtime_before.get("events", [])) if isinstance(runtime_before, dict) else 0
+            routing_baseline = runtime_before.get("routing_skips", {}) if isinstance(runtime_before, dict) else {}
+            request_baseline = runtime_before.get("requests", 0) if isinstance(runtime_before, dict) else 0
+        except (OSError, ValueError, TypeError):
+            runtime_event_start = 0
+            routing_baseline = {}
+            request_baseline = 0
         if restore_ok:
             generation_command = [
                 sys.executable, str(sandbox / "scripts" / "run_editorial_attempt.py"),
@@ -638,16 +647,24 @@ def run_isolated(
             cumulative_quality_waits.extend(generation_waits)
             _write_quality_waits(quality_waits_path, cumulative_quality_waits)
             fragmentation = summarize_fragmentation(
+                runtime_path, generation_waits, event_start=runtime_event_start,
+                routing_baseline=routing_baseline, request_baseline=request_baseline,
+            )
+            cumulative_fragmentation = summarize_fragmentation(
                 runtime_path, cumulative_quality_waits, event_start=0,
                 routing_baseline={}, request_baseline=0,
             )
-            fragmentation["scope"] = "cumulative_cached_and_current_execution"
-            fragmentation["cached_quota_pause_records"] = len(cumulative_quality_waits) - len(generation_waits)
+            fragmentation["scope"] = "current_execution"
+            cumulative_fragmentation["scope"] = "cumulative_cached_and_current_execution"
+            cumulative_fragmentation["cached_quota_pause_records"] = (
+                len(cumulative_quality_waits) - len(generation_waits)
+            )
             provider_report["saved_decisions"] = summarize_saved_decisions(
                 sandbox / "temp_pregen" / "editorial_batches", target.isoformat(),
             )
             report["provider_diagnostics"] = provider_report
             report["runtime_quality"] = fragmentation
+            report["runtime_quality_history"] = cumulative_fragmentation
             if fragmentation["status"] == "error":
                 report["status"] = "failure"
                 report["status_pt"] = "falha"

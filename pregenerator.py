@@ -4157,9 +4157,15 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         # this point. Build the suggestion reserve from the reviewed archive
         # pool instead, so isolated runs can reuse independently reviewed
         # spares without scanning beyond the 500-source boundary.
-        reserve = (_archive_suggestion_reserves(audited, chosen + list(existing_options), current_date, lang)
-                   if suggestion_reserve is not None and len(chosen) == 10 else [])
         drafts_ready = len(chosen) == 10 and all(o["article_url"] in drafted for o in chosen)
+        reserve = []
+        if suggestion_reserve is not None and drafts_ready:
+            reviewed_archive_pool = _distinct_reports(
+                list(audited) + list(triaged_sources) + list(queue)
+            )
+            reserve = _archive_suggestion_reserves(
+                reviewed_archive_pool, chosen + list(existing_options), current_date, lang
+            )
         # Isolated runs intentionally cap broad archive triage at 500 unique
         # sources. Once those sources have been triaged and ten complete drafts
         # are ready, finish before optional external suggestion generation or
