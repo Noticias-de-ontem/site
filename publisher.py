@@ -2463,7 +2463,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                    f"{processed} já analisadas e ignoradas pela cache, "
                    f"{deferred} adiadas para nova tentativa nesta execução.")
         if failures == len(batch) and not pending and len(batch) >= 100:
-            summary += " Lote indisponível; tentativas adiadas e pesquisa continua."
+            summary += " Lote indisponível; tentativas adiadas para retoma posterior."
         print(summary, flush=True)
         # Editorial processing may take minutes while this generator is
         # suspended. Charge the replay budget only for retrieval work.
@@ -2478,6 +2478,14 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                     stop_reason or ("archive_metadata_incomplete"
                                     if completion_state.get("metadata_errors") else "")
                 )
+            return
+        if failures == len(batch) and not pending and len(batch) >= 100:
+            stop_reason = "lote integralmente indisponível"
+            if completion_state is not None:
+                completion_state["complete"] = False
+                completion_state["stop_reason"] = stop_reason
+            print(f"[Arquivo.pt] {stop_reason}; trabalho verificado preservado para a revisão parcial.",
+                  flush=True)
             return
         pending = []
 

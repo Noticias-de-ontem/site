@@ -1173,6 +1173,31 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         self.assertEqual(len(calls), 12)
         sleep.assert_not_called()
 
+    def test_archive_replay_stops_after_one_fully_unavailable_batch(self):
+        calls = []
+        completion = {}
+        candidates = [
+            {"url": f"https://example.org/article/{i}",
+             "timestamp": f"20161216T{i:02d}:00:00", "year": 2016}
+            for i in range(250)
+        ]
+
+        def disconnected(candidate):
+            calls.append(candidate)
+            return None, "publisher_ConnectionError"
+
+        with patch.dict(
+            p.os.environ,
+            {"ARQUIVO_REPLAY_WORKERS": "1", "ARQUIVO_REPLAY_MAX_PER_EDITION": "250",
+             "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "600"},
+        ):
+            list(p._replay_waves(candidates, [], None, disconnected, 12, 16, 100,
+                                 completion_state=completion))
+
+        assert len(calls) == 100
+        assert completion["complete"] is False
+        assert completion["stop_reason"] == "lote integralmente indisponível"
+
     def test_archive_replay_summary_counts_newly_scheduled_retries(self):
         class _ReplayIndex:
             attempts = []

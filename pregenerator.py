@@ -4428,6 +4428,8 @@ def _edition_batches(current_date, lang, mode):
                     print(f"[Cache isolada] Checkpoint parcial atualizado: {checkpoint_rows} "
                           f"registos em {checkpoint_batches} lotes; a pesquisa continua.", flush=True)
             yield fresh_batch
+        if replay_completion.get("complete") is False:
+            raise ProviderFailure("archive_scan_incomplete")
     except BaseException as exc:
         # Each verified batch was atomically checkpointed before it was
         # yielded, so a cancellation or crash keeps all completed batches.
