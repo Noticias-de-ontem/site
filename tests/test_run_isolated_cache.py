@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from scripts.run_isolated_editorial_test import _file_signature, _file_was_updated
 
 
@@ -23,3 +26,20 @@ def test_new_partial_draft_is_kept_when_generation_created_it(tmp_path):
     draft.write_text('[{"title":"current partial draft"}]', encoding="utf-8")
 
     assert _file_was_updated(draft, None)
+
+
+def test_isolated_cache_restore_and_save_paths_match():
+    workflow = Path(__file__).parents[1] / ".github" / "workflows" / "editorial_isolated_test.yml"
+    source = workflow.read_text(encoding="utf-8")
+
+    def paths(step_name):
+        match = re.search(
+            rf"- name: {re.escape(step_name)}\n.*?\n          path: \|\n(?P<paths>.*?)\n          key:",
+            source, re.S,
+        )
+        assert match, step_name
+        return [line.strip() for line in match.group("paths").splitlines() if line.strip()]
+
+    saved = paths("Guardar resultados editoriais")
+    assert paths("Recuperar cache editorial indicada") == saved
+    assert paths("Recuperar resultados editoriais anteriores") == saved
