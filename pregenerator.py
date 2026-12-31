@@ -4257,6 +4257,7 @@ def _capture_discovery_batches(first_batch, remaining_batches):
 
 
 def _edition_batches(current_date, lang, mode):
+    from editorial_runtime import ProviderFailure
     mode = normalize_source_mode(mode)
     directory = os.getenv("EDITORIAL_DISCOVERY_DIR")
     if not directory or lang != "pt" or mode != "arquivo-first":
