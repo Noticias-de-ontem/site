@@ -97,7 +97,11 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
     switched_requests = sum(1 for count in request_attempts.values() if count > 1)
     excessively_rotated_requests = sum(1 for count in request_attempts.values() if count > 2)
     tagged_count = len(request_attempts)
-    fallback_rate = excessively_rotated_requests / tagged_count if tagged_count else 0.0
+    # A fallback is useful when isolated, but repeatedly requiring a second
+    # model across a stage is still rotation overhead. Keep the per-request
+    # >2-provider check as an immediate hard failure, and measure repeated
+    # two-provider fallbacks across the whole attempt separately.
+    fallback_rate = switched_requests / tagged_count if tagged_count else 0.0
     model_switches = sum(sum(left != right for left, right in zip(models, models[1:]))
                          for models in tagged_models.values())
 
@@ -166,7 +170,7 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
             "split_rate_error_above": 0.10,
             "max_models_per_request": 2,
             "fallback_rate_error_at_or_above": 0.20,
-            "fallback_rate_counts_requests_over_two_models": True,
+            "fallback_rate_counts_requests_with_model_switch": True,
             "quota_pause_count_error_at_or_above": 3,
             "quota_pause_seconds_error_at_or_above": 1800,
         },

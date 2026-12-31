@@ -945,6 +945,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                             title = re.sub(r"\s+", " ", str(row.get("title") or "")).strip()
                             print(f"[{stage_label}] Título em validação para a opção "
                                   f"{idx + 1}/{len(records)}: {title[:180]}.", flush=True)
+            if log_progress and stage in {"triage", "triage_priority"}:
+                pending_count = max(0, len(records) - len(results) - len(skipped))
+                print(f"[{stage_label}] Subpedido {request_count}: "
+                      f"{len(results)}/{len(records)} decisões válidas; "
+                      f"{pending_count} por avaliar.", flush=True)
             if (log_progress and stage == "historical_dedup"
                     and (len(results) >= next_historical_progress or len(results) == len(records))):
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} grupos históricos validados; "
@@ -958,10 +963,11 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
                       f"{pending_count} por avaliar.")
                 while next_general_progress <= len(results):
                     next_general_progress += general_progress_interval
-            if log_progress and stage not in {"analysis", "audit", "audit_reconsider"} and request_count % 10 == 0:
+            if (log_progress and stage not in {"analysis", "audit", "audit_reconsider", "triage",
+                                                "triage_priority"} and request_count % 10 == 0):
                 pending_count = max(0, len(records) - len(results) - len(skipped))
                 print(f"[{stage_label}] Progresso: {len(results)}/{len(records)} respostas válidas; "
-                      f"{pending_count} por avaliar.")
+                      f"{pending_count} por avaliar.", flush=True)
         missing = [i for i in missing if i not in results and i not in skipped]
         if provider_failed:
             break
