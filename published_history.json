@@ -9654,6 +9654,78 @@
       "provenance_sources": [
         "durable_ledger"
       ]
+    },
+    {
+      "post_id": "pt_2026-12-31_2",
+      "locale": "pt",
+      "edition_date": "2026-12-31",
+      "calendar_date": "2026-12-31",
+      "slot": "evening",
+      "display_title": "Portagens sobem 45 cêntimos entre Lisboa e Porto e 50 cêntimos entre Lisboa e Algarve",
+      "summary": "Portagens sobem na A1 e A2.",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20260101190619id_/https://observador.pt/2025/12/31/portagens-vao-subir-45-centimos-entre-lisboa-e-porto-e-50-centimos-entre-lisboa-e-algarve/",
+      "source_news_date": "",
+      "published_at": "2026-12-31T17:37:48.392341",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18454541260199024",
+          "url": "https://www.instagram.com/p/Dhnx7N5jSYf/"
+        },
+        "facebook": {
+          "id": "1030669413467151_122144662556824703",
+          "url": "https://www.facebook.com/122136509126824703/posts/122144662556824703"
+        }
+      },
+      "lang": "pt",
+      "id": "pt_2026-12-31_2",
+      "date": "2026-12-31",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20260101190619id_/https://observador.pt/2025/12/31/portagens-vao-subir-45-centimos-entre-lisboa-e-porto-e-50-centimos-entre-lisboa-e-algarve/",
+      "identity": "pt:pt_2026-12-31_2",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
+    },
+    {
+      "post_id": "en_2026-12-31_2",
+      "locale": "en",
+      "edition_date": "2026-12-31",
+      "calendar_date": "2026-12-31",
+      "slot": "evening",
+      "display_title": "Tolls rise 45 cents between Lisbon and Porto and 50 cents between Lisbon and the Algarve",
+      "summary": "Tolls rise on A1 and A2.",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20260101190619id_/https://observador.pt/2025/12/31/portagens-vao-subir-45-centimos-entre-lisboa-e-porto-e-50-centimos-entre-lisboa-e-algarve/",
+      "source_news_date": "",
+      "published_at": "2026-12-31T17:38:44.266189",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18046624223887651",
+          "url": "https://www.instagram.com/p/DhnyEbwjako/"
+        },
+        "facebook": {
+          "id": "1318455601360516_122123455833541219",
+          "url": "https://www.facebook.com/122096313699541219/posts/122123455833541219"
+        }
+      },
+      "lang": "en",
+      "id": "en_2026-12-31_2",
+      "date": "2026-12-31",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20260101190619id_/https://observador.pt/2025/12/31/portagens-vao-subir-45-centimos-entre-lisboa-e-porto-e-50-centimos-entre-lisboa-e-algarve/",
+      "identity": "en:en_2026-12-31_2",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
     }
   ]
 }
