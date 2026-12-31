@@ -182,6 +182,9 @@ def test_isolated_discovery_cache_is_saved_only_with_reusable_snapshot_data():
     assert "steps.save_discovery_cache.outputs.cache_ready == 'true'" in save_block
     assert "steps.save_discovery_cache.outputs.cache_ready != 'true'" in workflow
     assert "A cache anterior mantém-se disponível" in workflow
+    checkpoint_block = workflow.split("- name: Guardar pesquisa de arquivo e progresso", 1)[1].split(
+        "- name: Guardar cache de pesquisa de arquivo", 1)[0]
+    assert "working-directory: ${{ runner.temp }}/editorial-isolated-sandbox" in checkpoint_block
 
 
 def test_replay_failure_after_a_window_keeps_completed_state_checkpoint(tmp_path, monkeypatch):

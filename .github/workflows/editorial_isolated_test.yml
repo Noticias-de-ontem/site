@@ -450,6 +450,7 @@ jobs:
         if: always() && inputs.preflight_only != true
         id: save_discovery_cache
         shell: bash
+        working-directory: ${{ runner.temp }}/editorial-isolated-sandbox
         run: |
           python scripts/checkpoint_archive_replay.py \
             --mode export \
