@@ -41,6 +41,11 @@ def cloudflare_output_limit(config, stage, prompt):
     maximum = min(config["max_output_tokens"], config["max_cloudflare_output_tokens"])
     if stage == "vision":
         return min(maximum, 1200)
+    if stage == "shadow_comparison":
+        # Two short recommendations are returned for ten source options.
+        # A full generic generation allowance makes this reserved final call
+        # look unaffordable after the archive stages have used their budget.
+        return min(maximum, 768)
     if stage not in CLOUDFLARE_OUTPUT_LIMITS:
         return maximum
     try:

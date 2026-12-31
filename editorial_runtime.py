@@ -475,6 +475,11 @@ class EditorialRuntime:
             # fallback. Cycling through every configured model after a 429 or
             # 503 creates long, noisy runs without improving the cached result.
             remote_models = [entry for entry in models if not entry.startswith("cpu:")]
+            if stage == "shadow_comparison" and cloudflare_enabled():
+                # The final comparison has an explicit Cloudflare finish
+                # reserve. Prefer that bounded free route over a primary model
+                # that may have consumed its daily quota earlier in the run.
+                remote_models.sort(key=lambda entry: not entry.startswith("cloudflare:"))
             cpu_fallback = (next((entry for entry in models if entry.startswith("cpu:")), None)
                             if cpu_enabled() else None)
             primary_provider = remote_models[0].split(":", 1)[0] if remote_models else None

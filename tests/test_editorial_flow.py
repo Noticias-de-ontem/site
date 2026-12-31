@@ -41,6 +41,14 @@ class EditorialFlowTests(unittest.TestCase):
 
                     selected_before_queue_end = []
                     analyzed_rows = []
+                    suggestion_results = []
+                    verified_suggestions = [
+                        {"suggestion_type": "archive", "source_type": "verified_archive",
+                         "year": "2020", "source_news_date": f"2020-{target.month:02}-{target.day:02}",
+                         "source_date_evidence": "time:published", "source_url": f"https://example.org/suggestion/{i}",
+                         "title": f"Sugestão verificada {i}", "summary": f"Facto independente {i}"}
+                        for i in range(3)
+                    ]
 
                     def choose(items, *_):
                         selected_before_queue_end.append(True)
@@ -52,6 +60,7 @@ class EditorialFlowTests(unittest.TestCase):
 
                     sources = [article(i) for i in range(500)]
                     discovery_status = {}
+                    suggestion_reserve = []
                     with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
                          patch.object(editorial_steps, "plan_headline_lots",
                                       side_effect=lambda rows, *a, **k: (rows, [], True)), \
@@ -69,11 +78,14 @@ class EditorialFlowTests(unittest.TestCase):
                          patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda rows, *a: rows[:10]), \
                          patch.object(p, "select_diverse_slot_options", side_effect=choose), \
                          patch.object(p, "_refresh_selected_source_anchors"), \
+                         patch.object(p, "_archive_suggestion_reserves", return_value=verified_suggestions), \
+                         patch.object(p, "generate_day_suggestions", side_effect=AssertionError("não deve chamar modelos opcionais")), \
                          patch.object(p, "_draft_selected", side_effect=lambda rows, *a: rows), \
                          patch.object(p, "repair_selected_metadata", return_value=True):
                         result = p.rank_all_stories_for_day(
                             sources[:100], "pt", current_date=target, further_batches=[sources[100:]],
-                            discovery_status=discovery_status)
+                            discovery_status=discovery_status, suggestion_reserve=suggestion_reserve,
+                            suggestion_results=suggestion_results)
 
                     self.assertEqual(len(result), 10)
                     self.assertTrue(selected_before_queue_end)
@@ -82,6 +94,7 @@ class EditorialFlowTests(unittest.TestCase):
                     self.assertEqual(discovery_status["archive_scan_error"], "source_threshold_reached")
                     self.assertEqual(discovery_status["verified_sources"], 500)
                     self.assertEqual(discovery_status["archive_scan_limit"], 500)
+                    self.assertEqual(suggestion_results, verified_suggestions)
         finally:
             os.chdir(previous_cwd)
 

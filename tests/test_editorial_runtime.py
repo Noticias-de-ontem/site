@@ -733,6 +733,7 @@ def test_cloudflare_unknown_or_malformed_prompt_keeps_full_output_limit():
     maximum = runtime.CONFIG["max_cloudflare_output_tokens"]
     assert runtime.cloudflare_output_limit(runtime.CONFIG, "audit", "invalid") == maximum
     assert runtime.cloudflare_output_limit(runtime.CONFIG, "suggestions", "[]") == maximum
+    assert runtime.cloudflare_output_limit(runtime.CONFIG, "shadow_comparison", "compact prompt") == 768
 
 
 def test_cloudflare_reconciles_reported_usage_and_keeps_failed_reservations(tmp_path, monkeypatch):
@@ -784,6 +785,32 @@ def test_isolated_shadow_comparison_can_use_reserved_cloudflare_capacity(tmp_pat
 
     assert result == "{}"
     assert runner.shared["cloudflare_neurons_reserved"] > 8894
+
+
+def test_isolated_shadow_comparison_prefers_reserved_cloudflare_route(tmp_path, monkeypatch):
+    model = "@cf/openai/gpt-oss-20b"
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("EDITORIAL_ISOLATED_ROUTING", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr("editorial_cpu.enabled", lambda: True)
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", [
+        "gemini:gemini-4-hydrogen", "cloudflare:" + model,
+    ])
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path, clock=lambda: 1000)
+    runner.shared["cloudflare_neurons_reserved"] = 8894
+    calls = []
+
+    def send(provider, selected_model, prompt, pool):
+        calls.append((provider, selected_model))
+        return "{}"
+
+    runner.request("shadow_comparison", "compact comparison prompt", Pool(), send, max_attempts=1)
+
+    assert calls == [("cloudflare", model)]
+    assert runner.shared["cloudflare_neurons_reserved"] <= runtime.CONFIG["max_cloudflare_neurons_per_day"]
 
 
 def test_production_shadow_comparison_keeps_cloudflare_finish_reserve(tmp_path, monkeypatch):

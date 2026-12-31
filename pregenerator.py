@@ -4172,6 +4172,15 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                 return []
             if suggestion_reserve is not None:
                 suggestion_reserve.extend(reserve)
+            if suggestion_results is not None:
+                # The reviewed reserve already contains date-verified spare
+                # stories. Surface those directly instead of starting the
+                # optional external suggestion models after the 500-source
+                # isolated boundary.
+                suggestions = _distinct_external_suggestions([], reserve)
+                suggestion_results.extend(suggestions)
+                print(f"[Sugestões] {len(suggestions)} propostas verificadas reutilizadas da reserva.",
+                      flush=True)
             print(f"[Seleção] {len(queue)} triadas, {start} análises aprofundadas, "
                   "10 opções prontas após a triagem isolada de 500 fontes.", flush=True)
             report(True)
