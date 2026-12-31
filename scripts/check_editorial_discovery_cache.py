@@ -2,11 +2,12 @@
 
 import argparse
 import gzip
+import hashlib
 import json
 import sys
+from collections import Counter
 from datetime import date
 from pathlib import Path
-from collections import Counter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -18,6 +19,8 @@ def check_snapshot(root, day, identity, schema):
     state_path = root / "editorial_runs" / f"{day}.json"
     snapshot_path = (root / "temp_pregen" / "editorial_discovery" / str(day)
                      / f"{day}-{identity}.json.gz")
+    if not snapshot_path.is_file():
+        return {"valid": False, "canonical_status": "missing", "error": "FileNotFoundError"}
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
         with gzip.open(snapshot_path, "rt", encoding="utf-8") as handle:
@@ -29,11 +32,12 @@ def check_snapshot(root, day, identity, schema):
                  and snapshot.get("lang") == "pt" and snapshot.get("mode") == "arquivo-first"
                  and isinstance(snapshot.get("rows"), list)
                  and all(isinstance(row, dict) for row in snapshot["rows"]))
-        return {"valid": valid, "rows": len(snapshot.get("rows", [])) if valid else 0,
+        return {"valid": valid, "canonical_status": "complete" if valid else "incomplete",
+                "rows": len(snapshot.get("rows", [])) if valid else 0,
                 "state_status": state.get("status"), "state_error": state.get("error"),
                 "state_stage": state.get("stage")}
     except (OSError, EOFError, ValueError, TypeError, AttributeError) as exc:
-        return {"valid": False, "error": type(exc).__name__}
+        return {"valid": False, "canonical_status": "unreadable", "error": type(exc).__name__}
 
 
 def check_partial_snapshot(root, day, identity, schema):
@@ -50,6 +54,7 @@ def check_partial_snapshot(root, day, identity, schema):
                    key=lambda path: path.stat().st_mtime_ns) if directory.is_dir() else []
     error = "FileNotFoundError"
     groups = {}
+    unique_rows = set()
     for path in paths:
         try:
             with gzip.open(path, "rt", encoding="utf-8") as handle:
@@ -72,7 +77,13 @@ def check_partial_snapshot(root, day, identity, schema):
                 key = (run_id, run_attempt)
                 group = groups.setdefault(key, {"rows": 0, "files": 0,
                                                  "stop_reason": snapshot.get("stop_reason")})
-                group["rows"] += len(snapshot["rows"])
+                for row in snapshot["rows"]:
+                    digest = hashlib.sha256(json.dumps(
+                        row, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                    ).encode("utf-8")).hexdigest()
+                    if digest not in unique_rows:
+                        unique_rows.add(digest)
+                        group["rows"] += 1
                 group["files"] += 1
             else:
                 error = "ValueError"
@@ -80,7 +91,7 @@ def check_partial_snapshot(root, day, identity, schema):
             error = type(exc).__name__
     if groups:
         return {"valid": True, "completed": False,
-                "rows": sum(group["rows"] for group in groups.values()),
+                "rows": len(unique_rows),
                 "files": sum(group["files"] for group in groups.values()),
                 "run_groups": len(groups), "stop_reason": "partial_discovery"}
     return {"valid": False, "completed": False, "rows": 0, "error": error}
@@ -123,7 +134,11 @@ def main():
                       "cache_artifacts": cache_artifact_counts(Path.cwd(), day)},
                      ensure_ascii=False))
     if not result["valid"]:
-        print("A pesquisa restaurada não pode ser reutilizada com segurança.", file=sys.stderr)
+        if partial.get("valid"):
+            print("O snapshot completo está ausente; os shards parciais foram preservados para retoma, "
+                  "mas a pesquisa integral ainda tem de terminar.", file=sys.stderr)
+        else:
+            print("A pesquisa restaurada não pode ser reutilizada com segurança.", file=sys.stderr)
     return 0 if result["valid"] else 1
 
 

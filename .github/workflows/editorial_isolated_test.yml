@@ -48,9 +48,9 @@ on:
         default: ""
         type: string
       attempt_seconds:
-        description: "Orçamento máximo desta tentativa (600–10800 segundos)"
+        description: "Orçamento máximo de geração nesta tentativa (600–7200 segundos)"
         required: false
-        default: 10800
+        default: 7200
         type: number
 
 permissions:
@@ -122,16 +122,18 @@ jobs:
       EDITORIAL_REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
       ARQUIVO_E5_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-e5-small
       ARQUIVO_NER_DIR: ${{ github.workspace }}/arquivo_cdxj/models/multilingual-ner
-      # Bound isolated archive replay to two hours. Keep one hour for editorial
-      # analysis, cache persistence, and cleanup inside the three-hour attempt.
+      # Bound discovery replay to one hour. Generation has a separate two-hour
+      # ceiling; together they leave an hour inside the four-hour job for setup,
+      # editor review, checkpoint persistence, and cleanup.
       ARQUIVO_REPLAY_MAX_PER_EDITION: "24000"
-      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "7200"
+      ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "3600"
       # Persistent replay resume is isolated to these objective runs; regular
       # publication workflows keep their existing replay behavior.
       ARQUIVO_REPLAY_RESUME_CURSOR: "1"
       ARQUIVO_SEMANTIC_THREADS: "2"
       ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
-      # Match the three-hour user-facing attempt budget, with cleanup outside it.
+      # Keep the inner generation deadline above the two-hour workflow attempt
+      # ceiling so the wrapper owns retries and checkpoint timing.
       EDITORIAL_RUN_SECONDS: "10800"
       EDITORIAL_ATTEMPT_SECONDS: ${{ inputs.attempt_seconds }}
       EDITORIAL_ATTEMPT_MAX_WAVES: "8"
@@ -177,8 +179,8 @@ jobs:
           case "$EDITORIAL_ATTEMPT_SECONDS" in
             ''|*[!0-9]*) echo 'attempt_seconds tem de ser um inteiro.' >&2; exit 1 ;;
           esac
-          if (( EDITORIAL_ATTEMPT_SECONDS < 600 || EDITORIAL_ATTEMPT_SECONDS > 10800 )); then
-            echo 'attempt_seconds tem de estar entre 600 e 10800 segundos.' >&2
+          if (( EDITORIAL_ATTEMPT_SECONDS < 600 || EDITORIAL_ATTEMPT_SECONDS > 7200 )); then
+            echo 'attempt_seconds tem de estar entre 600 e 7200 segundos.' >&2
             exit 1
           fi
 

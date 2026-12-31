@@ -52,7 +52,9 @@ def test_partial_snapshot_checker_counts_shards_from_all_compatible_runs(tmp_pat
     day, identity, schema = date(2027, 3, 12), "identity", 3
     directory = tmp_path / "temp_pregen" / "editorial_discovery" / str(day)
     directory.mkdir(parents=True)
-    for run_id, rows in (("100", [{"title": "A"}]), ("200", [{"title": "B"}, {"title": "C"}])):
+    shared = {"title": "A"}
+    for run_id, rows in (("100", [shared, {"title": "B"}]),
+                         ("200", [shared, {"title": "C"}])):
         path = directory / f"{day}-{identity}.partial-{run_id}-1-scan-000001.json.gz"
         with gzip.open(path, "wt", encoding="utf-8") as handle:
             json.dump({"schema": schema, "partial": True, "completed": False,
@@ -63,3 +65,11 @@ def test_partial_snapshot_checker_counts_shards_from_all_compatible_runs(tmp_pat
         "valid": True, "completed": False, "rows": 3,
         "files": 2, "run_groups": 2, "stop_reason": "partial_discovery",
     }
+
+
+def test_missing_canonical_snapshot_is_reported_separately_from_partial_progress(tmp_path):
+    day, identity, schema = date(2027, 3, 12), "identity", 3
+    result = check_snapshot(tmp_path, day, identity, schema)
+    assert result["valid"] is False
+    assert result["canonical_status"] == "missing"
+    assert result["error"] == "FileNotFoundError"

@@ -54,6 +54,15 @@ def summarize(path, budget_path=None):
             for reason, count in reasons.items():
                 if type(count) is int:
                     skips.append({"stage": stage, "model": model, "reason": reason, "count": count})
+    cache_counts = {}
+    raw_cache = state.get("cache", {})
+    if isinstance(raw_cache, dict):
+        for stage, counts_for_stage in raw_cache.items():
+            if not isinstance(counts_for_stage, dict):
+                continue
+            hits, misses = counts_for_stage.get("hits", 0), counts_for_stage.get("misses", 0)
+            if (type(hits) is int and hits >= 0 and type(misses) is int and misses >= 0):
+                cache_counts[str(stage)] = {"hits": hits, "misses": misses}
     budget = {}
     if budget_path is not None:
         try:
@@ -65,6 +74,7 @@ def summarize(path, budget_path=None):
         except (OSError, ValueError, AttributeError):
             pass
     return {"available": True, "requests": state.get("requests", 0), "shared_budget": budget,
+            "cache_counts": dict(sorted(cache_counts.items())),
             "cpu_timeout_count": sum(cpu_timeouts.values()),
             "cpu_timeout_stages": dict(sorted(cpu_timeouts.items())),
             "cpu_circuit_open_count": sum(cpu_circuits.values()),

@@ -2,6 +2,7 @@
 
 import argparse
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -26,8 +27,50 @@ def inspect_rank(day, query):
 
     identity = p.discovery_snapshot_identity(day, "pt", "arquivo-first")
     snapshot = Path("temp_pregen/editorial_discovery") / day.isoformat() / f"{day}-{identity}.json.gz"
-    with gzip.open(snapshot, "rt", encoding="utf-8") as handle:
-        rows = json.load(handle)["rows"]
+    discovery_complete = False
+    rows = []
+    try:
+        with gzip.open(snapshot, "rt", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        if (isinstance(payload, dict) and payload.get("schema") == p.DISCOVERY_SNAPSHOT_SCHEMA
+                and payload.get("completed") is True
+                and payload.get("edition") == day.isoformat()
+                and payload.get("identity") == identity and payload.get("lang") == "pt"
+                and payload.get("mode") == "arquivo-first"
+                and isinstance(payload.get("rows"), list)
+                and all(isinstance(row, dict) for row in payload["rows"])):
+            rows = payload["rows"]
+            discovery_complete = True
+    except (OSError, EOFError, ValueError, TypeError):
+        pass
+    if not discovery_complete:
+        partial_dir = snapshot.parent
+        seen = set()
+        for partial_path in sorted(partial_dir.glob(f"{day}-*.partial-*.json.gz")):
+            try:
+                with gzip.open(partial_path, "rt", encoding="utf-8") as handle:
+                    payload = json.load(handle)
+                if (not isinstance(payload, dict) or payload.get("partial") is not True
+                        or payload.get("completed") is not False
+                        or payload.get("edition") != day.isoformat()
+                        or payload.get("schema") != p.DISCOVERY_SNAPSHOT_SCHEMA
+                        or not isinstance(payload.get("identity"), str)
+                        or payload.get("lang") != "pt" or payload.get("mode") != "arquivo-first"
+                        or not isinstance(payload.get("rows"), list)):
+                    continue
+                for row in payload["rows"]:
+                    if not isinstance(row, dict):
+                        continue
+                    digest = hashlib.sha256(json.dumps(
+                        row, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                    ).encode("utf-8")).hexdigest()
+                    if digest not in seen:
+                        seen.add(digest)
+                        rows.append(row)
+            except (OSError, EOFError, ValueError, TypeError):
+                continue
+        if not rows:
+            raise FileNotFoundError("Não existe snapshot completo nem shards parciais válidos.")
     fresh, urls, titles, exact = [], set(), set(), set()
     for row in rows:
         published = p._source_publication_date_matches(row, day)
@@ -76,7 +119,8 @@ def inspect_rank(day, query):
                 "selected_for_deep_analysis": index < 100}
                for index, item in enumerate(ranked)
                if needle in p._fold_search_token(item.get("title"))]
-    return {"total_ranked": len(ranked), "matches": matches, "provider_calls": 0}
+    return {"total_ranked": len(ranked), "matches": matches, "provider_calls": 0,
+            "discovery_complete": discovery_complete, "discovery_rows": len(rows)}
 
 
 if __name__ == "__main__":

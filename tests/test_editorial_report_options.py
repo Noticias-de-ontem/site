@@ -116,6 +116,7 @@ def test_github_summary_includes_selection_coverage_and_provider_retries():
                       "http_status": "200", "count": 9}],
         "routing_skips": [{"stage": "triage", "model": "cf-model", "reason": "daily_quota",
                             "count": 1}],
+        "cache_counts": {"triage": {"hits": 500, "misses": 63}},
         "saved_decisions": [{"stage": "triage", "model": "gemini-flash", "count": 1200}],
     }
     report["generation"] = {"attempts": 2, "waits": [{"seconds": 300, "error": "rate_limit"}]}
@@ -126,6 +127,8 @@ def test_github_summary_includes_selection_coverage_and_provider_retries():
     assert "Exclusões editoriais após análise: pontuacao 2, relevancia 5" in markdown
     assert "Modelos e tentativas" in markdown and "daily_quota" in markdown
     assert "Decisões guardadas na cache: 1200" in markdown
+    assert "Cache: 500 acertos e 63 avaliações sem decisão guardada" in markdown
+    assert "triage: 500 acertos, 63 avaliações sem cache" in markdown
     assert "2; esperas aplicadas: 1" in markdown and "rate_limit" in markdown
 
 

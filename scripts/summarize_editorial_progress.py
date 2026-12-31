@@ -518,6 +518,17 @@ def render_markdown(report: Mapping[str, Any]) -> str:
                           if isinstance(item, Mapping))
         if saved:
             lines.append(f"- Decisões guardadas na cache: {cache_total}.")
+        cache_counts = provider.get("cache_counts") if isinstance(provider.get("cache_counts"), Mapping) else {}
+        if cache_counts:
+            hits = sum(int(item.get("hits", 0) or 0) for item in cache_counts.values()
+                       if isinstance(item, Mapping))
+            misses = sum(int(item.get("misses", 0) or 0) for item in cache_counts.values()
+                         if isinstance(item, Mapping))
+            lines.append(f"- Cache: {hits} acertos e {misses} avaliações sem decisão guardada.")
+            for stage, item in sorted(cache_counts.items()):
+                if isinstance(item, Mapping):
+                    lines.append(f"  - {stage}: {item.get('hits', 0)} acertos, "
+                                 f"{item.get('misses', 0)} avaliações sem cache.")
         budget = provider.get("shared_budget") if isinstance(provider.get("shared_budget"), Mapping) else {}
         if budget:
             visible_budget = [f"{name} {value}" for name, value in sorted(budget.items())]

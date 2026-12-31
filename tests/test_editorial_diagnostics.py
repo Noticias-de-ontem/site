@@ -14,6 +14,8 @@ def test_diagnostics_only_exposes_aggregate_provider_outcomes(tmp_path):
         "requests": 2,
         "secret": "credential",
         "routing_skips": {"triage": {"cloudflare:model": {"budget_exhausted": 3}}},
+        "cache": {"analysis": {"hits": 24, "misses": 12},
+                  "audit": {"hits": 16, "misses": 2}},
         "events": [
             {"stage": "triage", "model": "gemini:model", "result": "temporary", "http_status": 503,
              "prompt": "private article"},
@@ -32,6 +34,8 @@ def test_diagnostics_only_exposes_aggregate_provider_outcomes(tmp_path):
     ]
     assert result["routing_skips"] == [{"stage": "triage", "model": "cloudflare:model",
                                        "reason": "budget_exhausted", "count": 3}]
+    assert result["cache_counts"] == {"analysis": {"hits": 24, "misses": 12},
+                                      "audit": {"hits": 16, "misses": 2}}
     assert result["cpu_timeout_count"] == 1
     assert result["cpu_timeout_stages"] == {"analysis_relevance": 1}
     assert result["cpu_circuit_open_count"] == 1
