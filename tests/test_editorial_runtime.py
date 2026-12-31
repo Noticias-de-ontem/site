@@ -439,6 +439,52 @@ def test_first_gemini_503_can_fall_back_to_another_model(tmp_path, monkeypatch):
     assert "retry_at" not in runner.state["providers"]["provider:gemini"]
 
 
+def test_isolated_first_503_opens_provider_circuit_but_keeps_cross_provider_fallback(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_ISOLATED_ROUTING", "1")
+    monkeypatch.setenv("EDITORIAL_ISOLATED_PROVIDER_COOLDOWN_SECONDS", "600")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    monkeypatch.setattr("editorial_cpu.enabled", lambda: False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis",
+                        ["gemini:first", "gemini:second", "nvidia:fallback"])
+    clock = [100.0]
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path, clock=lambda: clock[0])
+    calls = []
+
+    def send(provider, model, prompt, pool):
+        calls.append((provider, model))
+        if provider == "gemini":
+            raise runtime.ProviderFailure("temporary", status=503)
+        return "{}"
+
+    assert runner.request("analysis", "prompt", Pool(), send) == "{}"
+    assert calls == [("gemini", "first"), ("nvidia", "fallback")]
+    provider = runner.state["providers"]["provider:gemini"]
+    assert provider["last_kind"] == "temporary"
+    assert provider["status"] == 503
+    assert provider["retry_at"] >= 700
+
+
+def test_isolated_routing_does_not_repeat_a_request_after_transient_failure(tmp_path, monkeypatch):
+    monkeypatch.setenv("EDITORIAL_ISOLATED_ROUTING", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(tmp_path / "shared.json"))
+    monkeypatch.setattr("editorial_cpu.enabled", lambda: False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "analysis", ["gemini:first"])
+    runner = runtime.EditorialRuntime("2027-04-28", root=tmp_path)
+    calls = []
+
+    def unavailable(*args):
+        calls.append(1)
+        raise runtime.ProviderFailure("temporary", status=503)
+
+    with pytest.raises(runtime.ProviderFailure, match="temporary"):
+        runner.request("analysis", "prompt", Pool(), unavailable)
+    assert calls == [1]
+    assert len([event for event in runner.state["events"] if event.get("result") == "temporary"]) == 1
+
+
 def test_production_cache_requires_free_model_provenance(monkeypatch):
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
     assert production_cache_allowed({"_model": "gemini:" + runtime.GEMMA_MODEL})

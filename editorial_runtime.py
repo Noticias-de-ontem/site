@@ -399,6 +399,16 @@ class EditorialRuntime:
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage in {"triage", "triage_priority"} else "analysis")
         limits = stage_limits(CONFIG, stage, os.getenv("EDITORIAL_PRODUCTION") == "1")
+        # Isolated editorial experiments must leave a durable pending record
+        # quickly when a provider is unhealthy. Production keeps the normal
+        # retry and rotation policy unless this explicit opt-in is present.
+        isolated_routing = os.getenv("EDITORIAL_ISOLATED_ROUTING") == "1"
+        try:
+            isolated_provider_cooldown = max(
+                60.0, float(os.getenv("EDITORIAL_ISOLATED_PROVIDER_COOLDOWN_SECONDS", "900"))
+            )
+        except (TypeError, ValueError):
+            isolated_provider_cooldown = 900.0
         self.state["current_stage"] = role
         preferred = os.getenv("EDITORIAL_AI_PROVIDER", "").lower()
         def wait_for(entry):
@@ -408,15 +418,27 @@ class EditorialRuntime:
             return max(0, model_state.get("next_at", 0) - self.clock(),
                        provider_state.get("next_at", 0) - self.clock())
 
+        routing_skips_dirty = False
+
         def skipped(entry, reason):
+            nonlocal routing_skips_dirty
             # Routing decisions are distinct from HTTP requests and never consume
-            # provider allowance. Keep them out of the request event stream, but
-            # persist them immediately: a quota-only routing pass can otherwise
-            # raise before the next request-level save and lose the evidence
-            # needed by the next workflow attempt.
+            # provider allowance. Keep them out of the request event stream.
+            # Isolated runs can encounter the same exhausted route for every
+            # record in a batch; aggregate those counters until the next real
+            # request (or the final failure) instead of writing on every skip.
             counts = self.state.setdefault("routing_skips", {}).setdefault(stage, {}).setdefault(entry, {})
             counts[reason] = counts.get(reason, 0) + 1
-            self.save()
+            if isolated_routing:
+                routing_skips_dirty = True
+            else:
+                self.save()
+
+        def flush_routing_skips():
+            nonlocal routing_skips_dirty
+            if routing_skips_dirty:
+                routing_skips_dirty = False
+                self.save()
 
         # Use another available provider during long cooldowns. Independent
         # reviews still prefer a provider different from the analysis provider.
@@ -452,7 +474,9 @@ class EditorialRuntime:
                     "daily_quota": 3, "credentials": 4, "invalid_request": 4,
                     "temporary": 5, "rate_limit": 5, "invalid_json": 5, "record_timeout": 6, "record_invalid": 6}
         max_wait = 150 if cpu_enabled() and stage in {"anniversary_audit", "anniversary_reconsider"} else 60
-        attempts = CONFIG["attempts"] if max_attempts is None else max(1, min(CONFIG["attempts"], int(max_attempts)))
+        attempts = (1 if isolated_routing else
+                    CONFIG["attempts"] if max_attempts is None else
+                    max(1, min(CONFIG["attempts"], int(max_attempts))))
         for attempt in range(attempts):
             retry_times = []
             failures = []
@@ -706,10 +730,12 @@ class EditorialRuntime:
                 elif provider != "cpu" and last.kind == "temporary" and last.status == 503:
                     provider_streak = provider_state.get("failure_streak", 0) + 1
                     provider_state["failure_streak"] = provider_streak
-                    if provider_streak >= 3:
+                    if isolated_routing or provider_streak >= 3:
                         # Repeated gateway outages should not rotate through
                         # every model and consume the run before recovery.
-                        delay = max(delay, min(1800, 120 * (2 ** (provider_streak - 3))))
+                        circuit_delay = (isolated_provider_cooldown if isolated_routing else
+                                         min(1800, 120 * (2 ** (provider_streak - 3))))
+                        delay = max(delay, circuit_delay)
                         provider_state.update(retry_at=self.clock() + max(delay, last.retry_at),
                                              last_kind=last.kind, status=last.status)
                 elif provider != "cpu":
@@ -742,6 +768,10 @@ class EditorialRuntime:
             if wait > max_wait or time.monotonic() + wait >= self.deadline:
                 break
             time.sleep(wait)
+        # A request that found only exhausted/disabled routes may not have
+        # reached the normal request-level save. Keep its aggregated routing
+        # diagnostics before returning the durable failure to the orchestrator.
+        flush_routing_skips()
         raise last
 
     @staticmethod
