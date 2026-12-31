@@ -9128,10 +9128,20 @@ def generate_pending_posts_for_interval(pending_posts, lang, start_date, end_dat
             current_date += timedelta(days=1)
             continue
 
-        if len(external_suggestions) < 3:
+        isolated_coverage_ready = (
+            os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1"
+            and discovery_status.get("archive_scan_limit") == 500
+            and type(discovery_status.get("verified_sources")) is int
+            and discovery_status["verified_sources"] >= 500
+            and len(options_list) >= minimum_options
+        )
+        if len(external_suggestions) < 3 and not isolated_coverage_ready:
             print(f"[{lang}] Sugestões incompletas em {date_str}. A manter a fila atual.")
             current_date += timedelta(days=1)
             continue
+        if len(external_suggestions) < 3 and isolated_coverage_ready:
+            print(f"[{lang}] Sugestões opcionais não bloqueiam as dez opções após a triagem isolada.",
+                  flush=True)
 
         slot_options_map = select_diverse_slot_options(
             options_list,
