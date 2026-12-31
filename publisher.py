@@ -2369,7 +2369,10 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             if stop_reason:
                 print(f"[Arquivo.pt] {stop_reason} atingido após {replayed} novas capturas recuperadas; "
                       "as restantes continuam elegíveis para execuções futuras.", flush=True)
-            print(f"[Arquivo.pt] {processed} capturas já analisadas, {deferred} adiadas para nova tentativa.")
+            print(
+                f"[Arquivo.pt] {processed} capturas já analisadas e ignoradas pela cache; "
+                f"{deferred} capturas adiadas para nova tentativa nesta execução."
+            )
             return
         failures = empty = missing = forbidden = publisher_blocked = 0
         circuit_open = False
@@ -2457,7 +2460,8 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
         summary = (f"[Arquivo.pt] Lote de {pos} capturas: {len(pending)} páginas do dia, "
                    f"{empty} sem artigo, {missing} HTTP 404, {forbidden} HTTP 403, "
                    f"{publisher_blocked} adiadas para este editor, {failures} falhas temporárias; "
-                   f"{processed} já analisadas, {deferred} adiadas.")
+                   f"{processed} já analisadas e ignoradas pela cache, "
+                   f"{deferred} adiadas para nova tentativa nesta execução.")
         if failures == len(batch) and not pending and len(batch) >= 100:
             summary += " Lote indisponível; tentativas adiadas e pesquisa continua."
         print(summary, flush=True)
