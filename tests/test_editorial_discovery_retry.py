@@ -266,6 +266,51 @@ def test_isolated_discovery_checkpoints_each_batch_before_yield(tmp_path, monkey
     assert checked["files"] == 2
 
 
+def test_partial_checkpoint_from_previous_identity_is_kept_and_reused(tmp_path, monkeypatch):
+    import gzip
+
+    discovery_dir = tmp_path / "temp_pregen" / "editorial_discovery" / DAY.isoformat()
+    discovery_dir.mkdir(parents=True)
+    old_identity = "older-discovery-identity"
+    path = discovery_dir / f"{DAY.isoformat()}-{old_identity}.partial-17-1-old-scan-000001.json.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        json.dump({
+            "schema": p.DISCOVERY_SNAPSHOT_SCHEMA,
+            "completed": False,
+            "partial": True,
+            "edition": DAY.isoformat(),
+            "lang": "pt",
+            "mode": "arquivo-first",
+            "identity": old_identity,
+            "run_id": "17",
+            "run_attempt": "1",
+            "rows": [{"title": "Registo confirmado anteriormente"}],
+        }, handle)
+
+    from scripts.check_editorial_discovery_cache import check_partial_snapshot
+    checked = check_partial_snapshot(
+        tmp_path, DAY, p.discovery_snapshot_identity(DAY, "pt", "arquivo-first"),
+        p.DISCOVERY_SNAPSHOT_SCHEMA)
+    assert checked["valid"] is True
+    assert checked["rows"] == 1
+
+    calls = []
+
+    def discover(day, lang, mode, *, replay_completion=None):
+        calls.append(day)
+        yield [{"title": "Registo novo"}]
+        replay_completion.update(complete=True, stop_reason="")
+
+    monkeypatch.setenv("EDITORIAL_DISCOVERY_DIR", str(discovery_dir))
+    monkeypatch.setenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE", "1")
+    monkeypatch.setenv("EDITORIAL_REUSE_DISCOVERY", "1")
+    monkeypatch.setattr(p, "_discover_edition_batches", discover)
+    batches = list(p._edition_batches(DAY, "pt", "arquivo-first"))
+    titles = [row["title"] for batch in batches for row in batch]
+    assert titles == ["Registo confirmado anteriormente", "Registo novo"]
+    assert calls == [DAY]
+
+
 def test_internal_discovery_retry_does_not_overwrite_prior_partial_shards(tmp_path, monkeypatch):
     calls = []
 

@@ -4337,7 +4337,10 @@ def _edition_batches(current_date, lang, mode):
         # Reuse verified discovery rows as an early input to the resumed
         # selection. The complete scan below still runs, so these rows never
         # stand in for proof that archive coverage finished.
-        partial_prefix = path.name.removesuffix(".json.gz") + ".partial-*.json.gz"
+        # Partial rows remain useful across discovery identity revisions: they
+        # are only an early candidate input, never proof that the archive scan
+        # is complete. A full snapshot below still requires an exact identity.
+        partial_prefix = f"{current_date.isoformat()}-*.partial-*.json.gz"
         for partial_path in sorted(directory_path.glob(partial_prefix),
                                    key=lambda candidate: candidate.stat().st_mtime_ns):
             try:
@@ -4347,7 +4350,8 @@ def _edition_batches(current_date, lang, mode):
                         or partial.get("completed") is not False
                         or partial.get("schema") != DISCOVERY_SNAPSHOT_SCHEMA
                         or partial.get("edition") != current_date.isoformat()
-                        or partial.get("identity") != identity
+                        or not isinstance(partial.get("identity"), str)
+                        or not partial.get("identity")
                         or partial.get("lang") != lang or partial.get("mode") != mode
                         or not isinstance(partial.get("rows"), list)):
                     continue

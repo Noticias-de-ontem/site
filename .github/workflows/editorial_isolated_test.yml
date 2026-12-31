@@ -90,6 +90,7 @@ jobs:
       # Use a single provider pass per request and persist long cooldowns for
       # the next isolated run instead of spending this job waiting on 429/503.
       EDITORIAL_ISOLATED_ROUTING: "1"
+      EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS: "20"
       EDITORIAL_PRODUCTION: "1"
       EDITORIAL_RUNTIME_ENABLED: "1"
       # Preserve advance human approvals while refreshing their options and
@@ -435,19 +436,41 @@ jobs:
         # can explicitly select this key after inspecting its run summary.
         if: always() && inputs.preflight_only != true
         id: save_discovery_cache
-        run: >-
-          python scripts/checkpoint_archive_replay.py
-          --mode export
-          --root "$RUNNER_TEMP/editorial-isolated-sandbox"
-          --date "$EDITORIAL_ISOLATED_TARGET_DATE"
+        shell: bash
+        run: |
+          python scripts/checkpoint_archive_replay.py \
+            --mode export \
+            --root "$RUNNER_TEMP/editorial-isolated-sandbox" \
+            --date "$EDITORIAL_ISOLATED_TARGET_DATE"
+          set +e
+          python scripts/check_editorial_discovery_cache.py \
+            "$EDITORIAL_ISOLATED_TARGET_DATE" \
+            > "$RUNNER_TEMP/editorial-discovery-cache-check.json"
+          set -e
+          cat "$RUNNER_TEMP/editorial-discovery-cache-check.json"
+          python - "$RUNNER_TEMP/editorial-discovery-cache-check.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              result = json.load(handle)
+          partial = result.get("partial_snapshot") or {}
+          ready = result.get("valid") is True or partial.get("valid") is True
+          print(f"cache_ready={'true' if ready else 'false'}")
+          PY
 
       - name: Guardar cache de pesquisa de arquivo
-        if: always() && inputs.preflight_only != true
+        if: always() && inputs.preflight_only != true && steps.save_discovery_cache.outputs.cache_ready == 'true'
         uses: actions/cache/save@v6
         with:
           path: |
             ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_discovery
           key: editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml', 'arquivo_cdxj_state.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Registar cache de descoberta vazia
+        if: always() && inputs.preflight_only != true && steps.save_discovery_cache.outputs.cache_ready != 'true'
+        run: |
+          echo "Cache de descoberta não gravada: não há snapshot completo nem shards parciais reutilizáveis. A cache anterior mantém-se disponível."
 
       - name: Resumir disponibilidade e utilização dos modelos
         if: always()

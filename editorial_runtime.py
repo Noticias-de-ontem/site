@@ -830,6 +830,16 @@ class EditorialRuntime:
                 # Reasoning can consume the entire output allowance in small batches.
                 payload["chat_template_kwargs"] = {"enable_thinking": False}
                 payload["response_format"] = {"type": "json_object"}
+        if os.getenv("EDITORIAL_ISOLATED_ROUTING") == "1" and provider != "cpu":
+            # Isolated cache experiments must not spend up to two minutes on
+            # each unhealthy remote model before moving to the already-ready
+            # CPU fallback. Production keeps the provider timeout unchanged.
+            try:
+                isolated_timeout = max(5, min(120, int(
+                    os.getenv("EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS", "20"))))
+            except (TypeError, ValueError):
+                isolated_timeout = 20
+            timeout = min(timeout, isolated_timeout)
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)
         if not response.ok:
             kind = (cloudflare_failure_kind(response.status_code, response.text) if provider == "cloudflare"

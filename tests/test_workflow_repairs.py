@@ -173,6 +173,17 @@ def test_partial_replay_checkpoint_is_durable_and_cannot_advance_cursor(tmp_path
     assert api.uploads == 0
 
 
+def test_isolated_discovery_cache_is_saved_only_with_reusable_snapshot_data():
+    workflow_path = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+                     / "editorial_isolated_test.yml")
+    workflow = workflow_path.read_text(encoding="utf-8")
+    save_block = workflow.split("- name: Guardar cache de pesquisa de arquivo", 1)[1].split(
+        "- name: Registar cache de descoberta vazia", 1)[0]
+    assert "steps.save_discovery_cache.outputs.cache_ready == 'true'" in save_block
+    assert "steps.save_discovery_cache.outputs.cache_ready != 'true'" in workflow
+    assert "A cache anterior mantém-se disponível" in workflow
+
+
 def test_replay_failure_after_a_window_keeps_completed_state_checkpoint(tmp_path, monkeypatch):
     rows = [
         (f"digest-{index}", "reps.parquet", index, "20200101000000",

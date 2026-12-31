@@ -37,9 +37,16 @@ def check_snapshot(root, day, identity, schema):
 
 
 def check_partial_snapshot(root, day, identity, schema):
-    """Recognize all compatible partial shards without treating them as complete."""
+    """Recognize verified partial shards across discovery identity revisions.
+
+    The identity is strict for completed snapshots because those claim full
+    archive coverage. Partial shards are only a resumable pool of already
+    date/title-verified rows; the discovery pass still runs to completion and
+    validates every row again. Keeping compatible shards across an identity
+    revision prevents an interrupted run from losing hours of useful work.
+    """
     directory = root / "temp_pregen" / "editorial_discovery" / str(day)
-    paths = sorted(directory.glob(f"{day}-{identity}.partial-*.json.gz"),
+    paths = sorted(directory.glob(f"{day}-*.partial-*.json.gz"),
                    key=lambda path: path.stat().st_mtime_ns) if directory.is_dir() else []
     error = "FileNotFoundError"
     groups = {}
@@ -51,7 +58,8 @@ def check_partial_snapshot(root, day, identity, schema):
                      and snapshot.get("completed") is False
                      and snapshot.get("schema") == schema
                      and snapshot.get("edition") == str(day)
-                     and snapshot.get("identity") == identity
+                     and isinstance(snapshot.get("identity"), str)
+                     and bool(snapshot.get("identity"))
                      and snapshot.get("lang") == "pt"
                      and snapshot.get("mode") == "arquivo-first"
                      and isinstance(snapshot.get("rows"), list)

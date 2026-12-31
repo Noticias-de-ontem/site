@@ -1166,6 +1166,22 @@ def test_gemini_hydrogen_configuration_and_thought_filtering(monkeypatch):
     assert "thinkingConfig" not in runtime.gemini_generation_config("gemini-3.8-flash", 100)
 
 
+def test_isolated_remote_timeout_caps_slow_gemma_requests(monkeypatch):
+    monkeypatch.setenv("EDITORIAL_ISOLATED_ROUTING", "1")
+    monkeypatch.setenv("EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS", "17")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+
+    class Response:
+        ok = True
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]}
+
+    with patch.object(runtime.requests, "post", return_value=Response()) as post:
+        assert runtime.EditorialRuntime._send("gemini", "gemma-4-31b-it", "prompt", Pool()) == "{}"
+    assert post.call_args.kwargs["timeout"] == 17
+
+
 def test_provider_policy_change_preserves_validated_cache(tmp_path, monkeypatch):
     from editorial_steps import decisions
     monkeypatch.chdir(tmp_path)
