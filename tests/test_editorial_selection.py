@@ -208,7 +208,7 @@ def test_shadow_comparison_compares_both_slots_together_and_caches(tmp_path, mon
     assert result[2]["selected_option"] == 2
     assert result[1]["approved"] is False
     assert result[1]["human_approval_required"] is True
-    assert result[1]["comparison_algorithm_version"] == "comparative-selection-v4"
+    assert result[1]["comparison_algorithm_version"] == "comparative-selection-v5"
     assert result[1]["factual_justification"]
     assert len(result[1]["compared_options"]) == 10
     from scripts.audit_editorial_day import shadow_recommendation_issue

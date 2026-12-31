@@ -196,7 +196,7 @@ def shadow_recommendation_issue(recommendation, options, target, *, slot=None):
         return "missing_comparative_recommendation"
     if (recommendation.get("edition") != target.isoformat()
             or recommendation.get("comparison_algorithm_version") not in {
-                "comparative-selection-v3", "comparative-selection-v4"}):
+                "comparative-selection-v3", "comparative-selection-v4", "comparative-selection-v5"}):
         return "outdated_comparative_recommendation"
     index = recommendation.get("selected_option")
     if type(index) is not int or not 0 <= index < len(options) or not isinstance(options[index], dict):
