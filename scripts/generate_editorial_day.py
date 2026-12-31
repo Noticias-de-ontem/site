@@ -251,8 +251,18 @@ def main():
                          if previous.get("regenerate_pending") is True else None)
         state["regeneration_requested_at"] = prior_request or started_at.isoformat()
     write_json(state_path, state)
+    stop_signals = [signal.SIGINT, signal.SIGTERM]
     if hasattr(signal, "SIGALRM"):
-        signal.signal(signal.SIGALRM, stop_at_deadline)
+        stop_signals.append(signal.SIGALRM)
+    prior_signal_handlers = {}
+    for stop_signal in stop_signals:
+        try:
+            prior_signal_handlers[stop_signal] = signal.signal(stop_signal, stop_at_deadline)
+        except (OSError, RuntimeError, ValueError):
+            # Signal handlers can only be installed from the main thread; a
+            # caller that embeds this generator still gets normal exceptions.
+            continue
+    if hasattr(signal, "SIGALRM"):
         signal.alarm(run_seconds())
     try:
         for attempt in range(1, 4):
@@ -380,6 +390,13 @@ def main():
         runtime.save()
         write_json(state_path, state)
         print(json.dumps({k: v for k, v in state.items() if k != "audit"}, ensure_ascii=False))
+        for stop_signal, previous_handler in prior_signal_handlers.items():
+            if stop_signal == getattr(signal, "SIGALRM", None):
+                continue
+            try:
+                signal.signal(stop_signal, previous_handler)
+            except (OSError, RuntimeError, ValueError):
+                pass
     if state["status"] == "ready":
         return 0
     if state["status"] == "recovery_pending" and state.get("error") in RECOVERABLE_ERRORS:

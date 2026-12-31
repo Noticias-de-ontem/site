@@ -3688,6 +3688,20 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         pass
     discovery_complete = True
     discovery_error = ""
+    isolated_source_limit = None
+    if os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1":
+        metrics_path = Path("temp_pregen/editorial_batches") / current_date.isoformat() / "selection_metrics.json"
+        prior_verified = 0
+        try:
+            prior_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+            if prior_metrics.get("edition") == current_date.isoformat():
+                prior_verified = max(0, int(prior_metrics.get("verified_sources", 0)))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        # Each isolated recovery verifies 500 additional unique sources. This
+        # produces a reviewable edition early while retaining the remaining
+        # archive pointers for later, cache-backed improvements.
+        isolated_source_limit = max(500, prior_verified + 500)
     def count_lanes(items):
         for item in items:
             origin = (item.get("source_origin") or item.get("source_platform")
@@ -3805,6 +3819,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             report(False)
 
     try:
+        stop_at_source_limit = False
         for wave in chain((news_items,), further_batches, discovery_batches):
             for source in wave:
                 origin = ((source.get("source_origin") or source.get("source_platform")
@@ -3860,6 +3875,9 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     fresh_buffer.append(source)
                     sources_seen += 1
                     origin_counts["unique_verified_sources"] = origin_counts.get("unique_verified_sources", 0) + 1
+                    if isolated_source_limit is not None and sources_seen >= isolated_source_limit:
+                        stop_at_source_limit = True
+                        break
                 else:
                     occupied_sources_reused += 1
                     origin_counts["occupied_sources_reused"] = origin_counts.get("occupied_sources_reused", 0) + 1
@@ -3868,10 +3886,17 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                     )
                 if len(fresh_buffer) >= discovery_chunk_size:
                     flush_fresh_buffer()
+            if stop_at_source_limit:
+                break
         # Keep each verified-title batch near the configured group size across
         # archive waves. Flush the remainder after discovery ends; if discovery
         # fails, the exception path below flushes it before partial-pool review.
         flush_fresh_buffer()
+        if stop_at_source_limit:
+            discovery_complete = False
+            discovery_error = "source_threshold_reached"
+            print(f"[Arquivo.pt] Limite de {isolated_source_limit} fontes únicas verificadas atingido; "
+                  "a revisão pode avançar e a pesquisa fica pendente para melhoria posterior.", flush=True)
     except ProviderFailure as exc:
         # Preserve every date-verified source accumulated since the last full
         # group before deciding whether an incomplete archive scan can proceed.
@@ -4015,8 +4040,10 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
             reconsider_next()
             continue
         # Keep alternate sources available if the first version fails drafting.
-        ready_to_select = start >= len(queue) and not awaiting_independent_review
         pool = _distinct_reports(audited)
+        early_review_ready = (isolated_source_limit is not None
+                              and sources_seen >= isolated_source_limit and len(pool) >= 10)
+        ready_to_select = (start >= len(queue) or early_review_ready) and not awaiting_independent_review
         if ready_to_select and len(pool) >= 10:
             # Screen the original evidence, including spare finalists. Rejected
             # topics cannot return via the suggestion reserve or a rewritten title.

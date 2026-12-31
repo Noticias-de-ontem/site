@@ -1,4 +1,5 @@
 import json
+import signal
 import sys
 from datetime import date
 from types import SimpleNamespace
@@ -33,6 +34,25 @@ def test_incomplete_generation_keeps_queue_untouched(tmp_path, monkeypatch):
     assert state["error"] == "insufficient_verified_candidates"
     assert state["retry_after"]
     assert state["started_at"].endswith("+00:00")
+
+
+def test_cancel_signals_write_recovery_state_before_exit(tmp_path, monkeypatch):
+    setup_runner(tmp_path, monkeypatch)
+    installed = []
+    monkeypatch.setattr(generate_editorial_day.signal, "signal",
+                        lambda signum, handler: installed.append(signum))
+
+    def interrupt(*args, **kwargs):
+        generate_editorial_day.stop_at_deadline()
+
+    monkeypatch.setattr(pregenerator, "generate_pending_posts_for_interval", interrupt)
+    assert generate_editorial_day.main() == generate_editorial_day.RETRY_EXIT_CODE
+    state = json.loads((tmp_path / "editorial_runs/2026-12-15.json").read_text(encoding="utf-8"))
+    assert signal.SIGINT in installed
+    assert signal.SIGTERM in installed
+    assert state["status"] == "recovery_pending"
+    assert state["error"] == "deadline"
+    assert state["finished_at"]
 
 
 def test_verified_review_remains_pending_until_archive_retry_completes(tmp_path, monkeypatch):

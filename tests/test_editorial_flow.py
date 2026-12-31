@@ -1,4 +1,5 @@
 import pytest
+from contextlib import chdir
 
 pytestmark = pytest.mark.usefixtures("mock_editorial_priority")
 
@@ -8,9 +9,75 @@ import tempfile
 from datetime import date
 from unittest.mock import patch
 import pregenerator as p
+import editorial_shortlist
+import editorial_steps
 
 
 class EditorialFlowTests(unittest.TestCase):
+    def test_isolated_review_can_finish_after_500_sources_without_closing_archive(self):
+        previous_cwd = os.getcwd()
+        try:
+            for target in (date(2027, 3, 12), date(2027, 4, 28)):
+                with tempfile.TemporaryDirectory() as temp_dir, chdir(temp_dir), patch.dict(
+                        os.environ, {"EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE": "1"}):
+
+                    def article(i):
+                        source_day = f"2020-{target.month:02}-{target.day:02}"
+                        return {"source_published_at": source_day, "year": "2020",
+                                "title": f"Notícia verificada {i}", "summary": f"Facto {i}",
+                                "category": "SOCIEDADE", "url": f"https://example.org/{target}/{i}",
+                                "article_url": f"https://example.org/{target}/{i}", "audience_interest_score": 85,
+                                "editorial_tier": "high", "_triage_score": 4,
+                                "_triage_reason": "Fonte verificada", "_editorial_priority_score": 90,
+                                "_source_headline": f"Notícia verificada {i}",
+                                "_source_context": f"Contexto verificado {i}", "_source": f"Fonte {i}",
+                                "_risk": "low", "source_profile": "newspaper"}
+
+                    selected_before_queue_end = []
+                    analyzed_rows = []
+
+                    def choose(items, *_):
+                        selected_before_queue_end.append(True)
+                        return {1: items[:5], 2: items[5:10]}
+
+                    def analyze(rows, *args):
+                        analyzed_rows.extend(rows)
+                        return [dict(row, editorial_tier="high") for row in rows]
+
+                    sources = [article(i) for i in range(500)]
+                    discovery_status = {}
+                    with patch.object(p.nvidia_pool, "has_keys", return_value=True), \
+                         patch.object(editorial_steps, "plan_headline_lots",
+                                      side_effect=lambda rows, *a, **k: (rows, [], True)), \
+                         patch.object(p, "_triage_all_dated_candidates",
+                                      side_effect=lambda rows, *a, **k: ([dict(row, _triage_score=4,
+                                      _triage_reason="Fonte verificada", _editorial_priority_score=90)
+                                                                       for row in rows], [])), \
+                         patch.object(editorial_shortlist, "rank_verified_candidates",
+                                      side_effect=lambda rows, *a, limit, **k: (
+                                          list(rows[:limit]), list(rows[limit:]))), \
+                         patch.object(editorial_steps, "refine_triage_priority",
+                                      side_effect=lambda _pool, rows, *a, **k: rows), \
+                         patch.object(p, "_analyse_sources", side_effect=analyze), \
+                         patch.object(p, "_red_team_editorial_review", side_effect=lambda rows, *a, **k: rows), \
+                         patch.object(p, "_choose_global_editorial_candidates", side_effect=lambda rows, *a: rows[:10]), \
+                         patch.object(p, "select_diverse_slot_options", side_effect=choose), \
+                         patch.object(p, "_refresh_selected_source_anchors"), \
+                         patch.object(p, "_draft_selected", side_effect=lambda rows, *a: rows), \
+                         patch.object(p, "repair_selected_metadata", return_value=True):
+                        result = p.rank_all_stories_for_day(
+                            sources[:100], "pt", current_date=target, further_batches=[sources[100:]],
+                            discovery_status=discovery_status)
+
+                    self.assertEqual(len(result), 10)
+                    self.assertTrue(selected_before_queue_end)
+                    self.assertLess(len(analyzed_rows), 100)
+                    self.assertFalse(discovery_status["archive_scan_complete"])
+                    self.assertEqual(discovery_status["archive_scan_error"], "source_threshold_reached")
+                    self.assertEqual(discovery_status["verified_sources"], 500)
+        finally:
+            os.chdir(previous_cwd)
+
     def test_historical_anniversaries_can_reach_editorial_review(self):
         milestone = {"date": "2015-12-16 12:00:00", "title": "Marco histórico assinala 50 anos"}
         with patch.object(p, "load_posts_for_date", return_value=[milestone]):
