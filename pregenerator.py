@@ -3557,13 +3557,15 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                     all(type(v) is int and 0 <= v < len(group) for v in values) and len(set(values)) == 10)
         def valid_response(value):
             return isinstance(value, dict) and valid(value.get("selected"))
+        isolated_fallback = os.getenv("EDITORIAL_ISOLATED_ROUTING") == "1"
         selection_source = None
         try:
             cached = json.loads(cache.read_text(encoding="utf-8"))
             source = cached.get("source") if isinstance(cached, dict) else None
             indices = (cached.get("selected") if isinstance(cached, dict)
                        and cached.get("version") == 1
-                       and source in {"provider", "verified_review_fallback"} else None)
+                       and (source == "provider"
+                            or (source == "verified_review_fallback" and isolated_fallback)) else None)
             if indices is not None:
                 selection_source = source
         except (OSError, ValueError):
@@ -3592,7 +3594,6 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                 # global-selection provider has exhausted its budget. Keep the
                 # production path strict so a real edition still waits for a
                 # model-backed comparison.
-                isolated_fallback = os.getenv("EDITORIAL_ISOLATED_ROUTING") == "1"
                 if ((os.getenv("EDITORIAL_RUNTIME_ENABLED") == "1"
                      or os.getenv("EDITORIAL_PRODUCTION") == "1") and not isolated_fallback):
                     print(f"[Seleção] Comparação não concluída ({failure.kind}); a edição fica pendente "
@@ -3605,7 +3606,7 @@ of exactly ten distinct integer idx values, each copied from the supplied record
                 source = "no teste isolado" if isolated_fallback else "por pontuações independentes verificadas"
                 print(f"[Seleção] Seleção {source} após {failure.kind}.",
                       flush=True)
-            if selection_source:
+            if selection_source == "provider" or (selection_source == "verified_review_fallback" and isolated_fallback):
                 try:
                     cache.parent.mkdir(parents=True, exist_ok=True)
                     cache.write_text(json.dumps({"version": 1, "source": selection_source,
