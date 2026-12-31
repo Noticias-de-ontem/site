@@ -590,7 +590,8 @@ def run_isolated(
             review_script = (
                 "import json; from pathlib import Path; from pregenerator import generate_review_files; "
                 "posts=json.loads(Path('.isolated-review-input.json').read_text(encoding='utf-8')); "
-                f"generate_review_files(posts, focus_months={{'pt': '{target:%Y-%m}'}}, langs=['pt'])"
+                f"generate_review_files(posts, focus_months={{'pt': '{target:%Y-%m}'}}, langs=['pt'], "
+                "include_hidden_drafts=True)"
             )
             review_result = _run([sys.executable, "-c", review_script], cwd=sandbox, env=env)
             review_input.unlink(missing_ok=True)

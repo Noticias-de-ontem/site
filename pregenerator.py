@@ -6774,7 +6774,7 @@ def regenerate_marked_posts(pending_posts, target_date=None):
     return True, changed, determine_focus_month(targets, fallback_month="")
 
 
-def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
+def generate_review_html(pending_posts, focus_month="", lang_filter="pt", *, include_hidden_drafts=False):
     pending_posts = list(editorial_queue(pending_posts))
     review_today = datetime.now(ZoneInfo("Europe/Lisbon")).date()
     today_key = review_today.isoformat()
@@ -6786,7 +6786,8 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
              and post.get("editorial_selection_version") == EDITORIAL_SELECTION_VERSION
              or str(post.get("status", "pending")).lower() in {"approved", "published", "skip"})
     ]
-    hidden_ids = hidden_pending_review_ids(eligible_posts)
+    hidden_ids = (set() if include_hidden_drafts
+                  else hidden_pending_review_ids(eligible_posts))
     upcoming_posts = [post for post in eligible_posts if post.get("id") not in hidden_ids]
     hidden_review_ids = json.dumps(sorted(hidden_ids), ensure_ascii=False)
     review_payload = json.dumps(upcoming_posts, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -8120,7 +8121,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
     print(f"Generated {review_output_path}")
 
 
-def generate_review_files(pending_posts, focus_months=None, langs=None):
+def generate_review_files(pending_posts, focus_months=None, langs=None, *, include_hidden_drafts=False):
     focus_months = focus_months or {}
     langs = langs or ["pt"]
     for lang in langs:
@@ -8128,6 +8129,7 @@ def generate_review_files(pending_posts, focus_months=None, langs=None):
             pending_posts,
             focus_month=focus_months.get(lang, ""),
             lang_filter=lang,
+            include_hidden_drafts=include_hidden_drafts,
         )
 
 
