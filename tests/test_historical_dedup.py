@@ -217,7 +217,7 @@ def test_unresolved_history_chunk_removes_only_affected_finalists(monkeypatch):
 
 def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatch):
     monkeypatch.setenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD", "1")
-    monkeypatch.setenv("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", "8")
+    monkeypatch.setenv("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", "24")
     calls = _provider(monkeypatch, lambda record: (False, False))
     candidates = [_candidate(title=f"Finalista {i}") for i in range(25)]
     history = [_history(title=f"Histórico {i}", year=str(1980 + i)) for i in range(50)]
@@ -225,14 +225,15 @@ def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatc
     assert result == candidates
     assert len(calls) == 1
     records = calls[0]["records"]
-    assert len(records) == 49  # ceil(25 / 4) * ceil(50 / 8)
+    assert len(records) == 21  # ceil(25 / 4) * ceil(50 / 24)
     assert all(len(record["finalists"]) <= 4 for record in records)
-    assert all(len(record["published_history"]) <= 8 for record in records)
+    assert all(len(record["published_history"]) <= 24 for record in records)
 
 
 def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypatch):
     monkeypatch.setenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD", "1")
-    monkeypatch.setenv("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", "8")
+    monkeypatch.setenv("PREGENERATOR_HISTORICAL_DEDUP_CHUNK", "24")
+    monkeypatch.setenv("PREGENERATOR_HISTORICAL_DEDUP_BATCH_SIZE", "1")
     calls = []
 
     def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
@@ -250,7 +251,6 @@ def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypa
             })
         return rows
 
-    monkeypatch.delenv("PREGENERATOR_HISTORICAL_DEDUP_BATCH_SIZE", raising=False)
     monkeypatch.setattr(p, "decisions", decide)
     candidates = [_candidate(title=f"Finalista {index}") for index in range(5)]
     history = [_history(title=f"Histórico {index}", year=str(1980 + index))
@@ -260,8 +260,8 @@ def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypa
 
     assert len(calls) == 1
     size, records = calls[0]
-    assert size == 2
-    assert all(len(record["finalists"]) <= 4 and len(record["published_history"]) <= 8
+    assert size == 1
+    assert all(len(record["finalists"]) <= 4 and len(record["published_history"]) <= 24
                for record in records)
     pairs = set()
     for record in records:

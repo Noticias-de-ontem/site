@@ -99,7 +99,10 @@ jobs:
       # Keep historical comparisons small enough for the CPU fallback to
       # validate without repeatedly retrying oversized history blocks.
       EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD: "1"
-      PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "8"
+      # Use one finalist per inference to keep the CPU model's structured
+      # response valid while preserving the previous 24-record pair cache.
+      PREGENERATOR_HISTORICAL_DEDUP_BATCH_SIZE: "1"
+      PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "24"
       EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS: "300"
       ARQUIVO_REPLAY_ADAPTIVE_WORKERS: "0"
       EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS: "20"
