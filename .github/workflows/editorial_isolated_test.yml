@@ -257,6 +257,7 @@ jobs:
           restore-keys: |
             ${{ inputs.reuse_discovery_key }}
             editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml', 'arquivo_cdxj_state.json') }}-
+            editorial-discovery-v2-${{ inputs.target_date }}-
 
       - name: Recuperar pesquisa de arquivo e progresso
         id: discovery_cache
@@ -269,6 +270,7 @@ jobs:
           restore-keys: |
             ${{ inputs.reuse_discovery_key }}
             editorial-discovery-v2-${{ inputs.target_date }}-${{ hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml', 'arquivo_cdxj_state.json') }}-
+            editorial-discovery-v2-${{ inputs.target_date }}-
 
       - name: Recuperar estado de utilização dos modelos
         uses: actions/cache/restore@v6
