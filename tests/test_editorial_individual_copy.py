@@ -38,17 +38,32 @@ def _literal_batch_sizes(function_name):
 
 
 def test_draft_and_repair_are_one_story_per_provider_call():
-    # One call writes the draft and the optional alignment audit also receives
-    # one story at a time.
-    assert _literal_batch_sizes("_draft_selected_once") == [1, 1]
+    # Draft and repair each use one provider call per story. The optional
+    # semantic alignment audit is conditional and is not a second `decisions`
+    # call at this site.
+    assert _literal_batch_sizes("_draft_selected_once") == [1]
 
 
 def test_proofreading_is_one_story_per_provider_call():
     assert _literal_batch_sizes("_proofread_drafts") == [1]
 
 
-def test_copy_alignment_audits_are_one_story_per_provider_call():
-    assert _literal_batch_sizes("_draft_selected_once") == [1, 1]
+def test_copy_alignment_audits_use_bounded_independent_batches():
+    assert _literal_batch_sizes("_draft_selected_once") == [1]
     # The source-excerpt recovery lives in _draft_selected and has its own
-    # headline audit call. Check it as well without invoking any provider.
-    assert _literal_batch_sizes("_draft_selected") == [1]
+    # headline audit call. Its batch is intentionally configurable up to two.
+    tree = ast.parse((ROOT / "pregenerator.py").read_text(encoding="utf-8"))
+    function = next(node for node in ast.walk(tree)
+                    if isinstance(node, ast.FunctionDef) and node.name == "_draft_selected")
+    calls = [node for node in ast.walk(function)
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+             and node.func.id == "decisions"]
+    assert len(calls) == 1
+    assert isinstance(calls[0].args[7], ast.Name)
+    assert calls[0].args[7].id == "audit_batch_size"
+    assert any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+               and node.func.id == "batch_size" and len(node.args) >= 4
+               and isinstance(node.args[0], ast.Constant)
+               and node.args[0].value == "PREGENERATOR_HEADLINE_AUDIT_BATCH_SIZE"
+               and isinstance(node.args[3], ast.Constant) and node.args[3].value == 2
+               for node in ast.walk(function))

@@ -544,18 +544,6 @@ def render_markdown(report: Mapping[str, Any]) -> str:
                     f"{wait.get('error', wait.get('reason', 'retoma'))}"
                 )
     state = report.get("state") if isinstance(report.get("state"), Mapping) else {}
-    for improvement in report.get("approval_improvements", []):
-        if not isinstance(improvement, Mapping):
-            continue
-        recommendation = improvement.get("recommendation")
-        title = recommendation.get("title") if isinstance(recommendation, Mapping) else "nova notícia"
-        lines.extend(["", f"### Nova recomendação para o slot {improvement.get('slot')}",
-                      f"- Notícia aprovada: {improvement.get('approved_title') or 'sem título'}",
-                      f"- Nova recomendação: {title}"])
-        if improvement.get("approved_source"):
-            lines.append(f"- Fonte aprovada: {improvement['approved_source']}")
-        if improvement.get("reason"):
-            lines.append(f"- Motivo: {improvement['reason']}")
     stage = str(state.get("stage") or "").strip()
     if stage:
         stage_label = STAGE_LABELS.get(stage, stage.replace("_", " "))

@@ -90,6 +90,9 @@ jobs:
       # Use a single provider pass per request and persist long cooldowns for
       # the next isolated run instead of spending this job waiting on 429/503.
       EDITORIAL_ISOLATED_ROUTING: "1"
+      # Retry one primary remote route through the local CPU model only. Keep
+      # an unhealthy remote provider cooled for the rest of the long test.
+      EDITORIAL_ISOLATED_PROVIDER_COOLDOWN_SECONDS: "3600"
       # Audit up to two independent articles per request to reduce serial
       # provider and CPU calls while retaining small retry groups.
       PREGENERATOR_FINAL_AUDIT_BATCH_SIZE: "2"
@@ -105,7 +108,8 @@ jobs:
       PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "24"
       EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS: "300"
       ARQUIVO_REPLAY_ADAPTIVE_WORKERS: "0"
-      EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS: "20"
+      # Let a slow healthy remote request finish before changing providers.
+      EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS: "120"
       EDITORIAL_PRODUCTION: "1"
       EDITORIAL_RUNTIME_ENABLED: "1"
       # Preserve advance human approvals while refreshing their options and
@@ -135,9 +139,9 @@ jobs:
       # Triage prompts are small; stop a wedged local-model request promptly so
       # the record can be checkpointed and the remaining sources can proceed.
       EDITORIAL_CPU_TRIAGE_TIMEOUT_SECONDS: "120"
-      # Deep CPU inference takes 50–140 seconds per request in hosted runners.
-      # Allow one slow response to finish, then leave unresolved rows for cache resume.
-      EDITORIAL_CPU_REQUEST_TIMEOUT_SECONDS: "180"
+      # Deep CPU inference can exceed three minutes under archive and review
+      # load. Give it five minutes so a single repair does not become a new run.
+      EDITORIAL_CPU_REQUEST_TIMEOUT_SECONDS: "300"
       PYTHONUNBUFFERED: "1"
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
       EDITORIAL_ISOLATED_TARGET_DATE: ${{ inputs.target_date }}

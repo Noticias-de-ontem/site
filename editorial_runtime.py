@@ -467,6 +467,15 @@ class EditorialRuntime:
             wait_for(entry) > 15,
             wait_for(entry) if wait_for(entry) > 15 else 0,
             bool(preferred) and entry.split(":", 1)[0] != preferred))
+        if isolated_routing:
+            # Keep each isolated request to one remote route and the local CPU
+            # fallback. Cycling through every configured model after a 429 or
+            # 503 creates long, noisy runs without improving the cached result.
+            remote_models = [entry for entry in models if not entry.startswith("cpu:")]
+            cpu_fallback = next((entry for entry in models if entry.startswith("cpu:")), None)
+            fallback = cpu_fallback or (remote_models[1] if len(remote_models) > 1 else None)
+            models = [entry for entry in (remote_models[0] if remote_models else None, fallback)
+                      if entry is not None]
         last = ProviderFailure("no_available_provider")
         # A depleted fallback must not hide a different model's temporary
         # outage. Preserve the most useful recovery reason across providers.

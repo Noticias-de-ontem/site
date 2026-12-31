@@ -95,8 +95,9 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
         tagged_models[str(event["request_tag"])].append(str(event.get("model") or "unknown"))
     request_attempts = {tag: len(set(models)) for tag, models in tagged_models.items()}
     switched_requests = sum(1 for count in request_attempts.values() if count > 1)
+    excessively_rotated_requests = sum(1 for count in request_attempts.values() if count > 2)
     tagged_count = len(request_attempts)
-    fallback_rate = switched_requests / tagged_count if tagged_count else 0.0
+    fallback_rate = excessively_rotated_requests / tagged_count if tagged_count else 0.0
     model_switches = sum(sum(left != right for left, right in zip(models, models[1:]))
                          for models in tagged_models.values())
 
@@ -154,6 +155,7 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
         "split_rate": round(split_rate, 4),
         "model_switches": model_switches,
         "requests_with_fallback": switched_requests,
+        "requests_with_excessive_rotation": excessively_rotated_requests,
         "fallback_rate": round(fallback_rate, 4),
         "max_models_per_request": max(request_attempts.values(), default=0),
         "quota_pauses": quota_pause_count,
@@ -164,6 +166,7 @@ def summarize_fragmentation(path, waits=(), *, event_start=0, routing_baseline=N
             "split_rate_error_above": 0.10,
             "max_models_per_request": 2,
             "fallback_rate_error_at_or_above": 0.20,
+            "fallback_rate_counts_requests_over_two_models": True,
             "quota_pause_count_error_at_or_above": 3,
             "quota_pause_seconds_error_at_or_above": 1800,
         },

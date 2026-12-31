@@ -118,6 +118,44 @@ def test_one_fallback_and_one_pause_do_not_flag_fragmentation(tmp_path):
     assert result["quota_pauses"] == 1
 
 
+def test_one_fallback_per_request_is_not_excessive_model_rotation(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    events = []
+    for request in range(10):
+        events.extend([
+            {"stage": "audit", "request_tag": f"audit-{request}", "model": "gemini:first",
+             "result": "temporary"},
+            {"stage": "audit", "request_tag": f"audit-{request}", "model": "cpu:backup",
+             "result": "ok"},
+        ])
+    runtime_path.write_text(json.dumps({"requests": 20, "events": events}), encoding="utf-8")
+
+    result = summarize_fragmentation(runtime_path)
+
+    assert result["status"] == "ok"
+    assert result["requests_with_fallback"] == 10
+    assert result["requests_with_excessive_rotation"] == 0
+    assert result["fallback_rate"] == 0.0
+
+
+def test_rotation_through_three_models_is_an_error(tmp_path):
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(json.dumps({
+        "requests": 3,
+        "events": [
+            {"stage": "audit", "request_tag": "audit-1", "model": "gemini:first"},
+            {"stage": "audit", "request_tag": "audit-1", "model": "cloudflare:second"},
+            {"stage": "audit", "request_tag": "audit-1", "model": "cpu:third"},
+        ],
+    }), encoding="utf-8")
+
+    result = summarize_fragmentation(runtime_path)
+
+    assert result["status"] == "error"
+    assert "excessive_model_rotation" in result["reasons"]
+    assert result["requests_with_excessive_rotation"] == 1
+
+
 def test_fragmentation_diagnostics_can_ignore_previous_attempt_events(tmp_path):
     runtime_path = tmp_path / "runtime.json"
     runtime_path.write_text(json.dumps({

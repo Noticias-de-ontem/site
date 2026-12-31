@@ -24,7 +24,7 @@ def test_report_contains_all_options_and_sources_without_changing_posts():
     assert "selected_option" not in posts[0]
 
 
-def test_approved_choice_is_preserved_and_github_summary_reports_improvement():
+def test_approved_choice_is_preserved_and_summary_shows_current_recommendation():
     target = date(2027, 3, 12)
     options = [
         {"title": "Escolha aprovada", "article_url": "https://example.org/approved"},
@@ -50,7 +50,8 @@ def test_approved_choice_is_preserved_and_github_summary_reports_improvement():
 
     assert post["selected_option"] == 0
     assert report["slots"][0]["recommendation_improved_after_approval"] is True
-    assert "### Nova recomendação para o slot 1" in markdown
+    assert "### Nova recomendação para o slot 1" not in markdown
+    assert "Recomendação: Nova recomendação" in markdown
     assert "Escolha aprovada" in markdown
     assert "Maior consequência pública." in markdown
 

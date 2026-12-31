@@ -1031,6 +1031,33 @@ def test_isolated_deep_cpu_timeout_opens_stage_circuit(tmp_path, monkeypatch):
     assert runner.state["events"][-1]["reason"] == "cpu_stage_circuit_open"
 
 
+def test_isolated_route_uses_one_remote_and_cpu_fallback(tmp_path, monkeypatch):
+    import editorial_cpu as cpu
+
+    monkeypatch.setenv("EDITORIAL_ISOLATED_ROUTING", "1")
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(cpu, "enabled", lambda: True)
+    monkeypatch.setattr(cpu, "seconds_remaining", lambda: None)
+    monkeypatch.setattr(runtime, "cloudflare_enabled", lambda: True)
+    monkeypatch.delenv("EDITORIAL_SHARED_BUDGET_PATH", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", [
+        "gemini:primary", "cloudflare:second", "gemini:third",
+    ])
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path)
+    calls = []
+
+    def transport(provider, model, prompt, pool):
+        calls.append(f"{provider}:{model}")
+        if provider == "gemini":
+            raise runtime.ProviderFailure("temporary")
+        return "{}"
+
+    assert runner.request("audit", "prompt", Pool(), transport, retry_transient=False) == "{}"
+
+    assert calls == ["gemini:primary", "cpu:" + cpu.MODEL]
+
+
 def test_flash_lite_production_reserves_final_capacity(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
