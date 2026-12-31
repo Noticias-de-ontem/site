@@ -20,6 +20,12 @@ class EditorialFlowTests(unittest.TestCase):
             for target in (date(2027, 3, 12), date(2027, 4, 28)):
                 with tempfile.TemporaryDirectory() as temp_dir, chdir(temp_dir), patch.dict(
                         os.environ, {"EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE": "1"}):
+                    metrics_path = ("temp_pregen/editorial_batches/" + target.isoformat()
+                                    + "/selection_metrics.json")
+                    os.makedirs(os.path.dirname(metrics_path), exist_ok=True)
+                    with open(metrics_path, "w", encoding="utf-8") as metrics_file:
+                        metrics_file.write('{"edition":"' + target.isoformat()
+                                           + '","verified_sources":1900}')
 
                     def article(i):
                         source_day = f"2020-{target.month:02}-{target.day:02}"
@@ -75,6 +81,7 @@ class EditorialFlowTests(unittest.TestCase):
                     self.assertFalse(discovery_status["archive_scan_complete"])
                     self.assertEqual(discovery_status["archive_scan_error"], "source_threshold_reached")
                     self.assertEqual(discovery_status["verified_sources"], 500)
+                    self.assertEqual(discovery_status["archive_scan_limit"], 500)
         finally:
             os.chdir(previous_cwd)
 

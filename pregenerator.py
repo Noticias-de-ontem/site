@@ -3692,18 +3692,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     discovery_error = ""
     isolated_source_limit = None
     if os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1":
-        metrics_path = Path("temp_pregen/editorial_batches") / current_date.isoformat() / "selection_metrics.json"
-        prior_verified = 0
-        try:
-            prior_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-            if prior_metrics.get("edition") == current_date.isoformat():
-                prior_verified = max(0, int(prior_metrics.get("verified_sources", 0)))
-        except (OSError, ValueError, TypeError, AttributeError):
-            pass
-        # Each isolated recovery verifies 500 additional unique sources. This
-        # produces a reviewable edition early while retaining the remaining
-        # archive pointers for later, cache-backed improvements.
-        isolated_source_limit = max(500, prior_verified + 500)
+        # ``sources_seen`` is scoped to this invocation, so the isolated limit
+        # must also be per invocation. Adding the previous report's total here
+        # made each recovery search for prior_total + 500 new sources (2,400
+        # in the March 12 run) instead of stopping after the intended 500.
+        # Remaining archive pointers stay pending for later cache-backed runs.
+        isolated_source_limit = 500
     def count_lanes(items):
         for item in items:
             origin = (item.get("source_origin") or item.get("source_platform")
@@ -3743,6 +3737,7 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
                                         "exceptional_reserve_promoted": promoted_exceptional_count,
                                         "drafts": len(drafted), "complete": complete,
                                         "archive_scan_complete": discovery_complete,
+                                        "archive_scan_limit": isolated_source_limit,
                                         "archive_scan_error": discovery_error}, indent=2) + "\n", encoding="utf-8")
         except OSError as exc:
             print(f"[Seleção] Métricas indisponíveis ({type(exc).__name__}).")
@@ -3925,7 +3920,8 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
     if discovery_status is not None:
         discovery_status.update({"archive_scan_complete": discovery_complete,
                                  "archive_scan_error": discovery_error,
-                                 "verified_sources": sources_seen})
+                                 "verified_sources": sources_seen,
+                                 "archive_scan_limit": isolated_source_limit})
 
     # Re-rank the union of every scored lot after discovery completes or a
     # recoverable archive interruption leaves a verified partial pool.
