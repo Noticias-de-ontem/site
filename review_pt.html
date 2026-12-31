@@ -457,7 +457,7 @@
             return Boolean(
                 shadow.mode === "shadow"
                 && shadow.algorithm_version === "independent-interest-v2"
-                && ["comparative-selection-v3", "comparative-selection-v4"].includes(shadow.comparison_algorithm_version)
+                && ["comparative-selection-v3", "comparative-selection-v4", "comparative-selection-v5"].includes(shadow.comparison_algorithm_version)
                 && shadow.edition === post.date
                 && Number.isInteger(index) && index >= 0 && option
                 && typeof shadow.title === "string" && shadow.title.trim()

@@ -7257,7 +7257,7 @@ def generate_review_html(pending_posts, focus_month="", lang_filter="pt"):
             return Boolean(
                 shadow.mode === "shadow"
                 && shadow.algorithm_version === "independent-interest-v2"
-                && ["comparative-selection-v3", "comparative-selection-v4"].includes(shadow.comparison_algorithm_version)
+                && ["comparative-selection-v3", "comparative-selection-v4", "comparative-selection-v5"].includes(shadow.comparison_algorithm_version)
                 && shadow.edition === post.date
                 && Number.isInteger(index) && index >= 0 && option
                 && typeof shadow.title === "string" && shadow.title.trim()
@@ -8514,7 +8514,7 @@ def compare_shadow_recommendations(slot_options_map, current_date, lang="pt"):
         result[slot] = {
             "mode": "shadow",
             "algorithm_version": "independent-interest-v2",
-            "comparison_algorithm_version": "comparative-selection-v4",
+            "comparison_algorithm_version": "comparative-selection-v5",
             "selected_option": row["selected_option"],
             "edition": current_date.isoformat(),
             "decision_method": comparison_method,
