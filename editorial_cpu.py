@@ -395,7 +395,10 @@ def max_items(stage):
     if stage == "suggestions_context":
         return 3
     if stage in {"audit", "audit_single", "audit_reconsider", "audit_reconsider_single"}:
-        return 1
+        # Isolated recovery runs can ask the compact audit model to handle two
+        # independent items together, reducing serial CPU calls. Production
+        # keeps the single-item bound unless its caller opts into isolated routing.
+        return 2 if os.getenv("EDITORIAL_ISOLATED_ROUTING") == "1" else 1
     if stage in {"anniversary_audit", "anniversary_reconsider"}:
         return 2
     return 1

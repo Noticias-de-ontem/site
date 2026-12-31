@@ -328,6 +328,13 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(rows), 4)
         self.assertEqual(runner.sizes, [4, 1, 1, 1, 1])
 
+    def test_isolated_cpu_audit_accepts_two_independent_rows(self):
+        from editorial_cpu import max_items
+
+        self.assertEqual(max_items("audit"), 1)
+        with patch.dict(os.environ, EDITORIAL_ISOLATED_ROUTING="1"):
+            self.assertEqual(max_items("audit"), 2)
+
     def test_cpu_historical_oversize_group_opens_stage_circuit_without_splitting(self):
         from editorial_runtime import ProviderFailure
 

@@ -2413,7 +2413,7 @@ thresholds. Reject routine updates and unsupported claims."""
 
     stage = "audit_reconsider" if reconsider else "audit"
     rows = decisions(nvidia_pool, stage, current_date, lang, prompt, records, valid,
-                     batch_size("PREGENERATOR_FINAL_AUDIT_BATCH_SIZE", 1, 1, 1), independent=True,
+                     batch_size("PREGENERATOR_FINAL_AUDIT_BATCH_SIZE", 1, 1, 4), independent=True,
                      allow_unresolved=True, defer_provider_failure=True)
     accepted = []
     outcomes = Counter()

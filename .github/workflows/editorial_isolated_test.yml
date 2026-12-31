@@ -90,6 +90,9 @@ jobs:
       # Use a single provider pass per request and persist long cooldowns for
       # the next isolated run instead of spending this job waiting on 429/503.
       EDITORIAL_ISOLATED_ROUTING: "1"
+      # Audit up to two independent articles per request to reduce serial
+      # provider and CPU calls while retaining small retry groups.
+      PREGENERATOR_FINAL_AUDIT_BATCH_SIZE: "2"
       # Use broad historical comparison groups, allow one bounded CPU retry
       # at half size for an incomplete block, and stop the stage after a
       # provider failure instead of repeated fan-out retries.
