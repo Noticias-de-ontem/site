@@ -752,17 +752,24 @@ def compact_historical_prompt(prompt):
 def _compact_historical_schema(metadata):
     if not 1 <= len(metadata) <= 4:
         return None
-    history_count = max(len(indices) for indices, _ in metadata)
-    fields = {
-        "id": {"type": "string", "enum": ["C0", "C1", "C2", "C3"]},
-        "m": {"type": "array", "items": {"type": "string", "enum": ["H" + str(i) for i in range(history_count)]},
-              "maxItems": history_count},
-    }
-    row = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
-    group = {"type": "object", "properties": {
-        "g": {"type": "integer", "minimum": 0, "maximum": len(metadata) - 1},
-        "c": {"type": "array", "minItems": 1, "maxItems": 4, "items": row},
-    }, "required": ["g", "c"], "additionalProperties": False}
+    groups = []
+    for group_index, (indices, candidate_count) in enumerate(metadata):
+        if not 1 <= candidate_count <= 4 or not 1 <= len(indices) <= 24:
+            return None
+        fields = {
+            "id": {"type": "string", "enum": ["C" + str(i) for i in range(candidate_count)]},
+            "m": {"type": "array",
+                  "items": {"type": "string", "enum": ["H" + str(i) for i in range(len(indices))]},
+                  "maxItems": len(indices)},
+        }
+        row = {"type": "object", "properties": fields, "required": list(fields),
+               "additionalProperties": False}
+        groups.append({"type": "object", "properties": {
+            "g": {"type": "integer", "enum": [group_index]},
+            "c": {"type": "array", "minItems": candidate_count,
+                  "maxItems": candidate_count, "items": row},
+        }, "required": ["g", "c"], "additionalProperties": False})
+    group = groups[0] if len(groups) == 1 else {"anyOf": groups}
     return {"type": "object", "properties": {
         "items": {"type": "array", "minItems": len(metadata), "maxItems": len(metadata), "items": group}
     }, "required": ["items"], "additionalProperties": False}
@@ -979,13 +986,13 @@ def _ask_historical_chunks(prompt, url, requests, request_tag=None):
             continue
         try:
             results.extend(request_chunk(group_path, chunk_prompt))
-        except CPUInvalidResponse:
+        except CPUInvalidResponse as exc:
             failed_groups.add(group_index)
             size = group_sizes.get(group_index, "vários")
             split_note = " divisão limitada tentada." if group_index in split_attempted else ""
             print(f"[Verificação de repetição histórica] pedido={request_label} "
                   f"grupo={group_index + 1}/{group_count}: comparação incompleta "
-                  f"(bloco inicial {size} registos); fica pendente para outra execução."
+                  f"(bloco inicial {size} registos; {exc}); fica pendente para outra execução."
                   f"{split_note}", flush=True)
             continue
         except CPUUnavailable:
