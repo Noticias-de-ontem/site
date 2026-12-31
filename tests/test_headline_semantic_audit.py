@@ -17,7 +17,10 @@ def test_semantic_review_never_overrides_numeric_or_status_checks():
 
 
 @pytest.mark.parametrize("supported,expected", [(True, 1), (False, 0)])
-def test_paraphrases_require_separate_source_and_copy_verification(supported, expected):
+def test_paraphrases_require_separate_source_and_copy_verification(supported, expected, monkeypatch):
+    # The isolated run batches the final semantic title checks to reduce
+    # sequential CPU requests after remote provider budgets are exhausted.
+    monkeypatch.setenv("PREGENERATOR_HEADLINE_AUDIT_BATCH_SIZE", "2")
     option = dict(_source_headline="Tribunal impõe multa à fábrica por poluição",
                   _source_context="O tribunal impôs uma multa à fábrica por poluição.",
                   year="2020", category="JUSTIÇA", relevance={"level": 2}, summary="O tribunal aplicou uma multa.",
@@ -31,6 +34,7 @@ def test_paraphrases_require_separate_source_and_copy_verification(supported, ex
         if stage == "draft":
             return [draft]
         assert stage == "headline_audit"
+        assert args[5] == 2
         return [dict(idx=0, verdict="accept", source_match=True, copy_supported=supported, reason="Verificado")]
 
     with patch.object(p, "decisions", side_effect=decide), \

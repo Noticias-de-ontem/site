@@ -93,11 +93,13 @@ jobs:
       # Audit up to two independent articles per request to reduce serial
       # provider and CPU calls while retaining small retry groups.
       PREGENERATOR_FINAL_AUDIT_BATCH_SIZE: "2"
-      # Use broad historical comparison groups, allow one bounded CPU retry
-      # at half size for an incomplete block, and stop the stage after a
-      # provider failure instead of repeated fan-out retries.
+      # Batch the final independent title checks and log their progress so
+      # remaining CPU-backed checks do not look like a stalled workflow.
+      PREGENERATOR_HEADLINE_AUDIT_BATCH_SIZE: "2"
+      # Keep historical comparisons small enough for the CPU fallback to
+      # validate without repeatedly retrying oversized history blocks.
       EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD: "1"
-      PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "24"
+      PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "8"
       EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS: "300"
       ARQUIVO_REPLAY_ADAPTIVE_WORKERS: "0"
       EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS: "20"

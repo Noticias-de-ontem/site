@@ -2785,8 +2785,19 @@ reject. Return idx, verdict (accept or reject), source_match (boolean), copy_sup
             return (row.get("verdict") in {"accept", "reject"} and _has_text(row, "reason")
                     and type(row.get("source_match")) is bool and type(row.get("copy_supported")) is bool)
 
-        checked = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 1,
+        audit_batch_size = batch_size("PREGENERATOR_HEADLINE_AUDIT_BATCH_SIZE", 1, 1, 2)
+        print(f"[headline_audit] A validar {len(evidence)} manchetes sem correspondência literal "
+              f"em lotes até {audit_batch_size}.", flush=True)
+        checked = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit,
+                            audit_batch_size,
                             independent=True, allow_unresolved=True)
+        approved = sum(1 for check in checked if check["verdict"] == "accept"
+                       and check["source_match"] and check["copy_supported"])
+        rejected = sum(1 for check in checked if check["verdict"] == "reject"
+                       or not check["source_match"] or not check["copy_supported"])
+        pending = max(0, len(evidence) - len(checked))
+        print(f"[headline_audit] Progresso: {len(checked)}/{len(evidence)} respostas válidas; "
+              f"{approved} aprovadas, {rejected} rejeitadas, {pending} por avaliar.", flush=True)
         for check in checked:
             if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
                 draft, option, _ = semantic_candidates[check["idx"]]
@@ -2935,14 +2946,20 @@ reject), source_match (boolean), copy_supported (boolean) and reason."""
             def valid_audit(row):
                 return (row.get("verdict") in {"accept", "reject"} and _has_text(row, "reason")
                         and type(row.get("source_match")) is bool and type(row.get("copy_supported")) is bool)
+            audit_batch_size = batch_size("PREGENERATOR_HEADLINE_AUDIT_BATCH_SIZE", 1, 1, 2)
+            print(f"[headline_audit] A validar {len(evidence)} manchetes de recuperação "
+                  f"em lotes até {audit_batch_size}.", flush=True)
             try:
-                checks = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit, 1,
+                checks = decisions(nvidia_pool, "headline_audit", date, lang, prompt, evidence, valid_audit,
+                                   audit_batch_size,
                                    independent=True, allow_unresolved=True, defer_provider_failure=True)
             except RuntimeError as exc:
                 if "serviço de IA indisponível" not in str(exc):
                     raise
                 print("[headline_audit] Fornecedor indisponível. Os rascunhos sem validação ficam por recuperar.")
                 checks = []
+            print(f"[headline_audit] Progresso de recuperação: {len(checks)}/{len(evidence)} "
+                  "respostas válidas.", flush=True)
             for check in checks:
                 if check["verdict"] == "accept" and check["source_match"] and check["copy_supported"]:
                     draft = fallback[check["idx"]]
