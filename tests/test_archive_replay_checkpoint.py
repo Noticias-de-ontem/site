@@ -1,5 +1,8 @@
 import sqlite3
 import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 from archive_news_index import ArchiveNewsIndex
 from scripts.checkpoint_archive_replay import export_checkpoint, restore_checkpoint
@@ -64,3 +67,26 @@ def test_replay_checkpoint_rejects_checkpoint_for_another_date(tmp_path):
 
     assert restore_checkpoint(resumed, "2027-04-28")["status"] == "missing_checkpoint"
     assert _index(resumed).replay_state(["capture-key"], now=1000) == (set(), set())
+
+
+def test_replay_checkpoint_script_restores_when_run_outside_repository(tmp_path):
+    source, resumed = tmp_path / "source", tmp_path / "resumed"
+    _index(source).put_many([], attempts=[("capture-key", "archive_ReadTimeout", 5000)])
+    export_checkpoint(source, "2027-03-12")
+    destination = resumed / "temp_pregen" / "editorial_discovery" / "2027-03-12"
+    destination.mkdir(parents=True)
+    shutil.copy2(source / "temp_pregen" / "editorial_discovery" / "2027-03-12" / "replay_checkpoint.json",
+                 destination / "replay_checkpoint.json")
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "checkpoint_archive_replay.py"
+    completed = subprocess.run(
+        [sys.executable, str(script), "--mode", "restore", "--root", str(resumed), "--date", "2027-03-12"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert "'status': 'restored'" in completed.stdout
+    assert _index(resumed).replay_state(["capture-key"], now=4999) == (set(), {"capture-key"})

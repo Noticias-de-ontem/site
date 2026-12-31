@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,14 @@ from typing import Any
 
 CHECKPOINT_SCHEMA = 1
 DATABASE_NAME = "archive_news_metadata.sqlite"
+
+# When invoked as ``python scripts/checkpoint_archive_replay.py``, Python puts
+# ``scripts/`` rather than the repository root at sys.path[0]. The restore
+# path imports the sibling archive index module, so add the checkout root for
+# this standalone entry point (Actions runs this file by path).
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 
 def _checkpoint_path(root: Path, edition: str) -> Path:
