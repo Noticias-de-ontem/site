@@ -128,161 +128,112 @@ def test_github_summary_includes_selection_coverage_and_provider_retries():
     assert "2; esperas aplicadas: 1" in markdown and "rate_limit" in markdown
 
 
-def test_selected_day_acceptance_requires_final_recommendation_with_verified_date():
-    from scripts.verify_editorial_acceptance import check_acceptance
+def _generic_acceptance_fixture(target=date(2027, 5, 9)):
+    from copy import deepcopy
 
-    target = date(2027, 3, 12)
-    event = {"title": "Encerramento das escolas presenciais em Portugal",
-             "source_headline": "Governo decreta fecho de todas as escolas",
-             "summary": "Suspensão das aulas presenciais a partir de segunda-feira.",
-             "source_news_date": "2020-03-12", "source_news_date_verified": True,
-             "source_date_evidence": "Publicada em 12 de março de 2020",
-             "article_url": "https://example.org/event"}
-    other = {"title": "Notícia alternativa", "source_news_date": "2026-03-12",
-             "article_url": "https://example.org/other"}
-    posts = [
-        {"date": target.isoformat(), "lang": "pt", "slot": 1, "options": [other, event],
-         "shadow_recommendation": {"selected_option": 1, "title": event["title"],
-                                   "article_url": event["article_url"], "edition": target.isoformat(),
-                                   "comparison_algorithm_version": "comparative-selection-v3",
-                                   "reason": "O anúncio do fecho nacional mudou o acesso às aulas.",
-                                   "factual_justification": "As fontes confirmam a medida."}},
-        {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other],
-         "shadow_recommendation": {"selected_option": 0, "title": other["title"]}},
+    source_day = date(target.year - 1, target.month, target.day).isoformat()
+    stories = [
+        {"title": "A ponte reabre depois da reparação", "source_headline": "Ponte central reabre ao trânsito",
+         "summary": "A reparação terminou e o trânsito voltou a circular.", "article_url": "https://example.org/bridge"},
+        {"title": "Museu anuncia uma coleção inédita", "source_headline": "Museu apresenta coleção inédita",
+         "summary": "A nova coleção reúne peças encontradas durante uma investigação.", "article_url": "https://example.org/museum"},
     ]
+    posts = []
+    for slot, story in enumerate(stories, 1):
+        option = {**story, "source_news_date": source_day, "source_news_date_verified": True,
+                  "source_date_evidence": f"Publicada em {source_day}"}
+        posts.append({
+            "date": target.isoformat(), "lang": "pt", "slot": slot, "options": [option],
+            "shadow_recommendation": {
+                "selected_option": 0, "title": option["title"], "article_url": option["article_url"],
+                "edition": target.isoformat(), "comparison_algorithm_version": "comparative-selection-v3",
+                "reason": "A notícia tem consequência concreta e fonte verificável.",
+                "factual_justification": "A fonte confirma a data e os factos apresentados.",
+            },
+        })
     state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
     selection = {"complete": True, "archive_scan_complete": True,
                  "verified_sources": 500, "externally_triaged": 500}
-    assert check_acceptance(posts, target, state, selection)["passed"] is True
-    selection["verified_sources"] = 499
-    selection["externally_triaged"] = 499
-    low_coverage = check_acceptance(posts, target, state, selection)
-    assert low_coverage["passed"] is False
-    assert any("pelo menos 500" in item for item in low_coverage["failures"])
-    selection["verified_sources"] = 500
-    selection["externally_triaged"] = 500
-    posts[0]["shadow_recommendation"]["reason"] = "O fecho nacional altera o acesso às aulas."
-    assert check_acceptance(posts, target, state, selection)["passed"] is True
-    posts[0]["shadow_recommendation"]["reason"] = "O anúncio do fecho nacional mudou o acesso às aulas."
-    posts[0]["shadow_recommendation"]["selected_option"] = 0
-    assert check_acceptance(posts, target, state, selection)["passed"] is False
-    posts[0]["shadow_recommendation"]["selected_option"] = 1
-    posts[0]["shadow_recommendation"]["article_url"] = "https://example.org/stale"
-    assert check_acceptance(posts, target, state, selection)["passed"] is False
-    posts[0]["shadow_recommendation"]["article_url"] = event["article_url"]
-    event["source_news_date_verified"] = False
-    assert check_acceptance(posts, target, state, selection)["passed"] is False
+    return deepcopy(posts), state, selection
 
 
-def test_selected_day_acceptance_rejects_partial_archive_even_when_event_is_recommended():
+def test_acceptance_is_generic_for_selected_and_unlisted_dates():
     from scripts.verify_editorial_acceptance import check_acceptance
 
-    target = date(2027, 3, 12)
-    event = {"title": "Encerramento das escolas presenciais em Portugal",
-             "source_headline": "Governo decreta fecho de todas as escolas",
-             "summary": "Suspensão das aulas presenciais.", "source_news_date": "2020-03-12",
-             "source_news_date_verified": True,
-             "source_date_evidence": "Publicada em 12 de março de 2020",
-             "article_url": "https://example.org/event"}
-    other = {"title": "Outra notícia", "source_news_date": "2026-03-12",
-             "article_url": "https://example.org/other"}
-    posts = [
-        {"date": target.isoformat(), "lang": "pt", "slot": 1, "options": [event],
-         "shadow_recommendation": {"selected_option": 0, "title": event["title"],
-                                   "article_url": event["article_url"], "edition": target.isoformat(),
-                                   "comparison_algorithm_version": "comparative-selection-v3",
-                                   "reason": "O anúncio do fecho nacional alterou as aulas.",
-                                   "factual_justification": "Fonte confirma o fecho."}},
-        {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other]},
-    ]
-    partial_state = {"status": "ready", "archive_scan_complete": False,
-                     "audit": {"complete": True}}
-    result = check_acceptance(posts, target, partial_state,
-                              {"complete": True, "archive_scan_complete": True,
-                               "verified_sources": 500, "externally_triaged": 500})
+    for target in (date(2027, 3, 12), date(2027, 4, 28), date(2027, 5, 9)):
+        posts, state, selection = _generic_acceptance_fixture(target)
+        result = check_acceptance(posts, target, state, selection)
+        assert result["applicable"] is True
+        assert result["passed"] is True
+        assert result["recommended_slots"] == [1, 2]
+
+
+def test_acceptance_does_not_vacuously_pass_for_an_unlisted_date():
+    from scripts.verify_editorial_acceptance import check_acceptance
+
+    result = check_acceptance([], date(2027, 5, 9), {}, {})
+    assert result["applicable"] is True
+    assert result["passed"] is False
+
+
+def test_acceptance_rejects_wrong_or_unverified_source_date():
+    from scripts.verify_editorial_acceptance import check_acceptance
+
+    for field, value in (("source_news_date", "2026-05-10"),
+                         ("source_news_date_verified", False),
+                         ("source_date_evidence", "")):
+        posts, state, selection = _generic_acceptance_fixture()
+        posts[0]["options"][0][field] = value
+        assert check_acceptance(posts, date(2027, 5, 9), state, selection)["passed"] is False
+
+
+def test_acceptance_rejects_partial_archive_and_incomplete_triage():
+    from scripts.verify_editorial_acceptance import check_acceptance
+
+    posts, state, selection = _generic_acceptance_fixture()
+    state["archive_scan_complete"] = False
+    result = check_acceptance(posts, date(2027, 5, 9), state, selection)
     assert result["passed"] is False
     assert any("pesquisa do arquivo" in item for item in result["failures"])
 
+    posts, state, selection = _generic_acceptance_fixture()
+    selection["archive_scan_complete"] = False
+    assert check_acceptance(posts, date(2027, 5, 9), state, selection)["passed"] is False
 
-def test_selected_day_acceptance_rejects_march_16_in_person_classes_suspension():
+
+def test_acceptance_rejects_low_archive_coverage():
     from scripts.verify_editorial_acceptance import check_acceptance
 
-    target = date(2027, 3, 12)
-    near_miss = {"title": "Suspensão das aulas presenciais a partir de 16 de março",
-                 "source_headline": "Escolas suspendem aulas presenciais na segunda-feira",
-                 "summary": "A suspensão das aulas presenciais começa no dia 16.",
-                 "source_news_date": "2020-03-12", "source_news_date_verified": True,
-                 "source_date_evidence": "Publicada em 12 de março de 2020",
-                 "article_url": "https://example.org/near-miss"}
-    other = {"title": "Outra notícia", "source_news_date": "2026-03-12",
-             "article_url": "https://example.org/other"}
-    posts = [
-        {"date": target.isoformat(), "lang": "pt", "slot": 1, "options": [near_miss],
-         "shadow_recommendation": {"selected_option": 0, "title": near_miss["title"],
-                                   "article_url": near_miss["article_url"], "edition": target.isoformat(),
-                                   "comparison_algorithm_version": "comparative-selection-v3",
-                                   "reason": "A suspensão das aulas presenciais altera a rotina.",
-                                   "factual_justification": "As fontes confirmam a suspensão."}},
-        {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other]},
-    ]
-    state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
-    assert check_acceptance(posts, target, state,
-                            {"complete": True, "archive_scan_complete": True,
-                             "verified_sources": 500, "externally_triaged": 500})["passed"] is False
+    posts, state, selection = _generic_acceptance_fixture()
+    selection["verified_sources"] = 499
+    selection["externally_triaged"] = 499
+    result = check_acceptance(posts, date(2027, 5, 9), state, selection)
+    assert result["passed"] is False
+    assert any("pelo menos 500" in item for item in result["failures"])
 
 
-def test_selected_day_acceptance_rejects_local_power_cut_for_national_blackout():
+def test_acceptance_rejects_duplicate_recommendation_identity():
     from scripts.verify_editorial_acceptance import check_acceptance
 
-    target = date(2027, 4, 28)
-    local = {"title": "Apagão deixa bairro sem energia em Portugal",
-             "source_headline": "Corte de energia afeta moradores de um bairro português",
-             "summary": "Falha elétrica deixa várias ruas às escuras em Lisboa.",
-             "source_news_date": "2025-04-28", "source_news_date_verified": True,
-             "source_date_evidence": "Publicada em 28 de abril de 2025",
-             "article_url": "https://example.org/local"}
-    other = {"title": "Outra notícia", "source_news_date": "2026-04-28",
-             "article_url": "https://example.org/other"}
-    posts = [
-        {"date": target.isoformat(), "lang": "pt", "slot": 1, "options": [local],
-         "shadow_recommendation": {"selected_option": 0, "title": local["title"],
-                                   "article_url": local["article_url"], "edition": target.isoformat(),
-                                   "comparison_algorithm_version": "comparative-selection-v3",
-                                   "reason": "O apagão deixou moradores sem energia em Portugal.",
-                                   "factual_justification": "Falha elétrica confirmada."}},
-        {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other]},
-    ]
-    state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
-    assert check_acceptance(posts, target, state,
-                            {"complete": True, "archive_scan_complete": True,
-                             "verified_sources": 500, "externally_triaged": 500})["passed"] is False
+    posts, state, selection = _generic_acceptance_fixture()
+    posts[1]["options"][0]["article_url"] = posts[0]["options"][0]["article_url"]
+    posts[1]["shadow_recommendation"]["article_url"] = posts[0]["shadow_recommendation"]["article_url"]
+    result = check_acceptance(posts, date(2027, 5, 9), state, selection)
+    assert result["passed"] is False
+    assert "Os dois turnos recomendam a mesma notícia." in result["failures"]
 
 
-def test_selected_day_acceptance_recognizes_the_national_iberian_blackout():
+def test_acceptance_rejects_same_reported_event_from_different_sources():
     from scripts.verify_editorial_acceptance import check_acceptance
 
-    target = date(2027, 4, 28)
-    event = {"title": "Um país às escuras: apagão em Portugal e Espanha",
-             "source_headline": "Um país às escuras: as imagens do apagão em Portugal e Espanha",
-             "summary": "A falha elétrica deixou Portugal e Espanha sem energia.",
-             "source_news_date": "2025-04-28", "source_news_date_verified": True,
-             "source_date_evidence": "Publicada em 28 de abril de 2025",
-             "article_url": "https://example.org/iberian-blackout"}
-    other = {"title": "Outra notícia", "source_news_date": "2026-04-28",
-             "article_url": "https://example.org/other"}
-    posts = [
-        {"date": target.isoformat(), "lang": "pt", "slot": 1, "options": [event],
-         "shadow_recommendation": {"selected_option": 0, "title": event["title"],
-                                   "article_url": event["article_url"], "edition": target.isoformat(),
-                                   "comparison_algorithm_version": "comparative-selection-v3",
-                                   "reason": "O apagão nacional atingiu Portugal e Espanha.",
-                                   "factual_justification": "As fontes confirmam a falha ibérica."}},
-        {"date": target.isoformat(), "lang": "pt", "slot": 2, "options": [other]},
-    ]
-    state = {"status": "ready", "archive_scan_complete": True, "audit": {"complete": True}}
-    assert check_acceptance(posts, target, state,
-                            {"complete": True, "archive_scan_complete": True,
-                             "verified_sources": 500, "externally_triaged": 500})["passed"] is True
+    posts, state, selection = _generic_acceptance_fixture()
+    first = posts[0]["options"][0]
+    second = posts[1]["options"][0]
+    second.update({"source_headline": first["source_headline"], "summary": first["summary"],
+                   "source_date_evidence": first["source_date_evidence"]})
+    result = check_acceptance(posts, date(2027, 5, 9), state, selection)
+    assert result["passed"] is False
+    assert "Os dois turnos recomendam a mesma notícia." in result["failures"]
 
 
 def test_selected_day_acceptance_rejects_same_recommendation_in_both_slots():

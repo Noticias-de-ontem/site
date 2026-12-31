@@ -294,6 +294,38 @@ def _save_arquivo_live_cursor(index, cursor_key, cursor):
         print(f"[Arquivo.pt] Cursor de descoberta não guardado ({type(exc).__name__}); a repetir este ponto.")
 
 
+def _read_arquivo_replay_cursor(index, cursor_key):
+    """Read the last replay boundary from the durable archive index."""
+    if not index or not cursor_key:
+        return None
+    reader = getattr(index, "get_replay_cursor", None)
+    if not callable(reader):
+        return None
+    try:
+        value = reader(cursor_key)
+    except Exception as exc:
+        print(f"[Arquivo.pt] Cursor de replay indisponível ({type(exc).__name__}); a iniciar o ponto guardado.")
+        return None
+    value = str(value or "").strip()
+    return value or None
+
+
+def _save_arquivo_replay_cursor(index, cursor_key, candidate_key):
+    """Checkpoint a replay boundary only after the index has persisted its batch."""
+    if not index or not cursor_key or not candidate_key:
+        return
+    writer = getattr(index, "set_replay_cursor", None)
+    if not callable(writer):
+        return
+    try:
+        writer(cursor_key, candidate_key)
+    except Exception as exc:
+        # A failed checkpoint is safe but visible. The next run will replay the
+        # already durable prefix and the existing index state will de-duplicate
+        # it rather than losing a capture.
+        print(f"[Arquivo.pt] Cursor de replay não guardado ({type(exc).__name__}); a repetir este ponto.")
+
+
 def _arquivo_live_candidate_key(candidate):
     """Return a stable key for a raw live-discovery candidate."""
     try:
@@ -2216,13 +2248,15 @@ def iter_arquivo_news_batches(lang, month, day, max_items=300, target_date=None,
     yield from _replay_waves(
         remote_candidates(), known, metadata_index, archive_replay_fetcher(),
         month, day, max_items, known_already_yielded=False,
-        on_replay_persisted=mark_live_candidates_persisted, **replay_kwargs,
+        on_replay_persisted=mark_live_candidates_persisted,
+        replay_cursor_key=(cursor_key if os.environ.get("ARQUIVO_REPLAY_RESUME_CURSOR") == "1" else None),
+        **replay_kwargs,
     )
 
 
 def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                   known_already_yielded=False, on_replay_persisted=None,
-                  completion_state=None):
+                  completion_state=None, replay_cursor_key=None):
     """Explore new material on every edition, even if the cache alone could fill both slots."""
     from concurrent.futures import ThreadPoolExecutor
     import threading
@@ -2252,6 +2286,17 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
         ArchiveNewsIndex.key_for(article.get("url", ""), article.get("archive_capture_at", ""))
         for article in known
     }
+    # The archive metadata index already persists a cursor table for live
+    # discovery.  Reuse its durable storage for replay boundaries, but only
+    # when it can also tell us which earlier temporary failures are due.  A
+    # cursor without that due set could permanently skip a failed capture.
+    replay_cursor = _read_arquivo_replay_cursor(index, replay_cursor_key)
+    replay_due_reader = getattr(index, "replay_due", None) if index else None
+    replay_cursor_writer = getattr(index, "set_replay_cursor", None) if index else None
+    replay_cursor_enabled = bool(
+        replay_cursor_key and callable(replay_due_reader) and callable(replay_cursor_writer)
+    )
+    replay_cursor_flags = {}
     processed = deferred = replayed = 0
     stop_reason = ""
     recent_overload = []
@@ -2298,6 +2343,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
     def unseen():
         nonlocal processed, deferred, replayed, stop_reason
         ordered_iter = iter(ordered)
+        skipping_to_cursor = replay_cursor_enabled and bool(replay_cursor)
         while True:
             if replayed >= run_limit:
                 stop_reason = f"limite de {run_limit} capturas novas"
@@ -2324,6 +2370,17 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 done, later = index.replay_state(list(block))
             processed += len(done)
             deferred += len(later)
+            due = set()
+            if skipping_to_cursor:
+                try:
+                    due = set(replay_due_reader(list(block)))
+                except Exception as exc:
+                    # Do not risk skipping a temporary failure if the due
+                    # query is unavailable. Restart this scan from the prefix.
+                    print(f"[Arquivo.pt] Estado de tentativas do replay indisponível ({type(exc).__name__}); "
+                          "a repetir o prefixo.", flush=True)
+                    skipping_to_cursor = False
+                    due = set()
             if on_replay_persisted and done:
                 # `later` is a temporary/deferred replay attempt and must
                 # remain staged for a future retry. `done` is already durable
@@ -2333,9 +2390,34 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                 if time.monotonic() - replay_started >= time_limit:
                     stop_reason = f"limite de {time_limit} segundos"
                     return
-                if key not in done and key not in later:
+                if key in done or key in later:
+                    if skipping_to_cursor and key == replay_cursor:
+                        # The boundary itself was already durable. Continue
+                        # with the suffix, while due keys before it remain
+                        # eligible for a retry in this run.
+                        skipping_to_cursor = False
+                    continue
+                if skipping_to_cursor:
+                    if key == replay_cursor or key in due:
+                        # A due retry before the boundary is intentionally
+                        # replayed. If it is the boundary, the following
+                        # candidates belong to the normal suffix.
+                        replay_cursor_flags[key] = False
+                        if key == replay_cursor:
+                            skipping_to_cursor = False
+                        replayed += 1
+                        yield key, candidate
+                        continue
+                    # A new candidate inserted before the stored boundary is
+                    # not safe to skip. Process it, but do not move the cursor
+                    # backwards while the old prefix is being drained.
+                    replay_cursor_flags[key] = False
                     replayed += 1
                     yield key, candidate
+                    continue
+                replay_cursor_flags[key] = True
+                replayed += 1
+                yield key, candidate
 
     from itertools import islice, chain
     waiting = unseen()
@@ -2411,6 +2493,18 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
                         attempts.append((key, outcome, retry_time(outcome)))
             if index:
                 pages = index.put_many(pages, attempts=attempts, return_pages=True)
+            if replay_cursor_enabled:
+                # The index has now durably recorded every result in this
+                # batch. Advance only through normal suffix entries. Due
+                # retries drained before the boundary never move it backwards.
+                suffix_keys = [
+                    key for key, _candidate in part
+                    if replay_cursor_flags.pop(key, False)
+                ]
+                if suffix_keys:
+                    _save_arquivo_replay_cursor(
+                        index, replay_cursor_key, suffix_keys[-1]
+                    )
             # Include new retryable misses in the run summary as soon as their
             # retry schedule has been persisted. They will not be revisited in
             # this run because their keys are already marked visited.

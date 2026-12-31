@@ -1235,6 +1235,139 @@ class ArchiveSearchRecoveryTests(unittest.TestCase):
         self.assertFalse(completion["complete"])
         self.assertIn("capturas adiadas", completion["stop_reason"])
 
+    def test_archive_replay_resumes_after_durable_cursor_without_replaying_prefix(self):
+        class _CursorIndex:
+            def __init__(self):
+                self.completed = set()
+                self.attempts = {}
+                self.cursor = None
+
+            def replay_state(self, keys, now=None):
+                now = int(p.time.time()) if now is None else now
+                done = self.completed.intersection(keys)
+                later = {key for key, retry_at in self.attempts.items()
+                         if key in keys and retry_at > now}
+                return done, later - done
+
+            def replay_due(self, keys, now=None):
+                now = int(p.time.time()) if now is None else now
+                return {key for key, retry_at in self.attempts.items()
+                        if key in keys and retry_at <= now}
+
+            def put_many(self, pages, attempts=None, return_pages=False):
+                for page in pages:
+                    self.completed.add(self.key_for(page["url"], page["archive_capture_at"]))
+                for key, _outcome, retry_at in attempts or ():
+                    self.attempts[key] = retry_at
+                return list(pages) if return_pages else None
+
+            @staticmethod
+            def key_for(url, stamp):
+                return p.ArchiveNewsIndex.key_for(url, stamp)
+
+            def get_replay_cursor(self, _cursor_key):
+                return self.cursor
+
+            def set_replay_cursor(self, _cursor_key, candidate_key):
+                self.cursor = candidate_key
+
+        candidates = [
+            {"url": f"https://example.org/article/{i}",
+             "timestamp": f"2016121612{i:02d}00", "year": 2016}
+            for i in range(3)
+        ]
+        index = _CursorIndex()
+        calls = []
+
+        def fetch(candidate):
+            calls.append(candidate["url"])
+            return ({"url": candidate["url"],
+                     "archive_capture_at": candidate["timestamp"],
+                     "source_published_at": "2016-12-16"}, "")
+
+        with patch.dict(p.os.environ, {
+            "ARQUIVO_REPLAY_WORKERS": "1",
+            "ARQUIVO_REPLAY_MAX_PER_EDITION": "1",
+            "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "60",
+        }):
+            list(p._replay_waves(candidates, [], index, fetch, 12, 16, 1,
+                                 replay_cursor_key="edition"))
+            list(p._replay_waves(candidates, [], index, fetch, 12, 16, 1,
+                                 replay_cursor_key="edition"))
+
+        self.assertEqual(calls, [candidates[0]["url"], candidates[1]["url"]])
+        self.assertEqual(index.cursor, index.key_for(candidates[1]["url"], candidates[1]["timestamp"]))
+
+    def test_archive_replay_retries_a_deferred_prefix_only_after_its_retry_time(self):
+        class _CursorIndex:
+            def __init__(self):
+                self.completed = set()
+                self.attempts = {}
+                self.cursor = None
+
+            def replay_state(self, keys, now=None):
+                now = int(p.time.time()) if now is None else now
+                done = self.completed.intersection(keys)
+                later = {key for key, retry_at in self.attempts.items()
+                         if key in keys and retry_at > now}
+                return done, later - done
+
+            def replay_due(self, keys, now=None):
+                now = int(p.time.time()) if now is None else now
+                return {key for key, retry_at in self.attempts.items()
+                        if key in keys and retry_at <= now}
+
+            def put_many(self, pages, attempts=None, return_pages=False):
+                for page in pages:
+                    self.completed.add(self.key_for(page["url"], page["archive_capture_at"]))
+                for key, _outcome, retry_at in attempts or ():
+                    self.attempts[key] = retry_at
+                return list(pages) if return_pages else None
+
+            @staticmethod
+            def key_for(url, stamp):
+                return p.ArchiveNewsIndex.key_for(url, stamp)
+
+            def get_replay_cursor(self, _cursor_key):
+                return self.cursor
+
+            def set_replay_cursor(self, _cursor_key, candidate_key):
+                self.cursor = candidate_key
+
+        candidates = [
+            {"url": "https://example.org/deferred", "timestamp": "20161216120000", "year": 2016},
+            {"url": "https://example.org/next", "timestamp": "20161216120100", "year": 2016},
+        ]
+        index = _CursorIndex()
+        calls = []
+
+        def fetch(candidate):
+            calls.append(candidate["url"])
+            if candidate["url"].endswith("deferred"):
+                return None, "archive_ConnectionError"
+            return ({"url": candidate["url"],
+                     "archive_capture_at": candidate["timestamp"],
+                     "source_published_at": "2016-12-16"}, "")
+
+        clock = [0]
+        with patch.dict(p.os.environ, {
+            "ARQUIVO_REPLAY_WORKERS": "1",
+            "ARQUIVO_REPLAY_MAX_PER_EDITION": "1",
+            "ARQUIVO_REPLAY_TIME_BUDGET_SECONDS": "60",
+        }), patch.object(p.time, "time", side_effect=lambda: clock[0]):
+            list(p._replay_waves(candidates, [], index, fetch, 12, 16, 1,
+                                 replay_cursor_key="edition"))
+            clock[0] = 50
+            list(p._replay_waves(candidates, [], index, fetch, 12, 16, 1,
+                                 replay_cursor_key="edition"))
+            clock[0] = 3601
+            list(p._replay_waves(candidates, [], index, fetch, 12, 16, 1,
+                                 replay_cursor_key="edition"))
+
+        self.assertEqual(calls, [
+            candidates[0]["url"], candidates[1]["url"], candidates[0]["url"],
+        ])
+
     def test_archive_replay_stops_after_failed_publisher_fallbacks_and_keeps_verified_pages(self):
         verified = {
             "url": "https://verified.example/article", "domain": "verified.example",

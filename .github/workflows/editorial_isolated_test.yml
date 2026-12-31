@@ -102,6 +102,9 @@ jobs:
       # Keep at least one hour for editorial output, cache persistence, and cleanup.
       ARQUIVO_REPLAY_MAX_PER_EDITION: "24000"
       ARQUIVO_REPLAY_TIME_BUDGET_SECONDS: "14400"
+      # Persistent replay resume is isolated to these objective runs; regular
+      # publication workflows keep their existing replay behavior.
+      ARQUIVO_REPLAY_RESUME_CURSOR: "1"
       ARQUIVO_SEMANTIC_THREADS: "2"
       ARQUIVO_SEMANTIC_BATCH_SIZE: "16"
       # Keep a full hour after the archive replay budget for editorial

@@ -251,6 +251,54 @@ class ArchiveNewsIndex:
                         deferred.add(key)
         return processed, deferred - processed
 
+    def replay_due(self, keys, now=None):
+        """Return retryable replay keys whose durable retry time has arrived.
+
+        ``replay_state`` deliberately hides both terminal and future-deferred
+        keys from the replay iterator.  A resumed cursor also needs to revisit
+        a deferred key that occurs before the cursor once its retry time is
+        due.  Keep that distinction in the index so a cursor cannot silently
+        skip a temporary failure forever.
+        """
+        now = int(time.time()) if now is None else now
+        keys = list(dict.fromkeys(keys))
+        if not keys:
+            return set()
+        due = set()
+        with self._connection() as db:
+            for start in range(0, len(keys), 450):
+                group = keys[start:start + 450]
+                params = ",".join("?" for _ in group)
+                due.update(r[0] for r in db.execute(
+                    f"SELECT key FROM replay_attempts WHERE key IN ({params})"
+                    " AND extractor=? AND outcome<>'no_article' AND retry_after<=?",
+                    [*group, SCHEMA_VERSION, now],
+                ))
+        return due
+
+    def get_replay_cursor(self, cursor_key):
+        """Read the last durable replay candidate for one edition/configuration."""
+        storage_key = f"replay:{cursor_key}"
+        with self._connection() as db:
+            row = db.execute(
+                "SELECT next_term FROM live_discovery_cursors WHERE cursor_key=?",
+                (storage_key,),
+            ).fetchone()
+        return str(row[0]) if row and row[0] else None
+
+    def set_replay_cursor(self, cursor_key, candidate_key):
+        """Atomically checkpoint the replay boundary in the existing cursor table."""
+        storage_key = f"replay:{cursor_key}"
+        with self._connection() as db:
+            db.execute(
+                """INSERT INTO live_discovery_cursors
+                   (cursor_key, next_year, next_term, updated_at) VALUES (?, ?, ?, ?)
+                   ON CONFLICT(cursor_key) DO UPDATE SET
+                   next_year=excluded.next_year, next_term=excluded.next_term,
+                   updated_at=excluded.updated_at""",
+                (storage_key, "", str(candidate_key), int(time.time())),
+            )
+
     def get_live_discovery_cursor(self, cursor_key):
         """Return the next live-search year/term pair for an edition, if any."""
         with self._connection() as db:
