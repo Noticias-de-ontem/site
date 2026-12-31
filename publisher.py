@@ -2267,6 +2267,9 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
     except ValueError:
         workers = 6
     worker_floor = min(workers, 3)
+    adaptive_workers = os.getenv("ARQUIVO_REPLAY_ADAPTIVE_WORKERS", "1").strip().lower() not in {
+        "0", "false", "no", "off",
+    }
     size = max(1, max_items)
     try:
         run_limit = max(1, int(os.environ.get("ARQUIVO_REPLAY_MAX_PER_EDITION", "12000")))
@@ -2542,7 +2545,7 @@ def _replay_waves(ordered, known, index, fetch, month, day, max_items, *,
             # window and keep at least three workers unless the run explicitly
             # configured fewer. The circuit breaker above still stops a truly
             # unavailable archive after consecutive failures.
-            if len(recent_overload) >= 12 and overloaded >= 9:
+            if adaptive_workers and len(recent_overload) >= 12 and overloaded >= 9:
                 reduced_workers = max(worker_floor, workers // 2)
                 did_reduce = reduced_workers < workers
                 if did_reduce:
