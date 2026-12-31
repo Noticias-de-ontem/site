@@ -27,6 +27,8 @@ def test_cpu_history_preserves_evidence_and_maps_all_matches():
     ]})}}]}
     prompt = "Long instructions.\n" + json.dumps([_record()])
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 24), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", return_value=response) as post:
         result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
@@ -121,6 +123,7 @@ def test_cpu_history_compares_every_history_record_in_compact_chunks():
         return response
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 4), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
         result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
@@ -132,7 +135,7 @@ def test_cpu_history_compares_every_history_record_in_compact_chunks():
     assert all(row["same_event"] and row["same_central_information"] for row in comparisons)
 
 
-def test_cpu_history_retries_only_the_invalid_history_chunk_as_smaller_groups():
+def test_cpu_history_defers_invalid_history_chunk_without_splitting():
     group = _record()
     group["finalists"] = group["finalists"][:1]
     group["published_history"] = [
@@ -150,26 +153,21 @@ def test_cpu_history_retries_only_the_invalid_history_chunk_as_smaller_groups():
         published = wire[0]["published"]
         calls.append([row["h"] for row in published])
         response = Mock()
-        if len(published) >= 4:
-            response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
-        else:
-            response.json.return_value = {"choices": [{"message": {"content": json_module.dumps({
-                "items": [{"g": 0, "c": [{"id": "C0", "m": []}]}]
-            })}}]}
+        response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
         return response
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 24), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
-        result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
+        with pytest.raises(cpu.CPUInvalidResponse):
+            cpu.ask(prompt, stage="historical_dedup")
 
-    assert [len(group) for group in calls] == [4, 2, 2, 4, 2, 2]
-    assert calls[1] + calls[2] == calls[0]
-    assert calls[3] == [f"Registo histórico {i}" for i in range(4, 8)]
-    assert result["items"][0]["comparisons"][0]["matches"] == []
+    assert [len(group) for group in calls] == [8]
 
 
-def test_cpu_history_retry_log_identifies_request_and_stable_branch(capsys):
+def test_cpu_history_failure_log_identifies_request_without_split(capsys):
     group = _record()
     group["finalists"] = group["finalists"][:1]
     group["published_history"] = [
@@ -194,6 +192,8 @@ def test_cpu_history_retry_log_identifies_request_and_stable_branch(capsys):
         return response
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 24), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
         with pytest.raises(cpu.CPUInvalidResponse):
@@ -204,8 +204,8 @@ def test_cpu_history_retry_log_identifies_request_and_stable_branch(capsys):
     assert len(lines) == 1
     assert "pedido=historical_dedup-042-n1" in lines[0]
     assert "grupo=1/1" in lines[0]
-    assert "bloco inicial 4 registos" in lines[0]
-    assert "divisão limitada tentada" in lines[0]
+    assert "bloco inicial 8 registos" in lines[0]
+    assert "divisão limitada tentada" not in lines[0]
     assert "caminho=" not in lines[0]
 
 
@@ -247,14 +247,15 @@ def test_cpu_history_keeps_complete_sibling_groups_when_one_group_is_unresolved(
         return response
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 24), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
         result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
 
     assert [item["idx"] for item in result["items"]] == [1]
     assert [(headline, size) for headline, size, _timeout in calls] == [
-        ("Primeiro título", 4), ("Primeiro título", 2),
-        ("Grupo confirmado", 4), ("Grupo confirmado", 4),
+        ("Primeiro título", 8), ("Grupo confirmado", 8),
     ]
 
 
@@ -297,6 +298,8 @@ def test_cpu_history_discards_earlier_chunk_when_a_later_chunk_fails():
         return response
 
     with patch.object(cpu, "endpoint", return_value="http://127.0.0.1:1234"), \
+            patch.object(cpu, "HISTORICAL_CPU_HISTORY_BATCH_SIZE", 4), \
+            patch.object(cpu, "HISTORICAL_CPU_MAX_SPLIT_DEPTH", 0), \
             patch.object(cpu, "seconds_remaining", return_value=None), \
             patch("requests.post", side_effect=post):
         result = json.loads(cpu.ask(prompt, stage="historical_dedup"))
@@ -306,17 +309,17 @@ def test_cpu_history_discards_earlier_chunk_when_a_later_chunk_fails():
         ("Grupo parcial", "Parcial 0"),
         ("Grupo parcial", "Parcial 4"),
         ("Grupo parcial", "Parcial 8"),
-        ("Grupo parcial", "Parcial 8"),
         ("Grupo completo", "Completo 0"),
         ("Grupo completo", "Completo 4"),
     ]
 
 
 def test_cpu_history_timeout_is_bounded_and_configurable(monkeypatch):
-    assert cpu._historical_cpu_request_timeout() == 180
+    monkeypatch.setattr(cpu, "HISTORICAL_CPU_REQUEST_TIMEOUT_SECONDS", 300)
+    assert cpu._historical_cpu_request_timeout() == 300
     monkeypatch.setenv("EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS", "42")
     assert cpu._historical_cpu_request_timeout() == 42
     monkeypatch.setenv("EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS", "999")
     assert cpu._historical_cpu_request_timeout() == 300
     monkeypatch.setenv("EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS", "invalid")
-    assert cpu._historical_cpu_request_timeout() == 180
+    assert cpu._historical_cpu_request_timeout() == 300

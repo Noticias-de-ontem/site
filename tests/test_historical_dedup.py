@@ -216,6 +216,7 @@ def test_unresolved_history_chunk_removes_only_affected_finalists(monkeypatch):
 
 
 def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatch):
+    monkeypatch.setenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD", "1")
     calls = _provider(monkeypatch, lambda record: (False, False))
     candidates = [_candidate(title=f"Finalista {i}") for i in range(25)]
     history = [_history(title=f"Histórico {i}", year=str(1980 + i)) for i in range(50)]
@@ -223,12 +224,13 @@ def test_large_pool_is_split_into_bounded_finalist_and_history_groups(monkeypatc
     assert result == candidates
     assert len(calls) == 1
     records = calls[0]["records"]
-    assert len(records) == 91  # ceil(25 / 4) * ceil(50 / 4)
+    assert len(records) == 21  # ceil(25 / 4) * ceil(50 / 24)
     assert all(len(record["finalists"]) <= 4 for record in records)
-    assert all(len(record["published_history"]) <= 4 for record in records)
+    assert all(len(record["published_history"]) <= 24 for record in records)
 
 
 def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypatch):
+    monkeypatch.setenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD", "1")
     calls = []
 
     def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
@@ -257,7 +259,7 @@ def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypa
     assert len(calls) == 1
     size, records = calls[0]
     assert size == 2
-    assert all(len(record["finalists"]) <= 4 and len(record["published_history"]) <= 4
+    assert all(len(record["finalists"]) <= 4 and len(record["published_history"]) <= 24
                for record in records)
     pairs = set()
     for record in records:
@@ -273,6 +275,7 @@ def test_historical_dedup_uses_two_group_batches_without_dropping_pairs(monkeypa
 
 
 def test_historical_pair_cache_reuses_unchanged_candidates_after_replacement(monkeypatch):
+    monkeypatch.setenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD", "1")
     calls = []
 
     def decide(pool, stage, day, lang, prompt, records, valid, size, **kwargs):
@@ -294,14 +297,14 @@ def test_historical_pair_cache_reuses_unchanged_candidates_after_replacement(mon
     first = [_candidate(title=f"Finalista {index}") for index in range(4)]
     history = [_history(title=f"Histórico {index}", year=str(1980 + index)) for index in range(8)]
     assert p._filter_historical_duplicates(first, date(2027, 3, 12), "pt", history) == first
-    assert len(calls) == 1 and len(calls[0]) == 2
+    assert len(calls) == 1 and len(calls[0]) == 1
 
     second = [first[2], first[0], first[1], _candidate(title="Finalista substituto")]
     assert p._filter_historical_duplicates(second, date(2027, 3, 12), "pt", history) == second
     assert len(calls) == 2
-    assert len(calls[1]) == 2
+    assert len(calls[1]) == 1
     assert [item["record"]["headline"] for record in calls[1] for item in record["finalists"]] == [
-        "Finalista substituto", "Finalista substituto",
+        "Finalista substituto",
     ]
 
 

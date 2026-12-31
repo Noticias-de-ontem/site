@@ -90,6 +90,11 @@ jobs:
       # Use a single provider pass per request and persist long cooldowns for
       # the next isolated run instead of spending this job waiting on 429/503.
       EDITORIAL_ISOLATED_ROUTING: "1"
+      # Use broad historical comparison groups and stop the stage after a
+      # provider failure instead of fan-out retries in this isolated workflow.
+      EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD: "1"
+      PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "24"
+      EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS: "300"
       EDITORIAL_ISOLATED_REMOTE_TIMEOUT_SECONDS: "20"
       EDITORIAL_PRODUCTION: "1"
       EDITORIAL_RUNTIME_ENABLED: "1"

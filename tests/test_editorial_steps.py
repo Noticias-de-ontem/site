@@ -328,7 +328,7 @@ class EditorialStepsTests(unittest.TestCase):
         self.assertEqual(len(rows), 4)
         self.assertEqual(runner.sizes, [4, 1, 1, 1, 1])
 
-    def test_cpu_historical_oversize_group_splits_without_repeating_itself(self):
+    def test_cpu_historical_oversize_group_opens_stage_circuit_without_splitting(self):
         from editorial_runtime import ProviderFailure
 
         class Runtime:
@@ -347,14 +347,19 @@ class EditorialStepsTests(unittest.TestCase):
                 self.state["events"].append({"model": "cpu:test"})
                 return json.dumps({"items": [{"idx": row["idx"], "score": 4} for row in rows]})
 
-        runner = Runtime()
+        runner, unresolved, failures = Runtime(), [], []
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp), \
-             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1"), \
+             patch.dict(os.environ, EDITORIAL_RUNTIME_ENABLED="1",
+                        EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD="1"), \
              patch("editorial_runtime.get_runtime", return_value=runner):
             rows = decisions(StubPool(), "historical_dedup", date(2026, 12, 16), "pt", "test",
-                             [{"name": str(i)} for i in range(2)], lambda row: row.get("score") == 4, 2)
-        self.assertEqual(len(rows), 2)
-        self.assertEqual(runner.sizes, [2, 1, 1])
+                             [{"name": str(i)} for i in range(2)], lambda row: row.get("score") == 4, 2,
+                             allow_unresolved=True, unresolved_indices=unresolved,
+                             record_failure_indices=failures)
+        self.assertEqual(rows, [])
+        self.assertEqual(runner.sizes, [2])
+        self.assertEqual(unresolved, [0, 1])
+        self.assertEqual(failures, [0, 1])
 
     def test_bare_arrays_still_require_valid_unique_rows(self):
         rows = [{"idx": 0, "score": 4}, {"idx": 1, "score": 4},

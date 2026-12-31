@@ -733,6 +733,27 @@ def decisions(pool, stage, date, lang, instruction, records, valid, size, *, ind
             except (NvidiaModelError, NvidiaQuotaExceeded, RuntimeError) as exc:
                 from editorial_runtime import ProviderFailure, provider_failure_in_chain
                 cause = provider_failure_in_chain(exc)
+                if (stage == "historical_dedup" and allow_unresolved
+                        and os.getenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD") == "1"
+                        and isinstance(cause, ProviderFailure)
+                        and cause.kind in {"split_required", "temporary", "invalid_json",
+                                           "record_timeout", "record_invalid", "model_unavailable",
+                                           "no_available_provider", "daily_quota", "rate_limit",
+                                           "budget_exhausted"}):
+                    # Historical checks fan out over candidate/history chunks.
+                    # Re-splitting a failed CPU group multiplies requests while
+                    # each unresolved pair still blocks that finalist. Keep all
+                    # already cached rows and defer the remaining stage together.
+                    skipped.update(ids)
+                    if record_failure_indices is not None:
+                        record_failure_indices.extend(ids)
+                    if timed_out_indices is not None and cause.kind == "record_timeout":
+                        timed_out_indices.extend(ids)
+                    last_provider_failure = cause
+                    provider_failed = True
+                    print(f"[{stage_label}] Disjuntor aberto após falha do grupo histórico; "
+                          "restantes comparações pendentes para a próxima execução.", flush=True)
+                    break
                 if ids[0] in cooling and isinstance(cause, ProviderFailure):
                     skipped.update(ids)
                     defer_cpu_record(cooling[ids[0]] - time.time())

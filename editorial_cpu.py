@@ -23,17 +23,17 @@ MODEL = SERVER_MODEL + "@" + MODEL_SHA256 + "/llama-b13411"
 CPU_EDITORIAL_PROMPT_VERSION = 6
 CPU_AUDIT_PROMPT_VERSION = 2
 CPU_HISTORY_PROMPT_VERSION = 2
-HISTORICAL_CPU_HISTORY_BATCH_SIZE = 4
-# A malformed historical response is recoverable by trying one split into
-# smaller evidence blocks.  Going all the way to single-record leaves created
-# a serial 4 -> 2 -> 1 tree that could occupy most of the workflow while
-# still producing no validated decision.  A failed block remains unresolved
-# and is retried by a later workflow instead of being treated as non-repeated.
-HISTORICAL_CPU_MAX_SPLIT_DEPTH = 1
+# The broad historical batches are enabled only by the isolated workflow.
+# Normal publication keeps its current limits and cache contract.
+_ISOLATED_HISTORICAL_DEDUP_BROAD = os.getenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD") == "1"
+HISTORICAL_CPU_HISTORY_BATCH_SIZE = 24 if _ISOLATED_HISTORICAL_DEDUP_BROAD else 4
+# Recursive splitting multiplied slow CPU requests without recovering useful
+# results in the isolated workflow. Normal runs retain their existing recovery.
+HISTORICAL_CPU_MAX_SPLIT_DEPTH = 0 if _ISOLATED_HISTORICAL_DEDUP_BROAD else 1
 # Historical rows are deliberately short, but a constrained CPU model can
 # still stall on a structured response.  Keep the request below the workflow's
 # finish reserve; the value may be tuned for a runner without changing code.
-HISTORICAL_CPU_REQUEST_TIMEOUT_SECONDS = 180
+HISTORICAL_CPU_REQUEST_TIMEOUT_SECONDS = 300 if _ISOLATED_HISTORICAL_DEDUP_BROAD else 180
 # Stage-specific identity for the independent historical-relevance pass.  Keep
 # this separate from the existing editorial/analysis prompt identities so a
 # relevance-only change never invalidates those caches.
@@ -807,7 +807,7 @@ def _expand_historical_response(content, metadata):
     return {"items": sorted(expanded, key=lambda row: row["idx"])}
 
 
-def _historical_cpu_chunks(prompt, batch_size=HISTORICAL_CPU_HISTORY_BATCH_SIZE):
+def _historical_cpu_chunks(prompt, batch_size=None):
     """Split every complete published history into smaller, non-overlapping comparisons.
 
     The CPU fallback's constrained decoder is less reliable when a finalist must
@@ -815,6 +815,7 @@ def _historical_cpu_chunks(prompt, batch_size=HISTORICAL_CPU_HISTORY_BATCH_SIZE)
     ``history_idx`` values so validated results can be merged without losing or
     renumbering any published record.
     """
+    batch_size = HISTORICAL_CPU_HISTORY_BATCH_SIZE if batch_size is None else batch_size
     try:
         instructions, records_text = prompt.rsplit("\n", 1)
         records = json.loads(records_text)
