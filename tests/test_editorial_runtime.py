@@ -768,6 +768,40 @@ def test_cloudflare_quota_failure_preserves_finish_reserve(tmp_path, monkeypatch
     assert runner.state["providers"]["provider:cloudflare"]["last_kind"] == "budget_exhausted"
 
 
+def test_isolated_shadow_comparison_can_use_reserved_cloudflare_capacity(tmp_path, monkeypatch):
+    model = "@cf/openai/gpt-oss-20b"
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.setenv("EDITORIAL_ISOLATED_ROUTING", "1")
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", ["cloudflare:" + model])
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path, clock=lambda: 1000)
+    runner.shared["cloudflare_neurons_reserved"] = 8894
+
+    result = runner.request("shadow_comparison", "compact comparison prompt", Pool(),
+                            lambda *args: "{}", only_provider="cloudflare", max_attempts=1)
+
+    assert result == "{}"
+    assert runner.shared["cloudflare_neurons_reserved"] > 8894
+
+
+def test_production_shadow_comparison_keeps_cloudflare_finish_reserve(tmp_path, monkeypatch):
+    model = "@cf/openai/gpt-oss-20b"
+    monkeypatch.setenv("CLOUDFLARE_FREE_ONLY", "1")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.setenv("EDITORIAL_PRODUCTION", "1")
+    monkeypatch.delenv("EDITORIAL_ISOLATED_ROUTING", raising=False)
+    monkeypatch.setitem(runtime.CONFIG["models"], "audit", ["cloudflare:" + model])
+    runner = runtime.EditorialRuntime("2027-03-12", root=tmp_path, clock=lambda: 1000)
+    runner.shared["cloudflare_neurons_reserved"] = 8894
+
+    with pytest.raises(runtime.ProviderFailure, match="budget_exhausted"):
+        runner.request("shadow_comparison", "compact comparison prompt", Pool(),
+                       lambda *args: "{}", only_provider="cloudflare", max_attempts=1)
+
+
 def test_restoring_cloudflare_cooldown_does_not_consume_local_reserve(tmp_path, monkeypatch):
     shared_path = tmp_path / "provider-budget.json"
     monkeypatch.setenv("EDITORIAL_SHARED_BUDGET_PATH", str(shared_path))

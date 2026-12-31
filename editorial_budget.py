@@ -67,9 +67,13 @@ FINISH_STAGES = {
 }
 
 
-def stage_limits(config, stage, production):
+def stage_limits(config, stage, production, *, isolated=False):
     """Reserve capacity for final selection and copy work across all earlier stages."""
-    early = production and stage not in FINISH_STAGES
+    # The isolated 500-source workflow shares the daily free-provider budget
+    # with other work. Keep enough capacity for its final cross-slot
+    # comparison, without changing production routing or other isolated stages.
+    finish_stage = stage in FINISH_STAGES or (isolated and stage == "shadow_comparison")
+    early = production and not finish_stage
     return {
         "cloudflare": max(0, config["max_cloudflare_neurons_per_day"]
                           - (config.get("finish_reserve_cloudflare_neurons", 0) if early else 0)),

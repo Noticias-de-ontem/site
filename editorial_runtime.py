@@ -398,7 +398,10 @@ class EditorialRuntime:
         role = ("vision" if stage == "vision" else "suggestions" if "suggestions" in stage or stage.startswith("anniversary_") else "audit" if "audit" in stage or stage == "shadow_comparison" else "proofread" if "proofread" in stage
                 else "draft" if "draft" in stage else "translation" if "translat" in stage
                 else "triage" if stage in {"triage", "triage_priority"} else "analysis")
-        limits = stage_limits(CONFIG, stage, os.getenv("EDITORIAL_PRODUCTION") == "1")
+        limits = stage_limits(
+            CONFIG, stage, os.getenv("EDITORIAL_PRODUCTION") == "1",
+            isolated=os.getenv("EDITORIAL_ISOLATED_ROUTING") == "1",
+        )
         # Isolated editorial experiments must leave a durable pending record
         # quickly when a provider is unhealthy. Production keeps the normal
         # retry and rotation policy unless this explicit opt-in is present.
@@ -472,8 +475,14 @@ class EditorialRuntime:
             # fallback. Cycling through every configured model after a 429 or
             # 503 creates long, noisy runs without improving the cached result.
             remote_models = [entry for entry in models if not entry.startswith("cpu:")]
-            cpu_fallback = next((entry for entry in models if entry.startswith("cpu:")), None)
-            fallback = cpu_fallback or (remote_models[1] if len(remote_models) > 1 else None)
+            cpu_fallback = (next((entry for entry in models if entry.startswith("cpu:")), None)
+                            if cpu_enabled() else None)
+            primary_provider = remote_models[0].split(":", 1)[0] if remote_models else None
+            remote_fallback = next((
+                entry for entry in remote_models[1:]
+                if entry.split(":", 1)[0] != primary_provider
+            ), None)
+            fallback = cpu_fallback or remote_fallback
             models = [entry for entry in (remote_models[0] if remote_models else None, fallback)
                       if entry is not None]
         last = ProviderFailure("no_available_provider")
@@ -585,7 +594,10 @@ class EditorialRuntime:
                     finish_reserve = CONFIG["finish_reserve_gemini_flash_lite_requests"]
                     bulk_limit = max(0, flash_lite_limit - finish_reserve)
                     from editorial_budget import FINISH_STAGES
-                    is_bulk_stage = stage not in FINISH_STAGES
+                    is_isolated_shadow_finish = (
+                        isolated_routing and stage == "shadow_comparison"
+                    )
+                    is_bulk_stage = stage not in FINISH_STAGES and not is_isolated_shadow_finish
                     if (self.shared["gemini_flash_lite_requests"] >= flash_lite_limit
                             or (is_bulk_stage and self.shared["gemini_flash_lite_requests"] >= bulk_limit)
                             or self.shared["provider_requests"].get(provider, 0)
