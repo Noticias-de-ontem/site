@@ -101,6 +101,12 @@ def test_cpu_schema_matches_editorial_validators():
     assert cpu.response_schema("analysis", 0) is None
 
 
+def test_isolated_historical_cpu_budget_allows_one_bounded_recovery_split(monkeypatch):
+    monkeypatch.setattr(cpu, "_ISOLATED_HISTORICAL_DEDUP_BROAD", True)
+    assert cpu.output_tokens("historical_dedup") == 1024
+    assert cpu._historical_cpu_max_split_depth() == 2
+
+
 def test_compact_editorial_contract_keeps_generic_exclusions_and_global_threshold():
     profile = ("Target edition date: 2031-01-02.\n"
                "EDITORIAL PROFILE:\n"

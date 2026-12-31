@@ -27,13 +27,9 @@ CPU_HISTORY_PROMPT_VERSION = 2
 # Normal publication keeps its current limits and cache contract.
 _ISOLATED_HISTORICAL_DEDUP_BROAD = os.getenv("EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD") == "1"
 HISTORICAL_CPU_HISTORY_BATCH_SIZE = 24 if _ISOLATED_HISTORICAL_DEDUP_BROAD else 4
-# Normal runs retain their existing one-level recovery. The isolated workflow
-# uses the same limit after confirming that unrestricted recursive fan-out was
-# too slow.
-# A broad isolated history block can need one retry at half size when the
-# constrained CPU response omits a comparison. Stop after that bounded retry;
-# deeper fan-out would spend more model time than replacing the affected
-# finalist with another reserve candidate.
+# Normal publication retains its existing one-level recovery. The isolated
+# workflow allows one additional bounded split because its larger history
+# blocks can exceed the CPU model's structured response budget.
 HISTORICAL_CPU_MAX_SPLIT_DEPTH = 1
 # Historical rows are deliberately short, but a constrained CPU model can
 # still stall on a structured response.  Keep the request below the workflow's
@@ -408,7 +404,7 @@ def output_tokens(stage):
     # Bound short decisions so a small local model cannot consume the entire
     # request window producing verbose explanations.
     if stage == "historical_dedup":
-        return 384
+        return 1024 if _ISOLATED_HISTORICAL_DEDUP_BROAD else 384
     if stage == "triage":
         return TRIAGE_CPU_OUTPUT_TOKENS
     if stage == "triage_priority":
@@ -436,6 +432,10 @@ def output_tokens(stage):
     if stage in {"draft", "draft_repair", "proofread"}:
         return 1280 if stage != "proofread" else 1600
     return 3072
+
+
+def _historical_cpu_max_split_depth():
+    return 2 if _ISOLATED_HISTORICAL_DEDUP_BROAD else HISTORICAL_CPU_MAX_SPLIT_DEPTH
 
 
 _ANALYSIS_CATEGORIES = ("EDUCAÇÃO", "ECONOMIA", "POLÍTICA", "SAÚDE", "JUSTIÇA",
@@ -949,7 +949,7 @@ def _ask_historical_chunks(prompt, url, requests, request_tag=None):
             if len(history) <= 1:
                 raise CPUInvalidResponse("invalid single-record historical comparison") from exc
             midpoint = len(history) // 2
-            if split_depth >= HISTORICAL_CPU_MAX_SPLIT_DEPTH:
+            if split_depth >= _historical_cpu_max_split_depth():
                 raise CPUInvalidResponse("historical block unresolved") from exc
             split_attempted.add(group_index)
             chunk = chunk_records[0]
