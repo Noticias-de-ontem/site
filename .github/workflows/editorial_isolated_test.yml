@@ -99,13 +99,13 @@ jobs:
       # Batch the final independent title checks and log their progress so
       # remaining CPU-backed checks do not look like a stalled workflow.
       PREGENERATOR_HEADLINE_AUDIT_BATCH_SIZE: "2"
-      # Keep historical comparisons small enough for the CPU fallback to
-      # validate without repeatedly retrying oversized history blocks.
+      # Use smaller history chunks so the CPU fallback can finish complete
+      # structured responses without exhausting its output-token budget.
       EDITORIAL_ISOLATED_HISTORICAL_DEDUP_BROAD: "1"
-      # Use one finalist per inference to keep the CPU model's structured
-      # response valid while preserving the previous 24-record pair cache.
+      # Use one finalist per inference and eight history records per request;
+      # this bounds CPU output size while retaining pair-level cache reuse.
       PREGENERATOR_HISTORICAL_DEDUP_BATCH_SIZE: "1"
-      PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "24"
+      PREGENERATOR_HISTORICAL_DEDUP_CHUNK: "8"
       EDITORIAL_CPU_HISTORICAL_TIMEOUT_SECONDS: "300"
       ARQUIVO_REPLAY_ADAPTIVE_WORKERS: "0"
       # Let a slow healthy remote request finish before changing providers.
