@@ -60,6 +60,7 @@ def check_partial_snapshot(root, day, identity, schema):
     groups = {}
     unique_rows = set()
     reused_stale_complete = False
+    rejected_snapshots = []
     for path in paths:
         try:
             with gzip.open(path, "rt", encoding="utf-8") as handle:
@@ -98,6 +99,16 @@ def check_partial_snapshot(root, day, identity, schema):
                 group["files"] += 1
             else:
                 error = "ValueError"
+                rejected_snapshots.append({
+                    "file": path.name,
+                    "schema": snapshot.get("schema"),
+                    "edition": snapshot.get("edition"),
+                    "lang": snapshot.get("lang"),
+                    "mode": snapshot.get("mode"),
+                    "partial": snapshot.get("partial"),
+                    "completed": snapshot.get("completed"),
+                    "rows_type": type(snapshot.get("rows")).__name__,
+                })
         except (OSError, EOFError, ValueError, TypeError, AttributeError) as exc:
             error = type(exc).__name__
     if groups:
@@ -106,7 +117,10 @@ def check_partial_snapshot(root, day, identity, schema):
                 "files": sum(group["files"] for group in groups.values()),
                 "run_groups": len(groups),
                 "stop_reason": "stale_completed_snapshot" if reused_stale_complete else "partial_discovery"}
-    return {"valid": False, "completed": False, "rows": 0, "error": error}
+    result = {"valid": False, "completed": False, "rows": 0, "error": error}
+    if rejected_snapshots:
+        result["rejected_snapshots"] = rejected_snapshots[:5]
+    return result
 
 
 def cache_artifact_counts(root, day):
