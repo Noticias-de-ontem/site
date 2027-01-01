@@ -226,11 +226,29 @@ jobs:
             ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}-isolated-draft.json
           key: ${{ inputs.reuse_cache_key != '' && inputs.reuse_cache_key || format('editorial-isolated-v2-{0}-{1}-{2}-{3}', inputs.target_date, hashFiles('*.py', 'scripts/*.py', 'perfil_editorial_*.txt', 'editorial_models.json', 'editorial_preferences_model.json', 'requirements*.txt', '.github/workflows/*.yml'), github.run_id, github.run_attempt) }}
 
+      # The checkpoint from run #280 predates the expanded explicit path list.
+      # actions/cache includes the path list in its cache version, so restore
+      # this older schema with the exact seven paths used when it was saved.
+      - name: Recuperar cache editorial histórica indicada
+        id: editorial_cache_historical
+        if: inputs.reuse_cache_key != '' && steps.editorial_cache_explicit.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
+            ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_runtime
+            ${{ runner.temp }}/editorial-isolated-sandbox/gemini_photo_cache.json
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-wal
+            ${{ runner.temp }}/editorial-isolated-sandbox/arquivo_cdxj/archive_news_metadata.sqlite-shm
+            ${{ runner.temp }}/editorial-isolated-sandbox/editorial_runs/${{ inputs.target_date }}.json
+          key: ${{ inputs.reuse_cache_key }}
+
       # Caches saved by older runs used exactly these paths. Restore that
       # version only if an explicit expanded checkpoint was not found.
       - name: Recuperar cache editorial anterior
         id: editorial_cache_legacy
-        if: steps.editorial_cache_explicit.outputs.cache-matched-key == ''
+        if: steps.editorial_cache_explicit.outputs.cache-matched-key == '' && steps.editorial_cache_historical.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -247,7 +265,7 @@ jobs:
       # Use it only when no cache exists in the legacy path-list version.
       - name: Recuperar resultados editoriais anteriores
         id: editorial_cache
-        if: steps.editorial_cache_explicit.outputs.cache-matched-key == '' && steps.editorial_cache_legacy.outputs.cache-matched-key == ''
+        if: steps.editorial_cache_explicit.outputs.cache-matched-key == '' && steps.editorial_cache_historical.outputs.cache-matched-key == '' && steps.editorial_cache_legacy.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -270,7 +288,7 @@ jobs:
       # edits so a changed stage keeps its own invalidation boundary.
       - name: Recuperar decisões editoriais compatíveis
         id: editorial_decisions_cache
-        if: inputs.preflight_only != true && steps.editorial_cache_explicit.outputs.cache-matched-key == '' && steps.editorial_cache_legacy.outputs.cache-matched-key == '' && steps.editorial_cache.outputs.cache-matched-key == ''
+        if: inputs.preflight_only != true && steps.editorial_cache_explicit.outputs.cache-matched-key == '' && steps.editorial_cache_historical.outputs.cache-matched-key == '' && steps.editorial_cache_legacy.outputs.cache-matched-key == '' && steps.editorial_cache.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/editorial-isolated-sandbox/temp_pregen/editorial_batches
@@ -343,7 +361,7 @@ jobs:
           INPUT_DIAGNOSTIC_SOURCE_DATE: ${{ inputs.diagnostic_source_date }}
           INPUT_DIAGNOSTIC_RANK: ${{ inputs.diagnostic_rank }}
           INPUT_REUSE_CACHE_KEY: ${{ inputs.reuse_cache_key }}
-          RESTORED_EDITORIAL_KEY: ${{ steps.editorial_cache_explicit.outputs.cache-matched-key || steps.editorial_cache_legacy.outputs.cache-matched-key || steps.editorial_cache.outputs.cache-matched-key }}
+          RESTORED_EDITORIAL_KEY: ${{ steps.editorial_cache_explicit.outputs.cache-matched-key || steps.editorial_cache_historical.outputs.cache-matched-key || steps.editorial_cache_legacy.outputs.cache-matched-key || steps.editorial_cache.outputs.cache-matched-key }}
           EDITORIAL_DIAGNOSTIC_TRACE_QUERY: ${{ inputs.trace_query }}
         run: |
           set +e
