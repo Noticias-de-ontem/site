@@ -9726,6 +9726,78 @@
       "provenance_sources": [
         "durable_ledger"
       ]
+    },
+    {
+      "post_id": "pt_2027-01-01_1",
+      "locale": "pt",
+      "edition_date": "2027-01-01",
+      "calendar_date": "2027-01-01",
+      "slot": "morning",
+      "display_title": "Bolsonaro assume a presidência do Brasil entre aclamação pública e barreiras à imprensa",
+      "summary": "Bolsonaro assume a presidência do Brasil entre aclamação pública e barreiras à imprensa",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20190102181939id_/https://expresso.pt/internacional/2019-01-01-Bolsonaro-assume-a-presidencia-do-Brasil-entre-aclamacao-publica-e-barreiras-a-imprensa",
+      "source_news_date": "",
+      "published_at": "2027-01-01T12:26:57.072469",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18113027318528255",
+          "url": "https://www.instagram.com/p/DhpzLqYj56K/"
+        },
+        "facebook": {
+          "id": "1030669413467151_122144758802824703",
+          "url": "https://www.facebook.com/122136509126824703/posts/122144758802824703"
+        }
+      },
+      "lang": "pt",
+      "id": "pt_2027-01-01_1",
+      "date": "2027-01-01",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20190102181939id_/https://expresso.pt/internacional/2019-01-01-Bolsonaro-assume-a-presidencia-do-Brasil-entre-aclamacao-publica-e-barreiras-a-imprensa",
+      "identity": "pt:pt_2027-01-01_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
+    },
+    {
+      "post_id": "en_2027-01-01_1",
+      "locale": "en",
+      "edition_date": "2027-01-01",
+      "calendar_date": "2027-01-01",
+      "slot": "morning",
+      "display_title": "Bolsonaro takes over the presidency of Brazil amid public acclaim and barriers to the press",
+      "summary": "Bolsonaro takes over the presidency of Brazil amid public acclaim and…",
+      "source_headline": "",
+      "source_url": "https://arquivo.pt/wayback/20190102181939id_/https://expresso.pt/internacional/2019-01-01-Bolsonaro-assume-a-presidencia-do-Brasil-entre-aclamacao-publica-e-barreiras-a-imprensa",
+      "source_news_date": "",
+      "published_at": "2027-01-01T12:27:55.930992",
+      "status": "published",
+      "published": true,
+      "provenance": "durable_ledger",
+      "platforms": {
+        "instagram": {
+          "id": "18086825339736584",
+          "url": "https://www.instagram.com/p/DhpzS3ml1c6/"
+        },
+        "facebook": {
+          "id": "1318455601360516_122123615169541219",
+          "url": "https://www.facebook.com/122096313699541219/posts/122123615169541219"
+        }
+      },
+      "lang": "en",
+      "id": "en_2027-01-01_1",
+      "date": "2027-01-01",
+      "source_date": "",
+      "article_url": "https://arquivo.pt/wayback/20190102181939id_/https://expresso.pt/internacional/2019-01-01-Bolsonaro-assume-a-presidencia-do-Brasil-entre-aclamacao-publica-e-barreiras-a-imprensa",
+      "identity": "en:en_2027-01-01_1",
+      "record_source": "durable_ledger",
+      "provenance_sources": [
+        "durable_ledger"
+      ]
     }
   ]
 }
