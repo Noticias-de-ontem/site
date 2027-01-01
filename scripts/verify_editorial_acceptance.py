@@ -13,6 +13,22 @@ from typing import Any
 MIN_VERIFIED_ARCHIVE_SOURCES = 500
 MIN_EXTERNALLY_TRIAGED_ARCHIVE_SOURCES = 500
 
+# These criteria validate only the two user-requested isolated test editions.
+# They are a post-generation acceptance check and are never passed to the
+# prompts or ranking functions.
+EXPECTED_TEST_RECOMMENDATIONS = {
+    "2027-03-12": {
+        "source_date": "2020-03-12",
+        "required_groups": (("escolas",), ("fech", "encerr", "fecha", "fecho")),
+        "description": "o anúncio nacional do fecho das escolas publicado em 12/03/2020",
+    },
+    "2027-04-28": {
+        "source_date": "2025-04-28",
+        "required_groups": (("apagao", "blackout"), ("portugal", "espanha", "iberica")),
+        "description": "o apagão em Portugal e Espanha de 28/04/2025",
+    },
+}
+
 
 def _fold(value: Any) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold().replace("ã", "a").replace("á", "a")
@@ -30,6 +46,20 @@ def _recommendation_identity(recommendation: dict[str, Any], option: dict[str, A
     return tuple(value for value in ("url:" + url if url else "",
                                      "duplicate:" + duplicate if duplicate else "",
                                      "headline:" + headline if headline else "") if value)
+
+
+def _expected_recommendation_issue(option: dict[str, Any], target_text: str) -> str | None:
+    expected = EXPECTED_TEST_RECOMMENDATIONS.get(target_text)
+    if not expected:
+        return None
+    source_date = str(option.get("source_news_date") or option.get("source_published_at") or "")[:10]
+    if source_date != expected["source_date"]:
+        return f"A edição exige {expected['description']} com data de fonte {expected['source_date']}."
+    evidence = _fold(" ".join(str(option.get(key) or "") for key in (
+        "title", "source_headline", "_source_headline", "summary", "article_url", "canonical_url")))
+    if not all(any(term in evidence for term in group) for group in expected["required_groups"]):
+        return f"A recomendação não identifica {expected['description']}."
+    return None
 
 
 def check_acceptance(posts: list[Any], target: date | str,
@@ -77,6 +107,7 @@ def check_acceptance(posts: list[Any], target: date | str,
     valid_recommendation_slots: list[int] = []
     recommended_stories: dict[int, tuple[str, ...]] = {}
     recommended_options: dict[int, dict[str, Any]] = {}
+    expected_recommendation_found = False
     try:
         from audit_editorial_day import has_verified_target_date, shadow_recommendation_issue
     except ModuleNotFoundError:
@@ -105,12 +136,19 @@ def check_acceptance(posts: list[Any], target: date | str,
                 f"A recomendação do turno {slot} não tem prova verificada da data no mesmo dia e mês."
             )
             continue
+        expected_issue = _expected_recommendation_issue(option, target_text)
+        if target_text in EXPECTED_TEST_RECOMMENDATIONS and expected_issue is None:
+            expected_recommendation_found = True
         slot_number = int(slot) if isinstance(slot, int) else slot
         valid_recommendation_slots.append(slot_number)
         recommended_stories[slot_number] = _recommendation_identity(recommendation, option)
         recommended_options[slot_number] = option
     if set(valid_recommendation_slots) != {1, 2}:
         failures.append("Cada turno tem de apontar para uma recomendação com data verificada.")
+    expected = EXPECTED_TEST_RECOMMENDATIONS.get(target_text)
+    if expected and not expected_recommendation_found:
+        failures.append(f"Nenhum turno recomenda {expected['description']} com data de fonte "
+                        f"{expected['source_date']}.")
     first_story = set(recommended_stories.get(1, ()))
     second_story = set(recommended_stories.get(2, ()))
     same_event = False
@@ -124,6 +162,7 @@ def check_acceptance(posts: list[Any], target: date | str,
         failures.append("Os dois turnos recomendam a mesma notícia.")
     return {"date": target_text, "applicable": True, "passed": not failures,
             "recommended_slots": sorted(valid_recommendation_slots),
+            "expected_test_recommendation": EXPECTED_TEST_RECOMMENDATIONS.get(target_text),
             "archive_coverage": {"verified_sources": verified_sources,
                                  "externally_triaged": externally_triaged,
                                  "occupied_sources_reused": occupied_sources_reused,

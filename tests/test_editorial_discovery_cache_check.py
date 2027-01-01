@@ -67,6 +67,25 @@ def test_partial_snapshot_checker_counts_shards_from_all_compatible_runs(tmp_pat
     }
 
 
+def test_stale_completed_snapshot_is_resumable_but_never_proves_full_coverage(tmp_path):
+    day, identity, schema = date(2027, 3, 12), "old-identity", 3
+    path = (tmp_path / "temp_pregen" / "editorial_discovery" / str(day)
+            / f"{day}-{identity}.json.gz")
+    path.parent.mkdir(parents=True)
+    snapshot = {"schema": schema, "completed": True, "edition": str(day),
+                "identity": identity, "lang": "pt", "mode": "arquivo-first",
+                "rows": [{"title": "Fonte guardada"}]}
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        json.dump(snapshot, handle)
+
+    resumable = check_partial_snapshot(tmp_path, day, "new-identity", schema)
+
+    assert resumable == {"valid": True, "completed": False, "rows": 1,
+                         "files": 1, "run_groups": 1,
+                         "stop_reason": "stale_completed_snapshot"}
+    assert check_snapshot(tmp_path, day, "new-identity", schema)["valid"] is False
+
+
 def test_missing_canonical_snapshot_is_reported_separately_from_partial_progress(tmp_path):
     day, identity, schema = date(2027, 3, 12), "identity", 3
     result = check_snapshot(tmp_path, day, identity, schema)

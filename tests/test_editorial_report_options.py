@@ -161,15 +161,53 @@ def _generic_acceptance_fixture(target=date(2027, 5, 9)):
     return deepcopy(posts), state, selection
 
 
-def test_acceptance_is_generic_for_selected_and_unlisted_dates():
+def test_acceptance_is_generic_for_unlisted_dates():
     from scripts.verify_editorial_acceptance import check_acceptance
 
-    for target in (date(2027, 3, 12), date(2027, 4, 28), date(2027, 5, 9)):
+    for target in (date(2027, 5, 9), date(2027, 8, 21)):
         posts, state, selection = _generic_acceptance_fixture(target)
         result = check_acceptance(posts, target, state, selection)
         assert result["applicable"] is True
         assert result["passed"] is True
         assert result["recommended_slots"] == [1, 2]
+
+
+def test_selected_march_goal_requires_school_closure_recommendation_with_exact_source_date():
+    from scripts.verify_editorial_acceptance import check_acceptance
+
+    target = date(2027, 3, 12)
+    posts, state, selection = _generic_acceptance_fixture(target)
+    option = posts[0]["options"][0]
+    option.update({"title": "Governo manda fechar todas as escolas e ATL a partir de segunda-feira",
+                   "source_headline": "Governo manda fechar todas as escolas",
+                   "article_url": "https://expresso.pt/sociedade/escolas-fecham",
+                   "source_news_date": "2020-03-12",
+                   "source_date_evidence": "Publicada em 12 de março de 2020"})
+    posts[0]["shadow_recommendation"].update({"title": option["title"],
+                                              "article_url": option["article_url"]})
+    assert check_acceptance(posts, target, state, selection)["passed"] is True
+
+    option["source_news_date"] = "2020-03-13"
+    result = check_acceptance(posts, target, state, selection)
+    assert result["passed"] is False
+    assert any("2020-03-12" in failure for failure in result["failures"])
+
+
+def test_selected_april_goal_requires_iberian_blackout_recommendation_with_exact_source_date():
+    from scripts.verify_editorial_acceptance import check_acceptance
+
+    target = date(2027, 4, 28)
+    posts, state, selection = _generic_acceptance_fixture(target)
+    option = posts[0]["options"][0]
+    option.update({"title": "Apagão em Portugal e Espanha interrompe trabalho e escola",
+                   "source_headline": "Apagão deixa Portugal e Espanha sem eletricidade",
+                   "article_url": "https://example.org/apagao-portugal-espanha",
+                   "source_news_date": "2025-04-28",
+                   "source_date_evidence": "Publicada em 28 de abril de 2025"})
+    posts[0]["shadow_recommendation"].update({"title": option["title"],
+                                              "article_url": option["article_url"]})
+    result = check_acceptance(posts, target, state, selection)
+    assert result["passed"] is True
 
 
 def test_acceptance_does_not_vacuously_pass_for_an_unlisted_date():

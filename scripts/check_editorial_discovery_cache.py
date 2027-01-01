@@ -50,17 +50,26 @@ def check_partial_snapshot(root, day, identity, schema):
     revision prevents an interrupted run from losing hours of useful work.
     """
     directory = root / "temp_pregen" / "editorial_discovery" / str(day)
-    paths = sorted(directory.glob(f"{day}-*.partial-*.json.gz"),
+    # A previous complete snapshot from another discovery identity is still a
+    # useful pool of date/title-verified candidate rows. It cannot certify the
+    # new identity's archive coverage, but the isolated runner can revalidate
+    # these rows while it performs a fresh full scan.
+    paths = sorted(directory.glob(f"{day}-*.json.gz"),
                    key=lambda path: path.stat().st_mtime_ns) if directory.is_dir() else []
     error = "FileNotFoundError"
     groups = {}
     unique_rows = set()
+    reused_stale_complete = False
     for path in paths:
         try:
             with gzip.open(path, "rt", encoding="utf-8") as handle:
                 snapshot = json.load(handle)
-            valid = (isinstance(snapshot, dict) and snapshot.get("partial") is True
-                     and snapshot.get("completed") is False
+            if not isinstance(snapshot, dict):
+                error = "ValueError"
+                continue
+            resumable = (snapshot.get("partial") is True and snapshot.get("completed") is False)
+            stale_complete = snapshot.get("completed") is True
+            valid = ((resumable or stale_complete)
                      and snapshot.get("schema") == schema
                      and snapshot.get("edition") == str(day)
                      and isinstance(snapshot.get("identity"), str)
@@ -70,6 +79,7 @@ def check_partial_snapshot(root, day, identity, schema):
                      and isinstance(snapshot.get("rows"), list)
                      and all(isinstance(row, dict) for row in snapshot["rows"]))
             if valid:
+                reused_stale_complete = reused_stale_complete or stale_complete
                 # Shards from multiple interrupted runs are intentionally
                 # merged by the loader, so validation reports that same union.
                 run_id = str(snapshot.get("run_id") or path.name)
@@ -93,7 +103,8 @@ def check_partial_snapshot(root, day, identity, schema):
         return {"valid": True, "completed": False,
                 "rows": len(unique_rows),
                 "files": sum(group["files"] for group in groups.values()),
-                "run_groups": len(groups), "stop_reason": "partial_discovery"}
+                "run_groups": len(groups),
+                "stop_reason": "stale_completed_snapshot" if reused_stale_complete else "partial_discovery"}
     return {"valid": False, "completed": False, "rows": 0, "error": error}
 
 

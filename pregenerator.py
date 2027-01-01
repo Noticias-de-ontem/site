@@ -3720,14 +3720,12 @@ def rank_all_stories_for_day(news_items, lang, feedback_note="", selected_histor
         pass
     discovery_complete = True
     discovery_error = ""
+    # Isolated tests may use cached title decisions and resumable discovery
+    # shards, but they must finish the archive scan before the recommendation
+    # is treated as final. A source cap here hides eligible events that occur
+    # after the first 500 records and makes the test report look complete when
+    # discovery was deliberately stopped early.
     isolated_source_limit = None
-    if os.getenv("EDITORIAL_ISOLATED_TEST_BYPASS_PAUSE") == "1":
-        # ``sources_seen`` is scoped to this invocation, so the isolated limit
-        # must also be per invocation. Adding the previous report's total here
-        # made each recovery search for prior_total + 500 new sources (2,400
-        # in the March 12 run) instead of stopping after the intended 500.
-        # Remaining archive pointers stay pending for later cache-backed runs.
-        isolated_source_limit = 500
     def count_lanes(items):
         for item in items:
             origin = (item.get("source_origin") or item.get("source_platform")
@@ -4435,14 +4433,17 @@ def _edition_batches(current_date, lang, mode):
         # Partial rows remain useful across discovery identity revisions: they
         # are only an early candidate input, never proof that the archive scan
         # is complete. A full snapshot below still requires an exact identity.
-        partial_prefix = f"{current_date.isoformat()}-*.partial-*.json.gz"
-        for partial_path in sorted(directory_path.glob(partial_prefix),
+        resumable_prefix = f"{current_date.isoformat()}-*.json.gz"
+        for partial_path in sorted(directory_path.glob(resumable_prefix),
                                    key=lambda candidate: candidate.stat().st_mtime_ns):
             try:
                 with gzip.open(partial_path, "rt", encoding="utf-8") as handle:
                     partial = json.load(handle)
-                if (not isinstance(partial, dict) or partial.get("partial") is not True
-                        or partial.get("completed") is not False
+                if not isinstance(partial, dict):
+                    continue
+                resumable = (partial.get("partial") is True and partial.get("completed") is False)
+                stale_complete = partial.get("completed") is True
+                if (not (resumable or stale_complete)
                         or partial.get("schema") != DISCOVERY_SNAPSHOT_SCHEMA
                         or partial.get("edition") != current_date.isoformat()
                         or not isinstance(partial.get("identity"), str)
@@ -4462,8 +4463,8 @@ def _edition_batches(current_date, lang, mode):
             except (OSError, EOFError, ValueError, TypeError, zlib.error):
                 continue
         if reused_rows:
-            print(f"[Cache isolada] Reutilizados {len(reused_rows)} registos de descoberta "
-                  "guardados; a pesquisa integral continua para confirmar cobertura.", flush=True)
+            print(f"[Cache isolada] Reutilizados {len(reused_rows)} registos verificados de "
+                  "checkpoints compatíveis; a pesquisa integral continua para confirmar cobertura.", flush=True)
             rows.extend(reused_rows)
             for start in range(0, len(reused_rows), 100):
                 yield reused_rows[start:start + 100]
@@ -4537,7 +4538,7 @@ def _edition_batches(current_date, lang, mode):
         if isolated_test and (checkpoint_rows or reused_rows):
             print(f"[Cache isolada] Pesquisa interrompida ({type(exc).__name__}): "
                   f"{len(reused_rows) + checkpoint_rows} registos preservados em "
-                  f"{len(list(directory_path.glob(partial_prefix)))} lotes; "
+                  f"{len(list(directory_path.glob(current_date.isoformat() + '-*.partial-*.json.gz')))} lotes; "
                   "não contam como pesquisa completa.", flush=True)
         raise
     # The canonical snapshot below is written only after the source iterator
