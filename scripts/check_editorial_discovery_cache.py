@@ -68,7 +68,7 @@ def check_partial_snapshot(root, day, identity, schema):
             if not isinstance(snapshot, dict):
                 error = "ValueError"
                 continue
-            resumable = (snapshot.get("partial") is True and snapshot.get("completed") is False)
+            resumable = snapshot.get("completed") is False
             stale_complete = snapshot.get("completed") is True
             cached_schema = snapshot.get("schema")
             valid = ((resumable or stale_complete)
