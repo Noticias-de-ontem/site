@@ -60503,7 +60503,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2027-01-01_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Cinco lotes de 1 de janeiro; tres primeiros rejeitados inteiros, ele escolheu a 3 do quarto lote e a 10 do quinto. Slot 2: opcao 10 do quinto lote (crianca morta a tiro Setubal 2026). Fundo manual: baia de Setubal.",
-        "status": "approved",
+        "status": "published",
         "generated_month": "2027-01",
         "external_suggestions": [],
         "options": [
@@ -63096,8 +63096,8 @@
                 "body": "Rapazes de 9 e 14 anos estariam a brincar, no último dia do ano, perto de casa, no Bairro da Bela Vista, em Setúbal.",
                 "highlight_text_en": "Child killed by shot",
                 "caption_narrative_en": "Boys aged 9 and 14 were reportedly playing, on the last day of the year, near home, in Bairro da Bela Vista, in Setúbal.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/sv1zL7wz/post-pt.jpg",
+                "image_delete_url": "https://ibb.co/xSgdVZjd/408cb8d88c17798dc71857725e7001d7",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -63107,7 +63107,14 @@
                 "caption_en": "Boys aged 9 and 14 were reportedly playing, on the last day of the year, near home, in Bairro da Bela Vista, in Setúbal.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2026.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
                 "score": 50.0
             }
-        ]
+        ],
+        "instagram_id": "17915578887396649",
+        "instagram_url": "https://www.instagram.com/p/DhqUT6Cmx9E/",
+        "published_at": "2027-01-01T17:16:59.235666",
+        "instagram_story_id": "18146387302620086",
+        "facebook_id": "1030669413467151_122144779436824703",
+        "facebook_url": "https://www.facebook.com/122136509126824703/posts/122144779436824703",
+        "facebook_story_id": "1705719261196376"
     },
     {
         "id": "pt_2027-01-02_1",
@@ -79070,7 +79077,7 @@
         "manual_background_url": "https://www.noticiasdeontem.pt/images/backgrounds/pt_2027-01-01_2-hoje-bg.jpg",
         "review_action": "",
         "review_note": "Synced from pt_2027-01-01_2 (manual, EN prep workflow disabled)",
-        "status": "approved",
+        "status": "published",
         "approval_source": "human_sync",
         "generated_month": "2027-01",
         "source_profile": "publico.pt",
@@ -79117,8 +79124,8 @@
                 "body": "Boys aged 9 and 14 were reportedly playing, on the last day of the year, near home, in Bairro da Bela Vista, in Setúbal.",
                 "highlight_text_en": "Child killed by shot",
                 "caption_narrative_en": "Boys aged 9 and 14 were reportedly playing, on the last day of the year, near home, in Bairro da Bela Vista, in Setúbal.",
-                "image_url": "",
-                "image_delete_url": "",
+                "image_url": "https://i.ibb.co/gMq6WchR/post-en.jpg",
+                "image_delete_url": "https://ibb.co/N6D7NGby/5cd79dcddf5b7433dea9ec1e913f5160",
                 "local_image_path": "",
                 "background_source_url": "",
                 "local_background_path": "",
@@ -79128,6 +79135,13 @@
                 "caption_en": "Boys aged 9 and 14 were reportedly playing, on the last day of the year, near home, in Bairro da Bela Vista, in Setúbal.\n\nThis post only aims to recall past events from history, never representing current events. This news is from 2026.\n\n🔗 Read the full story at the link in bio.\n\n#YesterdaysNews #ArquivoPT #Society",
                 "score": 50.0
             }
-        ]
+        ],
+        "instagram_id": "18358755439281336",
+        "instagram_url": "https://www.instagram.com/p/DhqUbfWmz4M/",
+        "published_at": "2027-01-01T17:18:08.660932",
+        "instagram_story_id": "18102740111480297",
+        "facebook_id": "1318455601360516_122123665689541219",
+        "facebook_url": "https://www.facebook.com/122096313699541219/posts/122123665689541219",
+        "facebook_story_id": "2641712253269487"
     }
 ]
