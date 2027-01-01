@@ -4441,7 +4441,11 @@ def _edition_batches(current_date, lang, mode):
                     partial = json.load(handle)
                 if not isinstance(partial, dict):
                     continue
-                resumable = (partial.get("partial") is True and partial.get("completed") is False)
+                # Older isolated checkpoints omitted ``partial`` but still
+                # stored an explicitly incomplete, date-scoped row set. These
+                # rows are safe as candidates because every row is rechecked
+                # below and the full archive scan still runs to completion.
+                resumable = partial.get("completed") is False
                 stale_complete = partial.get("completed") is True
                 if (not (resumable or stale_complete)
                         or type(partial.get("schema")) is not int

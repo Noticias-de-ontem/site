@@ -86,6 +86,23 @@ def test_stale_completed_snapshot_is_resumable_but_never_proves_full_coverage(tm
     assert check_snapshot(tmp_path, day, "new-identity", schema)["valid"] is False
 
 
+def test_legacy_incomplete_snapshot_without_partial_marker_is_resumable(tmp_path):
+    day, identity, schema = date(2027, 3, 12), "old-identity", 3
+    path = (tmp_path / "temp_pregen" / "editorial_discovery" / str(day)
+            / f"{day}-{identity}.json.gz")
+    path.parent.mkdir(parents=True)
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        json.dump({"schema": schema, "completed": False, "edition": str(day),
+                   "identity": identity, "lang": "pt", "mode": "arquivo-first",
+                   "rows": [{"title": "Fonte guardada"}]}, handle)
+
+    resumable = check_partial_snapshot(tmp_path, day, "new-identity", schema)
+
+    assert resumable == {"valid": True, "completed": False, "rows": 1,
+                         "files": 1, "run_groups": 1, "stop_reason": "partial_discovery"}
+    assert check_snapshot(tmp_path, day, "new-identity", schema)["valid"] is False
+
+
 def test_missing_canonical_snapshot_is_reported_separately_from_partial_progress(tmp_path):
     day, identity, schema = date(2027, 3, 12), "identity", 3
     result = check_snapshot(tmp_path, day, identity, schema)
