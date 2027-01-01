@@ -4444,7 +4444,8 @@ def _edition_batches(current_date, lang, mode):
                 resumable = (partial.get("partial") is True and partial.get("completed") is False)
                 stale_complete = partial.get("completed") is True
                 if (not (resumable or stale_complete)
-                        or partial.get("schema") != DISCOVERY_SNAPSHOT_SCHEMA
+                        or type(partial.get("schema")) is not int
+                        or partial["schema"] > DISCOVERY_SNAPSHOT_SCHEMA
                         or partial.get("edition") != current_date.isoformat()
                         or not isinstance(partial.get("identity"), str)
                         or not partial.get("identity")

@@ -69,8 +69,9 @@ def check_partial_snapshot(root, day, identity, schema):
                 continue
             resumable = (snapshot.get("partial") is True and snapshot.get("completed") is False)
             stale_complete = snapshot.get("completed") is True
+            cached_schema = snapshot.get("schema")
             valid = ((resumable or stale_complete)
-                     and snapshot.get("schema") == schema
+                     and type(cached_schema) is int and cached_schema <= schema
                      and snapshot.get("edition") == str(day)
                      and isinstance(snapshot.get("identity"), str)
                      and bool(snapshot.get("identity"))

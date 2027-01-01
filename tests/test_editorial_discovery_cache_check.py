@@ -72,7 +72,7 @@ def test_stale_completed_snapshot_is_resumable_but_never_proves_full_coverage(tm
     path = (tmp_path / "temp_pregen" / "editorial_discovery" / str(day)
             / f"{day}-{identity}.json.gz")
     path.parent.mkdir(parents=True)
-    snapshot = {"schema": schema, "completed": True, "edition": str(day),
+    snapshot = {"schema": schema - 1, "completed": True, "edition": str(day),
                 "identity": identity, "lang": "pt", "mode": "arquivo-first",
                 "rows": [{"title": "Fonte guardada"}]}
     with gzip.open(path, "wt", encoding="utf-8") as handle:
